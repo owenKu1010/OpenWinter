@@ -24,6 +24,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 521 | 需求 718（《传古武器》脚本类能力）：引擎自己做 `never_flatfooted`、`darkvision`、`concealment`、`regeneration_ring`、`feather_fall`、`nondetection`、`shock_charge`、`moment_prescience`、`metamagic*`、`metapsionic*`、`spell_storing`、`creature_insight`、`gust`，见「传古能力」 |
 | 520 | 需求 706 第 8、19 项（墙面材质 `OW_WALL_MATERIAL`、`OW_CLIMB_EARTH`、`OW_STONEWORK_SEARCH`；复活清 `OW_SOUL_DESTROYED`）；`cheat-nocost` 另不扣 PRC8 新法术书的次数；需求 712（自制传古物品的增强加值取开启格 `OW_LEG_P<i>` 的最大值）；传古「强化移动」按所选方式（0 陆地、1 游泳、2 飞行、3 攀爬，只加已有的移动方式）加速度（`OW_LEG_SPD<n>`）。 |
 | 519 | 需求 687 补三（作弊台零消耗）：请求 `cheat-nocost {target?,on?}`，生物整数 `OW_CHEAT_NOCOST`。开着时法术位、灵能点（含 PRC8 的 `PRC_PowerPoints`）、专长与歌曲等每日次数、招式、传奇法术位、道具充能与次数、施法的材料与金币经验都不扣。 |
 | 518 | 需求 697（传古个人代价，《传古武器》第 1、4 章）：自制传古物品的代价永久记在角色身上（`OW_LEGCOST_*`），扣攻击、豁免、技能、生命上限、法术位、施法者等级、显能者等级、灵能点、技能点；到级且做过那一阶仪式就付，付不出则传古能力停在那一级；放弃或物品被毁整笔归还。只给 C# 接口 `ForkLegacyCost`，不加脚本函数和请求。 |
@@ -3441,6 +3442,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEG_CHN` `OW_LEG_CUR` `OW_LEG_EMP` `OW_LEG_QCK` `OW_LEG_EUSED` `OW_LEG_QUSED` `OW_LEG_SENT` `OW_LEG_AWAY` | 物品上记传古专长（引擎写，脚本只读）：第 i 项指定给引导／治愈／强效／瞬发；今天强效、瞬发用了几次；今天转移过；转移出去到何时 |
 | `OW_LEG_LENT` `OW_LEG_LENT_N` `OW_LEG_LENT_CL` `OW_LEG_LENT_DC` `OW_LEG_LENT_UNTIL` | 接受传古转移的物品上（引擎写）：能力行＋1、剩余次数、施法者等级、豁免 DC、到期时间 |
 | `OW_LEG_MASTER` `OW_LEG_MASTER_DAY` | 生物（引擎写）：传古大师持续到何时、今天用过 |
+| `OW_LEG_FLAT` `OW_LEG_DARK` `OW_LEG_CONCEAL` `OW_LEG_FEATHER` `OW_LEG_NONDET` `OW_LEG_REGEN` `OW_LEG_REGEN_AT` `OW_LEG_REGEN_OLD` `OW_LEG_INSIGHT` | 生物（引擎写）：穿戴中的传古常驻能力（见「传古能力」）；INSIGHT＝所选种族行＋1 |
+| `OW_LEG_SHOCK` `OW_LEG_SHOCK_DIE` `OW_LEG_SHOCK_PCT` `OW_LEG_PSIMETA` `OW_LEG_PSIMETA_MAX` `OW_LEG_PSIMETA_UNTIL` `OW_LEG_STORING` | 生物整数（引擎写）：待放的电击、待用的超灵专长、传古物品正等着存法术（还能存几环） |
+| `OW_LEG_STORE_N` `OW_LEG_STORE_S` `OW_LEG_STORE_L` `OW_LEG_STORE_CL` `OW_LEG_STORE_DC` `OW_LEG_STORE_M` | 物品整数（引擎写）：储法的个数；第 i 个（1 起）的法术行＋1、环级、施法者等级、DC、超魔 |
+| `OW_ONCE_ANY` | 生物整数（引擎写）：已备好的一次性加值是同一个，用掉一种就全清（传古片刻预知） |
 | `OW_LEGACY_CHANNEL` | 传古引导加值效果的标签（引擎写） |
 | `OW_LEG_WIZ` `OW_LEGACY_DR` | 生物整数：传古巫术加倍的环级（位）；对远程减免效果的标签（引擎写） |
 | `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
@@ -4597,6 +4602,11 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 《传古武器》。物品有哪些能力：先看物品本地 `OW_LEG_N`／`OW_LEG_A<i>`／`OW_LEG_L<i>`，没有就按物品 Tag 查 `fork_legacy_item`。能力本身在 `fork_legacy_ability`（Label、Name、List、Kind、Param1、Param2、UsesPerDay、CL、DC、Desc、Prop）。一项能力在角色生命骰到了 LegacyLevel、且做过那一阶的仪式（专长 5300–5302；10 级及以下初级、16 级及以下次级、以上高级）后生效。
 - `Kind`：SPELL（Param1＝spells.2da 的 Label；UsesPerDay `****` 常驻、0 随意；类法术能力，DC 取表值与 10＋环级＋魅力调整中高的；Param2 `self`／`self_swift`／`maximized`／`once_ever`）、PROP（enh_weapon、enh_armor、deflect、save_resist、skill、ability、energy_resist、immune_poison、save_mind）、FEAT（给专长）、SCRIPT（发 `OW_ON_LEGACY`）、PRC（PRC8 脚本自己给：只列出、计次、加次数，被换掉时挡掉专长或拿掉 `Prop` 那条属性）。
+- 引擎自己做的 SCRIPT 能力（版本 521，按 Param1 认；Param2 是数值）。模块仍收到 `OW_ON_LEGACY`，跳过事件＝模块自己做了，引擎不做。
+  - 穿戴着、能力已苏醒就一直有：`never_flatfooted`（不会措手不及）、`darkvision`（黑暗视觉，Param2 尺数）、`concealment`（隐蔽，Param2 百分比，与别的隐蔽取高）、`feather_fall`（坠落、下降按羽落）、`nondetection`（预言系法术要过 11＋施法者等级）、`regeneration_ring`（DMG 再生戒指：每游戏小时回复角色等级点生命，只回穿戴之后受的伤）。
+  - 启动：`shock_charge`（Param2 如 `5d6`，下一次造成伤害的命中另加电击）；`moment_prescience`（Param2 加值；下一次攻击、豁免、先攻、技能或属性检定里先到的那一次，攻击／豁免只在加了能转成功时用掉；只 PnP；休息清掉）；`metamagic_empower`／`_maximize`／`_quicken`（同超魔权杖：下一个 Param2 环以下的法术套上，不提高法术位，60 秒内有效）；`metamagic`（当场选延时、默声、定身）；`metapsionic_empower`／`_maximize`／`_quicken`、`metapsionic`（当场选延时、扩距）：下一个 Param2 级以下的异能套上，不加点数、不耗专注。
+  - 表里没有次数、随意启动：`gust`（施展 Gust of Wind）；`spell_storing`（DMG 储法戒指：合计 Param2 环；空时启动＝下一个施展的法术存进去不生效，之后启动选施放哪一个或再存；法术留在物品上，放出按存时的施法者等级与 DC）；`creature_insight`（第一次启动选一种生物类别、永久记在物品上，之后穿戴时打这类生物无视伤害减免，启动报 60 尺内有几个）。
+  - 还没做、发掘页不能选：`sentient`、`become_mount`、`companion`、`xray`。
 - 传古斗士（职业标签 LegacyChampion）：专长 27856／27857＝次级／高级仪式不收金币；27859＝2、5、10 级各可把一项能力永久换成同阶列表 A／D／G 里的一项；27507＝3、6、9 级各给一项每日能力多 1 次。高阶的名额可以用在低阶上。
 - 请求：`legacy-open` 回应多 `abilities[{ i,row,name,level,tier,unlocked,uses,max,list,kind,desc,swapped,extra,canSwap,canAdd }]`（max −1 常驻、0 随意）；`legacy-use { i, target?, pos? }`（要穿戴着）；`legacy-swap-list { i }` 回通知 `legacy-swap-list { i, rows[{row,name,kind,uses,desc}] }`；`legacy-swap { i, row }`；`legacy-extra { i }`。做成了回新的 `legacy-open`，做不成回一行讯息。
 - 自制传古（K2）：`legacyforge-perform { item, table, picks, save? }` 做初级仪式，回通知 `legacyforge-done { item }`；`legacy-ritual` 对自制传古做次级／高级仪式；`legacy-abandon {}` 放弃（1000 金、24 小时）；`legacy-open` 多 `custom`（自制传古时 `owned` = −1）。`legacy-transfer-list { i }` 回通知 `legacy-transfer-list { i, items[{id,name}] }`（自己的魔法物品与触及距离内队友身上的）。

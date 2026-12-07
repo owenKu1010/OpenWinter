@@ -412,7 +412,7 @@ public static class HitPoints
         }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
-        if (!ignoreReductions)
+        if (!ignoreReductions && !LegacyAbilities.Insight(source, target))
         {
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)

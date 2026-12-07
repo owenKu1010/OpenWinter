@@ -827,7 +827,7 @@ public static class ForkPsionics
     {
         int cost = ActionOf(w, spell, c, cls);
         bool second = SecondMindTakes(w, c, spell, cls, cost);
-        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0 && LegacyAbilities.PsiWaiting(w, c) != Option.Quicken)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
         using var lower = second ? CreatureRules.AddToLocal(c, SchismMind, 1) : null;
@@ -922,6 +922,9 @@ public static class ForkPsionics
         int cut = options == Option.None ? ForkIncarnum.AugmentCut(w, c, spell, level, augment + augment2 - Math.Min(surge, augment + augment2)) : 0;
         paid -= cut;
         paid *= factor;
+        // request 718: a legacy item's metapsionic feat costs neither points nor focus
+        var free = LegacyAbilities.PsiFree(w, c, level) & ~options;
+        if (free == Option.Quicken && !Takes(w, spell, Option.Quicken) || free == Option.Enlarge && !Takes(w, spell, Option.Enlarge)) free = Option.None;
         var crystal = ForkPsiPool.Source(w, c, paid);        // request 650: a cognizance crystal that holds it all pays
         if (cost > most || crystal == null && paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
@@ -929,7 +932,7 @@ public static class ForkPsionics
             PoolItem = crystal?.Id ?? GameObject.InvalidId,
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, AugmentCut = cut, AugmentSpell = spell, Choice = ChoiceOf(w, c, spell),
-            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
+            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)(options | free), FreeOptions = (int)free, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
     }
@@ -990,10 +993,11 @@ public static class ForkPsionics
             }
         }
         if (power.AugmentCut > 0) ForkIncarnum.AugmentUsed(w, c, power.AugmentSpell);
-        if (options != Option.None)
+        if (power.FreeOptions != 0) LegacyAbilities.PsiSpent(w, c);
+        if ((power.Options & ~power.FreeOptions) != 0)
         {
             // The manifester's own focus first; the psicrystal's when there is none, or more feats than it pays for.
-            int uses = System.Numerics.BitOperations.PopCount((uint)power.Options);
+            int uses = System.Numerics.BitOperations.PopCount((uint)(power.Options & ~power.FreeOptions));
             var crystal = uses > OwnFoci(w, c) ? ForkPsicrystal.FocusFor(w, c) : null;
             if (c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
             if (crystal != null) PsionicFocus.Expend(w, crystal);

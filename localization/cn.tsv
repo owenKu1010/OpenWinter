@@ -11107,3 +11107,24 @@ Base ability: Remove Disease	基础能力：移除疾病
 Food and clean water appear.	食物与清水出现了。
 Which touchstone? The journey takes three days and 100 gold.	要去哪个触石地？旅程花三天和 100 金币。
 The link is forged.	连接建立了。
+
+# ---- 传古脚本类能力（需求 718）----
+Your next blow carries a charge of lightning.	你的下一击带上了电荷。
+That ability needs the tabletop rules.	这项能力需要使用桌面规则。
+You foresee a moment: your next roll gets the bonus.	你预见了关键一刻：下一次掷骰获得加值。
+Extend Spell	法术延时
+Silent Spell	默声施法
+Still Spell	定身施法
+Extend Power	异能延时
+Enlarge Power	异能扩距
+Your next spell takes its metamagic.	你的下一个法术会套上超魔。
+A metamagic is waiting already.	已经有一项超魔在待命。
+A metapsionic feat is waiting already.	已经有一项超灵专长在待命。
+Your next power takes its metapsionic feat.	你的下一个异能会套上超灵专长。
+Cast: {0}	施放：{0}
+Store the next spell you cast	存入下一个施展的法术
+The next spell you cast goes into your legacy item.	你下一个施展的法术会存进传古物品。
+That spell is too much for your legacy item.	传古物品装不下这个法术。
+The spell is stored in your legacy item.	法术存进了传古物品。
+You sense none of that kind nearby.	附近没有察觉到这类生物。
+You sense creatures of that kind nearby: {0}.	附近察觉到这类生物：{0} 个。

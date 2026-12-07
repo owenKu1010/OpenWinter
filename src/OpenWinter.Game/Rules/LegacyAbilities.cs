@@ -16,7 +16,7 @@ namespace OpenWinter.Game.Rules;
 /// <see cref="UsedLocal"/>i (spent since the last rest); another holder starts as the book wrote the item.
 ///
 /// Kinds: SPELL (activated by <see cref="Use"/>, or kept up when it has no uses a day), PROP (item properties on the legacy item),
-/// FEAT (a bonus feat), SCRIPT (the module's <see cref="Event"/> with ROW and CODE), PRC (PRC8's own script gives it: only listed,
+/// FEAT (a bonus feat), SCRIPT (the module's <see cref="Event"/> with ROW and CODE; the engine does the codes <see cref="Handles"/> names), PRC (PRC8's own script gives it: only listed,
 /// counted, given its extra use, and taken away when exchanged).
 /// </summary>
 public static partial class LegacyAbilities
@@ -128,7 +128,7 @@ public static partial class LegacyAbilities
             int swapped = Changed(w, c, item, SwapLocal + i);
             if (Read(w, swapped > 0 ? swapped - 1 : row) is not { } ability) continue;
             bool extra = Changed(w, c, item, ExtraLocal + i) > 0;
-            int max = ability.PerDay <= 0 ? ability.PerDay : ability.PerDay + (extra ? 1 : 0);
+            int max = Commanded(ability) ? 0 : ability.PerDay <= 0 ? ability.PerDay : ability.PerDay + (extra ? 1 : 0);
             int left = max <= 0 ? max : Math.Max(0, max - Changed(w, c, item, UsedLocal + i));
             // PRC8's own ability is counted on its feat
             if (ability.Kind == "PRC" && int.TryParse(ability.Param1, out int feat) && max > 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
@@ -301,6 +301,23 @@ public static partial class LegacyAbilities
         int meta = 0;
         if ((empower || quicken) && lent) return "You can't do that with a moved ability.";
         if ((empower || quicken) && Metamagic(w, c, item, index, empower, quicken, out meta) is { Length: > 0 } why) return why;
+        // the day's use and what the feats do, once the ability has taken effect
+        void Spent()
+        {
+            if (lent)
+            {
+                if (ForkCheat.NoCost(c)) return;
+                item.Locals.Ints[LentUses] = e.Left - 1;
+                item.Locals.Touch(LentUses);
+                return;
+            }
+            if (e.Max > 0)
+            {
+                TakeOver(w, c, item);
+                if (!ForkCheat.NoCost(c)) Keep(item, UsedLocal + index, item.Locals.Ints.GetValueOrDefault(UsedLocal + index) + 1);
+            }
+            Activated(w, c, item, e, meta);
+        }
         if (a.Kind == "SPELL")
         {
             var cast = Casting(w, c, a, spell, target, at);
@@ -309,20 +326,18 @@ public static partial class LegacyAbilities
             if ((meta & NwRules.MetaQuicken) != 0 || a.Param2.Equals("self_swift", StringComparison.OrdinalIgnoreCase)) cast.Instant = true;
             c.Actions.Add(cast);
         }
-        else Nwnx.NwnxEvent.Begin(w, Event, c)?.Add("ROW", a.Row).Add("CODE", a.Param1).Add("TARGET", (int)target).Add("EMPOWER", (meta & NwRules.MetaEmpower) != 0 ? 1 : 0).Fire();
-        if (lent)
+        else
         {
-            if (ForkCheat.NoCost(c)) return "";
-            item.Locals.Ints[LentUses] = e.Left - 1;
-            item.Locals.Touch(LentUses);
-            return "";
+            // a module that skips the event has done it itself
+            bool taken = Nwnx.NwnxEvent.Begin(w, Event, c)?.Add("ROW", a.Row).Add("CODE", a.Param1).Add("TARGET", (int)target)
+                .Add("EMPOWER", (meta & NwRules.MetaEmpower) != 0 ? 1 : 0).Fire() == true;
+            if (!taken && Handles(a.Param1))
+            {
+                var aimed = spot is { } q && c.Area != null ? new Location(c.Area.Id, q, 0) : Location.Invalid;
+                return Activate(w, c, item, e, aimed.Area != GameObject.InvalidId ? GameObject.InvalidId : target, aimed, meta, Spent);
+            }
         }
-        if (e.Max > 0)
-        {
-            TakeOver(w, c, item);
-            if (!ForkCheat.NoCost(c)) Keep(item, UsedLocal + index, item.Locals.Ints.GetValueOrDefault(UsedLocal + index) + 1);
-        }
-        Activated(w, c, item, e, meta);
+        Spent();
         return "";
     }
 
@@ -331,6 +346,7 @@ public static partial class LegacyAbilities
     {
         c.Locals.Ints.Remove(MasterUsed);
         c.Locals.Floats.Remove(MasterUntil);
+        ForkOnceBonus.ClearAny(c);                 // a moment foreseen does not outlast the night
         if (ItemOf(w, c) is not { } item) return;
         foreach (var e in List(w, c, item))
         {
@@ -495,6 +511,8 @@ public static partial class LegacyAbilities
     /// <summary>Wizardry, the reduction against ranged weapons and enhanced movement, from the abilities of the item worn (none when it isn't).</summary>
     static void Granted(World w, Creature c, Item? item, List<Entry> worn)
     {
+        Lasting(w, c, worn);
+        LastingInsight(w, c, item, worn);
         for (int way = 0; way < LegacyDiscovery.SpeedNames.Length; way++)
         {
             // the best one for that way: they are enhancement bonuses, which don't add up

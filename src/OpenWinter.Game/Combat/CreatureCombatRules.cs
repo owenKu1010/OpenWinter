@@ -379,7 +379,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         a.AttackerUnseen = !CombatHooks.CanSee(_w, t, att) && !(HasEffect(att, CombatK.EffectDarkness) && CombatVision.CanSee(_w, t, att, darkness: false));
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
-        a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
+        a.FlatFooted = (theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t)) && !LegacyAbilities.NeverFlatFooted(t);
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
             || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkBalance.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
