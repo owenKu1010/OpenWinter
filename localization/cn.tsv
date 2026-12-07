@@ -11370,19 +11370,10 @@ The saved cohort is gone from the list.	已从名单删除这个随从。
 This character is registered as a cohort others can recruit.	这个角色已登记为别人可以招募的随从。
 Your choice is noted.	已记下你的选择。
 That can't be done.	现在不能这样做。
-A relic is a magic item of one god, made at caster level 20; it is never sold in shops.
-
-Its base effect works for a believer whose alignment is the god's or one step from it; anyone else holds a plain item of its kind.
-
-Its relic powers need a divine link: a divine caster gives up one spell slot of the level named until the next rest, or a character with True Believer and enough levels (twice the slot level, less one) has it for free.
-
-Lore DC 20 identifies a relic (+5 for your own god's). With Sanctify Relic and any item creation feat you can make one of your god's relics, or make one of your own items a relic.	圣物是属于某位神祇的魔法物品，施法者等级固定 20，商店不卖。
-
-基础效果：信仰该神、阵营与该神相同或只差一格的人才生效；其他人拿到的只是同款的普通物品。
-
-圣物能力要先建立神力连接：神术施法者牺牲一格指定环级的法术位（到下次休息）；有「真实信者」专长且等级够（环级×2−1）的角色则不用牺牲。
-
-知识 DC 20 能鉴定圣物（自己神的 +5）。有「致崇圣物」与任一制作专长，就能制作你神祇的圣物，或把自己的物品做成圣物。
+A relic is a magic item of one god, made at caster level 20; it is never sold in shops.	圣物是属于某位神祇的魔法物品，施法者等级固定 20，商店不卖。
+Its base effect works for a believer whose alignment is the god's or one step from it; anyone else holds a plain item of its kind.	基础效果：信仰该神、阵营与该神相同或只差一格的人才生效；其他人拿到的只是同款的普通物品。
+Its relic powers need a divine link: a divine caster gives up one spell slot of the level named until the next rest, or a character with True Believer and enough levels (twice the slot level, less one) has it for free.	圣物能力要先建立神力连接：神术施法者牺牲一格指定环级的法术位（到下次休息）；有「真实信者」专长且等级够（环级×2−1）的角色则不用牺牲。
+Lore DC 20 identifies a relic (+5 for your own god's). With Sanctify Relic and any item creation feat you can make one of your god's relics, or make one of your own items a relic.	知识 DC 20 能鉴定圣物（自己神的 +5）。有「致崇圣物」与任一制作专长，就能制作你神祇的圣物，或把自己的物品做成圣物。
 identified	已鉴定
 Call	呼唤
 Speak this truenamer's truename: they may come to your side (Say My Name and I Am There).	念出这位真名师的真名：对方可以选择来到你身边（我名即我在）。
