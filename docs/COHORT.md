@@ -30,20 +30,30 @@ The window sends `cohort-recruit-data` {} and gets the notify `cohort-recruit`. 
   canCustom, races [{ id, name, classes [{ id, genders [0 male, 1 female] }] }] (empty without canCustom),
   classes [{ id, name, alignments [0-8] }], canStored,
   stored [{ id, name, race, classes [names], order, moral, canJoin }], canRegister, hathran (-1 no such feat, else 0 or 1),
-  done ("", "recruit", "delete", "register", "hathran"), error }`
+  native (bool), done ("", "recruit", "delete", "register", "hathran"), error }`
 - Alignments 0-8: LG, NG, CG, LN, N, CN, LE, NE, CE.
 - `cohort-recruit-custom` `{ race, gender, class, alignment }`
 - `cohort-recruit-stored` `{ id }`
 - `cohort-stored-delete` `{ id }` (ask "are you sure" first)
-- `cohort-register` `{}` (card 6): say first that the character is taken to level 40, stored when every level has been
-  taken, and then gets its experience back.
+- `cohort-register` `{}` (card 6): say first what happens. With `native` false the character is taken to level 40,
+  stored when every level has been taken, and then gets its experience back; with `native` true it is stored as it is now.
 - `cohort-hathran` `{ type }`: 0 barbarian, 1 the other (card 56).
 
 Each is answered with a fresh `cohort-recruit`. The new cohort arrives a moment after the answer: ask again after a second.
 Card 7 is custom, stored and delete; parting with a follower is `cohort-dismiss`.
 
+## The engine's own making (`OW_COHORT_NATIVE`, off until tried in the game)
+With the module integer on, `Rules/ForkCohortNative` makes, names, restyles, equips, stores and forgets cohorts and shares
+the master's experience with them; no PRC8 script is run for it. As PRC8 does, except:
+- registering stores the character as it is (no climb to level 40); a recruit is brought down or up to the Leadership level;
+- starting gear is a fixed kit per base class (armour, weapon, shield, arrows) with +1 for each four levels past the first,
+  five at most, in place of PRC8's random treasure;
+- the creature runs the base game's henchman scripts, not PRC8's `prc_ai_mob_*` (which add the use of PRC abilities);
+- a cohort whose master is gone stays (PRC8 destroys it).
+Cohorts made before keep PRC8's scripts.
+
 The rules of who may be recruited are worked out by the engine (PRC8's, `ForkCohortRecruit`); the creature itself is
-still made by the last step of PRC8's handbook script (gear, appearance, its event scripts and shared experience), run
+made (while the switch above is off) by the last step of PRC8's handbook script (gear, appearance, its event scripts and shared experience), run
 without a conversation. Differences from PRC8's menu: the two "disable custom / standard cohorts" switches each hide what
 they name (PRC8's menu has them crossed). Kept as PRC8 does it: a first custom cohort with no free-cohort switch is
 levelled to the master's own level before its experience is set to the Leadership level.

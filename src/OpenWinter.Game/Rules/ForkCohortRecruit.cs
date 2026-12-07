@@ -48,6 +48,8 @@ public static class ForkCohortRecruit
 
     static Creature Own(Creature player) => FamiliarPossession.Own(player);
 
+    internal static int SwitchValue(World w, string name) => Switch(w, name);
+
     static int Switch(World w, string name) =>
         ForkPrcSwitches.TryRead(w, name, out int v) ? v : w.Module.Locals.Ints.GetValueOrDefault(name);
 
@@ -247,6 +249,13 @@ public static class ForkCohortRecruit
 
     static void SetLocal(Creature pc, string name, int value) { pc.Locals.Ints[name] = value; pc.Locals.Touch(name); }
 
+    /// <summary>After the engine's own making: once a day, and the window's answer.</summary>
+    static void Finish(Request r, Creature pc, Creature? made)
+    {
+        if (made != null) SetLocal(pc, RecruitedLocal, 1);
+        Tell(r.World, r.Player, made != null ? "recruit" : "", made != null ? "" : "That can't be done.");
+    }
+
     // ---- the window ----
 
     static string Text(World w, string table, int row) =>
@@ -304,6 +313,7 @@ public static class ForkCohortRecruit
             }).ToArray(),
             canRegister = CanRegister(w, pc),
             hathran = Has(w, pc, FeatHathranCohort) ? PersistentInt(w, pc, HathranVariable) : -1,
+            native = ForkCohortNative.On(w),
             done,
             error,
         }, player);
@@ -334,6 +344,13 @@ public static class ForkCohortRecruit
             why = "That can't be done.";
         if (why.Length == 0 && !ChoiceAllowed(w, pc, race, [cls], false)) why = "That one can't be your last cohort.";
         if (why.Length > 0) { Tell(w, r.Player, error: why); return; }
+        if (ForkCohortNative.On(w))
+        {
+            var made = ForkCohortNative.Custom(w, pc, race, cls, gender, Alignments[align].Order, Alignments[align].Moral,
+                CohortLevel(w, pc));
+            Finish(r, pc, made);
+            return;
+        }
         SetLocal(pc, "CustomCohortRace", race);
         SetLocal(pc, "CustomCohortClass", cls);
         SetLocal(pc, "CustomCohortGender", gender);
@@ -355,6 +372,7 @@ public static class ForkCohortRecruit
         var s = StoredCohorts(w).FirstOrDefault(s => s.Id == r.Int("id", -1));
         string why = StoredOff(w) || s == null || !CanJoin(w, pc, s) ? "That can't be done." : RecruitError(w, pc);
         if (why.Length > 0) { Tell(w, r.Player, error: why); return; }
+        if (ForkCohortNative.On(w)) { Finish(r, pc, ForkCohortNative.Stored(w, pc, s!.Id, CohortLevel(w, pc))); return; }
         SetLocal(pc, "CohortID", s!.Id);
         PrcStep(w, pc, StageStoredConfirm);
         pc.Locals.Ints.Remove("CohortID");
@@ -370,9 +388,13 @@ public static class ForkCohortRecruit
         var pc = Own(r.Player);
         int id = r.Int("id", -1);
         if (!StoredCohorts(w).Any(s => s.Id == id)) { Tell(w, r.Player, error: "That can't be done."); return; }
-        SetLocal(pc, "CohortID", id);
-        PrcStep(w, pc, StageDeleteConfirm);
-        pc.Locals.Ints.Remove("CohortID");
+        if (ForkCohortNative.On(w)) ForkCohortNative.Forget(w, id);
+        else
+        {
+            SetLocal(pc, "CohortID", id);
+            PrcStep(w, pc, StageDeleteConfirm);
+            pc.Locals.Ints.Remove("CohortID");
+        }
         Tell(w, r.Player, done: "delete");
     }
 
@@ -387,7 +409,8 @@ public static class ForkCohortRecruit
         var w = r.World;
         var pc = Own(r.Player);
         if (!CanRegister(w, pc) || pc.InCombat) { Tell(w, r.Player, error: "That can't be done."); return; }
-        PrcStep(w, pc, StageRegisterConfirm);
+        if (!ForkCohortNative.On(w)) PrcStep(w, pc, StageRegisterConfirm);
+        else if (!ForkCohortNative.Register(w, pc)) { Tell(w, r.Player, error: "That can't be done."); return; }
         Tell(w, r.Player, done: "register");
     }
 
