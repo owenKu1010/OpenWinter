@@ -21,8 +21,7 @@ namespace OpenWinter.Game.Rules;
 /// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
 /// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
 /// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Forms, FormDR, Control (<see cref="FormsOf"/>). Vfx (";"): visual effects it wears, rows or names made for
-/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds to a creature that isn't a
-/// player's (<see cref="GiveRacial"/>).</item>
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds, to a player's creature as to any other (<see cref="GiveRacial"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
 /// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
 /// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
@@ -344,6 +343,51 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>The labels of the creature's templates.</summary>
     public static List<string> Of(Creature c) =>
         List(c.Locals.Strings.GetValueOrDefault(ListLocal) ?? "").ToList();
+
+    /// <summary>
+    /// Request 592 ClassBan: fork_template's ClassBan (classes.2da rows, ";", or "arcane" / "divine" for every class that casts so) names the classes a creature
+    /// with the template can't take levels in. Null for allowed (and for the classic rules), else the refusal text.
+    /// </summary>
+    public static string? ClassRefusal(World w, Creature c, int cls)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return null;
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var label in Of(c))
+        {
+            int row = Row(w, label);
+            if (row < 0) continue;
+            foreach (var part in List(Cell(w, row, "ClassBan")))
+            {
+                bool arcane = classes.GetInt(cls, "Arcane") != 0, divine = !arcane && classes.GetInt(cls, "SpellCaster") != 0;
+                bool bans = int.TryParse(part, out int banned) ? banned == cls
+                    : part.Equals("arcane", StringComparison.OrdinalIgnoreCase) ? arcane : part.Equals("divine", StringComparison.OrdinalIgnoreCase) && divine;
+                if (bans) return $"A {Cell(w, row, "Label")} creature cannot take levels in this class.";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Request 592 NoMagicItems: a template with fork_template NoMagicItems = 1 can't equip or use magic items (a property beyond material and quality).</summary>
+    public static bool BarsMagicItem(World w, Creature c, Item item)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        if (!item.Properties.Any(p => p.Valid && p.Type != 85 && p.Type != 86)) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Int(w, row, "NoMagicItems") == 1) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Request 593 SkillAs: fork_template's SkillAs (a classes.2da row) names the class whose skill list a template's creature's skills follow: those are
+    /// class skills for every class the creature has (the half-fiend's skills as an outsider's). Whether skill is one of them; false for the classic rules and no template.
+    /// </summary>
+    public static bool SkillAsClassSkill(World w, Creature c, int skill)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && int.TryParse(Cell(w, row, "SkillAs"), out int cls) && cls >= 0 && Progression.ProgressionRules.IsClassSkill(w, cls, skill)) return true;
+        return false;
+    }
 
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 

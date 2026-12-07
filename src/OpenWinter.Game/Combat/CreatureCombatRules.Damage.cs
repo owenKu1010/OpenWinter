@@ -86,6 +86,9 @@ public sealed partial class CreatureCombatRules
         int penalty = 0;
         foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
         penalty += OpenWinter.Game.Rules.ForkMaterial.DamageCut(_w, source);   // request 532: alchemical silver
+        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source);   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
+        foreach (var extra in OpenWinter.Game.Rules.ForkMaterial.DmgAdd(_w, source, baseType))   // requests 580, 581: DmgAdd (blue ice slashing +1, hellfrost 1d6 cold ...)
+            d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))
@@ -184,7 +187,7 @@ public sealed partial class CreatureCombatRules
         {
             if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
-            int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+            int monk = ForkRelicEffects.AbilityLevel(_w, c, NwRules.ClassMonk);   // request 598
             if (monk > 0)
             {
                 string[] tiers = { "ZERO", "ONE", "TWO", "THREE", "FOUR" };

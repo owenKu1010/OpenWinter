@@ -194,6 +194,157 @@ public static class ForkMaterial
         return -1;
     }
 
+    // ------------------------------------------------------------------ requests 580, 581, 584 (more of the material table)
+
+    static string Cell(World w, Item? item, string column)
+    {
+        if (item == null || w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, column) < 0) return "";
+        int row = Row(w, item);
+        if (row == Unknown) return "";
+        string cell = table.Get(row, column).Trim();
+        return cell == "****" ? "" : cell;
+    }
+
+    static int CellNumber(World w, Item? item, string column) => int.TryParse(Cell(w, item, column), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n) ? n : 0;
+
+    /// <summary>Request 581: <c>Hardness</c> and <c>HpInch</c> of the material row of the item (xMaterial), or null when the row names none. Used by sundering and object damage.</summary>
+    public static (int Hardness, int HpInch)? Durability(World w, Item item) =>
+        int.TryParse(Cell(w, item, "Hardness"), out int h) ? (h, CellNumber(w, item, "HpInch")) : null;
+
+    /// <summary>Request 581: <c>AtkMod</c> of a weapon's material (bronze −1, bone and stone −2), added to the attack roll; plus 1 for a material that is always of masterwork make when no enhancement already gives it.</summary>
+    public static int AtkMod(World w, Item? weapon, int enhancement) => CellNumber(w, weapon, "AtkMod") + (enhancement <= 0 && AlwaysMasterwork(w, weapon) ? 1 : 0);
+
+    /// <summary>Request 581: <c>DmgMod</c> of a weapon's material (bronze −1, bone and stone −2, silver −1, targath −1); a number, negative takes damage off.</summary>
+    public static int DmgMod(World w, Item? weapon) => CellNumber(w, weapon, "DmgMod");
+
+    /// <summary>Request 581: <c>CritConfirm</c>, the bonus a weapon's material adds to the roll that confirms a critical hit (read by the data; not yet wired into the confirmation roll).</summary>
+    public static int CritConfirm(World w, Item? weapon) => CellNumber(w, weapon, "CritConfirm");
+
+    /// <summary>Request 581: <c>MasterworkMade</c> = 1, the material is always of masterwork make (darkwood, dragonhide, chitin ...): armour check −1, weapon attack +1, unless the item already carries the masterwork quality property.</summary>
+    public static bool AlwaysMasterwork(World w, Item? item)
+    {
+        if (item == null || CellNumber(w, item, "MasterworkMade") != 1) return false;
+        foreach (var p in item.Properties) if (p.Type == QualityProperty && p.DurationType == Inventory.ItemRules.DurationPermanent) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Request 581: <c>DrBypass</c> names what a blow of this weapon (or ammunition) counts as against damage reduction, <see cref="BlowTraits"/> names joined with + (silver, coldiron, adamantine, good, earth, magic ...).
+    /// None for no row and for classic rules.
+    /// </summary>
+    public static BlowTraits Traits(World w, Item? item)
+    {
+        var traits = BlowTraits.None;
+        foreach (var name in Cell(w, item, "DrBypass").Split(['+', ';', '|', ' '], StringSplitOptions.RemoveEmptyEntries))
+            if (!name.All(char.IsDigit) && Enum.TryParse<BlowTraits>(name, true, out var t)) traits |= t;
+        return traits;
+    }
+
+    /// <summary>One piece of the extra damage a material adds: a damage type (CombatK bits), dice and faces, or a flat sum.</summary>
+    public readonly record struct Extra(int Type, int Dice, int Faces, int Flat);
+
+    /// <summary>
+    /// Requests 580, 581: <c>DmgAdd</c>, "type:amount;type:amount" extra damage of a weapon's material. Slashing, piercing or bludgeoning adds to the blow's own damage
+    /// only when the weapon deals that kind (blue ice slashing +1); cold, fire, acid, electrical, sonic, divine, magical, negative are energy damage of that type; amount is a number or "NdM" (hellfrost 1d6 cold).
+    /// </summary>
+    public static IEnumerable<Extra> DmgAdd(World w, Item? weapon, int weaponKinds)
+    {
+        foreach (var part in Cell(w, weapon, "DmgAdd").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = part.IndexOf(':');
+            if (colon <= 0) continue;
+            int type = part[..colon].ToLowerInvariant() switch
+            {
+                "slashing" => Combat.CombatK.DamageSlashing, "piercing" => Combat.CombatK.DamagePiercing, "bludgeoning" => Combat.CombatK.DamageBludgeoning,
+                "cold" => Combat.CombatK.DamageCold, "fire" => Combat.CombatK.DamageFire, "acid" => Combat.CombatK.DamageAcid,
+                "electrical" => Combat.CombatK.DamageElectrical, "sonic" => Combat.CombatK.DamageSonic, "divine" => Combat.CombatK.DamageDivine,
+                "magical" => Combat.CombatK.DamageMagical, "negative" => Combat.CombatK.DamageNegative, _ => -1,
+            };
+            if (type < 0 || (type & Combat.CombatK.PhysicalDamage) != 0 && (weaponKinds & type) == 0) continue;
+            string amount = part[(colon + 1)..];
+            int d = amount.IndexOf('d');
+            if (d > 0 && int.TryParse(amount.AsSpan(0, d), out int dice) && int.TryParse(amount.AsSpan(d + 1), out int faces)) yield return new(type, dice, faces, 0);
+            else if (int.TryParse(amount, out int flat)) yield return new(type, 0, 0, flat);
+        }
+    }
+
+    /// <summary>Request 581: <c>AcMod</c>, armour class an armour's material adds (wildwood −1). Added to the armour part.</summary>
+    public static int AcMod(World w, Item? armour) => CellNumber(w, armour, "AcMod");
+
+    /// <summary>Request 580: <c>ColdSave</c> = 1 on a worn item (blue ice armour): −1 to Reflex saves and to initiative unless the wearer resists or is immune to cold (by item) or has Cold Endurance.</summary>
+    public static int ColdPenalty(World w, Creature c)
+    {
+        if (w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "ColdSave") < 0) return 0;
+        bool worn = false;
+        foreach (var item in c.Equipment.Values) if (CellNumber(w, item, "ColdSave") > 0) worn = true;
+        if (!worn) return 0;
+        int cold = Combat.CombatK.DamageCold;
+        if (ItemPropertyRules.ItemDamageImmunity(w, c, cold) > 0 || ItemPropertyRules.ItemDamageResistance(w, c, cold) > 0
+            || CreatureRules.HasFeat(w, c, ForkWeatherSystem.ColdEndurance)) return 0;
+        return 1;
+    }
+
+    /// <summary>Request 580: <c>ColdArcaneFree</c> = 1 on the worn armour: casting a spell with the cold descriptor takes no arcane failure from the armour.</summary>
+    public static bool ColdArcaneFree(World w, Creature c, int descriptors) =>
+        (descriptors & ColdDescriptor) != 0 && !w.ClassicRules && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && CellNumber(w, armour, "ColdArcaneFree") > 0;
+
+    const int ColdDescriptor = 0x8;
+
+    // ------------------------------------------------------------------ request 581 (armour and save columns)
+
+    /// <summary>Request 581: <c>CritDefense</c>, armour class a worn item's material adds against the roll that confirms a critical hit against its wearer (heartwire +2). Summed over what is worn.</summary>
+    public static int CritDefense(World w, Creature c)
+    {
+        if (w.ClassicRules || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "CritDefense") < 0) return 0;
+        int total = 0;
+        foreach (var item in c.Equipment.Values.Distinct()) total += CellNumber(w, item, "CritDefense");
+        return total;
+    }
+
+    static readonly Dictionary<string, int> SaveNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mind"] = NwRules.SaveTypeMind, ["poison"] = NwRules.SaveTypePoison, ["disease"] = NwRules.SaveTypeDisease, ["fear"] = NwRules.SaveTypeFear,
+        ["sonic"] = NwRules.SaveTypeSonic, ["acid"] = NwRules.SaveTypeAcid, ["fire"] = NwRules.SaveTypeFire, ["electricity"] = NwRules.SaveTypeElectricity,
+        ["cold"] = NwRules.SaveTypeCold, ["death"] = NwRules.SaveTypeDeath, ["spell"] = NwRules.SaveTypeSpell, ["evil"] = NwRules.SaveTypeEvil,
+        ["good"] = NwRules.SaveTypeGood, ["law"] = NwRules.SaveTypeLaw, ["chaos"] = NwRules.SaveTypeChaos, ["paralysis"] = NwRules.SaveTypeParalysis,
+        ["negative"] = NwRules.SaveTypeNegative, ["positive"] = NwRules.SaveTypePositive, ["divine"] = NwRules.SaveTypeDivine, ["trap"] = NwRules.SaveTypeTrap,
+    };
+
+    /// <summary>
+    /// Request 581: <c>SaveBonus</c> of worn items' materials, "type:n;type:n": the type is a saving throw (<c>fort</c>, <c>ref</c>, <c>will</c>: that save against anything) or a
+    /// save type (<c>spell</c>, <c>disease</c>, <c>sonic</c>, <c>evil</c> ...: any save of that kind; <c>all</c>: every save). The bonuses of one type are not stacked among
+    /// items (the best of each counts), as the unnamed bonuses of the same source aren't.
+    /// </summary>
+    public static int SaveBonus(World w, Creature c, int save, int saveType)
+    {
+        if (w.ClassicRules || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "SaveBonus") < 0) return 0;
+        var best = new Dictionary<string, int>();
+        foreach (var item in c.Equipment.Values.Distinct())
+            foreach (var part in Cell(w, item, "SaveBonus").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = part.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), out int n)) continue;
+                string kind = part[..colon].ToLowerInvariant();
+                bool applies = kind switch
+                {
+                    "all" => true, "fort" => save == NwRules.SaveFort, "ref" or "reflex" => save == NwRules.SaveReflex, "will" => save == NwRules.SaveWill,
+                    _ => saveType != NwRules.SaveTypeAll && SaveNames.TryGetValue(kind, out int type) && type == saveType,
+                };
+                if (applies && n > best.GetValueOrDefault(kind)) best[kind] = n;
+            }
+        return best.Values.Sum();
+    }
+
+    /// <summary>Request 581: <c>EnergyResist</c>, the resistance to each of acid, cold, electricity, fire and sonic damage a worn item's material gives (dragoncraft 5). The best counts.</summary>
+    public static int EnergyResist(World w, GameObject o, int damageType)
+    {
+        const int Energy = Combat.CombatK.DamageAcid | Combat.CombatK.DamageCold | Combat.CombatK.DamageElectrical | Combat.CombatK.DamageFire | Combat.CombatK.DamageSonic;
+        if (w.ClassicRules || o is not Creature c || (damageType & Energy) == 0 || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "EnergyResist") < 0) return 0;
+        int best = 0;
+        foreach (var item in c.Equipment.Values.Distinct()) best = Math.Max(best, CellNumber(w, item, "EnergyResist"));
+        return best;
+    }
+
     static int Number(TwoDA table, int row, string column, int fallback = 0)
     {
         if (Array.IndexOf(table.Columns, column) < 0) return fallback;

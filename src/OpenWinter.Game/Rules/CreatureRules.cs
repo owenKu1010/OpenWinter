@@ -698,7 +698,8 @@ public static partial class CreatureRules
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c) + Combat.ForkCombatFocus.Will(w, c);
-        if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c);
+        total += ForkMaterial.SaveBonus(w, c, save, saveType);   // request 581: material SaveBonus
+        if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c) - ForkMaterial.ColdPenalty(w, c);   // request 580: blue ice
         if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save, ForkBonusTypes.HaveFn(typed))
@@ -866,7 +867,7 @@ public static partial class CreatureRules
         // Polymorphed: the armour and shield are put away and size doesn't count; the form's natural armour does.
         var poly = Polymorph(w, c);
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
-        p.Armour = armour != null ? Math.Max(0, ArmourItemAC(w, armour) - (ForkDonning.Hasty(armour) ? 1 : 0)) : 0;   // request 579: put on in a hurry, 1 less
+        p.Armour = armour != null ? Math.Max(0, ArmourItemAC(w, armour) + ForkMaterial.AcMod(w, armour) - (ForkDonning.Hasty(armour) ? 1 : 0)) : 0;   // request 579: put on in a hurry, 1 less; request 581: AcMod (wildwood -1)
         bool bashed = Combat.ForkShieldBash.Lowered(w, c);
         p.Shield = bashed ? 0 : ShieldBaseAC(w, c);
         if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
@@ -959,7 +960,7 @@ public static partial class CreatureRules
         dodge += TumbleAcBonus(w, c) + ForkFeatTables.Bonus(w, c, ForkFeatTables.Dodge);
         dodge += Combat.ManAtArmsRules.ArmorClass(w, c);   // Legendary Prowess
         dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
-        int monk = ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + (Progression.ForkVariantEffects.MonkAcScaleLost(w, c) ? 0 : monk / 5);   // 453 (2b): a variant may give up the part that grows with levels
 

@@ -255,6 +255,8 @@ public static partial class ForkReduction
                 traits |= Alignment(p) | Material(p);
                 if (p.Type == CombatK.IpEnhancement) enhancement = Math.Max(enhancement, CreatureRules.PropertyValue(w, p));
             }
+        // Request 581: the material row of the weapon (or of its ammunition) says what the blow counts as (DrBypass).
+        traits |= ForkMaterial.Traits(w, launched && a.Ammo != null ? a.Ammo : rules.WeaponItem(a));
         if (enhancement >= 1 || ForkWeaponMarks.Magic(rules.WeaponItem(a))) traits |= BlowTraits.Magic;   // request 563 item 6: a weapon marked as magic
         if (ForkWeaponMarks.Psionic(rules.WeaponItem(a))) traits |= BlowTraits.Psionic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
@@ -291,7 +293,7 @@ public static partial class ForkReduction
     static BlowTraits KiStrike(World w, Creature c)
     {
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         bool epic = Has(CombatK.FeatEpicKiStrike4) || Has(CombatK.FeatEpicKiStrike5);
         bool adamantine = monk >= KiAdamantineLevel || Has(CombatK.FeatKiStrike3);
         bool lawful = adamantine || monk >= KiLawfulLevel || Has(CombatK.FeatKiStrike2);

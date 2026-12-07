@@ -89,4 +89,35 @@ public class ForkRelicTests
         Assert.True(ForkRelic.GrantDaily(w, pc));
         Assert.Equal(1, Count());                                               // yesterday's unused one went
     }
+
+    [DataFact]
+    public void ARelicTierRaisesTheLevelOfAClassAbilityWhileItIsOpen()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Believer");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var src = new MemorySource("relic598");
+        src.Set(ResKey.Of(ForkDeity.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Deity Align Pantheon Name\n0 Moradin LG Core Moradin\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 2, Level = 9 });
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassMonk, Level = 4 });
+        pc.Abilities[4] = 20;
+        pc.Deity = "Moradin";
+        pc.GoodEvil = 100; pc.LawfulChaotic = 100;
+        var item = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        item.Locals.Strings[ForkRelic.RelicLocal] = "Gloves";
+        item.Locals.Strings[ForkRelic.DeityLocal] = "Moradin";
+        item.Locals.Ints["OW_RELIC_SLOT1"] = 3;
+        item.Locals.Strings[ForkRelicEffects.EffectLocal + 1] = "ClassLevel:monk:3";
+        pc.Equipment[EquipSlot.Arms] = item;
+
+        Assert.Equal(4, ForkRelicEffects.AbilityLevel(w, pc, NwRules.ClassMonk));          // the connection isn't made
+        Assert.True(ForkRelic.OpenConnection(w, pc, item, 1, 0));
+        Assert.Equal(7, ForkRelicEffects.AbilityLevel(w, pc, NwRules.ClassMonk));
+        Assert.Equal(9, ForkRelicEffects.AbilityLevel(w, pc, 2));                            // another class: unchanged
+        pc.Equipment.Remove(EquipSlot.Arms);
+        Assert.Equal(4, ForkRelicEffects.AbilityLevel(w, pc, NwRules.ClassMonk));          // not worn
+    }
 }
