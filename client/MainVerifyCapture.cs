@@ -332,6 +332,7 @@ public partial class Main
         if (_args.ContainsKey("verify-mounts-live")) await VerifyMountsLive(dir);
         if (_args.ContainsKey("verify-epic-live")) await VerifyEpicLive(dir);
         if (_args.ContainsKey("verify-epic-live2")) await VerifyEpicLive2(dir);
+        if (_args.ContainsKey("verify-cohort-recruit")) await VerifyCohortRecruit(dir);
         if (_args.ContainsKey("verify-thematic-live")) await VerifyThematicLive(dir);
         GD.Print("[verify] done");
         return 0;

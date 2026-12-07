@@ -180,6 +180,89 @@ public partial class CharacterPanel : UiTheme.Window
         return text;
     }
 
+    static string SourceText(string source) => UiLanguage.T(source switch
+    {
+        "strength" => "Strength", "enhancement" => "Enhancement", "feat" => "Feat", "class" => "Class feature",
+        "effect" => "Effect", "precision" => "Precision damage", "item" => "Item", _ => "Other",
+    });
+
+    /// <summary>A damage type bit (1 bludgeoning, 2 piercing, 4 slashing, 8 magical, 16 acid ...) beyond the weapon's own.</summary>
+    static string DamageTypeText(int bits)
+    {
+        var names = new List<string>();
+        foreach (var (bit, name) in new[] { (8, "Magical"), (16, "Acid"), (32, "Cold"), (64, "Divine"), (128, "Electrical"), (256, "Fire"), (512, "Negative"), (1024, "Positive"), (2048, "Sonic") })
+            if ((bits & bit) != 0) names.Add(UiLanguage.T(name));
+        return string.Join("/", names);
+    }
+
+    /// <summary>
+    /// J3 749 (W029, "like Pathfinder: Wrath of the Righteous, the damage dice listed apart"): one line a source - the weapon's
+    /// dice, Strength, enhancement, feats, effects; then each damage property; then what counts only now and then, with its
+    /// condition; the range last. Null when the server sends no parts (the line above says it all).
+    /// </summary>
+    static Control? DamageParts(JsonElement weapon)
+    {
+        if (!weapon.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array) return null;
+        var box = Ui.VBox(1);
+        box.MouseFilter = MouseFilterEnum.Ignore;
+        void Line(string what, string amount, string note = "", Color? tint = null)
+        {
+            var h = Ui.HBox(8);
+            h.MouseFilter = MouseFilterEnum.Ignore;
+            h.AddChild(new Control { CustomMinimumSize = new Vector2(36, 0) });
+            var a = Ui.Text(amount, Ui.TextStyle.Small, tint ?? Palette.Text, 13);
+            a.CustomMinimumSize = new Vector2(64, 0);
+            h.AddChild(a);
+            // the note (a condition, "vs evil", the dice range) goes under the name so a long one never squeezes the name column
+            var col = Ui.VBox(0);
+            col.MouseFilter = MouseFilterEnum.Ignore;
+            col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var w = Ui.Text(what, Ui.TextStyle.Small, Palette.TextSecondary, 13);
+            w.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            col.AddChild(w);
+            if (note.Length > 0)
+            {
+                var n = Ui.Text(note, Ui.TextStyle.Caption, Palette.TextMuted, 12);
+                n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                col.AddChild(n);
+            }
+            h.AddChild(col);
+            box.AddChild(h);
+        }
+        static string Amount(JsonElement x)
+        {
+            if (!x.TryGetProperty("amount", out var v)) return "";
+            if (v.ValueKind == JsonValueKind.Number) { int n = v.GetInt32(); return n >= 0 ? "+" + n : n.ToString(); }
+            string t = v.GetString() ?? "";
+            return t.StartsWith('-') || t.StartsWith('+') ? t : "+" + t;
+        }
+        string dice = S(weapon, "dice");
+        Line(UiLanguage.T("Weapon dice"), dice.Length > 0 ? dice : $"{I(weapon, "diceMin")}-{I(weapon, "diceMax")}", dice.Length > 0 ? $"({I(weapon, "diceMin")}-{I(weapon, "diceMax")})" : "");
+        foreach (var x in parts.EnumerateArray())
+        {
+            string name = S(x, "name"), type = DamageTypeText(I(x, "type"));
+            string what = name.Length > 0 ? $"{UiLanguage.T(name)}（{SourceText(S(x, "source"))}）" : SourceText(S(x, "source"));
+            Line(what + (type.Length > 0 ? " · " + type : ""), Amount(x));
+        }
+        if (weapon.TryGetProperty("bonuses", out var bonuses) && bonuses.ValueKind == JsonValueKind.Array)
+            foreach (var b in bonuses.EnumerateArray())
+            {
+                if (S(b, "source") == "enhancement") continue;   // the same as the enhancement line among the parts
+                string from = S(b, "name");
+                string what = UiLanguage.T(S(b, "type")) + (from.Length > 0 ? $"（{UiLanguage.T(from)}）" : "");
+                string vs = S(b, "vs");
+                Line(what, "+" + S(b, "amount"), vs.Length > 0 ? UiLanguage.F("vs {0}", UiLanguage.T(vs)) : "");
+            }
+        if (weapon.TryGetProperty("conditional", out var cond) && cond.ValueKind == JsonValueKind.Array)
+            foreach (var c in cond.EnumerateArray())
+            {
+                string name = S(c, "name");
+                Line((name.Length > 0 ? UiLanguage.T(name) : SourceText(S(c, "source"))), Amount(c), UiLanguage.T(S(c, "condition")), Palette.Warning);
+            }
+        Line(UiLanguage.T("Total"), $"{I(weapon, "min")}-{I(weapon, "max")}", "", Palette.Accent);
+        return box;
+    }
+
     /// <summary>Resistances, damage reduction, immunities, fast healing and templates; spell effects carry a tag.</summary>
     static void AddProtections(Control list, JsonElement d)
     {
@@ -489,19 +572,30 @@ public partial class CharacterPanel : UiTheme.Window
         var offChain = ISeq(d, "attackSequenceOff");
         if (d.TryGetProperty("weapons", out var weapons))
         {
-            foreach (var hand in new[] { "main", "off" })
+            var hands = new List<(string Hand, JsonElement Weapon)>();
+            foreach (var h in new[] { "main", "off" })
+                if (weapons.TryGetProperty(h, out var w) && w.ValueKind == JsonValueKind.Object) hands.Add((h, w));
+            // J3 749 (W029): each natural weapon (bite, claws, tail...) has its own attack and damage
+            if (weapons.TryGetProperty("naturals", out var nats) && nats.ValueKind == JsonValueKind.Array)
+                foreach (var n in nats.EnumerateArray()) if (n.ValueKind == JsonValueKind.Object) hands.Add(("natural", n));
+            foreach (var (hand, weapon) in hands)
             {
-                if (!weapons.TryGetProperty(hand, out var weapon) || weapon.ValueKind != JsonValueKind.Object) continue;
                 string damage = WeaponDamage(weapon);
                 string weaponName = S(weapon, "name");
                 // 有攻击链就显示整条（+15 / +10），否则退回单个加值
-                var chain = hand == "main" ? mainChain : offChain;
+                var chain = hand == "main" ? mainChain : hand == "off" ? offChain : [];
                 string attack = chain.Length > 0 ? string.Join(" / ", chain.Select(Signed)) : Signed(I(weapon, "attack"));
 
                 // 伤害做成可折叠的二级行：点攻击加值展开/收起，状态记在设置里
-                bool main = hand == "main";
+                bool main = hand != "off";
                 bool open = main ? Settings.Current.Interface.SheetMainDamage : Settings.Current.Interface.SheetOffDamage;
-                var row = StatRow("combat", main ? UiLanguage.T("Attack bonus") : UiLanguage.T("Off-hand attack"), attack,
+                string label = hand switch
+                {
+                    "main" => UiLanguage.T("Attack bonus"),
+                    "off" => UiLanguage.T("Off-hand attack"),
+                    _ => UiLanguage.F(B(weapon, "primary") ? "{0} (primary)" : "{0} (secondary)", weaponName),
+                };
+                var row = StatRow("combat", label, attack,
                     UiLanguage.F("{0} · damage {1}", weaponName, damage), UiLanguage.T("Weapon attack bonus"));
                 var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, 13);
                 chevron.MouseFilter = MouseFilterEnum.Ignore;
@@ -516,6 +610,7 @@ public partial class CharacterPanel : UiTheme.Window
                 var detail = Ui.VBox(0);
                 detail.MouseFilter = MouseFilterEnum.Ignore;
                 detail.AddChild(damageRow);
+                if (DamageParts(weapon) is { } partRows) detail.AddChild(partRows);
                 detail.AddChild(CritRow(weaponName, I(weapon, "threat", 20), Math.Max(1, I(weapon, "mult", 2))));
                 detail.Visible = open;
                 row.MouseDefaultCursorShape = CursorShape.PointingHand;
