@@ -11397,3 +11397,10 @@ Rashemi	莱瑟曼
 Another of the people of Rashemen.	另一名拉什曼同族。
 The character is stored as it is now. Others then recruit it with its own build, gear and look.	角色以现在的样子存入名单，之后别人能以它自己的配置、装备与外观招募它。
 It is stored as it is now, with its gear and look.	会以现在的样子连同装备与外观存入名单。
+It is not your turn.	还没轮到你。
+In the surprise round you may take only one action, a standard or a move action.	突袭轮里只能做一个动作：标准动作或移动动作。
+You have already moved this turn.	你这回合已经移动过了。
+You have already taken a 5-foot step this turn.	你这回合已经走过 5 尺快步了。
+That is farther than you can still move this turn.	这回合剩下的移动距离不够走那么远。
+You are flat-footed until your first turn.	第一次轮到你之前，你处于措手不及状态。
+Only a standard, move or free action can be readied.	只能预备标准动作、移动动作或自由动作。

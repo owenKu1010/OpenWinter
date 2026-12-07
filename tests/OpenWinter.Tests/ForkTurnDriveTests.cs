@@ -244,6 +244,37 @@ public class ForkTurnDriveTests
         Assert.Equal(t.Id, combat.TargetOf(a));                                             // the attack order stays for the next turn
     }
 
+    sealed class Costly(int cost) : GameAction
+    {
+        public int Ran;
+        public override int TurnCost => cost;
+        public override ActionStatus Step(World world, GameObject owner, float dt) { Ran++; return ActionStatus.Done; }
+    }
+
+    [DataFact]
+    public void CastingAndOtherActionsComeOffTheTurnsActions()                                  // request 761
+    {
+        var (w, combat, turns, _, a, t) = Fight();
+        combat.Attack(a, t);
+        combat.Attack(t, a);
+        Run(w, 0.3);
+        combat.Stop(a, leaveCombat: false);           // no attacks of its own: only the actions below spend the turn
+        ToTurnOf(w, turns, a);
+        Assert.Same(w.ActionCostGate?.Target, turns);
+        var acts = new[] { new Costly(TurnEconomy.Standard), new Costly(TurnEconomy.Standard), new Costly(TurnEconomy.Swift), new Costly(TurnEconomy.Swift) };
+        a.Actions.Clear();
+        a.Actions.AddRange(acts);
+        w.Step(0.1f);
+        Assert.Equal(new[] { 1, 0, 1, 0 }, acts.Select(x => x.Ran));   // a second standard and a second swift action are refused
+        Assert.Empty(a.Actions);
+        Assert.Equal("This round's standard action is already used.", ForkTurnBased.RefusalText(TurnRefusal.Used, TurnEconomy.Standard));
+
+        // Without an encounter nothing is asked.
+        turns.End();
+        w.Step(0.1f);
+        Assert.Null(w.ActionCostGate);
+    }
+
     [DataFact]
     public void AfterItsAttacksACreatureWithoutAPlayerEndsItsTurnAtOnce()
     {

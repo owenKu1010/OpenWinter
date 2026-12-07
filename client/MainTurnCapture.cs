@@ -57,7 +57,16 @@ public partial class Main
         for (int i = 0; i < 600 && !mine; i++) { await Wait(0.1); mine = TurnFeed.EndTurn != null; }
         GD.Print($"[turn] encounter: {TurnFeed.Active}, order {TurnFeed.Order.Count()}, end-turn row: {mine}");
         await Wait(1.5);
-        await Wait(0.5);
+        // Two standard actions queued at once (as a cast after an attack would be): the turn has one, so a line says no.
+        var said = new List<string>();
+        _session.ChatReceived += chat => { lock (said) said.Add(chat.Text); };
+        if (_server?.World is { } w6 && w6.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } pc6)
+        {
+            pc6.Actions.Add(new CaptureCostly());
+            pc6.Actions.Add(new CaptureCostly());
+        }
+        await Wait(1);
+        lock (said) GD.Print($"[turn] said after two standard actions: {string.Join(" | ", said.Where(x => x.Contains("action", StringComparison.OrdinalIgnoreCase)))}");
         var bar = GetTree().Root.FindChildren("*", "Control", true, false).OfType<InitiativeBar>().FirstOrDefault();
         var button = bar?.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Visible);
         if (button != null)
@@ -89,5 +98,12 @@ public partial class Main
         GD.Print($"[turn] after the press: passed {passed}, acting {Current()}, me {_session.ControlledId}, end-turn row {TurnFeed.EndTurn != null}");
         await Shot(dir, "02_after_end_turn");
         GetTree().Quit();
+    }
+
+    // A standard action that is done at once (only its cost matters here).
+    sealed class CaptureCostly : OpenWinter.Game.GameAction
+    {
+        public override int TurnCost => OpenWinter.Game.Combat.TurnEconomy.Standard;
+        public override OpenWinter.Game.ActionStatus Step(OpenWinter.Game.World world, OpenWinter.Game.Objects.GameObject owner, float dt) => OpenWinter.Game.ActionStatus.Done;
     }
 }
