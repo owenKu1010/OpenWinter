@@ -10120,3 +10120,9 @@ Your level adjustment is one lower. The experience is spent: your levels stay, b
 You don't have the class levels to buy off level adjustment yet.	你的职业等级还不够买断等级调整。
 You don't have the experience to buy off level adjustment.	你的经验不够买断等级调整。
 You have no level adjustment to buy off.	你没有可以买断的等级调整。
+Legacy weapons can't be gained in this game.	本游戏不开放传古武器。
+You already have a legacy item.	你已经拥有一件传古物品。
+You don't meet this weapon's requirements.	你不符合这件武器的要求。
+This server can't hand out legacy weapons yet.	本服务器暂时无法发放传古武器。
+You have nothing to identify.	你没有需要鉴定的物品。
+Identified {0} items; {1} still unknown.	鉴定出 {0} 件物品；还有 {1} 件未能识别。

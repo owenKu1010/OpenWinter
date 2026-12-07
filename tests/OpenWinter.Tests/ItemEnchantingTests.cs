@@ -608,4 +608,32 @@ public class ItemEnchantingTests
         Assert.False(TempleIdentify.Identify(w, maker, null, null));
         Assert.True(World.PnpOptIn(PnpRule.TempleRelicIdentify));
     }
+
+    [Fact]
+    public void IdentifyingEverythingCountsWhatStaysUnknown()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var relic = Thing(w, Ring);
+        relic.Identified = false;
+        relic.Locals.Ints["OW_LORE_DC"] = 500;
+        maker.Inventory.Add(relic);
+        var (done, left) = IdentifyAll.Try(w, maker);
+        Assert.Equal((0, 1), (done, left));
+        Assert.False(relic.Identified);
+        relic.Identified = true;
+        Assert.Equal((0, 0), IdentifyAll.Try(w, maker));
+    }
+
+    [Fact]
+    public void WithoutALegacyTableThereIsNothingToTake()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Empty(LegacyWeapons.All(w));
+        Assert.False(LegacyWeapons.Take(w, maker, 1));
+        Assert.Equal(0, LegacyWeapons.Owned(w, maker));
+        Assert.Null(LegacyWeapons.Next(w, maker));
+        Assert.False(LegacyWeapons.Perform(w, maker));
+    }
 }
