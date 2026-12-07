@@ -1116,6 +1116,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie
         ForkAreaLight.Apply(_world, e, aoe);    // 接口 262: brighter or darker inside
         _world.AddToArea(aoe, area, position, facing);
+        ForkMetaMagic.KeepCast(e, aoe);         // the cast's metamagic, for an area that comes back from a saved game
         if (aoe.LastSpell is { } context)
         {
             // Native fills the applied AoE effect's script-visible spell context at creation.

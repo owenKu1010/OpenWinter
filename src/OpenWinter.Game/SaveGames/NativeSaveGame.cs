@@ -177,6 +177,7 @@ public static class NativeSaveGame
             {
                 pe.Creator = Map(pe.Creator);
                 placed.Creator = world.Get(pe.Creator) is Module ? GameObject.InvalidId : pe.Creator;
+                if (placed.Cast is { } cast) cast.Creator = placed.Creator;
             }
         // The original's save keeps no dead flag: a corpse is a creature at -11 hit points or fewer (death leaves every
         // creature there; a dying player is at -1 to -10). The Prelude's m0q1d goblins, killed by their own spawn
