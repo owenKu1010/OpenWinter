@@ -1,4 +1,5 @@
 using System.Numerics;
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
@@ -24,8 +25,12 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
     /// <summary>On one held at bay by a presented holy symbol, garlic or mirror: from whom, until when.</summary>
     public const string WardedByLocal = "OW_WARDED_BY", WardedUntilLocal = "OW_WARDED_UNTIL";
     const float Round = 6f;
+    /// <summary>Request 780: the vampire's location local OW_COFFIN (a script sets it), its float while it rests there, the area int of a home.</summary>
+    public const string CoffinLocal = "OW_COFFIN", RestingLocal = "OW_COFFIN_REST", HomeArea = "OW_PRIVATE_HOME", InvitedPrefix = "OW_INVITED_", CoffinTag = "OW_COFFIN_REST";
+    const float DryEvery = 0.2f;
+    readonly Dictionary<uint, System.Numerics.Vector3> _dry = new();
 
-    float _wait;
+    float _wait, _look;
     public Func<string, int> Roll = ForkGraft.Roll;
 
     static IEnumerable<string> Cells(World w, Creature c, string column)
@@ -74,6 +79,14 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
     public static bool WardOff(World w, Creature presenter, Creature target, string kind)
     {
         kind = kind.Trim().ToLowerInvariant();
+        // Request 780 (MM p.253): a wooden stake through the heart of one that can't defend itself destroys it.
+        if (kind == "stake")
+        {
+            if (!Weak(w, target, kind) || !CombatVision.Helpless(target)) return false;
+            target.Locals.Ints[ForkRebirth.NoRebirthLocal] = 1;
+            HitPoints.Die(w, target, presenter.Id);
+            return true;
+        }
         if (kind is not ("holy" or "garlic" or "mirror") || !Weak(w, target, kind)) return false;
         target.Locals.Objects[WardedByLocal] = presenter.Id;
         target.Locals.Floats[WardedUntilLocal] = (float)(w.GameTime + Round);
@@ -131,8 +144,61 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
 
     // ------------------------------------------------------------------ each round
 
+    /// <summary>
+    /// Request 780, fork_template Coffin (game hours): a vampire brought to 0 that has a coffin (its location local OW_COFFIN)
+    /// goes to it as mist instead, lies there helpless that long and gets up with 1 hit point. Without one, or struck down
+    /// again while it lies there, it is destroyed. True when it went.
+    /// </summary>
+    public static bool ToCoffin(World w, Creature c)
+    {
+        if (Cells(w, c, "Coffin").LastOrDefault() is not { } cell || !int.TryParse(cell, out int hours) || hours <= 0) return false;
+        if (!c.Locals.Locations.TryGetValue(CoffinLocal, out var coffin) || w.Get(coffin.Area) is not Area) return false;
+        if (c.Locals.Floats.GetValueOrDefault(RestingLocal) > w.GameTime) return false;
+        float seconds = hours * w.Clock.MinutesPerHour * 60f;
+        c.Locals.Floats[RestingLocal] = (float)w.GameTime + seconds;
+        c.Locals.Touch(RestingLocal);
+        c.CurrentHitPoints = 1;
+        w.MarkChanged(c);
+        ActionQueues.Clear(w, c);
+        w.Jump(c, coffin, teleport: true);
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_CUTSCENE_PARALYZE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = CoffinTag }, k.Temporary, c, seconds);
+        if (c.IsPC) w.Output?.SendMessage(c, "你化为雾气退回棺材，要躺一阵子才能起身。");
+        return true;
+    }
+
+    /// <summary>Request 780: a home (area int OW_PRIVATE_HOME) one with the "invite" weakness can't enter unasked (its int OW_INVITED_ plus the area's tag).</summary>
+    public static bool Uninvited(World w, Creature c, Area to) =>
+        to != c.Area && to.Locals.Ints.GetValueOrDefault(HomeArea) != 0 && ForkTemplates.On(w) && Weak(w, c, "invite")
+        && c.Locals.Ints.GetValueOrDefault(InvitedPrefix + to.Tag) == 0;
+
+    /// <summary>Request 780, fork_template FamiliarOnly (words in a familiar's blueprint name): any other familiar will not come.</summary>
+    public static bool FamiliarAllowed(World w, Creature c, string resref)
+    {
+        var words = Cells(w, c, "FamiliarOnly").SelectMany(v => v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList();
+        return words.Count == 0 || words.Any(word => resref.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>It will not walk into running water ("water" weakness): one that moved there by itself is back where it was. One thrown in stays.</summary>
+    public void Shy(Creature c)
+    {
+        if (!InRunningWater(c)) { _dry[c.Id] = c.Position; return; }
+        if (!_dry.TryGetValue(c.Id, out var back) || CombatVision.Helpless(c) || c.MoveDirection == System.Numerics.Vector3.Zero && !c.Actions.Any()) return;
+        ActionQueues.Clear(world, c);
+        c.MoveDirection = System.Numerics.Vector3.Zero;
+        world.Jump(c, new Location(c.Area!.Id, back, c.Facing), teleport: true);
+        if (c.IsPC) world.Output?.SendMessage(c, "你无法渡过流水。");
+    }
+
     public void Step(float dt)
     {
+        if ((_look += dt) >= DryEvery)
+        {
+            _look = 0;
+            if (ForkTemplates.On(world))
+                foreach (var c in world.AllObjects.OfType<Creature>().Where(c => c.Area != null && !c.IsDead && !c.IsDestroyed && c.Locals.Strings.ContainsKey(ForkTemplates.ListLocal)).ToList())
+                    if (Weak(world, c, "water")) Shy(c);
+        }
         if ((_wait += dt) < Round) return;
         _wait = 0;
         if (!ForkTemplates.On(world)) return;
