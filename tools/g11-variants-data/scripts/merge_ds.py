@@ -269,6 +269,17 @@ for r in rows:
         _st = _RS.get(r[0])
         if _st == 'NONE': r[h.index('Desc')] = _d + '（尚未实作，待接口_%d：整项效果）' % _n
         elif _st == 'PART': r[h.index('Desc')] = _d + '（部分尚未实作，待接口_%d）' % _n
+# 暂时：整职业替换（进阶圣武士／游侠／吟游诗人，29003–29005）与同职业所有其他变体互斥；A 开好独立职业行后拿掉（主控 12-07 裁定）
+_PRE = ('PrestigePaladin', 'PrestigeRanger', 'PrestigeBard')
+_ci, _xi, _di = h.index('Class'), h.index('Excludes'), h.index('Desc')
+def _ex_add(r, labs):
+    cur = [] if r[_xi] in ('****', '') else r[_xi].split(';')
+    r[_xi] = ';'.join(cur + [x for x in labs if x not in cur]) or '****'
+for _p in (r for r in rows if r[0] in _PRE):
+    _same = [r for r in rows if r[_ci] == _p[_ci] and r[0] != _p[0]]
+    _ex_add(_p, [r[0] for r in _same])
+    for r in _same: _ex_add(r, [_p[0]])
+    if '暂时与本职业' not in _p[_di]: _p[_di] += '（暂时与本职业其他变体互斥，待职业行开好后取消）'
 wr('fork_variant.2da', h, rows)
 for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
     h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))
