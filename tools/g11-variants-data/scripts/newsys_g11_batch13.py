@@ -81,4 +81,9 @@ wr('fork_precision', ['Feat', 'Dice', 'Cond', 'Energy'], [
 wr('fork_charge', ['Feat', 'Need', 'LevelClass', 'EachLevelFlat'], [
     (29019, 5, 6, 2),                         # 冲锋破邪斩：带着破邪斩冲锋，圣武士每级 +2 伤害（未命中保留破邪斩没做）
 ])
+# ---- 608（J3 盘点：专长给的减免＝fork_reduction Kind=feat）----
+wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
+    ('feat', 28522, 1, 'adamantine', ''),   # 奥术地缚（矮人术士）：DR 1/精金
+    ('feat', 28523, 2, 'adamantine', ''),   # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
+])
 print('manual13 完成')

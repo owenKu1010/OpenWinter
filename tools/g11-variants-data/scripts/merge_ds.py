@@ -288,6 +288,10 @@ _REPL['WildernessRogue'] = [('加入驯养动物(动物共鸣)与骑术为本职
 _REPL['UrbanRanger'] = [('加入察言观色为本职技能，', '加入察言观色与知识（本地）为本职技能，失去知识（自然、地城）与生存，')]
 _REPL['SubGoliathBarbarianL1'] = [('AC和命中-1', 'AC和命中-1（尚未实作：体型本身不会变成大型，触及与武器尺寸不变）')]
 _REPL['HolyStrike'] = [('replaces_ki_strike_(magic).', 'replaces_ki_strike_(magic).（尚未实作：徒手攻击算善良以破伤害减免）')]
+_REPL['ArcaneEarthbond'] = [('replaces_the_familiar.', 'replaces_the_familiar.（DR 已实作；警觉专长未给。）')]
+_REPL['RockSkin'] = [('replaces_barbarian_damage_reduction.', 'replaces_barbarian_damage_reduction.（尚未实作：10、13、16、19 级各 +2 的增长）')]
+_REPL['SubGoliathBarbarianL7'] = [('10/13/16/19級再+2', '10/13/16/19級再+2（尚未实作：随等级增长，目前只有基本 DR2）')]
+_REPL['SubDwarfSorcererL1'] = [('DR1/精金', 'DR1/精金（尚未实作：警觉专长）')]
 _REPL['PlanarRanger'] = [('加入知识(位面)与位面语言为本职技能；', '加入知识(位面)为本职技能（位面语言尚未实作）；')]
 _REPL['SubHalfElfRangerL1'] = [('8級收集信息30分鐘無-5', '8級收集信息30分鐘無-5（尚未实作，待接口_605：收集情报30分钟免罚）')]
 for _l, _c, _n in (('PrestigePaladin', 572, '进阶圣武士'), ('PrestigeRanger', 573, '进阶巡林客'), ('PrestigeBard', 574, '进阶诗人')):

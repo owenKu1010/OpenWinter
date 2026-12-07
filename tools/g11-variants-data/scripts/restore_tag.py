@@ -12,6 +12,9 @@ for p in glob.glob('merged/fork_*.2da') + glob.glob('merged/cls_*.2da'):
     if 'Feat' in h:
         i = h.index('Feat')
         for x in r: eff.setdefault(x[i], set()).add(os.path.basename(p)[:-4])
+    if 'Kind' in h and 'Id' in h and 'Bypass' in h:   # fork_reduction Kind=feat：Id 是专长
+        for x in r:
+            if x[h.index('Kind')] == 'feat': eff.setdefault(x[h.index('Id')], set()).add('fork_reduction')
     if 'Variant' in h:   # 12-07 夜：效果表直接以变体标签为键（fork_companion_mod、fork_auraeffect）
         i = h.index('Variant')
         for x in r:
