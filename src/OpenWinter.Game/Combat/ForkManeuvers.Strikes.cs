@@ -72,7 +72,7 @@ public sealed partial class CombatSystem
     /// <summary>Its hardest blow with the weapon in hand (dice, Strength, enhancement) gets past the item's hardness.</summary>
     public bool CanMarItem(Creature c, Creature holder, Item item)
     {
-        if (Creature is not { } r || r.Weapons(c).Main is not { } weapon || ForkSunder.Of(_world, item) is not { } d) return false;
+        if (Creature is not { } r || NaturalWeapons.Melee(_world, r, c) is not { } weapon || NaturalWeapons.IsUnarmedStrike(_world, weapon) || ForkSunder.Of(_world, item) is not { } d) return false;
         var a = Rules.Context(c, holder, weapon, false, Dice);
         var stats = r.Stats(weapon);
         var (count, die) = r.WeaponDiceOf(a, stats);
@@ -306,7 +306,7 @@ public sealed partial class CombatSystem
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedTrip);
         var main = r.Weapons(c).Main;
         var weapon = ForkWeapons.Trips(_world, main) ? main : null;
-        bool provokes = how?.NoAoo != true && weapon == null && !improved && !HasFeat(c, CombatK.FeatImprovedUnarmedStrike) && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && weapon == null && !improved && !HasFeat(c, CombatK.FeatImprovedUnarmedStrike) && !NaturalWeapons.ArmedByNature(_world, r, c) && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
@@ -329,7 +329,7 @@ public sealed partial class CombatSystem
             TellBoth(c, target, $"Trip: knocked down ({mine} vs. {theirs}).");
             if (improved && !HitPoints.IsDead(target))
             {
-                var after = Rules.Context(c, target, main, false, Dice);
+                var after = Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice);
                 after.Penalty = penalty;
                 if (!after.Ranged) Resolve(after, swing);
             }
@@ -386,7 +386,7 @@ public sealed partial class CombatSystem
 
         var weapon = r.Weapons(c).Main;
         bool melee = ForkWeapons.IsMelee(_world, item);
-        var a = Rules.Context(c, target, weapon, false, Dice);
+        var a = Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice);   // a natural weapon disarms as itself
         a.Penalty = penalty;
         int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, false) + (how?.Bonus ?? 0) + KeptAtOnce(c);
         // Something that isn't a melee weapon is defended bare-handed, at -4 more.
@@ -396,7 +396,7 @@ public sealed partial class CombatSystem
         bool won = KeptOnAttacks(c, target, ref roll, bonus, defence, ref total, ref theirs);
         ShowStrike(a, won, roll, total - roll, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({total} vs. {theirs})." : $"Disarm failed ({total} vs. {theirs}).");
-        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
+        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && !NaturalWeapons.ArmedByNature(_world, r, c) && how?.Drop != true);
         if (how?.NoCounter == true || Declines(target, NoCounterDisarm) || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, false);

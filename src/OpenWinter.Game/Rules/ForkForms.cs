@@ -379,15 +379,7 @@ public static class ForkForms
             if (int.TryParse(s, out int feat) && feat >= 0 && !c.Feats.Contains(feat)) { c.Feats.Add(feat); given.Add(feat); }
         if (given.Count > 0) Set(c, FeatsLocal, string.Join(';', given));
 
-        var nat = w.Resources.TwoDA(NaturalWeapons.Table);
-        int n = 0;
-        foreach (var s in List(Cell(w, row, "Natural")))
-        {
-            int nrow = int.TryParse(s, out int v) ? v : -1;
-            for (int r = 0; nrow < 0 && r < nat.RowCount; r++)
-                if (string.Equals(nat.Get(r, "Label").Trim(), s, StringComparison.OrdinalIgnoreCase)) nrow = r;
-            if (nrow >= 0) ForkCombatGrants.GrantNatural(w, c, GrantPrefix + label + "/" + n++, nrow);
-        }
+        GiveNaturals(w, c, row, label);
 
         foreach (var (column, local) in new[] { ("Specials", SpecialsLocal), ("Cast", CastLocal), ("Gear", GearLocal), ("Control", ControlLocal), ("Action", ActionLocal) })
             if (((column == "Control" ? ForkTemplates.FormCell(w, c, "Control") : null) ?? Cell(w, row, column)) is { Length: > 0 } text) Set(c, local, text);
@@ -407,6 +399,31 @@ public static class ForkForms
         }
         if (names.Count > 0) Set(c, SpecialIntsLocal, string.Join(';', names));
         if (texts.Count > 0) Set(c, SpecialTextsLocal, string.Join(';', texts));
+    }
+
+    /// <summary>The natural weapons of the form's Natural cell.</summary>
+    static void GiveNaturals(World w, Creature c, int row, string label)
+    {
+        var nat = w.Resources.TwoDA(NaturalWeapons.Table);
+        int n = 0;
+        foreach (var s in List(Cell(w, row, "Natural")))
+        {
+            int nrow = int.TryParse(s, out int v) ? v : -1;
+            for (int r = 0; nrow < 0 && r < nat.RowCount; r++)
+                if (string.Equals(nat.Get(r, "Label").Trim(), s, StringComparison.OrdinalIgnoreCase)) nrow = r;
+            if (nrow >= 0) ForkCombatGrants.GrantNatural(w, c, GrantPrefix + label + "/" + n++, nrow);
+        }
+    }
+
+    /// <summary>
+    /// What a script or the engine granted is not saved (<see cref="ForkCombatGrants"/>), the shape is: a loaded creature still
+    /// in its form gets the form's natural weapons again the first time they are asked for.
+    /// </summary>
+    internal static void EnsureNaturals(World w, Creature c)
+    {
+        string label = Current(c);
+        if (label.Length == 0 || ForkCombatGrants.HasSource(c, GrantPrefix + label + "/")) return;
+        if (Row(w, label) is >= 0 and var row) GiveNaturals(w, c, row, label);
     }
 
     /// <summary>The casting flags (creature ints OW_NO_VERBAL, OW_NO_SOMATIC, OW_NO_MATERIAL, request 355/363) the form's Cast cell names.</summary>

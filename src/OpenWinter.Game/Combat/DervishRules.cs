@@ -93,7 +93,7 @@ public static class DervishRules
         {
             doubled.Add(p);
             if (p.Extra || p.OpportunityTarget != GameObject.InvalidId || rules?.Stats(p.Weapon).Ranged == true) continue;
-            doubled.Add(new PlannedAttack { Weapon = p.Weapon, OffHand = p.OffHand, Penalty = p.Penalty, NoStep = true });
+            doubled.Add(new PlannedAttack { Weapon = p.Weapon, OffHand = p.OffHand, Penalty = p.Penalty, Secondary = p.Secondary, NoStep = true });
         }
         c.CutsUsed = true;
         return doubled;

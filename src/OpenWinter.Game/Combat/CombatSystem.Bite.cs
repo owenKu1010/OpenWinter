@@ -27,7 +27,7 @@ public sealed partial class CombatSystem
         if (o.Dealt <= 0 || a.Ranged || a.Target is not Creature t || t.IsDead || att == t || !ForkClassRules.Pnp(_world)) return;
         var ints = att.Locals.Ints;
         if (!ints.ContainsKey(TripBiteLocal) && !ints.ContainsKey(BiteDiseaseLocal)) return;
-        if (!(a.CreatureWeapon || NaturalWeapons.Is(a.Weapon)) || !GrabTriggers(att, a.Weapon, HitNatural)) return;
+        if (a.Unarmed || !(a.CreatureWeapon || NaturalWeapons.Is(a.Weapon)) || !GrabTriggers(att, a.Weapon, HitNatural)) return;
         if (ints.GetValueOrDefault(TripBiteLocal) == 1 && !HasKnockdown(t) && !InGrapple(att)) TripOnHit(att, t, 2);
         if (t.IsDead || !ints.TryGetValue(BiteDiseaseLocal, out int row) || row < 0) return;
         int dc = ints.GetValueOrDefault(BiteDiseaseDcLocal);

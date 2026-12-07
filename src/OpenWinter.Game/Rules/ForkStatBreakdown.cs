@@ -36,6 +36,7 @@ public static class ForkStatBreakdown
         if (planned == null && offHand) return null;
         var a = rules.Context(attacker, target, planned?.Weapon ?? Hand(attacker, EquipSlot.RightHand), offHand, new FixedDice(false));
         a.Penalty = planned?.Penalty ?? 0;
+        a.Secondary = planned?.Secondary ?? false;
         return a;
     }
 

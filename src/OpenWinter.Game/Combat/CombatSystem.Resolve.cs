@@ -584,7 +584,7 @@ public sealed partial class CombatSystem
         if (Distance2(defender, attacker) > MeleeReach(defender, attacker) || Creature is not { } r) return;
         var main = ForkWeapons.MeleeInHand(_world, r, defender, out bool armed);
         if (!armed || InsideReach(defender, attacker, main)) return;
-        var a = Rules.Context(defender, attacker, main, false, Dice);
+        var a = Rules.Context(defender, attacker, OpportunityWeapon(r, defender), false, Dice);
         a.Kind = AttackKind.Riposte;
         Resolve(a);
     }
@@ -604,6 +604,7 @@ public sealed partial class CombatSystem
         s.Cleaves++;
         var ca = Rules.Context(att, next, a.Weapon, a.OffHand, Dice);
         ca.Penalty = a.Penalty;
+        ca.Secondary = a.Secondary;
         ca.Kind = great ? AttackKind.GreatCleave : AttackKind.Cleave;
         Resolve(ca, o.Swing);
     }
@@ -619,7 +620,7 @@ public sealed partial class CombatSystem
         var next = NearestEnemy(att, a.Target, (c, t) => MeleeReach(c, t));
         if (next == null) return;
         s.CircleKicks++;
-        var ka = Rules.Context(att, next, null, false, Dice);
+        var ka = Rules.Context(att, next, a.Weapon, false, Dice);   // bare, or PRC8's unarmed strike
         ka.Kind = AttackKind.CircleKick;
         Resolve(ka, o.Swing);
     }

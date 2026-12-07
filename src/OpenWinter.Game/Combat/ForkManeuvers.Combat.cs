@@ -68,7 +68,8 @@ public sealed partial class CombatSystem
                 : !target.Disarmable || held.Plot ? "The target can't be disarmed."
                 : OpenWinter.Game.Rules.ForkGear.LockedHand(target) ? "Its gauntlet is locked; the weapon stays in its hand."
                 : null;
-        if (main == null || r.Stats(main).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
+        var blade = NaturalWeapons.Melee(_world, r, c);   // a claw or a slam sunders too; an unarmed strike does not
+        if (NaturalWeapons.IsUnarmedStrike(_world, blade) || r.Stats(blade).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
         bool shield = kind == ForkManeuvers.Kind.SunderShield;
         if (SunderedItem(target, shield) is not { } item) return shield ? "The target holds no shield." : "The target holds no weapon.";
         return item.Plot ? "That can't be damaged." : null;
@@ -98,7 +99,7 @@ public sealed partial class CombatSystem
         bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
         BeginHostility(c, target);
         if (provokes) AttackOfOpportunity(target, c);
-        if (HitPoints.IsDead(c) || !CanAttack(c) || item.IsDestroyed || r.Weapons(c).Main is not { } weapon) return false;
+        if (HitPoints.IsDead(c) || !CanAttack(c) || item.IsDestroyed || NaturalWeapons.Melee(_world, r, c) is not { } weapon || NaturalWeapons.IsUnarmedStrike(_world, weapon)) return false;
 
         var theirWeapon = r.Weapons(target).Main;
         var a = Rules.Context(c, target, weapon, false, Dice);
@@ -180,7 +181,7 @@ public sealed partial class CombatSystem
         var friend = attack ? AidFriend(c, foe) : target;
         if (friend == null) return false;
         SpendRound(c);
-        int roll = Dice.Roll(20), total = roll + Rules.AttackBonus(Rules.Context(c, foe, r.Weapons(c).Main, false, Dice));
+        int roll = Dice.Roll(20), total = roll + Rules.AttackBonus(Rules.Context(c, foe, NaturalWeapons.Melee(_world, r, c), false, Dice));
         bool helped = roll == 20 || roll != 1 && total >= 10;
         TellBoth(c, friend, !helped ? "Aid another failed." : attack ? "Aid another: +2 to hit" : "Aid another: +2 AC");
         if (!helped) return false;

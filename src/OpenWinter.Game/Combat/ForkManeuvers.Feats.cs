@@ -104,7 +104,7 @@ public sealed partial class CombatSystem
         if (Creature is not { } r) return false;
         SpendRound(c);
         BeginHostility(c, target);
-        var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+        var a = Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice);
         a.Modifier -= 4;
         var o = Resolve(a, 1f);
         if (!o.Hit || o.Dealt <= 0 || HitPoints.IsDead(target)) return false;

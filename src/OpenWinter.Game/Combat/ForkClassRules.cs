@@ -370,7 +370,7 @@ public static class ForkClassRules
     /// lets any attack carry it, so the restriction is a tabletop-rules change that the classic switch turns off.)
     /// </summary>
     public static bool StunningFistAllowed(World w, Creature c, Item? weapon) =>
-        !Pnp(w) || weapon == null || (IsExotic(w, weapon) && Owns(w, c, FeatStunningBlow));
+        !Pnp(w) || NaturalWeapons.IsUnarmedStrike(w, weapon) || (IsExotic(w, weapon!) && Owns(w, c, FeatStunningBlow));
 
     /// <summary>
     /// The counter-trip after a failed trip with an exotic weapon (tabletop rules): the target makes an opposed trip check (d20 + base

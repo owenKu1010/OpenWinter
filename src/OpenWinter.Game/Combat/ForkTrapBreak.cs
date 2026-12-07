@@ -22,7 +22,7 @@ public sealed partial class CombatSystem
             || c.Area == null || c.Area != trapObject.Area || !TrapSystem.Shows(_world, trapObject, c)) return BreakNo;
         var table = _world.Resources.TwoDA("traps");
         if (table.GetInt(t.TrapBaseType, "ForkMagic", 0) != 0 || table.GetInt(t.TrapBaseType, "ForkSimple", 0) != 0) return BreakNo;
-        var main = r.Weapons(c).Main;
+        var main = NaturalWeapons.Melee(_world, r, c);
         if (main != null && r.Stats(main).Ranged) return BreakNo;
         if (MeleeDistance(c, trapObject) > MeleeReach(c, trapObject)) return BreakNo;
         if (!TurnEconomy.Spend(_world, c, TurnEconomy.Standard)) return BreakNoAction;

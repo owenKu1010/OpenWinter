@@ -273,7 +273,7 @@ public sealed partial class CombatSystem
     void ProvokeUnarmed(AttackContext a)
     {
         if (!a.Unarmed || a.Ranged || a.Kind != AttackKind.Normal || a.Target is not Creature t || HasFeat(a.Attacker, CombatK.FeatImprovedUnarmedStrike)) return;
-        if (t.IsPC && (TargetOf(t) != a.Attacker.Id || Creature is not { } r || r.Weapons(t).Main is null)) return;
+        if (t.IsPC && (TargetOf(t) != a.Attacker.Id || Creature is not { } r || r.Weapons(t).Main is null && !NaturalWeapons.ArmedByNature(_world, r, t))) return;
         if (Threatens(t, a.Attacker)) AttackOfOpportunity(t, a.Attacker);
     }
 

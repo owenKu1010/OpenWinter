@@ -70,6 +70,10 @@ public static class ForkCombatGrants
         return true;
     }
 
+    /// <summary>Whether a natural attack is held from a source that begins so.</summary>
+    internal static bool HasSource(Creature c, string prefix) =>
+        All.TryGetValue(c, out var held) && held.Naturals.Keys.Any(k => k.StartsWith(prefix, StringComparison.Ordinal));
+
     /// <summary>Takes back what a source granted here ("name/" for every source that begins so). False when there was nothing.</summary>
     public static bool Revoke(Creature c, string source)
     {

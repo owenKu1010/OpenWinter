@@ -83,7 +83,7 @@ public sealed class ForkGolems : IWorldSystem
         if (a.Ranged || a.Target is not Creature golem || golem == a.Attacker || golem.IsDead || golem.Locals.Ints.Count == 0 && golem.Locals.Strings.Count == 0 || !On(w)) return;
         var att = a.Attacker;
         if (att.IsDead) return;
-        bool bare = a.Weapon == null || NaturalWeapons.Is(a.Weapon);
+        bool bare = a.Unarmed || NaturalWeapons.Is(a.Weapon);
         var combat = w.System<CombatSystem>();
         if (bare && golem.Locals.Ints.GetValueOrDefault(PrismTouch) > 0) Prism(w, golem, att, a.Dice);
         if (bare && golem.Locals.Strings.GetValueOrDefault(AcidTouch) is { Length: > 0 } dice && Dice(dice) is var (n, die))

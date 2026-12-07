@@ -93,7 +93,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     int Mod(Creature c, int ability) => CreatureRules.AbilityModifier(_w, c, ability);
 
     /// <summary>Strength behind a blow: an unarmed one by a creature with arcane hands is the hands' (Rules.ForkBeholder).</summary>
-    int StrMod(AttackContext a) => a.Weapon == null && !a.CreatureWeapon && !a.Ranged
+    int StrMod(AttackContext a) => a.Unarmed && !a.Ranged
         && Rules.ForkBeholder.HandStrengthModifier(_w, a.Attacker) is int hands ? hands : Mod(a.Attacker, NwRules.AbilityStr);
 
     // ------------------------------------------------------------------ weapons
@@ -269,7 +269,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         int maxBonus = c.Overrides?.MaxBonusAttacks ?? 5;
         // A negative one takes extra attacks away (nwserver nwnx_creature_combat: -1 beside haste leaves one attack).
         extra += Math.Min(modify, maxBonus);
-        if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count);
+        if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count(x => !NaturalWeapons.IsUnarmedStrike(_w, x)));
         if (RapidShotActive(c, main)) extra++;
         if (FlurryActive(c, main)) extra++;
         // Request 393 (E19): the creature local int OW_EXTRA_ATTACK gives that many more attacks a round (tabletop rules), at the extra attacks' penalties.
@@ -317,7 +317,11 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (!dirty && !oneThrow)
             foreach (var more in Extras(c))   // request 553: each weapon of the second pair of hands strikes once
                 list.Add(new PlannedAttack { Weapon = more, OffHand = true });
-        if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
+        if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main))
+        {
+            list.AddRange(NaturalWeapons.SlotsBesideHeld(_w, this, c));
+            list.AddRange(NaturalWeapons.Beside(_w, this, c));
+        }
         return list;
     }
 

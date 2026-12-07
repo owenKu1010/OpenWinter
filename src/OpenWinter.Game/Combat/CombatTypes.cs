@@ -57,6 +57,8 @@ public sealed class PlannedAttack
     public uint OpportunityTarget = GameObject.InvalidId;
     /// <summary>One of the two rake attacks a grappling creature makes besides its round (request 340): a real blow, not a grapple action.</summary>
     public bool Rake;
+    /// <summary>A creature weapon of the slots struck as a secondary one beside a weapon in hand: half Strength.</summary>
+    public bool Secondary;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";
 }
 
@@ -85,6 +87,8 @@ public sealed class AttackContext
     /// <summary>Thrown weapon (darts, shuriken, throwing axes): ranged, consumes itself, adds Strength to damage.</summary>
     public bool Thrown;
     public bool CreatureWeapon;
+    /// <summary>A secondary natural attack whose weapon doesn't say so itself (<see cref="PlannedAttack.Secondary"/>): half Strength.</summary>
+    public bool Secondary;
     /// <summary>A living arrow (request 243): this shot ignores cover and concealment, walls included (set by Resolve).</summary>
     public bool LivingArrow;
     public AttackKind Kind = AttackKind.Normal;
@@ -155,7 +159,8 @@ public sealed class AttackContext
     public bool TargetUnseen;
     public float Distance;
 
-    public bool Unarmed => Weapon == null;
+    /// <summary>An unarmed strike: bare-handed, or (tabletop rules) with the creature weapon PRC8 makes of it.</summary>
+    public bool Unarmed => Weapon == null || CreatureWeapon && NaturalWeapons.IsUnarmedStrike(World, Weapon);
     public Creature? TargetCreature => Target as Creature;
 }
 

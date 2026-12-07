@@ -268,7 +268,7 @@ public static partial class ForkReduction
         if (enhancement >= 6) traits |= BlowTraits.Epic;
         if (a.Weapon?.Locals.Ints.GetValueOrDefault(ForkRelicEffects.ClawLocal) == 1) traits |= BlowTraits.Magic;   // request 651: a relic's claws
 
-        if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
+        if (s.Unarmed || a.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
         traits |= TemplateStrikes(w, a.Attacker);   // requests 696, 767
         if (a.Weapon != null && a.Weapon.Locals.Strings.TryGetValue(CountsAsLocal, out var ofWeapon)) traits |= Named(ofWeapon);   // request 704: fork_natural Bypass

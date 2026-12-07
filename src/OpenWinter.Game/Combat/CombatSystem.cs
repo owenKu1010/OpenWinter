@@ -999,6 +999,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
+        a.Secondary = planned.Secondary;
         if (a.Ranged && !LivingArrowAt(c, a.Weapon, a.Ammo) && NoSight(c, target)) return;   // request 781: a living arrow needs no line; 574: nothing to shoot at, as nothing can be seen through the wall
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.
         if (target is Creature feinted && ForkClassRules.Feinted(c, feinted)) feinted.Locals.Objects.Remove(ForkClassRules.FeintByLocal);
