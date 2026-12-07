@@ -844,6 +844,9 @@
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
 | `OpenWinter.QuickRecovery` | 生物 | 需求 702 快速恢复（只 PnP）：震慑或晕眩时用移动动作重做豁免（用造成它的那次豁免种类与 DC；没有豁免的效果用意志，DC 10＋施放者½HD＋魅力调整）。0 没有震慑晕眩；1 解除；2 失败；3 移动动作用掉了 |
+| `OpenWinter.LuckPoints` | 生物 | 需求 702：今天剩的幸运点（`fork_luck`，只 PnP） |
+| `OpenWinter.LuckSpend` | 生物, 掷骰名, 技能 | 花点做某种重掷（脚本自己重掷用，如 damage、init、caster、heal）。1 成功；0 没有专长、点数或次数 |
+| `OpenWinter.LuckReroll` | 生物, 掷骰编号 | 花点重掷记下的一次掷骰（编号见 `OpenWinter.RollId`）。-1 没有可用专长，其余同 `RollAgain` |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -3505,6 +3508,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_VERMINFRIEND` | 生物局部整数（需求 702 虫之友，只 PnP）：大于 0 时，虫类要攻击它先过它的魅力检定（DC 15＋虫 HD/4），成功则该虫 24 小时不能攻击它；它攻击这种虫就失效 24 小时。引擎另写 `OW_VERMIN_TURNED_`、`OW_VERMIN_TRIED_`（后接虫的对象编号）、`OW_VERMIN_SPOILED`（到期游戏秒） |
 | `OW_VERMIN_TURNED_`、`OW_VERMIN_TRIED_`、`OW_VERMIN_SPOILED` | 引擎写在持虫之友者身上（需求 702）：前两个后接虫的对象编号，值是到期的游戏秒（被劝退／本轮已检定过）；SPOILED 是专长失效到期 |
 | `OW_CHEAT_EFFECT` | `cheat-effect` 挂上的效果的标记（需求 687 补三） |
+| `OW_LUCK_AUTO` | 生物局部整数（需求 702）：大于 0 时幸运重掷不询问直接用（技能检定只有这样才重掷） |
+| `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
@@ -4056,6 +4061,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand OneHandPenalty OneHandLight LoadHands SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；再乘射手所在处的重力（重 0.5、轻 2，`ForkGravity.RangeFactor`，编号 168），临时投掷的增量也是；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；OneHandPenalty（编号 504，PH p.117 的弩：轻弩 2、重弩 4；只 PnP）＝可以单手射，另一只手可以拿盾、武器或另一把弩；另一只手有东西时每次射击减这个数（两手各一把时再加双武器减值，两个减值相加）；另一只手不空就不能装填（挡下，提示要空出一只手，要自己先放下）；OneHandLight 1＝单手拿时算轻武器（轻弩），没填算单手武器（重弩）；没填 OneHandPenalty 的弩照旧要两手；LoadHands 2＝装填要空出另一只手（有 OneHandPenalty 的本来就这样；投石索 baseitems 61 填 2：单手射、没有减值，PH p.118 装填要两手）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_weaponprof` | BaseItem Category Feat Also | 武器熟练类别（编号 509，PH p.113–114，只 PnP）：Category 写 Simple、Martial、Exotic（或 1、2、3）；没有对应熟练专长的人用这把武器攻击 −4（只扣攻击，不挡装备）。要的专长缺省是 46 简易、45 军用、44 异种；Feat 填了就改要那个专长；Also 另列几个同样算数的专长（空格或逗号隔开：法师、德鲁伊、僧侣、精灵这类职业／种族的几样武器熟练）。这张表的行盖过 `baseitems.2da` 的 ReqFeat0–4；没列的武器照 ReqFeat（正式资料里是空的，所以不扣）。`fork_weapons.2da` 的武器改读自己那一列 `Prof`（盖过这张表）。经典规则不看这张表。C#：`ForkWeaponProf.Feats` |
+| `fork_luck` | Feat Points Roll Cost Skills PerDay | 需求 702 幸运专长（CS，只 PnP）：每个专长每种用途一行。Points＝这个专长给的每日点数（只写在一行）；Roll＝save、save1、attack、attack1、confirm、enemyattack、enemyconfirm、skill，或只给脚本用的名字；Cost 点数；Skills＝skills.2da 行号 `;` 隔开；PerDay 这一行每天次数。save1／attack1 把天然 1 当 20 |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
 | `fork_natac` | Feat Bonus | 专长给的天生护甲 |

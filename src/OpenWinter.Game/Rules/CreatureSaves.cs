@@ -384,6 +384,11 @@ public static partial class CreatureRules
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll + rank >= dc;
         }
+        if (!ok && c.Locals.Ints.GetValueOrDefault(ForkLuckFeats.AutoLocal) > 0 && ForkLuckFeats.Spend(w, c, "skill", skill))   // request 702
+        {
+            roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+            ok = roll + rank >= dc;
+        }
         if (!ok && ForkOnceEffect.TakeBonus(w, c, ForkOnceBonus.Skill, dc - roll - rank) is var insight and > 0)
         {
             rank += insight;
