@@ -469,6 +469,7 @@ public partial class Main : Node3D
         dialog.OpenDragonRite = rite.Open;
         dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
         dialog.HostsRules = () => _server != null;
+        dialog.OpenSpellbook = () => { if (Spellbook != null && !Spellbook.Visible) Spellbook.Toggle(); };
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
