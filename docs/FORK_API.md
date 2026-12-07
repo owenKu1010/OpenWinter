@@ -4123,7 +4123,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 ## 符痕狂战士的符纹（引擎版）
 
-系统开关 `RUNESCARS`（默认关）。开着时放射选单的铭刻符纹（法术 2777）与七个部位专长（2778–2784）不跑 PRC8 脚本，规则照 Unapproachable East（`ForkRunescars`）。请求 `runescar-state`、`runescar-scribe { place, spell, casterLevel }`、`runescar-use { place, form, item }`、`runescar-preset { op }`，回应见 `NOTIFY.md` 的 `runescar-*`。符纹存在生物变量 `OW_RS_<1–7>`（法术号＋1）、`OW_RS_CL_<1–7>`；当天已刻数 `OW_RS_USED_<环>`，完整休息清掉。
+系统开关 `RUNESCARS`（默认开）。开着时放射选单的铭刻符纹（法术 2777）与七个部位专长（2778–2784）不跑 PRC8 脚本，规则照 Unapproachable East（`ForkRunescars`）。请求 `runescar-state`、`runescar-scribe { place, spell, casterLevel }`、`runescar-use { place, form, item }`、`runescar-preset { op }`，回应见 `NOTIFY.md` 的 `runescar-*`。符纹存在生物变量 `OW_RS_<1–7>`（法术号＋1）、`OW_RS_CL_<1–7>`；当天已刻数 `OW_RS_USED_<环>`，完整休息清掉。
 
 ## 雜項请求（需求 459 第二批）
 
