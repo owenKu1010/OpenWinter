@@ -132,6 +132,16 @@ public static class ForkEpicCasting
         return true;
     }
 
+    /// <summary>The book's save DC of an epic spell: 20 + the modifier of the casting ability.</summary>
+    public static int BookSaveDc(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var casting = c.Classes.Where(k => k.Level > 0 && classes.GetInt(k.Class, "SpellCaster", 0) != 0).MaxBy(k => k.Level);
+        int mod = casting != null ? CreatureRules.AbilityModifier(w, c, PrcCastingAbility.DC(w, c, casting.Class))
+            : Math.Max(CreatureRules.AbilityModifier(w, c, 3), Math.Max(CreatureRules.AbilityModifier(w, c, 4), CreatureRules.AbilityModifier(w, c, 5)));
+        return 20 + mod;
+    }
+
     sealed class Casting
     {
         readonly World _w;
@@ -147,11 +157,7 @@ public static class ForkEpicCasting
         {
             _w = w; _c = c; _d = d; _aim = aim; _f = d.Factors ?? new Factors();
             _k = EffectConstants.Of(w);
-            var classes = w.Resources.TwoDA("classes");
-            var casting = c.Classes.Where(k => k.Level > 0 && classes.GetInt(k.Class, "SpellCaster", 0) != 0).MaxBy(k => k.Level);
-            int mod = casting != null ? CreatureRules.AbilityModifier(w, c, PrcCastingAbility.DC(w, c, casting.Class))
-                : Math.Max(CreatureRules.AbilityModifier(w, c, 3), Math.Max(CreatureRules.AbilityModifier(w, c, 4), CreatureRules.AbilityModifier(w, c, 5)));
-            _saveDc = 20 + mod + _f.SaveDc;                                      // the book: 20 + ability modifier
+            _saveDc = BookSaveDc(w, c) + _f.SaveDc;
             _level = c.Classes.Sum(k => k.Level);
             _info = new SpellCastInfo
             {
