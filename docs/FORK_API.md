@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 436 | 需求 577-8（XPH 同化，只 PnP 灵能）：效果标签 `OW_POWER_KEPT:法术行[:环级]`：效果存续期间可用自己的灵能点任意次数显现借来的异能（`OW_POWER_LENT` 是只能一次）。 |
 | 435 | 需求 578-7：`OW_PACIFIED` 期间，身上类型为 morale 的效果加值（属性、豁免、技能、攻击、伤害、AC、速度）不计，平和结束后恢复。需求 575 其余：桌面擒抱中，卷轴同法术一样受姿势成分与施法时间限制。 |
 | 434 | 需求 642-7（接口 224 能量操控“减弱”）：被减弱的能力在造成能量伤害之后，同一能力的属性伤害也按同一比例少（强效乘上的值本来就按比例）。 |
 | 433 | 需求 639（MM p.116 元素耐力，只 PnP）：racialtypes 选填栏 `ForkPnpElementHours`（小巨灵 48）：在气土火水元素主导的位面上这么多游戏小时内不受元素伤害与溺水，之后每游戏小时 1 点，离开元素位面重新计时。需求 640：水分依赖与思海的“浸水”把站在浅水里也算进去（水上行走不算）。 |
@@ -2830,6 +2831,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_POWER_KEPT` | 效果 Tag：借来的异能，效果存续期间随时可显现（需求 577-8） |
 | `OW_ELEM_SINCE` `OW_ELEM_HURT` | 元素耐力的计时（引擎自己写） |
 | `OW_DRAGONCRAFT` | 物品字符串：龙类手工艺品种类（fork_dragoncraft 的 Label，需求 636） |
 | `OW_DRAGON_ELIXIR` `OW_ELIXIR_WATER` | 龙血药剂效果的 Tag 与水中呼吸记号（引擎自己写） |
