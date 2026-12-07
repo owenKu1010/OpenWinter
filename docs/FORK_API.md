@@ -188,6 +188,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 584 | 740 (1): fork_song is one system: songs by Label (SongBegin starts any row), free performances (Pool NONE), Skill/Rank for any row, OW_SONG_LABEL |
 | 583 | 731 (5, 6, 7, 10): fork_template AbilityMax, StripFeats, FeatUses; StripKind also takes a race's spell-casting feats and their fork_spelllike rows; fork_form TrackBonus |
 | 582 | 738: fork_lore_alias (a script's Lore checks and bonuses become Knowledge skills) |
 | 581 | 726: racialtypes.2da ForkRaceCast (a race casts as a class of so many levels, classic rules) |
@@ -2819,7 +2820,6 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
 | `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
-| `OW_SONG_START` | 生物（整数）：歌曲开始的世界秒 |
 | `OW_SLAMETA_` | 生物（整数）：`OW_SLAMETA_`＋专长行号（第二格起再加 `_`＋格号）＝这个专长选的类法术能力的法术号加 1（需求 628、634） |
 | `OW_SLAMETA_USED_` | 生物（整数）：`OW_SLAMETA_USED_`＋专长行号（第二格起加 `_`＋格号）＝今天用了几次 |
 | `OW_SLAMETA_DAY_` | 生物（整数）：`OW_SLAMETA_DAY_`＋专长行号＝次数对应的游戏日加 1 |
@@ -2832,7 +2832,6 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BREATH_TYPE` | 生物（字符串）：吐息的能量 |
 | `OW_BREATH_NEXT` | 生物（整数）：下次可吐的世界秒 |
 | `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
-| `OW_SONG_START` | 生物（整数）：这首歌开始的世界秒（需求 610） |
 | `OW_LAVA` | 触发区／圈／区域（整数）：熔岩（DMG p.304，PnP，归「环境」）：1 接触每轮 2d6 火焰、2 浸入每轮 20d6 且没有空气（需求 597 第 12 项）；飞行、漂浮的生物不受地面标记影响；需求 642 的危险点搜索也认它 |
 | `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
 | `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
@@ -3610,6 +3609,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEG_MOUNTED` | item int | the mount the legacy item is now; it can't be put on |
 | `OW_LORE_ALIAS` | 物品属性标签 | fork_lore_alias 列出的脚本加到物品上的 Lore 加值，引擎给每个知识技能做的副本（跟原属性一起移除） |
 | `OW_TEMPLATE_ABMAX_` | 生物整数（后缀＝属性号 0–5） | fork_template AbilityMax 给的该属性上限，引擎维护 |
+| `OW_SONG_LABEL` | 歌手字符串 | 歌曲脚本运行时这首歌的 fork_song Label（请按它分歌，不要按行号 OW_SONG_ROW）。需求 740 起 fork_song 只有一套：OW_SongBegin(对象, Label) 可起任一行（OW_StartSong 用行号照旧）；Pool 填 NONE（或旧 610 写法：不填 Pool 而填 Skill／Mode，或表里没有 Pool 列）＝不耗次数的表演；Skill＋Rank 对任何行都检查；OW_SONG＝正在表演的 Label（几首用 \| 隔开） |\n| `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

@@ -33,7 +33,7 @@ public static class ForkSongs
 {
     public const string SongTable = "fork_song", PoolTable = "fork_songpool", FeatTable = "fork_songfeat";
     public const string Bardic = "BARDIC", UsedLocal = "OW_UNTIL_REST_SONG_", TagPrefix = "OW_SONG_";
-    public const string EventLocal = "OW_SONG_EVENT", RowLocal = "OW_SONG_ROW", LevelLocal = "OW_SONG_LEVEL", RoundLocal = "OW_SONG_ROUND";
+    public const string EventLocal = "OW_SONG_EVENT", RowLocal = "OW_SONG_ROW", LabelLocal = "OW_SONG_LABEL", LevelLocal = "OW_SONG_LEVEL", RoundLocal = "OW_SONG_ROUND";
     public const int EventStart = 1, EventRound = 2, EventStop = 3, EventRefrain = 4, EventLingerEnd = 5;
     public const int KindCombine = 1, KindSubvocalize = 2, KindLinger = 3;
     /// <summary>NWNX event on the singer as a song stops: ROW, REASON.</summary>
@@ -165,7 +165,7 @@ public static class ForkSongs
         {
             if (t.GetInt(r, "Kind", 0) != kind || t.GetInt(r, "Feat", -1) is not (>= 0 and var f) || !CreatureRules.HasFeat(w, c, f, ignoreUses: true)) continue;
             if (song >= 0 && (t.Get(r, "Songs") ?? "") is { Length: > 0 } list && list != "****"
-                && !list.Split(',', '|', ' ').Any(x => int.TryParse(x, out int n) && n == song)) continue;
+                && !list.Split(',', '|', ' ').Any(x => int.TryParse(x, out int n) ? n == song : x.Equals(LabelOf(w, song), StringComparison.OrdinalIgnoreCase))) continue;
             has = true; bonus += t.GetInt(r, "Bonus", 0);
         }
         return (has, bonus);
@@ -183,8 +183,49 @@ public static class ForkSongs
         var t = w.Resources.TwoDA(SongTable);
         if (row < 0 || row >= t.RowCount || (t.Get(row, "Label") ?? "") is "" or "****") return false;
         if (t.GetInt(row, "Feat", -1) is >= 0 and var feat && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
+        if ((t.Get(row, "Skill") ?? "").Trim() is { Length: > 0 } skill && skill != "****"
+            && (ForkTemplates.SkillRow(w, skill) is not (>= 0 and var s) || CreatureRules.SkillRank(w, c, s) < t.GetInt(row, "Rank", 0))) return false;
+        if (Free(w, row)) return ForkRaceGaps.Tabletop(w);
         if (Level(w, c, PoolOf(w, row)) < Math.Max(1, t.GetInt(row, "Level", 1))) return false;
         return CreatureRules.SkillRank(w, c, SkillPerform, baseOnly: true) >= t.GetInt(row, "Perform", 0);
+    }
+
+    /// <summary>The row with that Label (-1: none): the way to name a song, row numbers move as lines add theirs.</summary>
+    public static int RowOf(World w, string label)
+    {
+        var t = w.Resources.TwoDA(SongTable);
+        label = label.Trim();
+        for (int r = 0; r < t.RowCount; r++)
+            if (label.Length > 0 && (t.Get(r, "Label") ?? "").Trim().Equals(label, StringComparison.OrdinalIgnoreCase)) return r;
+        return -1;
+    }
+
+    static string LabelOf(World w, int row) => (w.Resources.TwoDA(SongTable).Get(row, "Label") ?? "").Trim();
+
+    /// <summary>
+    /// Request 740: a performance without daily uses (the former second reading of fork_song, request 610): Pool NONE, or no
+    /// Pool named by a row that has Skill or Mode, or by a table without the column. Tabletop rules, concentration unless
+    /// Concentrate is 0.
+    /// </summary>
+    public static bool Free(World w, int row)
+    {
+        var t = w.Resources.TwoDA(SongTable);
+        if (t.ColumnIndex("Pool") < 0) return true;
+        string pool = (t.Get(row, "Pool") ?? "").Trim();
+        if (pool.Equals("NONE", StringComparison.OrdinalIgnoreCase)) return true;
+        bool Set(string column) => (t.Get(row, column) ?? "").Trim() is { Length: > 0 } v && v != "****";
+        return pool is "" or "****" && (Set("Skill") || Set("Mode"));
+    }
+
+    static bool Concentrates(World w, int row) => w.Resources.TwoDA(SongTable).GetInt(row, "Concentrate", Free(w, row) ? 1 : 0) != 0;
+
+    /// <summary>The creature string OW_SONG: the labels it performs now, '|' between (fork_auraeffect's Song column reads it).</summary>
+    public static void Note(World w, Creature c)
+    {
+        var labels = string.Join('|', Songs(w, c).Select(s => LabelOf(w, s.Row)));
+        if (labels.Length == 0) { if (!c.Locals.Strings.Remove(ForkSong.Local)) return; }
+        else c.Locals.Strings[ForkSong.Local] = labels;
+        c.Locals.Touch(ForkSong.Local);
     }
 
     /// <summary>Starts the song (see the class summary). Returns Started or a reason it didn't.</summary>
@@ -197,11 +238,12 @@ public static class ForkSongs
         if (Silent(c)) return Silenced;
         string pool = PoolOf(w, row);
         int cost = Math.Max(1, t.GetInt(row, "Cost", 1));   // request 456, 3: uses one start spends
-        if (Uses(w, c, pool) < cost) return NoUses;
+        bool free = Free(w, row);
+        if (!free && Uses(w, c, pool) < cost) return NoUses;
         bool second = Songs(w, c).Count == 1;   // request 456: the quick prelude starts a second song while one plays (CAr), not the first
         // request 664 (Greater Harmonize): OW_HARMONIZE 1 or 2 makes starting a move action
         TurnEconomy.Note(w, c, second && HasKind(w, c, KindSubvocalize) ? TurnEconomy.Swift : Harmony(c) >= 1 ? TurnEconomy.Move : TurnEconomy.Standard);
-        for (int i = 0; i < cost; i++) Spend(w, c, pool);
+        if (!free) for (int i = 0; i < cost; i++) Spend(w, c, pool);
         // A deaf bard has a 20% chance to fail when he tries to use bardic music (PHB p.30); the use is spent.
         if (Deaf(c) && (Percent?.Invoke() ?? Random.Shared.Next(1, 101)) <= 20) return DeafFailed;
 
@@ -214,10 +256,11 @@ public static class ForkSongs
             Row = row, Level = level, Next = w.Time + Round,
             MaxRounds = rounds < 0 ? level : rounds,
             Linger = Math.Max(0, t.GetInt(row, "Linger", 0) + FeatBonus(w, c, KindLinger, row).Bonus),
-            Concentrate = t.GetInt(row, "Concentrate", 0) != 0,
+            Concentrate = Concentrates(w, row),
             Script = (t.Get(row, "Script") ?? "") is var s && s != "****" ? s.ToLowerInvariant() : "",
         };
         list.Add(song);
+        Note(w, c);
         Run(w, c, song, EventStart);
         Changed?.Invoke(w, c);
         return Started;
@@ -245,6 +288,7 @@ public static class ForkSongs
             if (s.Linger > 0) w.After(s.Linger * Round, Fade); else Fade();
         }
         if (list.Count == 0) Of(w).Playing.Remove(c.Id);
+        Note(w, c);
         Changed?.Invoke(w, c);
         return true;
     }
@@ -278,6 +322,7 @@ public static class ForkSongs
         if (s.Script.Length == 0) return;
         c.Locals.Ints[EventLocal] = ev;
         c.Locals.Ints[RowLocal] = s.Row;
+        c.Locals.Strings[LabelLocal] = LabelOf(w, s.Row);
         c.Locals.Ints[LevelLocal] = s.Level;
         c.Locals.Ints[RoundLocal] = s.Round;
         w.Scripts?.Run(s.Script, c.Id, new Scripting.EventContext());
@@ -313,6 +358,7 @@ public static class ForkSongs
             Concentrate = t.GetInt(row, "Concentrate", 0) != 0,
             Script = (t.Get(row, "Script") ?? "") is var script && script != "****" ? script.ToLowerInvariant() : "",
         });
+        Note(w, c);
         Run(w, c, list[^1], EventStart);
         Changed?.Invoke(w, c);
         return true;
