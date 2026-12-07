@@ -141,4 +141,42 @@ public class ForkRelicTests
         pc.Skills[OpenWinter.Game.Skills.SkillIds.Lore] = 12;                       // a better bonus: tries again
         Assert.True(skills.TryIdentify(pc, item));
     }
+
+    [DataFact]
+    public void ARelicsCodesAndPropsWorkWithTheBaseAndTheConnection()                 // request 651
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Champion");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var src = new MemorySource("relic651");
+        src.Set(ResKey.Of(ForkDeity.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Deity Align Pantheon Name\n0 Moradin LG Core Moradin\n"));
+        src.Set(ResKey.Of(ForkRelic.RelicTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Relic BaseEffect\n0 TestHood Blindsense30\n"));
+        src.Set(ResKey.Of(ForkRelic.PowerTable, ResType.TwoDA), Encoding.UTF8.GetBytes(
+            "2DA V2.0\n\n   Relic Tier SlotLevel MinHD Props Effect\n0 TestHood 1 3 **** \"Str check +5 ability; SaveVs Fear +4 morale; Grapple +4 competence\" \"Coup_Stack5;Fear_Heroism10;Belt_FearOff1h\"\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 2, Level = 9 });
+        pc.Abilities[4] = 20;
+        pc.Deity = "Moradin";
+        pc.GoodEvil = 100; pc.LawfulChaotic = 100;
+        var item = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        item.Locals.Strings[ForkRelic.RelicLocal] = "TestHood";
+        item.Locals.Strings[ForkRelic.DeityLocal] = "Moradin";
+        pc.Equipment[EquipSlot.Head] = item;
+
+        Assert.True(ForkRelicEffects.Has(w, pc, "Blindsense30"));                // the base effect needs no connection
+        Assert.Equal(0, ForkRelicEffects.Grapple(w, pc));
+        Assert.True(ForkRelic.OpenConnection(w, pc, item, 1, 0));
+        Assert.Equal(4, ForkRelicEffects.Grapple(w, pc));
+        Assert.Equal(5, ForkRelicEffects.Check(w, pc, 0));
+        Assert.Equal(4, ForkRelicEffects.SaveVs(w, pc, NwRules.SaveTypeFear));
+        ForkRelicEffects.CoupDone(w, pc);
+        ForkRelicEffects.CoupDone(w, pc);
+        Assert.Equal(3, pc.Effects.Count(e => e.Tag == ForkRelicEffects.CoupTag));   // two of them stacked, one of each effect
+        ForkRelicEffects.FearSave(w, pc, made: true);
+        Assert.Equal(3, pc.Effects.Count(e => e.Tag == ForkRelicEffects.HeroismTag));
+        ForkRelicEffects.FearSave(w, pc, made: false);
+        Assert.Equal(0, ForkRelic.OpenTier(w, pc, item));                          // shut for an hour
+    }
 }
