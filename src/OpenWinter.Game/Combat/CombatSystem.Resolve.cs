@@ -120,6 +120,8 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // Request 719: only its singular enemy's blows reach it.
+        if (hit && tc != null && ForkSoleFoe.Blocks(_world, tc, att.Id)) { hit = false; o.Feedback.Add("无法伤及"); }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it

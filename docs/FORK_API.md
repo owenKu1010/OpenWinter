@@ -22,6 +22,7 @@
 | 670 | 需求 714（炼金火，PHB；只 PnP）：`OpenWinter.Ignite` 可再推骰数、骰面、扑灭 DC（`OW_Ignite` 的第 4–6 参数）；DC＞0 的火要整轮动作过反射豁免（打滚 +2）才灭，0 照旧移动动作。没人操控的生物自己扑；玩家与同伴的环形菜单有「扑灭火焰」（请求 `douse`）；着火时有火焰特效、头像状态图标与讯息。酸性火焰：`OW_Ignite(目标, 1, 投掷者, 1, 4, 15)` |
 | 671 | 需求 687 补四（作弊台）：客户端请求 `cheat-mark`（给区域、脚下的圈、物件、模块写 `OW_`／`PRC_` 标记，可列出与清除）；区域脚本圈现在也认 `OW_RUNNING_WATER`、`OW_GROUND_KIND`、攀爬 DC 与其他地形文字标记；`cheat-weather` 的风速上限改 300（英里／时），设风、尘时固定天气 |
 | 672 | 需求 687 补五：`cheat-mark` 也收 `ZH_` 开头的名字（如锁链魔的 `ZH_CHAIN`） |
+| 673 | 需求 719（只 PnP）：`OW_SOLE_FOE`（单一敌人，神罚化身）、`OW_SHARED_WATCH`（思想链接，纯洁生物）、`OW_EXTRA_LIMBS`（蛛形额外四肢）；需求 721：`OW_CannotTarget`（限时不能以某生物为目标） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -867,6 +868,7 @@
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
 | `OpenWinter.QuickRecovery` | 生物 | 需求 702 快速恢复（只 PnP）：震慑或晕眩时用移动动作重做豁免（用造成它的那次豁免种类与 DC；没有豁免的效果用意志，DC 10＋施放者½HD＋魅力调整）。0 没有震慑晕眩；1 解除；2 失败；3 移动动作用掉了 |
+| `OpenWinter.CannotTarget` | 被禁者, 目标, 秒（`OW_CannotTarget(oWho, oWhom, fSeconds)`） | 需求 721：这段时间 oWho 不能攻击 oWhom、对它施法或用能力、对它做战技（范围效果仍波及）；秒 ≤0 解除。回 1 成功 |
 | `OpenWinter.ActNow` | 生物 | 需求 706：这轮还没动过就立刻插队行动（1），否则下一轮最先动（2）；0 没有生物。回合制用 |
 | `OpenWinter.TimeRewindTurn` | 生物 | 需求 706：生物所在区域退回到它上一个自己回合开始时（即时制同 `TimeRewind`）。弹出退回的生物数 |
 | `OpenWinter.EffectBonusOnceVersus` | 加值, 种类, 种族 | 需求 706：同 `EffectBonusOnce`，种类另有 64＝下一次法术／异能的豁免难度、128＝下一次伤害掷骰；种族（-1 任意）只对这两种有效 |
@@ -3592,6 +3594,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CHEAT_MARKS` | 区域字符串（引擎写）：`cheat-mark` 标在区域上的名字，一行一个 |
 | `OW_CHEAT_FIXED` | 区域整数（引擎写）：作弊台为风／尘标记设了 `OW_WEATHER_FIXED`，标记拿掉时一起还原 |
 | `OW_CHEAT` | 区域脚本圈的标签（引擎写）：`cheat-mark` 的 here 圈 |
+| `OW_CANNOT_TARGET` | 效果标签（引擎写，`OW_CannotTarget`）：持有者不能以效果的施加者为目标 |
+| `OW_SOLE_FOE` | 生物局部对象（需求 719-2，只 PnP）：只有这个生物伤得了它——别人的攻击打不中，别人（含环境）的伤害无效，别人的死亡效果与敌意效果不生效 |
+| `OW_SOLE_FOE_WON` | 生物局部字符串：它杀死自己的目标时跑的脚本（OBJECT_SELF＝它，目标在 `OW_SOLE_FOE`） |
+| `OW_SOLE_FOE_LOST` | 生物局部字符串：它被自己的目标杀死时跑的脚本 |
+| `OW_SHARED_WATCH` | 生物局部字符串（需求 719-3，只 PnP）：同区域 300 尺内值相同的生物思想链接——任一个不措手不及则全体不措手不及；全体都被夹击才算被夹击。心灵感应另用 `OW_TELEPATHY`（尺数） |
+| `OW_EXTRA_LIMBS` | 生物局部整数（需求 719-7，只 PnP）：完整攻击时用肢体的天生武器多打几下（蛛形生物填 4），攻击加值同那一下 |
+| `OW_LIMB` | 天生武器物品局部整数：1＝算肢体，-1＝不算；不写时啮咬槽与穿刺型生物武器不算 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
 | `OW_SECRET` `OW_SECRET_FOUND` | 门或放置物整数（需求 417 第 11 项）：`OW_SECRET`＝搜索难度，大于 0 就是暗物件，没人找到前不告知玩家客户端；`OW_SECRET_FOUND`＝1 找到了，所有玩家看得到。用 `OpenWinter.SecretMark`、`OpenWinter.SecretFound` 改，随物件存档。 |

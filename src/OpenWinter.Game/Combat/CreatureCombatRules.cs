@@ -290,7 +290,11 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (NaturalWeapons.Slots(_w, c, cw, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } slots) return slots;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
-        if (cw.Count > 0 && !slowed && !dirty && !oneThrow) NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
+        if (cw.Count > 0 && !slowed && !dirty && !oneThrow)
+        {
+            NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
+            NaturalWeapons.Limbs(_w, c, list);          // 719
+        }
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
         list.AddRange(Enumerable.Range(0, Math.Clamp(extra, 0, Math.Max(5, maxBonus)))
@@ -380,12 +384,26 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = (theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t)) && !LegacyAbilities.NeverFlatFooted(t);
+        if (a.FlatFooted && ForkSharedWatch.Warned(_w, t)) a.FlatFooted = false;   // request 719: a mind link
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
             || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkBalance.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w) && _w.Pnp(PnpRule.Positioning)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
             : theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
+        // Request 719: those mind linked aren't flanked unless every one of them is.
+        if (a.Flanked && !ForkSharedWatch.Others(_w, t).All(Beset)) a.Flanked = false;
+    }
+
+    /// <summary>Whether some enemy of the creature flanks it as it stands.</summary>
+    bool Beset(Creature c)
+    {
+        if (c.Area == null) return false;
+        var combat = _w.System<CombatSystem>();
+        var foes = c.Area.Objects.OfType<Creature>().Where(o => o != c && !o.IsDead && _w.Factions.IsEnemy(o, c));
+        if (_w.Pnp(PnpRule.Positioning)) return foes.Any(o => combat.Threatens(o, c) && FlanksByPosition(o, c));
+        uint theirs = combat.TargetOf(c);
+        return theirs != GameObject.InvalidId && foes.Any(o => o.Id != theirs && combat.TargetOf(o) == c.Id);
     }
 
     /// <summary>

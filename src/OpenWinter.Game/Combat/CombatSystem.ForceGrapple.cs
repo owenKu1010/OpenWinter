@@ -39,7 +39,7 @@ public sealed partial class CombatSystem
                 default: return ManeuverBadOption;
             }
         if (holder == null || target == null) return ManeuverNoCreature;
-        if (holder == target || target.Area == null || HitPoints.IsDead(holder) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, holder)) return ManeuverCannot;
+        if (holder == target || target.Area == null || HitPoints.IsDead(holder) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, holder) || ForkCannotTarget.Barred(target, holder)) return ManeuverCannot;
         bool held = ForceHolds(holder, target);
         if (!held && (only || GrapplingWith(target, holder)
             || _grapples.TryGetValue(target.Id, out var other) && other.ForceBy != GameObject.InvalidId
