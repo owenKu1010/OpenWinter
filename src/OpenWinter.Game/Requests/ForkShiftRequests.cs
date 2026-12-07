@@ -31,7 +31,7 @@ public static class ForkShiftRequests
         Register("prc_chngshp_conv", (w, pc) =>
         {
             int spell = pc.Locals.Ints.GetValueOrDefault("ChangeShapeConfig");
-            return ForkShiftForms.BySpell(w, spell) ?? "changeshape";
+            return ForkShiftForms.BySpell(w, spell, pc) ?? "changeshape";
         });
     }
 
@@ -57,7 +57,7 @@ public static class ForkShiftRequests
     /// </summary>
     public static bool Spell(World w, Creature c, int spell, int casterLevel)
     {
-        if (!ForkShift.On(w) || ForkShiftForms.SpellRole(w, spell) is not { } role) return false;
+        if (!ForkShift.On(w) || ForkShiftForms.SpellRole(w, spell, c) is not { } role) return false;
         if (role.Back)
         {
             if (casterLevel > 0) ForkShift.Back(w, c); else Tell(w, c, Back(w, c));
@@ -70,13 +70,7 @@ public static class ForkShiftRequests
         return true;
     }
 
-    static bool Owns(World w, Creature c, ShiftProfile p)
-    {
-        var t = w.Resources.TwoDA(ForkShift.Table);
-        string cell = t.Get(p.Row, "Needs") is var needs && needs.Length > 0 && needs != "****" ? needs : t.Get(p.Row, "UseFeats");
-        return cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(x => int.TryParse(x, out int feat) && CreatureRules.HasFeat(w, c, feat, ignoreUses: true));
-    }
+    static bool Owns(World w, Creature c, ShiftProfile p) => ForkShiftForms.Owns(w, c, p.Row);
 
     static bool Granted(Creature c, string profile) => profile.Equals(c.Locals.Strings.GetValueOrDefault(GrantLocal), StringComparison.OrdinalIgnoreCase);
 
@@ -218,7 +212,7 @@ public static class ForkShiftRequests
                 return new
                 {
                     id = p.Label, name = Name(p), usesLeft = left, usesMax = most, action = ForkShiftForms.Action(w, c, p),
-                    canLearn = table.GetInt(p.Row, "Learn", p.Label is "changeshape" or "alterself" or "disguise" ? 1 : 0) != 0,
+                    canLearn = table.GetInt(p.Row, "Learn", ForkShiftForms.Family(p.Label) is "changeshape" or "alterself" or "disguise" ? 1 : 0) != 0,
                     gearChoice = p.Gear == "choose",
                 };
             }).ToArray(),

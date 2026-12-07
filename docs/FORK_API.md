@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 454 | 需求 657–661 补：规则名可分支（`changeshape_feyri`），同族（下划线前）共用图鉴与记下的形态；同一法术列在几条规则时取角色拥有的那条。 |
 | 453 | 需求 669：符文环的主动能力（岩石种族 168–170 页）。`gnomecharm`：侏儒吟游诗人花 1 次吟游诗人音乐（标准动作）施放魅惑怪物，施法者等级＝诗人等级；`goliathword`：整轮动作向另一个话语之环里的生物传一句话（至多 100 字），对方可回一次。请求 `runecircle-list`、`runecircle-use` {id, target, text}，回通知 `runecircle-state`（进出这两种环时服务器主动发）；脚本 `OW_RuneCircleUse`；事件 `OW_ON_RUNEWORD`（`TARGET`、`TEXT`）。 |
 | 452 | 需求 661：新版变形开着时，`fork_shiftprofile` 的 `Spells`（打开变形窗）、`QuickSpells`（快捷格 0 起）、`BackSpells`（变回原形）所列法术——专长径向或施放——由引擎处理，不跑原脚本。PRC8 的事件脚本（如 `prc_uni_shift`）要停用就列进 `fork_system` 的 `PrcScripts`。 |
 | 451 | 需求 659：变形窗的客户端请求 `shift-list`、`shift-do`、`shift-back`、`shift-learn`、`shift-forget`、`shift-quick`，回通知 `shift-state`（字段见协定文件）。角色有规则的 `Needs`（缺则 `UseFeats`）专长、或法术／被接管的对话临时授予时才能用。`fork_shiftprofile` 再读 `Name`、`Needs`、`Learn`、`Spells`、`QuickSpells`、`BackSpells`。新版开着时 PRC8 的 `prc_shift_convo`、`prc_chngshp_conv` 改开这个窗。 |

@@ -143,4 +143,17 @@ public class ForkShiftTests
         Assert.True(OpenWinter.Game.Requests.ForkShiftRequests.Spell(w, pc, 403, 5));
         Assert.Null(ForkShift.State(pc));
     }
+
+    [DataFact]
+    public void RacialBranchesShareFormsAndTheSpellFindsTheOwnersOne()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        const int feat = 28;   // a feat the character has
+        if (!pc.Feats.Contains(feat)) pc.Feats.Add(feat);
+        ForkBeholderTests.Table(w, ForkShift.Table, $"  Label Abilities Needs Spells\n0 changeshape keep 9999 50\n1 changeshape_feyri keep {feat} 50\n");
+        Assert.Equal("changeshape_feyri", ForkShiftForms.BySpell(w, 50, pc));
+        Assert.Equal("changeshape", ForkShiftForms.BySpell(w, 50));
+        Assert.True(ForkShiftForms.Add(pc, "changeshape", "nw_bandit001", "Bandit"));
+        Assert.Contains(ForkShiftForms.Forms(w, pc, "changeshape_feyri"), x => x.ResRef == "nw_bandit001");
+    }
 }
