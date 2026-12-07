@@ -11134,3 +11134,11 @@ That spell is too much for your legacy item.	传古物品装不下这个法术�
 The spell is stored in your legacy item.	法术存进了传古物品。
 You sense none of that kind nearby.	附近没有察觉到这类生物。
 You sense creatures of that kind nearby: {0}.	附近察觉到这类生物：{0} 个。
+
+# ---- 模版的戒备与活化咒语（需求 719）----
+The mind you touched wounds your own.	你触及的心灵反过来伤了你。
+The mind you touched taints you: {0}.	你触及的心灵污染了你：{0} 点污化。
+Someone sought you with a divination: {0}, in {1}.	有人用预言术寻找你：{0}，位于{1}。
+The next area spell you cast will come alive.	你下一个范围法术会活过来。
+Only an area or effect spell can come alive.	只有范围或效果法术能活化。
+Soul Speed	魂能速度

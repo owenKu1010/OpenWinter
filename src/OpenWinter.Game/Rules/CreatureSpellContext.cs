@@ -80,8 +80,9 @@ public static partial class CreatureRules
             : info.SpellLike && info.SlaDcAbility >= 0 ? info.SlaDcAbility
             : info.SpellLike && ForkSpellLikeAbility.DcAbility(w, c) is >= 0 and var slaAbility ? slaAbility
             : NwRules.AbilityCha;
-        int mod = ability >= 0 && !half ? AbilityModifier(w, c, ability) : 0;
-        return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
+        // request 719: an ability's DC (not a class's spell) may go by Intelligence
+        int mod = ability >= 0 && !half ? info.SpellLike || info.ClassType == NwRules.ClassInvalid ? ForkTemplateWards.DcModifier(w, c, ability) : AbilityModifier(w, c, ability) : 0;
+        return 10 + level + mod + ForkTemplateWards.DcBonus(w, c, info) + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
             + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId) + ForkMagicBonus(w, c, MagicDc, info.SpellId)
             + ForkBonuses.ToSpellDc(w, c, ForkDescriptorResistance.Descriptors(w, c, info.SpellId))   // request 421
             + (manifest != null || info.SpellLike ? 0 : ForkRuneCircleCasting.SaveDc(w, c, info.SpellId))   // request 534: gnome-song circle

@@ -8921,3 +8921,22 @@ int OW_SimulacrumHD(object oOriginal)
     NWNXCall("NWNX_OpenWinter", "SimulacrumHD");
     return NWNXPopInt();
 }
+
+// Request 719 (mist creature): the next area or effect spell oCaster casts comes alive as a living spell that obeys
+// it (ECS). The ability's daily use is the feat's. OW_YES, or OW_NO when it can't be (classic rules, old engine).
+int OW_LivingSpellReady(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "LivingSpellReady");
+    return NWNXPopInt() == OW_YES ? OW_YES : OW_NO;
+}
+
+// Request 719 (dream-born): the ability modifier oCreature's special ability DCs use for nAbility (ABILITY_*):
+// Intelligence's instead of Wisdom's or Charisma's when its template allows and it is better.
+int OW_AbilityDcModifier(object oCreature, int nAbility)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXCall("NWNX_OpenWinter", "AbilityDcModifier");
+    return NWNXPopInt();
+}
