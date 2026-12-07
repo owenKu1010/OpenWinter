@@ -193,6 +193,15 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } presenter && target != null && ForkTemplateVampire.WardOff(n.World, presenter, target, kind) ? 1 : 0);
     }
 
+    /// <summary>TempEssentia (push the creature, the points, the seconds): request 677, temporary essentia that stacks and runs out.</summary>
+    [NwnxFunc("OpenWinter", "TempEssentia")]
+    static void TempEssentia(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int amount = n.PopInt();
+        if (n.PopObject<Creature>() is { } c) ForkIncarnum.AddTemp(n.World, c, amount, seconds);
+    }
+
     /// <summary>SunMoonAsk (push the creature; pops 1 asked): request 604, the sun-and-moon slot windows.</summary>
     [NwnxFunc("OpenWinter", "SunMoonAsk")]
     static void SunMoonAsk(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkSunMoon.Ask(n.World, c) ? 1 : 0);

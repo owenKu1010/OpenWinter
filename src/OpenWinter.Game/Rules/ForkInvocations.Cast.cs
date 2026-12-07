@@ -308,6 +308,9 @@ public static class ForkInvocationsCast
                 if (healed.Race != CombatK.RaceUndead) { HitPoints.Heal(w, healed, damage); Visual(healed); return; }
             }
             if (plan.PerDie > 0 && t is Creature kin && VsRace(kin)) damage += plan.PerDie * plan.Dice;   // request 624 item 2: mind-fire against the undead, holy fire against evil outsiders
+            // request 677: Incarnum Blast, 1d6 more for each point of essentia in it against the living of an opposed alignment
+            if (plan.VsOpposed && t is Creature foe && Living(foe) && Opposed(c, foe) && ForkIncarnum.InvestedInInvocation(c, essence) is > 0 and var points)
+                damage += w.System<Combat.CombatSystem>().Dice.Roll(points, 6);
             Hurt(w, c, t, damage, type, n.SpellId, plan.Ghost);
             if (hellfireDice > 0 && t is Creature) n.Damage(t, ForkHellfire.Roll(w, hellfireDice), CombatK.DamageMagical);   // request 624 item 5: hellfire, not fire
             Visual(t);
@@ -341,12 +344,14 @@ public static class ForkInvocationsCast
         {
             if (plan.Effect.Length == 0) return;
             if (plan.Living && !Living(t)) return;
+            if (plan.VsOpposed && !(Living(t) && Opposed(c, t))) return;   // request 677
             float seconds = plan.EffectRounds * 6f;
             int save = plan.EffectSave.ToLowerInvariant() switch { "fort" => NativeSpell.Fortitude, "reflex" => NativeSpell.Reflex, "will" => NativeSpell.Will, _ => 0 };
             int saveType = plan.Mind ? k["SAVING_THROW_TYPE_MIND_SPELLS"] : 0;
             if (essence == Frightful) saveType = k["SAVING_THROW_TYPE_FEAR"];
             if (essence == Brimstone) saveType = k["SAVING_THROW_TYPE_FIRE"];
             if (save != 0 && n.Save(t, save, saveType, Dc) != 0) return;
+            if (plan.EssentiaLoss > 0 && ForkIncarnum.EssentiaPool(w, t) > 0) ForkIncarnum.Hurt(w, t, plan.EssentiaLoss);   // request 677
             switch (plan.Effect.ToLowerInvariant())
             {
                 case "shaken":
@@ -384,6 +389,11 @@ public static class ForkInvocationsCast
         }
 
         const string HellrimeTag = "OW_INV_HELLRIME";
+
+        /// <summary>Opposed on at least one axis: good against evil, lawful against chaotic; a neutral component opposes nothing.</summary>
+        static bool Opposed(Creature a, Creature b) => Against(a.GoodEvil, b.GoodEvil) || Against(a.LawfulChaotic, b.LawfulChaotic);
+
+        static bool Against(int a, int b) => a >= 70 && b <= 30 || a <= 30 && b >= 70;
 
         static bool Living(Creature t) => t.Race is not (CombatK.RaceUndead or CombatK.RaceConstruct);
 
