@@ -1221,6 +1221,11 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     public const string DispelDcLocal = "OW_DISPEL_DC", DispelLastLocal = "OW_DISPEL_LAST";
 
+    /// <summary>Request 577 item 5: an effect with this tag is dispelled only by a dispel of a higher caster (manifester) level than its own.</summary>
+    public const string DispelHigherTag = "OW_DISPEL_HIGHER";
+
+    static bool OutOfReach(IEnumerable<Effect> effects, int level) => effects.Any(x => x.Tag == DispelHigherTag && level <= x.CasterLevel);
+
     void Dispel(Effect e, GameObject target, bool best)
     {
         var k = K;
@@ -1240,7 +1245,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if ((ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
+                if (OutOfReach(g.Effects, level) || (ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);
@@ -1262,7 +1267,7 @@ public sealed partial class EffectSystem : IWorldSystem
         int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
         foreach (var g in groups)
         {
-            if (Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
+            if (OutOfReach(g, level) || Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
             RemoveLinks(target, g.ToList());
             ended++;
         }

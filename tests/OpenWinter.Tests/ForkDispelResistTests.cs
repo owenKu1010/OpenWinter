@@ -190,6 +190,21 @@ public class ForkDispelResistTests
     }
 
     [DataFact]
+    public void ADispelNoHigherThanTheEffectLeavesAHigherOnlyEffect()                          // request 577 item 5
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_INCREASE"], SubType = k.Magical, SpellId = 9, CasterLevel = 10, Tag = EffectSystem.DispelHigherTag };
+        e.Ints[1] = 2;
+        fx.Apply(e, k.Temporary, pc, 600);
+        for (int i = 0; i < 40; i++) Assert.Equal(0, fx.DispelSpells(pc, 10, _ => true));
+        int ended = 0;
+        for (int i = 0; i < 200 && ended == 0; i++) ended = fx.DispelSpells(pc, 11, _ => true);
+        Assert.Equal(1, ended);
+    }
+
+    [DataFact]
     public void AFieldHoldsAShapeStillAndItComesBackAsItWas()                                 // 接口 321
     {
         var (w, pc) = Make();
