@@ -101,6 +101,30 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void CastingIsJudgedByTheBooksCheck()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var s = Cheapest(w);
+        Learn(w, pc, s);
+        Assert.Equal(Error.None, ForkEpicSpells.Develop(w, pc, s.Row));
+        pc.Skills[7] = 23;                                       // two slots by ranks, however many PRC8 gave
+        pc.Skills[16] = 0;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 5;
+        Assert.True(ForkEpicSpells.Judge(w, pc, s, 1));          // 0 + a d20 never makes DC 41
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        pc.Skills[16] = 40;                                      // 10 taken out of combat is enough
+        Assert.False(ForkEpicSpells.Judge(w, pc, s, 1));
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);   // the script uses the slot
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 0;
+        Assert.False(ForkEpicSpells.Judge(w, pc, s, 1));         // the script says there is none
+        pc.Classes[0].School = 5;
+        Assert.Equal(5, ForkEpicSpells.SchoolModifier(w, pc, 5));
+        int opposed = w.Resources.TwoDA("spellschools").GetInt(5, "Opposition", -1);
+        Assert.Equal(-15, ForkEpicSpells.SchoolModifier(w, pc, opposed));
+        Assert.Equal(0, ForkEpicSpells.SchoolModifier(w, pc, 0));
+    }
+
+    [DataFact]
     public void WhoMayNotAndTheContingencyAndPrcsVersion()
     {
         var (f, w, pc) = Setup(feat: false); using var _ = f;

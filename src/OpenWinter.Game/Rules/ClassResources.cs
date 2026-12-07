@@ -61,7 +61,8 @@ public static class ClassResources
     {
         if (w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") != 0) return 0;
         const int lore = 7;
-        return CreatureRules.SkillRank(w, c, lore) / 10 + c.Locals.Ints.GetValueOrDefault("nSpellSlotBonus") - c.Locals.Ints.GetValueOrDefault("nSpellSlotPenalty");
+        // The engine's epic spells go by the book: ranks in Knowledge (Lore here), not the skill's total.
+        return (ForkEpicSpells.Enabled(w) ? CreatureRules.SkillRankBase(c, lore) : CreatureRules.SkillRank(w, c, lore)) / 10 + c.Locals.Ints.GetValueOrDefault("nSpellSlotBonus") - c.Locals.Ints.GetValueOrDefault("nSpellSlotPenalty");
     }
 
     /// <summary>PRC8's class windows this character can open through <c>prc-window</c> (request 618), the checks PRC8's own
