@@ -3182,6 +3182,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POWER_EXTRA` | 生物（整数）：本轮已用额外迅捷动作展现过异能（需求 599；轮边界清） |
 | `OW_POWER_NORMAL` | 生物（整数）：本轮已用正常动作展现过异能（需求 599；轮边界清） |
 | `OW_TEMPLE_IDENTIFY` | 生物（整数）＝1：这个 NPC 提供神殿代鉴定圣物（110 gp，本项目自定价，非原书规则）；要开选用规则 `TempleRelicIdentify`（PnpRule 68，默认关），经典规则无效。跟它对话打开页面。 |
+| `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
+| `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
+| `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
+| `OW_RS_P_` | 同上：存好的刻写配置里各部位的法术 |
+| `OW_RS_PCL_` | 同上：配置里各部位的施法者等级 |
+| `OW_RS_PICK_` | 同上：释放符痕时选的对象 |
+| `OW_RS_ITEM_` | 同上：释放符痕时选的物品 |
 | `OW_SPECIAL` | 物品（字符串）：特殊物品配方的标签（`lesserice`、`greaterice`、`cerulean1`…`cerulean5` 等）；制作系统写，`fork_deed` 的 `Craft` 事件读（需求 627） |
 | `OW_HARMONIZE` | 生物（整数）：1 开始吟游音乐只花移动动作，2 开始与专注都是（需求 664） |
 | `OW_TEMPLATE_FLYSTEP` | 生物（整数）：模版让飞行机动变动的级数（需求 663），引擎自己写 |
