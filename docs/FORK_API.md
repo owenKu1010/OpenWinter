@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 439 | 需求 581（只 PnP）：`fork_material` 选填栏 `ArmorDr`（`1;2;3`＝轻／中／重甲，按基础 AC 1–3、4–5、6 以上；只写一个数＝都一样）：穿这种材料的甲得 DR n/-，与其他 DR 取高不叠。精金（DMG p.284）填 `1;2;3`。 |
 | 438 | 需求 534（RoS p.168 符文环，只 PnP；环＝标签 `OW_RUNECIRCLE` 的放置物，谁受用看 `fork_runecircle.Races`）：`healing` 环内咒法（医疗）法术如同法术极效；`dwarfhome` 环内法术如同瞬发（每轮一次照旧）；`gnomesong` 环内幻术豁免 DC +1；`deepcavern` 环内矮人／侏儒的召唤如同增强召唤；`goliathrage` 环内带 `OW_RAGE_FATIGUE` 标签的狂暴疲劳不上身。脚本函数 `OW_InRuneCircle(生物, Label)` 给吟唱魅惑、短讯、PRC 狂暴等用。需要 295 的符文环本体。 |
 | 437 | 需求 592-①（只 PnP）：`fork_template` 选填栏 `StripKind`（`SU;SP`，或 `NATURAL`＝EX、SU、SP 全部）：带这模版的生物失去 `fork_featkind.2da`（Feat, Kind＝`EX`／`SU`／`SP`）里这些种类的专长（`GetHasFeat` 为假，挂在这些专长上的类法术与天生武器列跟着失效），模版自己 `Feats` 给的除外；剥 SP 时只按种族给的 `fork_spelllike` 列也失效。拿掉模版就还原。 |
 | 436 | 需求 577-8（XPH 同化，只 PnP 灵能）：效果标签 `OW_POWER_KEPT:法术行[:环级]`：效果存续期间可用自己的灵能点任意次数显现借来的异能（`OW_POWER_LENT` 是只能一次）。 |
