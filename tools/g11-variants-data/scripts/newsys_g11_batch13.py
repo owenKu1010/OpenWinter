@@ -90,4 +90,7 @@ wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
 wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level'], [
     (29036, 2, '', 97, ''), (29036, 2, '', 152, ''), (29036, 2, '', 70, ''),   # 神圣复原：牧师牺牲法术位自发次级复原术、复原术、高等复原术
 ])
+# ---- 611／615 现有表可填的（J2：fork_magic Kind DC；fork_spellac）----
+# fork_magic：DivAwareDC（28978 预言 DC +1）早已有，不重复
+wr('fork_spellac', ['Feat', 'Bonus'], [(29077, 1)])   # 法术感知：对法术接触攻击 AC +1（随野蛮人／游荡者等级每 3 级 +1 没做）
 print('manual13 完成')

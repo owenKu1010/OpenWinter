@@ -183,8 +183,8 @@ DomainAccess	ALT	9	PART	29073(领域使用)
 SpontaneousDivination	ALT	10	NONE	29074(自发预言)
 VariantPaladin	ALT	6	NONE	29075(变体圣武士（无施法）)
 VariantRanger	ALT	7	NONE	29076(变体游侠（无施法）)
-SpellSenseBarbarian	ALT	0	NONE	29077(法术感知(Ex))
-SpellSenseRogue	ALT	8	NONE	29077(法术感知(Ex))
+SpellSenseBarbarian	ALT	0	FULL	
+SpellSenseRogue	ALT	8	FULL	
 DivineCounterspellCleric	ALT	2	NONE	29078(神圣反咒(Su))
 DivineCounterspellPaladin	ALT	6	NONE	29078(神圣反咒(Su))
 DivineMagician	ALT	2	NONE	29079(神圣术者)

@@ -43,7 +43,7 @@ g('AbjurerSpontaneousDispelling', '自发解除；fork_spont 无法累加法术�
 g('ConjurerRapidSummoning', '与急速法术的原有互动')
 g('ConjurerEnhancedSummoning', '解除难度加值')
 g('ConjurerSpontaneousSummoning', '召唤生物 IX 需要 10 环法术位，未覆盖')
-g('DiviningEnhancedAwareness', '鉴定所需的 10 分钟研究时间')
+g('DiviningEnhancedAwareness', '鉴定所需的 10 分钟研究时间（预言法术 DC +1 已实作）')
 g('EnchanterCohort', '部属')
 done('EnchanterSocialProficiency')
 g('IllusionistChainsOfDisbelief', '质疑规则')
