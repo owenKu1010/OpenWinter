@@ -160,7 +160,8 @@ public sealed class ItemCreationJobs : IWorldSystem
             { if (consume) CreatureRules.SpendSpell(_world, helper, j.Spell); return true; }
         // the maker's own spell
         if (CreatureRules.SpellCount(_world, maker, j.Spell) > 0) { if (consume) CreatureRules.SpendSpell(_world, maker, j.Spell); return true; }
-        return false;
+        // request 625: a skill check in place of the spell (the warlock's Imbue Item), the last way
+        return ForkCraftSkill.Supply(_world, maker, j.Spell, consume);
     }
 
     int SpellOf(ItemProperty p) => _world.Resources.TwoDA("iprp_spells").GetInt(p.SubType, "SpellIndex", -1);
