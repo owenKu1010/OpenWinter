@@ -14,9 +14,10 @@ public class ClassCards
 {
     string _query = "";
     bool _availableOnly;
-    readonly List<(Control Card, string[] Keys, bool Available, string Origin, bool Prestige, bool Caster, string[] Books)> _cards = new();
+    readonly List<(Control Card, string[] Keys, bool Available, string Origin, bool Prestige, bool Caster, string[] Books, bool Template)> _cards = new();
     readonly HashSet<string> _origins = new(), _kinds = new(), _books = new();
-    bool _casterOnly, _showBooks;
+    bool _casterOnly, _showBooks, _templateOnly;
+    Button? _templateChip; // request 674: shown only when a listed class is a template class
     int _scrollAt;
     // The source book chips: which books there are is only known once the cards are in, so Apply builds them.
     HFlowContainer? _bookRow;
@@ -30,6 +31,7 @@ public class ClassCards
         _cards.Clear();
         _bookChips.Clear();
         _bookRow = null;
+        _templateChip = null;
         var row = Ui.HBox(10);
         var edit = new LineEdit { Text = _query, PlaceholderText = hint, ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Name = "ClassSearch" };
         edit.TextChanged += q => { _query = q; Apply(); };
@@ -41,7 +43,7 @@ public class ClassCards
             row.AddChild(only);
         }
         else _availableOnly = false;
-        if (!filters) { _origins.Clear(); _kinds.Clear(); _books.Clear(); _casterOnly = false; return row; }
+        if (!filters) { _origins.Clear(); _kinds.Clear(); _books.Clear(); _casterOnly = false; _templateOnly = false; return row; }
         var box = Ui.VBox(6);
         box.AddChild(row);
         var chips = ChipRow();
@@ -56,6 +58,13 @@ public class ClassCards
         if (kindChips) foreach (var k in new[] { ClassFilter.Base, ClassFilter.Prestige })
             Chip(k, _kinds.Contains(k), v => { if (v) _kinds.Add(k); else _kinds.Remove(k); });
         if (!races) Chip("Spellcasting", _casterOnly, v => _casterOnly = v);
+        if (!races)
+        {
+            _templateChip = Toggle("Template classes", _templateOnly, v => _templateOnly = v);
+            _templateChip.Name = "ClassTemplates";
+            _templateChip.Visible = false;
+            chips.AddChild(_templateChip);
+        }
         _bookToggle = Toggle("Source books", _showBooks, v => _showBooks = v);
         _bookToggle.Name = "ClassBooks";
         chips.AddChild(_bookToggle);
@@ -108,20 +117,25 @@ public class ClassCards
         var books = ClassFilter.Books(entry?.Str("book") ?? "");
         var tags = books.Select(b => (b, Palette.TextSecondary)).ToList();
         if (source.Length > 0) tags.Insert(0, (source, colour));
+        bool template = entry?.Bool("templateClass") == true;
+        if (template) tags.Add((UiLanguage.T("Template classes"), Palette.Magic));
         if (tags.Count > 0) card.CornerTags(tags);
         string origin = ClassFilter.Origin(entry?.Bool("stock") == true, source, ProgressionRules.MonsterClassTag);
         var keys = new[] { name, label ?? entry?.Str("label") ?? "", source }.Concat(books).ToArray();
-        _cards.Add((card, keys, available, origin, entry?.Bool("prestige") == true, entry?.Bool("casting") == true, books));
+        _cards.Add((card, keys, available, origin, entry?.Bool("prestige") == true, entry?.Bool("casting") == true, books, template));
     }
 
     public void Apply()
     {
         BuildBookChips();
+        bool anyTemplate = _cards.Any(c => c.Template);
+        if (!anyTemplate) _templateOnly = false;
+        if (_templateChip != null) _templateChip.Visible = anyTemplate;
         // The books still reachable under the search and the other chips: each layer shortens the next one's choices.
         var reachable = new HashSet<string>();
-        foreach (var (card, keys, available, origin, prestige, caster, books) in _cards)
+        foreach (var (card, keys, available, origin, prestige, caster, books, template) in _cards)
         {
-            bool others = (!_availableOnly || available) && ListSearch.Matches(_query, keys)
+            bool others = (!_availableOnly || available) && (!_templateOnly || template) && ListSearch.Matches(_query, keys)
                 && ClassFilter.Matches(_origins, _kinds, _casterOnly, origin, prestige, caster);
             if (others) reachable.UnionWith(books);
             card.Visible = others && ClassFilter.Matches(_origins, _kinds, _casterOnly, origin, prestige, caster, _books, books);

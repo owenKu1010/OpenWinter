@@ -55,6 +55,8 @@ static class CommandFunctions
     {
         // An invalid target still runs the script, with OBJECT_SELF invalid.
         var target = c.World.Get(c.O(1));
+        // PRC8's specialist-school window, when ours already chose (ForkSchools).
+        if (Rules.ForkSchools.SkipsPrcWindow(c.World, target, c.S(0))) { c.Host.PendingParams.Clear(); return null; }
         var ctx = c.Event.Clone().Set("DirectEventScriptType", 0);
         // Parameters go to the next script only, not to the scripts it runs in turn.
         foreach (var key in ctx.Values.Keys.Where(k => k.StartsWith("param:", StringComparison.Ordinal)).ToList()) ctx.Values.Remove(key);

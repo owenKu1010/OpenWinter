@@ -33,6 +33,8 @@ public sealed class InteractAction : GameAction
             if (!convo.RunObjectDialog(target, pc)) convo.Start(target, pc, "");
             return ActionStatus.Done;
         }
+        Rules.ForkVeil.Interact(world, pc, target);   // request 677: using a veiled thing
+        if (pc.IsDead) return ActionStatus.Done;
         switch (target)
         {
             case Creature npc when npc != pc && !npc.IsDead && world.Factions.IsEnemy(npc, pc):

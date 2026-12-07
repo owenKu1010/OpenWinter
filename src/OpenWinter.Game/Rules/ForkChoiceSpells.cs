@@ -13,20 +13,20 @@ namespace OpenWinter.Game.Rules;
 /// calling (which creature, p.234, 1000 XP), Blood of the Martyr (how many hit points, BoED) and Limited Wish (PHB p.248).
 /// A caster with no player, or the system off, keeps PRC8's script. The first three ask with the choice window
 /// (<see cref="ForkPrompt.Choose"/>); Limited Wish needs its own window (notify <see cref="WishNotify"/>, answered by the
-/// request <c>wish-answer</c>) and stays PRC8's until the client has it (<see cref="WishWindowReady"/>).
+/// request <c>wish-answer</c>; see <see cref="WishWindowReady"/>).
 /// </summary>
 public static class ForkChoiceSpells
 {
     public const int Gate = 63, TrueResurrection = 1855, BloodOfTheMartyr = 3099, LimitedWish = 17236;
-    public const string WishNotify = "wish-pick";
+    public const string WishNotify = "wish-pick", WishDoneNotify = "wish-done";
     public const int WishXp = 300, GateXp = 1000, MartyrLeast = 20;
     /// <summary>A material component of the duplicated spell worth more than this must be paid too (PHB p.248).</summary>
     const int WishFreeGold = 1000;
     /// <summary>The save DC of a duplicated spell is that of a 7th-level spell.</summary>
     const int WishLevel = 7;
 
-    /// <summary>Set by the client's wish window when it lands; until then Limited Wish runs PRC8's script.</summary>
-    public static bool WishWindowReady;
+    /// <summary>The client has the wish window (client/UI/WishWindow.cs); false would leave Limited Wish to PRC8's script.</summary>
+    public static bool WishWindowReady = true;
 
     /// <summary>The creatures PRC8's Gate conversation offers (blueprint, English name).</summary>
     public static readonly IReadOnlyList<(string Resref, string Name)> GateCreatures =
@@ -246,6 +246,13 @@ public static class ForkChoiceSpells
         }, c);
     }
 
+    /// <summary>The wish is spent: its window may close (a cancel that follows answers nothing).</summary>
+    static void Done(World w, Creature c, int id)
+    {
+        Waiting.Remove(c);
+        w.Output?.Notify(WishDoneNotify, c, new { id }, c);
+    }
+
     static float RangeMetres(string range) => range.ToUpperInvariant() switch { "T" => 3f, "S" => 8f, "M" => 20f, "L" => 40f, _ => 0f };
 
     /// <summary>
@@ -260,7 +267,7 @@ public static class ForkChoiceSpells
         if (spell < 0)
         {
             if (target is not Creature who || who.Area != c.Area || !SpendXp(w, c, WishXp)) return false;
-            Waiting.Remove(c);
+            Done(w, c, id);
             var k = EffectConstants.Of(w);
             int[] harm = [k["EFFECT_TYPE_CONFUSED"], k["EFFECT_TYPE_CURSE"], k["EFFECT_TYPE_CHARMED"], k["EFFECT_TYPE_DOMINATED"], k["EFFECT_TYPE_FRIGHTENED"]];
             w.System<EffectSystem>().RemoveWhere(who, e => e.SubType == k.Magical && harm.Contains(e.Type));
@@ -278,7 +285,7 @@ public static class ForkChoiceSpells
         if (gold > c.Gold) { Tell(w, c, $"You lack the material this spell needs: {gold} gold."); return false; }
         if (!SpendXp(w, c, WishXp + xp)) return false;
         if (gold > 0) w.Inventory.ChangeGold(c, -gold);
-        Waiting.Remove(c);
+        Done(w, c, id);
         return ForkCastAs.Cast(w, c, spell, aim, new Location(c.Area.Id, point, c.Location.FacingDegrees), p.CasterLevel, p.Class, WishLevel);
     }
 }

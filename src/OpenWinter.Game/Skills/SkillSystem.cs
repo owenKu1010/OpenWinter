@@ -97,7 +97,7 @@ public sealed partial class SkillSystem : IWorldSystem
             + ForkVersusCreature.SkillBonus(_world, c, skill, versus) + SavantForm.CharismaBonus(_world, c, versus, skill) + ForkFeatTables.SkillVersus(_world, c, skill, versus)   // 接口 261, request 416
             + KensaiRules.DoubtPenalty(_world, c, versus, skill)   // 278
             + OpenWinter.Game.Rules.ForkDragonCraft.Intimidate(_world, c, versus, skill);
-        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck) + ForkOnceBonus.TakeSkill(_world, c, skill) + ForkLuck.TakeLuck(_world, c, ForkLuck.Skill);
+        if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck) + ForkOnceBonus.TakeSkill(_world, c, skill) + ForkLuck.TakeLuck(_world, c, ForkLuck.Skill) + ForkOnceEffect.TakeAlways(_world, c, ForkOnceBonus.Skill);
         if (feedback) rank += _world.System<CombatSystem>().SkillAidBonus(c, skill);
         int roll = take20 ? 20 : dc > 0 && 10 + rank >= dc && TakesTen(c, skill) ? 10 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);

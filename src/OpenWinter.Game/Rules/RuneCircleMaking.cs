@@ -18,7 +18,7 @@ public static class RuneCircleMaking
     public const string FeatLabel = "ZH_CraftRuneCircle";
     public const int MinCasterLevel = 5;
 
-    public sealed record Ring(string Label, string Name, int Price, int CasterLevel, int[][] Spells, int Radius, int[] Feats);
+    public sealed record Ring(string Label, string Name, int Price, int CasterLevel, int[][] Spells, int Radius, int[] Feats, bool Unavailable = false, int Appearance = ForkRuneCircle.DefaultAppearance);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -31,12 +31,12 @@ public static class RuneCircleMaking
             for (int r = 0; r < t.RowCount; r++)
             {
                 if (t.GetInt(r, "Price", 0) <= 0 || t.Get(r, "Label") is not { Length: > 0 } label) continue;
-                // MakeSpells: every part between ";" is needed, "|" inside one means any of them; a spell or feat the game doesn't have hides the circle
+                // MakeSpells: every part between ";" is needed, "|" inside one means any of them; a spell or feat the game doesn't have keeps the circle listed but not makeable
                 var spells = Parts(t, r, "MakeSpells").Select(part => part.Split('|', StringSplitOptions.TrimEntries)
                     .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray()).ToArray();
                 var feats = Parts(t, r, "MakeFeats").Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("feat").Find("LABEL", x)).ToArray();
-                if (spells.Any(g => g.Length == 0) || feats.Any(f => f < 0)) continue;
-                list.Add(new Ring(label, t.Get(r, "Name") is { Length: > 0 } n2 && n2 != "****" ? n2 : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", MinCasterLevel), spells, t.GetInt(r, "Radius", 10), feats));
+                bool unavailable = spells.Any(g => g.Length == 0) || feats.Any(f => f < 0);
+                list.Add(new Ring(label, t.Get(r, "Name") is { Length: > 0 } n2 && n2 != "****" ? n2 : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", MinCasterLevel), spells.Where(g => g.Length > 0).ToArray(), t.GetInt(r, "Radius", 10), feats.Where(f => f >= 0).ToArray(), unavailable, t.GetInt(r, "Appearance", ForkRuneCircle.DefaultAppearance)));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -45,9 +45,6 @@ public static class RuneCircleMaking
 
     static string[] Parts(OpenWinter.Aurora.Formats.TwoDA t, int row, string column) =>
         Array.IndexOf(t.Columns, column) >= 0 && t.Get(row, column) is { } s && s != "****" ? s.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
-
-    /// <summary>The circles the maker's kind may cut (the table's Maker).</summary>
-    public static List<Ring> Candidates(World w, Creature maker) => Rings(w).Where(r => ForkRuneCircle.MayCut(w, maker, r.Label)).ToList();
 
     static bool HasFeat(World w, Creature maker)
     {
@@ -63,6 +60,7 @@ public static class RuneCircleMaking
         if (Rings(w).FirstOrDefault(r => r.Label == label) is not { } ring) { why.Add("Choose the rune circle to make."); return new Plan(0, 0, 0, 0, 0, none, none, why); }
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(ring.Price, s));
         int cl = ItemEnchanting.MakerCasterLevel(w, maker);
+        if (ring.Unavailable) why.Add("Something it needs isn't in the game yet.");
         if (s.NeedFeat && !HasFeat(w, maker)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < Math.Max(MinCasterLevel, ring.CasterLevel)) why.Add($"This needs caster level {Math.Max(MinCasterLevel, ring.CasterLevel)}.");
         if (s.NeedFeat && ring.Feats.Any(f => !CreatureRules.HasFeat(w, maker, f))) why.Add("This rune circle needs another feat of you.");

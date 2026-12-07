@@ -112,4 +112,18 @@ public class ForkConditionTests
         HitPoints.Damage(w, c, c.Id, 1, CombatK.DamageMagical);
         Assert.True(ForkConditions.Has(c, ForkConditions.Fascinated));
     }
+
+    [DataFact]
+    public void NauseatedCanOnlyTakeAMoveAction()                        // request 647
+    {
+        var (w, c) = Make();
+        Give(w, c, ForkConditions.Nauseated, -1, "VISUALEFFECT");
+        Assert.False(CombatSystem.CanAttack(c));
+        Assert.False(OpenWinter.Game.Spells.CastSpellAction.CanAct(w, c));
+        Assert.NotNull(TurnEconomy.Check(w, c, TurnEconomy.Standard, true));
+        c.InCombat = false;
+        Assert.Null(TurnEconomy.Check(w, c, TurnEconomy.Move, true));
+        Assert.True(ForkConditions.End(w, c, ForkConditions.Nauseated));
+        Assert.True(CombatSystem.CanAttack(c));
+    }
 }

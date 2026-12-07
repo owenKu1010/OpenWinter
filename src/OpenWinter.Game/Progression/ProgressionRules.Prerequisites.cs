@@ -158,7 +158,7 @@ public static partial class ProgressionRules
         string name = ClassName(w, cls);
         bool open = IsPlayerClass(w, cls);
         // Forced racial Hit Dice: the race's own class is open while its Hit Dice are owed, whatever its table says.
-        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls);
+        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls) || player && checkVariables && RacialClassOwed(w, c, cls);
         Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player || racialDice);
         int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
         Rule("LEVELCAP", CreatureRules.MaxLevel, total, total < CreatureRules.MaxLevel, "The maximum level has been reached.");
@@ -195,7 +195,7 @@ public static partial class ProgressionRules
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
         // A fallen class (request 420): listed only when it refuses.
-        if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
+        if (Rules.ForkFallen.Is(w, c, cls) && !(!aligned && Rules.ForkFallen.OutOfAlignment(w, c, cls))) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
         list.AddRange(TablePrerequisites(w, c, cls, checkVariables && !racialDice));
         return list;
     }

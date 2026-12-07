@@ -203,8 +203,22 @@ public partial class DmBlueprintPreview : VBoxContainer
         Frame(root, standing);
     }
 
+    /// <summary>A placeable by its placeables.2da row alone (a rune circle has no blueprint).</summary>
+    public void ShowPlaceable(int appearance)
+    {
+        Clear();
+        _frame.Visible = true;
+        _creatureBox.Visible = false;
+        string model = _content.Resources.TwoDA("placeables").Get(appearance, "ModelName");
+        if (string.IsNullOrEmpty(model) || _content.Models.Get(model) is not { } data) return;
+        var turn = new Node3D { Rotation = new Vector3(0, 0, Mathf.DegToRad(-30)) };
+        turn.AddChild(ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root);
+        _pivot.AddChild(turn);
+        Frame(turn, standing: true);
+    }
+
     /// <summary>A creature by its look alone (no blueprint), e.g. an appearance.2da row.</summary>
-    public void ShowLook(Appearance look, string key)
+    public void ShowLook(Appearance look, string key, bool standing = false)
     {
         if (key == _shown) return;
         Clear();
@@ -212,7 +226,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         if (PartBasedBuilder.Build(look, _content) is not { } data) return;
         var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
         _pivot.AddChild(built.Root);
-        Frame(built.Root);
+        Frame(built.Root, standing);
     }
 
     public void Clear()

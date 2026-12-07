@@ -299,6 +299,18 @@ public sealed class ForkDragonRite : IWorldSystem
         foreach (var id in _watch.Keys.ToList()) if (!live.Contains(id)) _watch.Remove(id);
     }
 
+    /// <summary>Request 687 M: the hours of a rite under way are full now.</summary>
+    public bool FinishNow(Creature c)
+    {
+        if (Stage(c) != 1) return false;
+        c.Locals.Ints[FastLocal] = c.Locals.Ints[SleepLocal] = Full;
+        c.Locals.Ints[StageLocal] = 2;
+        c.Locals.Touch(FastLocal); c.Locals.Touch(SleepLocal); c.Locals.Touch(StageLocal);
+        _watch.Remove(c.Id);
+        Send(_world, c);
+        return true;
+    }
+
     /// <summary>One look at a character whose rite runs: the game time that passed counts, or the rite starts over.</summary>
     public void Tick(Creature c)
     {

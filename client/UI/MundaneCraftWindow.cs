@@ -239,8 +239,8 @@ public partial class MundaneCraftWindow : Control
     void ShowModel(JsonElement thing)
     {
         if (_stand == null) return;
-        _stand.Show("item", Str(thing, "model"));
-        if (!_stand.HasModel && Str(thing, "standIn") is { Length: > 0 } other) _stand.Show("item", other);
+        _stand.ShowItem(Str(thing, "model"));   // stand-in models for what has none of its own (localization/item_models.tsv)
+        if (!_stand.HasModel && Str(thing, "standIn") is { Length: > 0 } other) _stand.ShowItem(other);
         _stand.Visible = _stand.HasModel;
         _noModel.Visible = !_stand.HasModel;
     }

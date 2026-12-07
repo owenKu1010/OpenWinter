@@ -466,7 +466,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + ForkSchools.TopSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
             ForkRelic.Reserved(c, ClassIndex(c, cls), level));
     }
 
@@ -680,6 +680,7 @@ public static partial class CreatureRules
     public static void RestoreSpells(World w, Creature c)
     {
         EnsureInit(w, c);
+        ForkTransmuteMemory.Rest(c);                        // request 604: the slots made for the day go
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();

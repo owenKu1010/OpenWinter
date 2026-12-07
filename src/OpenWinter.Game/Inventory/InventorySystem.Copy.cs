@@ -286,6 +286,7 @@ public sealed partial class InventorySystem
                 c.Tag = cr.Tag;
                 // A copy of a polymorphed creature is the creature in its own form, with its own equipment.
                 var poly = cr.PolymorphForm;
+                using var unshifted = OpenWinter.Game.Rules.ForkShift.Unshifted(cr);
                 c.AppearanceType = poly?.OldAppearance ?? cr.AppearanceType;
                 c.Gender = cr.Gender; c.Phenotype = cr.Phenotype;
                 cr.BodyParts.CopyTo(c.BodyParts, 0);

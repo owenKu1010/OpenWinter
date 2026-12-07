@@ -202,6 +202,7 @@ public sealed partial class CombatSystem
     /// <summary>A disarmed weapon falls to the ground (undroppable or cursed ones go to the inventory).</summary>
     internal void Disarm(Creature t, Item weapon)
     {
+        if (ForkIncorporeal.GhostGear(_world, t)) return;   // request 672: nothing to knock out of a ghost's hand
         var inv = _world.Inventory;
         if (weapon.Droppable && !weapon.Cursed && t.Area != null) inv.Drop(weapon, t.Location, t);
         else inv.Unequip(t, weapon);

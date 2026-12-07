@@ -28,7 +28,7 @@ public static class ForkLevelAdjustment
     public static int Of(World w, Creature c) => (DragonAge(w, c) ?? OfRace(w, c.Race)) + ForkRaceChoice.ExtraLA(w, c);   // 478: a true dragon's age; 457: a pick finished with none
 
     /// <summary>Request 478: a true dragon's level adjustment at its present age (fork_dragon.2da LA, tabletop rules only), null when it has none.</summary>
-    static int? DragonAge(World w, Creature c) => ForkRaceGaps.Tabletop(w) ? ForkDragons.AgeLA(w, c) : null;
+    static int? DragonAge(World w, Creature c) => ForkRaceGaps.Tabletop(w) ? ForkDragons.StepLA(w, c) ?? ForkDragons.AgeLA(w, c) : null;   // 671: table 3-21 over the age's
 
     /// <summary>What Get2DAString answers in place of the file for ecl.2da's LA under tabletop rules; null to read the file.</summary>
     public static string? TwoDAOverride(World w, string table, string column, int row) =>

@@ -67,7 +67,7 @@ public partial class SpellbookPanel
     {
         if (_wantClass == -1 || _doc == null) return;
         var classes = _doc.RootElement.GetProperty("classes").EnumerateArray().ToList();
-        int index = _wantClass == AnyPsionic ? classes.FindIndex(c => Prc(c, out _)) : classes.Select(c => I(c, "class")).ToList().IndexOf(_wantClass);
+        int index = _wantClass == AnyPsionic ? classes.FindIndex(c => Psionic(c)) : classes.Select(c => I(c, "class")).ToList().IndexOf(_wantClass);
         if (index < 0 || index >= _classTabs.Count) return;
         _classIndex = index;
         _levelFilter = -1;

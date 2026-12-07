@@ -15,11 +15,14 @@ public sealed partial class Creature : GameObject
     /// <summary>Whether the tag of an effect versus a race fits this creature's subtype; null when the tag says nothing (ForkRaceGaps).</summary>
     public Func<Creature, string, bool?>? FitsSubtype;
     /// <summary>Whether rules about race <paramref name="wanted"/> apply: its own row, or the one it descends from.</summary>
-    public bool IsRace(int wanted) => Race == wanted || KinOf?.Invoke(Race) == wanted || Rules.ForkRaceOverlay.Is(this, wanted);
+    public bool IsRace(int wanted) => Race == wanted || KinOf?.Invoke(Race) == wanted || Rules.ForkRaceOverlay.Is(this, wanted) || AlsoRace(wanted);
     /// <summary>The race row a class or a feat made the creature count as instead of its own (ForkCreatureType), or -1; null: never.</summary>
     public Func<Creature, int>? TypeRaceOf;
     /// <summary>Whether what is aimed at race <paramref name="wanted"/> (an effect or a weapon against it, a favoured enemy) meets this creature: its changed type when it has one, else <see cref="IsRace"/>.</summary>
-    public bool CountsAsRace(int wanted) => TypeRaceOf?.Invoke(this) is >= 0 and var now ? now == wanted || KinOf?.Invoke(now) == wanted : IsRace(wanted);
+    public bool CountsAsRace(int wanted) => TypeRaceOf?.Invoke(this) is >= 0 and var now ? now == wanted || KinOf?.Invoke(now) == wanted || AlsoRace(wanted) : IsRace(wanted);
+
+    // request 685: a race it counts as besides its own (half-ogre: giant)
+    bool AlsoRace(int wanted) => Locals.Ints.Count > 0 && Locals.Ints.GetValueOrDefault(Rules.ForkTemplates.AlsoRaceLocal) != 0 && Locals.Ints.GetValueOrDefault(Rules.ForkTemplates.AlsoRacePrefix + wanted) != 0;
     /// <summary>racialtypes.2da row. A byte in the original's files; the fork's added races go past 255.</summary>
     public ushort Race;
     public ushort[] BodyParts = new ushort[19];

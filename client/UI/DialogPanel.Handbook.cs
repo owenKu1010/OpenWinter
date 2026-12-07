@@ -109,6 +109,8 @@ public partial class DialogPanel
         scroll.AddChild(pages);
         into.AddChild(scroll);
         var info = RulesInfo.Current;
+        if (Session != null) LegacyWindow.Probe(Session);
+        if (Session != null) EpicWindow.Probe(Session);   // A4: is card 2 the engine's?   // K2: are cards 4 and 35 the engine's?
         if (info != null) pages.AddChild(SideRibbon(info, theme));
         foreach (string chapter in OptionChapters.Append(""))
         {
@@ -131,6 +133,52 @@ public partial class DialogPanel
                         UiLanguage.T("Change your face, hair and body, your portrait, and the look of what you wear."), null, false, "mirror", OpenLook));
                     continue;
                 }
+                if (e.Value is 1 or 11 && OpenRules != null && HostsRules?.Invoke() == true)
+                {
+                    // PRC8's "other options" (11) were the PW CD-key check (a switch, on the rules page now) and the PnP
+                    // wild-shape slots (the shapechange window's quick slots, A7 shift-quick): one rules card stands for both.
+                    if (e.Value == 11 && here.Any(o => o.Value == 1)) continue;
+                    // PRC8's switch pages (a list of variable names, ±1 at a time) are the game's own rules page now: each
+                    // switch named, explained, with its default and the book's value (PrcSwitchCatalog), beside the PnP sub-rules.
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Game rules"), theme,
+                        UiLanguage.T("Every rule of this game in one place: the tabletop parts, the 3.5 behaviours and the finer rules, each explained."), null, false, "cog", OpenRules));
+                    continue;
+                }
+                if (info != null && info.HandbookCards.Contains(e.Value) && Session != null)
+                {
+                    // Request 679: the server runs this card's own script (fork_handbook.2da: 5 shadowlords, 8 natural weapon,
+                    // 42 encounter areas, 52 wielding), which asks with its own prompt-choice; PRC8's page is not opened.
+                    int card = e.Value;
+                    grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, side.Line, side.Tag, false, null, () => { if (RiteSettled) Session.Request("handbook-card", new { card }); }));
+                    continue;
+                }
+                if (e.Value == 2 && EpicWindow.Last is { Enabled: true } && OpenEpic != null)
+                {
+                    // A4 zh-epicspells: epic spells in our own window (develop, the radial, seeds, the contingency).
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Epic spells"), theme, null, null, false, null, OpenEpic));
+                    continue;
+                }
+                if (e.Value == 4 && LegacyWindow.Native && Session != null)
+                {
+                    // K2 6de3692c: identify everything the engine's way (identify-all; it answers with a message).
+                    grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, null, null, false, null, () => Session.Request("identify-all", new { })));
+                    continue;
+                }
+                if (e.Value == 35 && LegacyWindow.Native && OpenLegacy != null)
+                {
+                    // K2 6de3692c: Weapons of Legacy in our own window; hidden when the game gives none and the character has none.
+                    if (LegacyWindow.Last is { Enabled: false, Owned: 0 }) continue;
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Weapons of Legacy"), theme, null, null, false, null, OpenLegacy));
+                    continue;
+                }
+                if (e.Value == 41 && info?.LaBuyoff != null) continue;   // the engine's buy-off card below
+                if (e.Value == 12 && OpenSpellbook != null && SpellbookPanel.ResetNative)
+                {
+                    // P's card 12 (request 682): the spellbook's own reset, class by class, with a preview and choosing again.
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Reset a spellbook"), theme,
+                        UiLanguage.T("Clear one class's spells and choose them again: the spellbook's Reset button."), null, false, "burnt", OpenSpellbook));
+                    continue;
+                }
                 if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
                 {
                     // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.
@@ -146,6 +194,8 @@ public partial class DialogPanel
                 grid.AddChild(OptionCard(e.Index, e.Value, e.Text, theme, side.Line, side.Tag, side.Inert));
             }
             foreach (var sys in systems) grid.AddChild(SystemCard(sys, info!, theme));
+            // K3's buy-off (system LABUYOFF): shown whenever there is a level adjustment, whether or not PRC8 listed its option.
+            if (chapter == "Your character" && info?.LaBuyoff is { La: > 0 } buy) grid.AddChild(LaBuyoffCard(buy, info, theme));
             // The rebirth has no PRC8 entry: the tabletop rules' own rite (request 425), opened here or by its feat.
             if (chapter == "Your character" && info is { Classic: false } && OpenDragonRite != null)
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Dragonblood rebirth"), theme,
@@ -212,6 +262,29 @@ public partial class DialogPanel
             card.QueueFree();
         });
         card.TooltipText = UiLanguage.T("In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.");
+        return card;
+    }
+
+    /// <summary>
+    /// The level-adjustment buy-off done by the engine (K3; the user decided it costs no experience): what may be bought
+    /// off and the class levels it asks; a press asks to be sure, then sends la-buyoff {la} (the server answers with a
+    /// message and a fresh rules-info).
+    /// </summary>
+    Control LaBuyoffCard(RulesInfo.Buyoff b, RulesInfo info, RiteTheme theme)
+    {
+        string state = b.Why switch
+        {
+            "" => UiLanguage.T("You may buy off 1 now."),
+            "levels" => UiLanguage.F("Needs {0} class levels (you have {1}; racial hit dice don't count).", b.Needed, b.ClassLevels),
+            _ => UiLanguage.T("Nothing to buy off."),
+        };
+        string line = UiLanguage.F("No experience is taken: only your level adjustment drops. Yours now: {0}; bought off {1} so far.", info.La, b.Bought) + "\n" + state;
+        var card = OptionCard(-1, 41, UiLanguage.T("Buy off level adjustment"), theme, line, "New", b.Why.Length > 0, "scales", () =>
+            Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Buy off level adjustment?"),
+                UiLanguage.T("Your level adjustment drops by 1. No experience is taken.")
+                + "\n" + UiLanguage.F("Class levels: {0} (needed {1}; racial hit dice don't count).", b.ClassLevels, b.Needed),
+                UiLanguage.T("Buy off"), () => Session?.Request("la-buyoff", new { la = b.La })));
+        card.Name = "LaBuyoff";
         return card;
     }
 

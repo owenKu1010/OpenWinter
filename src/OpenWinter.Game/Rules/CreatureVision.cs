@@ -24,6 +24,7 @@ public static partial class CreatureRules
 
     public static NightSight NightSightOf(World world, Creature c)
     {
+        if (LowLightOnly(c)) return c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision) ? NightSight.Dark : NightSight.LowLight;
         if (HasFeat(world, c, FeatDarkvision, ignoreUses: true)) return NightSight.Dark;
         // The ultravision effect (the Darkvision spell, true seeing's relatives) sees at least as well.
         if (c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision)) return NightSight.Dark;
@@ -31,6 +32,9 @@ public static partial class CreatureRules
         if (!HasFeat(world, c, FeatLowLightVision, ignoreUses: true)) return ForkSenses.LowLight(world, c) ? NightSight.LowLight : NightSight.None;
         return ForkRacePnp.RaceInt(world, ForkRaceOverlay.TraitRace(c), "ForkLowLight", "ForkPnpLowLight") >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
     }
+
+    // request 685: a template that puts low-light vision in place of the creature's special sight
+    static bool LowLightOnly(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(ForkTemplates.LowLightOnlyLocal) != 0;
 
     /// <summary>The feet from a ForkDarkvision value: "90", or "30;6=60;9=120" (30, 60 from 6 hit dice, 120 from 9).</summary>
     public static int DarkvisionFeet(string spec, int hitDice)
@@ -48,6 +52,8 @@ public static partial class CreatureRules
     /// <summary>How far the creature sees in the dark with darkvision, in feet: 0 without it, int.MaxValue under classic rules (no limit).</summary>
     public static int DarkvisionFeetOf(World world, Creature c)
     {
+        if (LowLightOnly(c))   // only a spell still gives it darkvision
+            return !c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision) ? 0 : world.Pnp(PnpRule.Vision) ? StandardDarkvisionFeet : int.MaxValue;
         bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true)
             && !(ForkSenses.ReplacesFeat(world, c, FeatDarkvision) && !Progression.ProgressionRules.RaceFeats(world, ForkRaceOverlay.TraitRace(c)).Contains(FeatDarkvision));   // request 456, 14
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);

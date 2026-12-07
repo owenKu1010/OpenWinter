@@ -129,13 +129,14 @@ public sealed class RestAction : GameAction
         world.System<Skills.SkillSystem>().PayWage(c);
         Combat.ForkFavoredEnemy.Offer(world, c);
         ForkIncarnum.Rested(world, c);
+        ForkBinding.Rested(world, c);
         // Native restspellrules: the PC's queued successor runs before the module's
         // FINISHED event, and the creature OnRested hook does not fire for PCs.
         uint finishedId = c.Id;
         world.After(0, () => { if (world.Get<Creature>(finishedId) is { } rester) ModuleEvent(world, rester, RestFinished); });
     }
 
-    static void ModuleEvent(World world, Creature c, int type)
+    internal static void ModuleEvent(World world, Creature c, int type)
     {
         if (c.IsPC) { world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type)); world.Events.Rest(c, type); }   // 接口 489/498
     }

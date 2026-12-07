@@ -144,7 +144,7 @@ public static class ItemPropertyRules
         if (o is not Creature c) return best;
         best = Math.Max(best, ForkFeatStack.Reduction(w, o, blow));   // request 637
         if (blow.Tabletop) best = Math.Max(best, ForkElemBound.Reduction(w, c));   // request 582: stonemeld armour
-        if (blow.Tabletop) best = Math.Max(best, ForkMaterial.ArmorDr(w, c));      // request 581: adamantine armour
+        if (blow.Tabletop && blow.StoppedBy(ForkMaterial.ArmorDrBypass(w, c))) best = Math.Max(best, ForkMaterial.ArmorDr(w, c));   // request 581: adamantine, susalian
         // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.
         foreach (var (slot, item) in c.Equipment)
             foreach (var ip in item.Properties)

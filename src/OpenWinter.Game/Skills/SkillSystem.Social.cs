@@ -26,6 +26,7 @@ public sealed partial class SkillSystem
     {
         if (victim == thief || victim.IsDestroyed || !CanUse(thief, SkillIds.PickPocket)) return false;
         if (Rules.ForkTimeStop.HeldFrom(victim, thief)) { Tell(thief, Rules.ForkTimeStop.Refusal); return false; }
+        if (Combat.ForkIncorporeal.GhostGear(_world, victim) && !Combat.ForkIncorporeal.Is(_world, thief)) { Tell(thief, "Your hand passes through it."); return false; }   // request 672
         var items = victim.Inventory.Where(i => !i.IsDestroyed && i.Pickpocketable && !i.Plot).ToList();
         if (items.Count == 0 && victim.Gold <= 0)
         {
@@ -170,6 +171,7 @@ public sealed partial class SkillSystem
             if (kit != null) UseUp(kit);
             return true;
         }
+        if (PnpRules) Rules.ForkAbolethGlyph.TreatDrowning(_world, healer, target);   // 653
         // A bleeding wound (Invisible Blade) is one more affliction here under the tabletop rules: a Heal check of 15 stops it.
         var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease
             || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules) || e.Tag == ForkWound.Tag).ToList();

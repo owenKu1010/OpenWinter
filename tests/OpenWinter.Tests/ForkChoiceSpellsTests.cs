@@ -59,10 +59,25 @@ public class ForkChoiceSpellsTests
     }
 
     [DataFact]
-    public void LimitedWishStaysWithTheScriptUntilTheClientHasItsWindow()
+    public void LimitedWishOpensItsOwnWindow()
     {
         using var s = new ForkManeuversTests.Scene(false);
+        int before = ForkChoiceSpells.LastWishId;
+        Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
+        Assert.True(ForkChoiceSpells.LastWishId > before);
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.ChoiceSpells)] = ForkSystems.Prc;
         Assert.False(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
+    }
+
+    [DataFact]
+    public void AGrantedWishCannotBeAnsweredAgain()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.Components)] = ForkSystems.Prc;   // no XP bill for the new character
+        ForkChoiceSpells.Ask(s.W, s.Pc, -1, 13);
+        int id = ForkChoiceSpells.LastWishId;
+        Assert.True(ForkChoiceSpells.Answer(s.W, s.Pc, id, -1, s.Pc, null, cancel: false));
+        Assert.False(ForkChoiceSpells.Answer(s.W, s.Pc, id, -1, null, null, cancel: true));
     }
 
     [DataFact]

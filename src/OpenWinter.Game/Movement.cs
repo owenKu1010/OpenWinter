@@ -168,12 +168,14 @@ public static class Movement
     {
         if (!c.MovePassClosedDoors || step.LengthSquared() < 1e-12f) return null;
         if (Rules.ForkPlaneLayer.CrossesWalls(world, c)) return null;   // 接口 330: through doors
+        bool squeezes = Rules.ForkSqueeze.Is(world, c);
         var wm = c.Area!.Walkmesh;
         // The authored slab already supplies the native stopping boundary. Test the
         // attempted center step, like other physical walkmesh collisions.
         var probe = c.Position + new Vector3(step, 0);
         int owner = wm.ClosedDoorBetween(c.Position, probe, MaxStep);
         if (owner == 0 || world.Get<Door>((uint)owner) is not { IsOpen: false } door) return null;
+        if (squeezes && Rules.ForkSqueeze.Leaves(door)) return null;   // 564-10
         return wm.Trace(c.Position, probe, MaxStep, ignoreClosedDoors: true) >= 0.999f ? door : null;
     }
 
@@ -223,6 +225,56 @@ public static class Movement
         c.Area.CreatureGrid.Update(c);
         world.MarkChanged(c);
         return true;
+    }
+
+    /// <summary>677 G: shoves a creature in a straight line, up to <paramref name="distance"/> metres, and answers how far it went.
+    /// When it stops short, <paramref name="blocker"/> is the door, wall or other placeable, or creature in the way (null: the ground itself).</summary>
+    public static float Push(World world, Creature c, Vector2 direction, float distance, out GameObject? blocker)
+    {
+        blocker = null;
+        if (c.Area == null || distance <= 0 || direction.LengthSquared() < 1e-6f) return 0;
+        var unit = Vector2.Normalize(direction);
+        float moved = 0;
+        while (distance - moved > 1e-3f)
+        {
+            float step = MathF.Min(0.25f, distance - moved);
+            if (Standing(world, c, unit * step) is { } other) { blocker = other; break; }
+            if (!StepTo(world, c, unit * step)) { blocker = InTheWay(world, c, unit * step); break; }
+            moved += step;
+        }
+        return moved;
+    }
+
+    // A shove stops at anyone standing in the way, friend or not (walking would move an idle one aside).
+    static Creature? Standing(World world, Creature c, Vector2 step)
+    {
+        if (PersonalSpace.IsGhost(c)) return null;
+        var at = new Vector2(c.Position.X, c.Position.Y);
+        float own = PersonalSpace.CreatureSpace(world, c);
+        return c.Area!.Objects.OfType<Creature>().Where(o => o != c && !o.IsDead && !PersonalSpace.IsGhost(o) && MathF.Abs(o.Position.Z - c.Position.Z) < 2)
+            .Select(o => (o, there: new Vector2(o.Position.X, o.Position.Y)))
+            .Where(x => Vector2.Dot(x.there - at, step) > 0 && Vector2.Distance(at + step, x.there) < own + PersonalSpace.CreatureSpace(world, x.o))
+            .OrderBy(x => Vector2.Distance(at, x.there)).Select(x => x.o).FirstOrDefault();
+    }
+
+    static GameObject? InTheWay(World world, Creature c, Vector2 step)
+    {
+        var area = c.Area!;
+        var ground = Rules.CreatureRules.GroundFor(world, c);
+        var end = c.Position + new Vector3(step, 0);
+        int door = ground.ClosedDoorBetween(c.Position, end, Rules.CreatureRules.LedgeStep(world, c, MaxStep));
+        if (door != 0) return world.Get((uint)door);
+        if (TryMove(world, c, step) is not null) return null;
+        var ahead = new Vector2(end.X, end.Y) + Vector2.Normalize(step);
+        float Away(Placeable o)
+        {
+            var at = new Vector2(o.Position.X, o.Position.Y);
+            if (WorldObjects.ForkWall.Of(o) is not { } s) return Vector2.Distance(ahead, at);
+            float yaw = o.FacingDegrees * MathF.PI / 180;
+            var along = new Vector2(MathF.Cos(yaw), MathF.Sin(yaw));
+            return Vector2.Distance(ahead, at + along * Math.Clamp(Vector2.Dot(ahead - at, along), -s.Length / 2, s.Length / 2));
+        }
+        return area.Objects.OfType<Placeable>().Where(o => !o.IsDestroyed && ground.HasOwner((int)o.Id) && Away(o) <= 2f).MinBy(Away);
     }
 
     /// <summary>Whether <see cref="StepTo"/> would succeed, with no creature standing where it ends.</summary>
