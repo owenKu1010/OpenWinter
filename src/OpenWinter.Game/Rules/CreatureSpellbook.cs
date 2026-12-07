@@ -463,11 +463,12 @@ public static partial class CreatureRules
         int items = 0;
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) items++;
+        items += LegacyAbilities.WizardrySlots(w, c, cls, level, slots);   // request 694: a legacy item's wizardry
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
         return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + ForkSchools.TopSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
-            ForkRelic.Reserved(c, ClassIndex(c, cls), level));
+            ForkRelic.Reserved(c, ClassIndex(c, cls), level) + ForkLegacyCost.SlotsLost(c, cls, level));   // 697
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>

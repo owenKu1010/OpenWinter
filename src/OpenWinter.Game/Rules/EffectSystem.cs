@@ -703,6 +703,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void Lock(EffectConstants k, Effect e, GameObject target)
     {
         if (target is not Creature) return;
+        ForkAberrantFeats.Landed(_world, (Creature)target, e);   // request 702
         if (target is Creature stunned && e.Type == k["EFFECT_TYPE_STUNNED"] && Combat.ForkClassRules.Pnp(_world)) DropHeld(stunned);
         if (Is(k, e.Type, ClearOnLand) && target.Actions.Count > 0)
         {

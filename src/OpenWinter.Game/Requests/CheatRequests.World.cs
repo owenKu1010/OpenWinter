@@ -4,11 +4,14 @@ using OpenWinter.Game.Areas;
 using OpenWinter.Game.DungeonMaster;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.WorldObjects;
+using OpenWinter.Net;
 
 namespace OpenWinter.Game.Requests;
 
 /// <summary>
-/// Request 687 G–J: the cheat console's creatures, templates and classes, travel, time and weather. Allowed and answered
+/// Request 687 G–J, M, N: the cheat console's creatures, templates and classes, travel, time, weather, waiting and crafting. Allowed and answered
 /// as the rest of the console is (<see cref="ForkCheat.Allowed"/>, <c>cheat-result</c>); none of these can be undone
 /// from the log (<c>cheat-despawn</c> takes back what <c>cheat-spawn</c> made). The world acts go through
 /// <see cref="DMActions"/>, with the player as a server-side actor, so a single player needs no DM client.
@@ -103,7 +106,7 @@ static class CheatWorldRequests
         return "";
     });
 
-    /// <summary>{waypoint: tag or id} or {area: resref, tag or id}.</summary>
+    /// <summary>{plane: id}, {waypoint: tag or id} or {area: resref, tag or id}.</summary>
     [ClientRequest("cheat-jump")]
     static void Jump(Request r) => Do(r, () =>
     {
@@ -112,6 +115,11 @@ static class CheatWorldRequests
                 ? r.World.ByTag(tag).FirstOrDefault(o => name == "waypoint" ? o is Waypoint : o is Area)
                     ?? (name == "area" ? r.World.Areas.FirstOrDefault(a => string.Equals(a.ResRef, tag, StringComparison.OrdinalIgnoreCase)) : null)
                 : r.World.Get(r.Id(name));
+        if (r.Str("plane") is { Length: > 0 } plane)
+        {
+            var went = ForkPlanes.Travel(r.World, r.Player, plane, flags: PlaneTravelFlags.IgnoreAnchor);
+            return went == PlaneTravelResult.Arrived ? "" : went == PlaneTravelResult.NoSuchPlace ? "no-target" : "failed";
+        }
         Area area;
         Vector3 pos;
         if (r.Element("waypoint") != null)
@@ -131,16 +139,229 @@ static class CheatWorldRequests
         return Done(DMActions.JumpToPoint(r.World, Actor(r), area, pos));
     });
 
+    /// <summary>The planes the module knows and how many of its areas lie on each: notification <c>cheat-planes</c> {planes:[{id,areas}]}.</summary>
+    [ClientRequest("cheat-planes")]
+    static void Planes(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        var planes = ForkPlanes.Known(r.World).Select(id => new { id, areas = ForkPlanes.Areas(r.World, id).Count() }).ToList();
+        r.World.Output?.Notify("cheat-planes", r.Player, new { planes }, r.Player);
+    }
+
+    /// <summary>{hour: 0–23} and/or {moon: 0–7} (0 new, 4 full: goes on whole days until that phase).</summary>
     [ClientRequest("cheat-time")]
     static void Time(Request r) => Do(r, () =>
-        r.Int("hour", -1) is var hour and >= 0 and <= 23 ? Done(DMActions.SetTime(r.World, Actor(r), hour, 0)) : "bad-value");
+    {
+        int hour = r.Int("hour", -1), moon = r.Int("moon", -1);
+        if (hour is < -1 or > 23 || moon is < -1 or > 7 || hour < 0 && moon < 0) return "bad-value";
+        if (moon >= 0)
+        {
+            int cycle = ForkMoon.Cycle(r.World), days = 0;
+            long today = r.World.Clock.DayNumber;
+            int PhaseOn(long day) => (ForkMoon.DayOf(r.World, day) * 8 + cycle / 2) / cycle % 8;
+            while (days <= cycle && PhaseOn(today + days) != moon) days++;
+            if (days > cycle) return "failed";                  // a short cycle that has no such phase
+            Pass(r.World, days * 24 * r.World.Clock.HourMs);
+        }
+        return hour < 0 ? "" : Done(DMActions.SetTime(r.World, Actor(r), hour, 0));
+    });
 
-    /// <summary>The player's area: 0 clear, 1 rain, 2 snow, -1 the area's own again. An interior answers "failed".</summary>
+    /// <summary>
+    /// {days: 1–365} or {rounds: 1–14400}: the clock goes on, so durations, cooldowns and what counts by the day come due.
+    /// Uses that rest gives back are not given back (cheat-restore does that).
+    /// </summary>
+    [ClientRequest("cheat-wait")]
+    static void Wait(Request r) => Do(r, () =>
+    {
+        int days = r.Int("days"), rounds = r.Int("rounds");
+        if (days is < 0 or > 365 || rounds is < 0 or > 14400 || days + rounds == 0) return "bad-value";
+        Pass(r.World, days * 24 * r.World.Clock.HourMs + rounds * 6000L);
+        return "";
+    });
+
+    static void Pass(World w, long ms)
+    {
+        if (ms <= 0) return;
+        var k = w.Clock;
+        k.AddMilliseconds(ms);
+        Nwnx.NwnxCalendar.Check(w);
+        w.SkipTime(ms / 1000.0);
+        if (w.Output is not GameServer server) return;
+        var message = new TimeMessage { Hour = k.Hour, Minute = k.Minute, Second = k.Second, MinutesPerHour = k.MinutesPerHour, DawnHour = k.DawnHour, DuskHour = k.DuskHour }.Write();
+        foreach (var session in server.Sessions) if (session.Area != null) session.Send(message);
+    }
+
+    /// <summary>Every item work, graft and rite under way ends now. "none" when there was nothing.</summary>
+    [ClientRequest("cheat-craft-finish")]
+    static void FinishCrafting(Request r) => Do(r, () =>
+    {
+        var w = r.World;
+        int done = w.System<ItemCreationJobs>().FinishNow();
+        foreach (var c in w.AllObjects.OfType<Creature>().Where(c => !c.IsDestroyed).ToList())
+        {
+            if (ForkGraft.FinishNow(w, c)) done++;
+            if (w.System<ForkKoboldRite>().FinishNow(c)) done++;
+            if (w.System<ForkDragonRite>().FinishNow(c)) done++;
+        }
+        return done > 0 ? "" : "none";
+    });
+
+    /// <summary>{on}: the player's own crafting costs no gold, experience or blank.</summary>
+    [ClientRequest("cheat-freecraft")]
+    static void FreeCraft(Request r) => Do(r, () =>
+    {
+        if (r.Bool("on")) r.Player.Locals.Ints[ItemCrafting.FreeCraftLocal] = 1;
+        else r.Player.Locals.Ints.Remove(ItemCrafting.FreeCraftLocal);
+        r.Player.Locals.Touch(ItemCrafting.FreeCraftLocal);
+        return "";
+    });
+
+    /// <summary>The area marks of the environment rules the console may set, and the most each takes.</summary>
+    static readonly (string Field, string Local, int Most)[] Marks =
+    [
+        ("cold", ForkWeatherSystem.ColdLocal, 5), ("heat", ForkWeatherSystem.HeatLocal, 5), ("dust", ForkWeatherSystem.DustLocal, 5),
+        ("altitude", ForkWeatherSystem.AltitudeLocal, 3), ("wind", ForkWind.WindLocal, 6), ("lava", Combat.ForkHazards.LavaLocal, 2),
+    ];
+
+    /// <summary>
+    /// The player's area. {weather}: 0 clear, 1 rain, 2 snow, -1 the area's own again (an interior answers "failed").
+    /// {cold, heat, dust, altitude, wind, lava}: sets that mark on the area, 0 takes it off.
+    /// </summary>
     [ClientRequest("cheat-weather")]
     static void Weather(Request r) => Do(r, () =>
     {
-        if (r.Int("weather", -2) is not (>= -1 and <= 2 and var weather)) return "bad-value";
-        return r.Player.Area is { } area ? Done(DMActions.SetWeather(r.World, Actor(r), area, weather)) : "failed";
+        if (r.Player.Area is not { } area) return "failed";
+        var set = Marks.Where(m => r.Element(m.Field) != null).Select(m => (m.Local, Value: r.Int(m.Field, -1), m.Most)).ToList();
+        bool sky = r.Element("weather") != null;
+        if (!sky && set.Count == 0 || set.Any(m => m.Value < 0 || m.Value > m.Most) || sky && r.Int("weather", -2) is < -1 or > 2) return "bad-value";
+        foreach (var (local, value, _) in set)
+        {
+            if (value == 0) area.Locals.Ints.Remove(local); else area.Locals.Ints[local] = value;
+            area.Locals.Touch(local);
+        }
+        return sky ? Done(DMActions.SetWeather(r.World, Actor(r), area, r.Int("weather"))) : "";
+    });
+
+    /// <summary>
+    /// 687: the vehicle marks of the area the player stands in (<c>cheat-areamark {mark?: "water"|"rail", on?}</c>), answered by the
+    /// notification <c>cheat-areamark</c> {area, water, rail}; without a mark it only asks. Marking also notes this spot among the
+    /// player's known places, so it can be chosen from elsewhere.
+    /// </summary>
+    [ClientRequest("cheat-areamark")]
+    static void AreaMark(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        if (r.Player.Area is not { } area) { Answer(r, "failed"); return; }
+        string name = area.DisplayName(r.World.Resources.Talk);
+        if (r.Element("mark") != null)
+        {
+            string? mark = r.Str("mark") switch { "water" => ForkVehicles.WaterMark, "rail" => ForkVehicles.RailMark, _ => null };
+            if (mark == null) { Answer(r, "bad-value"); return; }
+            if (r.Bool("on"))
+            {
+                area.Locals.Ints[mark] = 1;
+                if (!ForkPlaces.List(r.Player).Any(p => p.Area.Equals(area.ResRef, StringComparison.OrdinalIgnoreCase)))
+                    ForkPlaces.Add(r.World, r.Player, name, r.Player.Location);
+            }
+            else
+            {
+                area.Locals.Ints.Remove(mark);
+                area.Locals.Strings.Remove(mark);
+            }
+            area.Locals.Touch(mark);
+            Answer(r, "");
+        }
+        bool Has(string mark) => area.Locals.Ints.GetValueOrDefault(mark) != 0 || (area.Locals.Strings.GetValueOrDefault(mark) ?? "").Length > 0;
+        r.World.Output?.Notify("cheat-areamark", r.Player, new { area = name, water = Has(ForkVehicles.WaterMark), rail = Has(ForkVehicles.RailMark) }, r.Player);
+    }
+
+    /// <summary>cheat-effect's states: key, shown name, EFFECT_TYPE_* (empty: made another way), its integers, save (1 Fort, 2 Ref, 3 Will) and SAVING_THROW_TYPE_*.</summary>
+    static readonly (string Key, string Name, string Type, int[] Ints, int Save, string Versus)[] TestEffects =
+    [
+        ("stun", "震慑", "STUNNED", [6], 1, ""), ("paralyze", "麻痹", "PARALYZE", [8], 1, ""), ("sleep", "睡眠", "SLEEP", [9], 3, "MIND_SPELLS"),
+        ("fear", "恐惧", "FRIGHTENED", [3], 3, "FEAR"), ("confuse", "混乱", "CONFUSED", [2], 3, "MIND_SPELLS"), ("charm", "魅惑", "CHARMED", [1], 3, "MIND_SPELLS"),
+        ("blind", "目盲", "BLINDNESS", [16], 1, ""), ("deaf", "耳聋", "DEAF", [], 1, ""), ("silence", "沉默", "SILENCE", [], 3, ""),
+        ("slow", "缓慢", "SLOW", [], 3, ""), ("entangle", "纠缠", "ENTANGLE", [], 2, ""), ("knockdown", "倒地", "KNOCKDOWN", [], 2, ""),
+        ("petrify", "石化", "PETRIFY", [15], 1, ""), ("poison", "中毒", "POISON", [0], 1, "POISON"), ("disease", "疾病", "DISEASE", [0], 1, "DISEASE"),
+        ("curse", "诅咒", "CURSE", [2, 2, 2, 2, 2, 2], 3, ""), ("negativelevel", "负向等级", "NEGATIVELEVEL", [1, 0], 1, "NEGATIVE"),
+        ("abilitydamage", "属性伤害（力量 −4）", "ABILITY_DECREASE", [0, 4], 1, ""), ("fatigue", "疲劳", "", [], 1, ""),
+        ("exhausted", "力竭", "", [], 1, ""), ("sicken", "反胃", "", [], 1, ""), ("daze", "晕眩", "DAZED", [5], 3, "MIND_SPELLS"),
+    ];
+
+    /// <summary>
+    /// 687: puts a state on a creature to test with (<c>cheat-effect {target?, effect, rounds?, save?}</c>; rounds 10 unless said, 0 for
+    /// good; <c>cheat-clear</c> takes it off). No saving throw unless <c>save</c> (DC 10 + half the player's level). Without
+    /// <c>effect</c> the states are listed: notification <c>cheat-effect</c> {effects:[{key,name}]}.
+    /// </summary>
+    [ClientRequest("cheat-effect")]
+    static void TestEffect(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        if (r.Element("effect") == null)
+        {
+            r.World.Output?.Notify("cheat-effect", r.Player, new { effects = TestEffects.Select(e => new { key = e.Key, name = e.Name }).ToList() }, r.Player);
+            return;
+        }
+        var row = TestEffects.FirstOrDefault(e => e.Key == r.Str("effect"));
+        int rounds = r.Int("rounds", 10);
+        if (row.Key == null || rounds < 0) { Answer(r, "bad-value"); return; }
+        var who = r.Element("target") == null ? r.Player : r.Obj<Creature>("target");
+        if (who == null || who.IsDead) { Answer(r, "no-target"); return; }
+        Answer(r, PutTestEffect(r.World, r.Player, who, row, rounds * 6f, r.Bool("save")));
+    }
+
+    static string PutTestEffect(World w, Creature by, Creature who, (string Key, string Name, string Type, int[] Ints, int Save, string Versus) row, float seconds, bool save)
+    {
+        var k = Scripting.EffectConstants.Of(w);
+        if (save)
+        {
+            int versus = row.Versus.Length == 0 ? NwRules.SaveTypeAll : k["SAVING_THROW_TYPE_" + row.Versus];
+            int made = CreatureRules.RollSave(w, who, row.Save, 10 + by.TotalLevel / 2, versus, by);
+            if (made != CreatureRules.SaveFailed) return made == CreatureRules.SaveImmune ? "immune" : "saved";
+        }
+        if (row.Key is "fatigue" or "exhausted")
+        {
+            int before = ForkFatigue.Level(w, who);
+            for (int i = row.Key == "fatigue" ? 1 : 2; i > 0; i--)
+                if (seconds > 0) ForkFatigue.TireFor(w, who, seconds); else ForkFatigue.Tire(w, who);
+            return ForkFatigue.Level(w, who) > before ? "" : "immune";
+        }
+        int duration = seconds > 0 ? k.Temporary : k.Permanent;
+        var effects = w.System<EffectSystem>();
+        Effect Make(string type, params int[] ints)
+        {
+            var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = type == "DISEASE" ? k.Supernatural : k.Magical, Creator = by.Id, Tag = TestEffectTag };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            return e;
+        }
+        if (row.Key == "sicken")
+        {
+            foreach (var e in new[] { Make("ATTACK_DECREASE", 2, 0), Make("SAVING_THROW_DECREASE", NwRules.SaveAll, 2, NwRules.SaveTypeAll), Make("SKILL_DECREASE", NwRules.SkillAll, 2) })
+                effects.Apply(ForkConditions.MarkEffect(e, ForkConditions.Sickened, 0, 0), duration, who, seconds);
+            return ForkConditions.Has(who, ForkConditions.Sickened) ? "" : "immune";
+        }
+        effects.Apply(Make(row.Type, row.Ints), duration, who, seconds);
+        return who.Effects.Any(e => e.Tag == TestEffectTag && e.Type == k["EFFECT_TYPE_" + row.Type]) ? "" : "immune";
+    }
+
+    const string TestEffectTag = "OW_CHEAT_EFFECT";
+
+    /// <summary>687: every door and container within 20 m is unlocked and every trap there disarmed (<c>cheat-unlock</c>).</summary>
+    [ClientRequest("cheat-unlock")]
+    static void Unlock(Request r) => Do(r, () =>
+    {
+        if (r.Player.Area is not { } area) return "failed";
+        foreach (var o in area.Objects.Where(o => !o.IsDestroyed && Vector3.Distance(o.Position, r.Player.Position) <= NearbyRange).ToList())
+        {
+            if (o is ITrappable { IsTrapped: true }) TrapSystem.Disarm(r.World, o, r.Player);
+            if (o is ILockable { IsLocked: true } locked)
+            {
+                locked.IsLocked = false;
+                r.World.MarkChanged(o);
+                r.World.RunEvent(o, "OnUnlock", new Scripting.EventContext().Set("UnlockedBy", r.Player.Id));
+            }
+        }
+        return "";
     });
 
     /// <summary>The creatures and placeables around the player, nearest first: notification <c>cheat-nearby</c> {objects:[{id,name,kind}]}.</summary>

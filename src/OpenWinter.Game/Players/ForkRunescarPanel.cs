@@ -110,7 +110,7 @@ public sealed class ForkRunescarPanel : IWorldSystem
                 wisdomOk = wisdom >= 10 + tier,
                 minCasterLevel = ForkRunescars.MinCasterLevel(tier),
                 maxCasterLevel = level,
-                spells = ForkRunescars.SpellList[tier - 1].Select(x => new { spell = x, name = Name(w, x) }).ToArray(),
+                spells = ForkRunescars.ListOf(w, tier).Select(x => new { spell = x, name = Name(w, x) }).ToArray(),
             }).ToArray() : [],
         };
     }

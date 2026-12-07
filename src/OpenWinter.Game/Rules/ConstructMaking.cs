@@ -28,7 +28,7 @@ public static class ConstructMaking
         new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17),
         // MM 3.5 (3R book): the shield guardian and the greater stone golem are made on their own blueprints (the stone golem's when the module lacks them) with their own
         // look and hit points. Discern Location and Shield Other are the book's "感知位置" and "护卫他人".
-        new("shield", "Shield guardian", "zh_shieldguard", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shieldother"], [25, 26], 16, 90, 112),
+        new("shield", "Shield guardian", "zh_shieldguard", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shield", "shieldother"], [25, 26], 16, 90, 112),
         new("greaterstone", "Greater stone golem", "prc_con_ston_40", 196000, 105000, 7640, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17, -1, 271),
         // The homunculus (魔造仆役, MM p.153-ish; the "construct servant"): an evolved one has 3-6 HD, each HD over the second costs 2,000 gp more
         // and no XP, and it can't be made larger. Its blueprint comes from Q (zh_homunculus); without it the work is refused.
@@ -62,7 +62,7 @@ public static class ConstructMaking
         B("topiary_h", "Topiary guardian (huge)", "zh_con_topiary_h", 115000, 62100, 4600, 13, ["awaken", "geas", "limitedwish"], [], 25),
         B("clocksteed", "Clockwork steed", "zh_con_cl_steed", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
         B("clockpony", "Clockwork pony", "zh_con_cl_pony", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
-        B("clocktinker", "Clockwork tinker", "zh_con_clocktink", 2500, 1250, 68, 5, ["mending", "curelightwounds"], [25, 26], 15, 2000, 3),
+        B("clocktinker", "Clockwork tinker", "zh_con_clocktink", 2500, 1250, 68, 5, ["mending", "repairlightdamage"], [25, 26], 15, 2000, 3),
         B("clockroach", "Clockwork roach", "zh_con_cl_roach", 2150, 1075, 80, 4, ["arcaneeye", "melfsacidarrow", "sending"], [25, 26], 14, 2000, 3),
         B("magmacore", "Magmacore golem", "zh_con_magmacore", 35000, 19650, 1400, 9, ["animateobject", "commune", "lesserplanarbinding"], [61], 10),
         B("soulbreaker", "Soulbreaker (a set of three)", "zh_con_soulbreak", 70000, 41000, 2800, 9, ["animateobject", "lesserplanarbinding", "shatter"], [25], 15, 0, 0, 3),
@@ -88,14 +88,14 @@ public static class ConstructMaking
         B("arbalester", "Arbalester", "zh_con_arbalest", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
         B("harrier", "Persistent harrier", "zh_con_harrier", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
         B("chest", "Treasure chest", "zh_con_chest", 2520, 1260, 93, 7, ["arcaneeye", "arcanelock", "mending"], [61], 14, 2000, 4),
-        // The books' spells that have no row in the 3R-to-game name list are left out (the maker is asked for the others); noted in 交接-K2.
-        B("ice", "Ice golem", "zh_con_ice", 60000, 32000, 2320, 10, ["wallofice", "coneofcold"], [61], 15),
+        // A spell written "a|b" is either of the two, as the book has it ("or"). One the game has none of keeps the work listed and refused.
+        B("ice", "Ice golem", "zh_con_ice", 60000, 32000, 2320, 10, ["iceshape", "wallofice", "animatesnow|coneofcold"], [61], 15),
         B("tombstone", "Tombstone golem", "zh_con_tombstone", 135000, 70000, 5200, 14, ["antimagic", "geas", "slayliving", "symbolofstuning"], [63, 61], 17),
         B("guardgoyle", "Guardgoyle", "zh_con_guardgoyl", 4000, 2500, 120, 7, ["alarm", "fly", "shout", "stoneshape"], [61, 63], 20),
-        B("helmedhorror", "Helmed horror", "zh_con_helmedhor", 75000, 39150, 3000, 15, ["fly", "limitedwish", "spellturning"], [25], 0, 5000 / 2, 7),
-        B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["fly", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
-        B("ballista", "Arcane ballista", "zh_con_ballista", 75000, 37000, 2960, 12, ["flameblade", "flamestrike"], [26], 18),
-        B("forcegolem", "Force golem", "zh_con_forcegolm", 50000, 29250, 2000, 12, ["animateobject", "lesserplanarbinding"], [25], 20),
+        B("helmedhorror", "Helmed horror", "zh_con_helmedhor", 75000, 39150, 3000, 15, ["airwalk|fly", "limitedwish", "spellturning"], [25], 0, 5000 / 2, 7),
+        B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["airwalk|fly", "blink", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
+        B("ballista", "Arcane ballista", "zh_con_ballista", 75000, 37000, 2960, 12, ["flameblade", "flamestrike|fireball"], [26], 18),
+        B("forcegolem", "Force golem", "zh_con_forcegolm", 50000, 29250, 2000, 12, ["animateobject", "contactotherplane", "lesserplanarbinding"], [25], 20),
         // The third batch (Q, 專案資料/q_monsters/K2-構裝第三批-製作欄位.tsv). Extra hit dice only where the book says what they cost. Not checked: the willing treant,
         // the celestial blood, the silver flame pyromancer's rite. The psion killer is a psionic construct: Craft Psionic Construct, manifester level, powers known.
         B("psionkiller", "Psion killer", "zh_con_psionkill", 150000, 79000, 5680, 16, ["zhpsibendreality", "dispelpsionics", "zhpsifabricate", "mindseed"], [61, 63], 20) with { Psionic = true },
@@ -118,12 +118,14 @@ public static class ConstructMaking
         name = new string(name.Where(char.IsLetter).ToArray()).ToLowerInvariant();   // "Hold_Person" is looked for as its label is, letters only
         // rows P gave for the spells the 507 gets (request 398); used when the table has them
         if (Fixed.TryGetValue(name, out int fixedRow) && fixedRow < t.RowCount && !t.IsEmpty(fixedRow, "Name")) return fixedRow;
-        for (int r = 0; r < t.RowCount; r++)
-        {
-            if (t.IsEmpty(r, "Name")) continue;
-            string label = new string(t.Get(r, "Label").Where(char.IsLetter).ToArray()).ToLowerInvariant();
-            if (label.StartsWith(name)) return r;
-        }
+        // the label that is just the name first ("Shield" and not "Shield_of_Law"), then one that begins with it
+        for (int exact = 1; exact >= 0; exact--)
+            for (int r = 0; r < t.RowCount; r++)
+            {
+                if (t.IsEmpty(r, "Name")) continue;
+                string label = new string(t.Get(r, "Label").Where(char.IsLetter).ToArray()).ToLowerInvariant();
+                if (exact == 1 ? label == name : label.StartsWith(name)) return r;
+            }
         // the fork's and PRC8's own rows put a prefix before the book's name (ZH_TransmuteRockToMud, SPELL_LIMITED_WISH): the whole rest has to match
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -140,6 +142,7 @@ public static class ConstructMaking
     {
         ["mending"] = "修复术", ["wish"] = "祈愿术", ["spiderclimb"] = "蛛行术", ["illusoryscript"] = "迷幻手稿", ["arcanelock"] = "秘法锁",
         ["alarm"] = "警报术", ["flameblade"] = "焰刃术", ["mindseed"] = "心智魔种", ["shambler"] = "蹒跚丘召唤术", ["permanency"] = "永久术",
+        ["iceshape"] = "塑冰术", ["animatesnow"] = "活化冰雪", ["contactotherplane"] = "异界探知", ["repairlightdamage"] = "修复轻伤", ["shield"] = "护盾术", ["blink"] = "闪现术",
     };
 
     public static string MissingName(string name) => MissingNames.GetValueOrDefault(name, name);
@@ -175,8 +178,8 @@ public static class ConstructMaking
         var groups = new List<int[]>();
         foreach (var name in k.Spells)
         {
-            int sp = SpellNamed(w, name);
-            if (sp < 0) left.Add(name); else groups.Add([sp]);
+            var any = name.Split('|').Select(x => SpellNamed(w, x)).Where(x => x >= 0).ToArray();
+            if (any.Length == 0) left.Add(name.Split('|')[0]); else groups.Add(any);
         }
         if (left.Count > 0) why.Add("Something it needs isn't in the game yet.");
         if (k.Key == "grisgol")
@@ -196,9 +199,9 @@ public static class ConstructMaking
             if (Phylactery(w, maker) == null) why.Add("You need a lich's phylactery.");
         }
         var jobs = w.System<ItemCreationJobs>();
-        // a psionic construct asks for powers the maker knows (like the psionic items), nothing is manifested day by day
+        // a psionic construct asks for powers the maker knows (like the psionic items), and each day of the work takes their power points
         var known = k.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
-        var missing = groups.Where(g => k.Psionic ? !known.Contains(g[0]) : !jobs.CanCast(maker, g[0])).ToList();
+        var missing = groups.Where(g => !g.Any(sp => k.Psionic ? known.Contains(sp) : jobs.CanCast(maker, sp))).ToList();
         if (s.NeedFeat && k.Psionic)
         {
             if (w.Resources.TwoDA("feat").Find("LABEL", PsionicFeatLabel) is not (>= 0 and var row) || !CreatureRules.HasFeat(w, maker, row))
@@ -226,6 +229,7 @@ public static class ConstructMaking
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
         if (xp > 0 && maker.Experience - xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {xp} XP.");
         if (missing.Count > 0) why.Add(k.Psionic ? "A power the construct needs isn't one you know." : "A spell the construct needs isn't at hand.");
+        else if (k.Psionic && ItemCreationJobs.PowerCost(w, maker, groups) is > 0 and var points && ForkPsionics.PointsLeft(w, maker) < points) why.Add($"You need {points} power points today.");
         if (k.NeedsBlueprint && !w.Resources.Contains(k.Blueprint, OpenWinter.Aurora.Resources.ResType.Utc)) why.Add("This construct can't be made in this module yet.");
         return new Plan(k, gold, xp, days, groups, missing, left, why);
     }
@@ -235,7 +239,7 @@ public static class ConstructMaking
         var plan = Evaluate(w, maker, k, extraHd, larger, picks);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
-        string groups = k.Psionic ? "" : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
+        string groups = k.Psionic ? ItemCreationJobs.PowerGroups(plan.Groups) : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell the construct needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);

@@ -34,7 +34,7 @@ public static class MundaneCraft
     public sealed record Option(int BaseItem, string Name, Part Part, int Price, int Skill, int Dc, string Resref = "")
     {
         /// <summary>What a request names this by: "item:&lt;base item&gt;" or "alch:&lt;resref&gt;".</summary>
-        public string Key => Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? "misc:" + BaseItem : "item:" + BaseItem;
+        public string Key => Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
     }
 
     /// <summary>skills.2da rows with this Label (the module may carry the skill twice: PRC8's and the game's own).</summary>
@@ -111,11 +111,18 @@ public static class MundaneCraft
     }
 
     public const int Arrow = 20, Bolt = 25, Bullet = 27, Longbow = 8, Shortbow = 11, AmmoBatch = 20, MightyGpPerPoint = 100, MightyProperty = 45, MaxMighty = 4;
+    public const int Dart = 31, Shuriken = 59, ThrowingAxe = 63;
+
+    /// <summary>How many one job makes: twenty arrows, bolts or bullets; ten darts; five shuriken (PHB prices them by five); one throwing axe.</summary>
+    public static int BatchOf(int baseItem) => baseItem switch { Dart => 10, Shuriken => 5, ThrowingAxe => 1, _ => AmmoBatch };
+
+    /// <summary>The masterwork quality of a whole batch: ammunition (and shuriken, which count as ammunition) 6 gold each; thrown weapons 300 each.</summary>
+    public static int BatchMasterworkGp(int baseItem) => BatchOf(baseItem) * (baseItem is Dart or ThrowingAxe ? MasterworkWeaponGp : 6);
 
     sealed class AmmoBox { public Dictionary<int, string>? Blueprints; }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ResMan, AmmoBox> AmmoCatalogs = new();
 
-    /// <summary>One plain blueprint for each kind of ammunition (arrows, bolts, bullets): no properties, not plot; stock "nw_" ones first.</summary>
+    /// <summary>One plain blueprint for each kind of ammunition and thrown weapon (they stack): no properties, not plot; stock "nw_" ones first.</summary>
     static IReadOnlyDictionary<int, string> AmmoBlueprints(World w)
     {
         var box = AmmoCatalogs.GetOrCreateValue(w.Resources);
@@ -125,13 +132,13 @@ public static class MundaneCraft
         {
             if (w.Resources.ReadGff(key.ResRef, ResType.Uti) is not { } uti) continue;
             int baseItem = (int)uti.GetInt("BaseItem", -1);
-            if (baseItem is not (Arrow or Bolt or Bullet) || found.ContainsKey(baseItem) || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
+            if (baseItem is not (Arrow or Bolt or Bullet or Dart or Shuriken or ThrowingAxe) || found.ContainsKey(baseItem) || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
             found[baseItem] = key.ResRef;
         }
         return box.Blueprints = found;
     }
 
-    /// <summary>A batch of twenty arrows, bolts or bullets (PHB: the price is for 20 of the common kinds, and a Craft check by the weapon's DC).</summary>
+    /// <summary>A batch of ammunition or thrown weapons (<see cref="BatchOf"/>), by the weapon's Craft DC.</summary>
     public static IEnumerable<Option> AmmoOptions(World w)
     {
         foreach (var (baseItem, resref) in AmmoBlueprints(w))
@@ -140,7 +147,7 @@ public static class MundaneCraft
             if (one == null) continue;
             int each = Math.Max(1, w.Inventory.Rules.GoldValue(one) / Math.Max(1, one.StackSize));
             var (skill, dc) = ForkSunder.RepairCheck(w, one);
-            yield return new Option(baseItem, ItemName(w, one) + " ×" + AmmoBatch, Part.Ammo, each * AmmoBatch, skill, dc, resref);
+            yield return new Option(baseItem, ItemName(w, one) + (BatchOf(baseItem) > 1 ? " ×" + BatchOf(baseItem) : ""), Part.Ammo, each * BatchOf(baseItem), skill, dc, resref);
         }
     }
 
@@ -161,6 +168,13 @@ public static class MundaneCraft
 
     public const int MiscDc = 12;
 
+    /// <summary>PRC8's blanks and materials (prc_craft_gen_it.2da types 5 and 6): blueprint, name. Made like a plain accessory.</summary>
+    static readonly (string Resref, string Name)[] Blanks =
+    [
+        ("x2_it_cfm_pbottl", "Empty potion bottle"), ("x2_it_cfm_bscrl", "Blank scroll"), ("x2_it_cfm_wand", "Blank wand"),
+        ("craft_rod", "Blank rod"), ("craft_staff", "Blank staff"), ("craft_scepter", "Blank scepter"), ("craft_vial", "Empty vial"), ("prc_herb_000", "Herb"),
+    ];
+
     /// <summary>The plain things worn that are neither armor nor weapons (PRC8's "miscellaneous" blanks): base item, PRC8's blank blueprint, name.</summary>
     static readonly (int BaseItem, string Resref, string Name)[] Misc =
     [
@@ -178,11 +192,16 @@ public static class MundaneCraft
             if (resref == null || w.Items.FromBlueprint(resref) is not { } blank) continue;
             yield return new Option(m.BaseItem, m.Name, Part.Misc, Math.Max(1, w.Inventory.Rules.GoldValue(blank)), skill, MiscDc, resref);
         }
+        foreach (var b in Blanks)
+        {
+            if (!w.Resources.Contains(b.Resref, ResType.Uti) || w.Items.FromBlueprint(b.Resref) is not { } empty) continue;
+            yield return new Option(-1, b.Name, Part.Misc, Math.Max(1, w.Inventory.Rules.GoldValue(empty)), skill, MiscDc, b.Resref);
+        }
     }
 
     public static Option? Find(World w, string key)
     {
-        if (key.StartsWith("misc:")) return MiscOptions(w).FirstOrDefault(o => o.Key == key);
+        if (key.StartsWith("misc:") || key.StartsWith("blank:")) return MiscOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("drg:")) return DragonOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("ammo:")) return AmmoOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("pois:")) return PoisonOptions(w).FirstOrDefault(o => o.Key == key);
@@ -260,7 +279,7 @@ public static class MundaneCraft
         }
         if (skill < 0) why.Add(option.Part == Part.Poison ? "This module has no Craft (poison) skill." : option.Part == Part.Misc ? "This module has no general Craft skill." : "This module has no Craft (alchemy) skill.");
         bool materialMasterwork = material is ItemMaterials.Mithral or ItemMaterials.Adamantine;
-        int mw = masterwork && !materialMasterwork ? (ammo ? 6 * AmmoBatch : option.Part == Part.Weapon ? MasterworkWeaponGp : MasterworkArmorGp) : 0;
+        int mw = masterwork && !materialMasterwork ? (ammo ? BatchMasterworkGp(option.BaseItem) : option.Part == Part.Weapon ? MasterworkWeaponGp : MasterworkArmorGp) : 0;
         // dragoncraft (request 584): an extra component, Craft DC 25, and the feat; the book makes weapons (fang), shields and armor masterwork ones
         MundaneDragoncraft.Entry? entry = null;
         int dragonGp = 0, dragonDc = 0;
@@ -287,7 +306,8 @@ public static class MundaneCraft
             }
         }
         int price = option.Price + surcharge + mighty * MightyGpPerPoint;
-        int raw = (int)Math.Ceiling((price + mw + dragonGp) / 3m);
+        int raw = ForkCraftSwitches.Scaled(w, (int)Math.Ceiling((price + mw + dragonGp) / 3m));
+        if (ForkCraftSwitches.Refusal(w, maker) is { } refused) why.Add(refused);
         bool instant = !settings.TakesTime;
         int dc = (ownItem ? dragonDc : mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
         int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill) + ToolMod(w, maker));
@@ -434,8 +454,9 @@ public static class MundaneCraft
         {
             var one = w.Items.FromBlueprint(option.Resref);
             if (one == null) return false;
-            one.StackSize = AmmoBatch;
-            var stack = w.Inventory.CreateOn(one, maker, AmmoBatch, "");
+            int count = BatchOf(option.BaseItem);
+            one.StackSize = count;
+            var stack = w.Inventory.CreateOn(one, maker, count, "");
             if (stack == null) return false;
             if (masterwork && ItemEnchanting.NeedsMasterwork(w, stack)) ItemEnchanting.Apply(w, stack, [], ItemEnchanting.MasterworkRow(w), 0);
             w.Output?.SendMessage(maker, "Item created.");

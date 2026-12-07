@@ -17,6 +17,10 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
     public const string SunlitLocal = "OW_SUNLIT";
     /// <summary>Area int 1: its water runs. Creature int 1: it stands in running water (a trigger sets it).</summary>
     public const string RunningWaterArea = "OW_RUNNING_WATER", InWaterLocal = "OW_IN_RUNNING_WATER";
+    /// <summary>Item local string "holy", "garlic" or "mirror" (";" between): using the item (Unique Power) presents it; held in a hand (garlic: worn anywhere) it keeps off the weak ones close by.</summary>
+    public const string WardLocal = "OW_WARD";
+    /// <summary>How close (metres) a held ward works, and how far a used one reaches when no creature is picked.</summary>
+    public const float HeldReach = 2.5f, UsedReach = 3.5f;
     /// <summary>On one held at bay by a presented holy symbol, garlic or mirror: from whom, until when.</summary>
     public const string WardedByLocal = "OW_WARDED_BY", WardedUntilLocal = "OW_WARDED_UNTIL";
     const float Round = 6f;
@@ -77,6 +81,47 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         return true;
     }
 
+    static IEnumerable<string> Kinds(Item item) =>
+        (item.Locals.Strings.GetValueOrDefault(WardLocal) ?? "").ToLowerInvariant().Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The item is used: at the creature picked, else at every one close by. How many recoiled.</summary>
+    public static int Present(World w, Creature presenter, Item item, Creature? at)
+    {
+        var kinds = Kinds(item).ToList();
+        if (kinds.Count == 0 || presenter.Area is not { } area) return 0;
+        var near = new List<Creature>();
+        if (at != null && at != presenter) near.Add(at);
+        else area.CreatureGrid.Near(presenter.Position, UsedReach, near);
+        return near.Count(o => o != presenter && !o.IsDead && o.Area == area && Vector3.Distance(o.Position, presenter.Position) <= 10f
+            && kinds.Count(kind => WardOff(w, presenter, o, kind)) > 0);
+    }
+
+    // a foe close by holds one up
+    void Held(Creature c)
+    {
+        var kinds = new[] { "holy", "garlic", "mirror" }.Where(k => Weak(world, c, k)).ToList();
+        if (kinds.Count == 0) return;
+        var near = new List<Creature>();
+        c.Area!.CreatureGrid.Near(c.Position, HeldReach, near);
+        foreach (var other in near.Where(o => o != c && !o.IsDead && world.Factions.IsEnemyOf(o, c)))
+            foreach (var (slot, item) in other.Equipment)
+                if (Kinds(item).FirstOrDefault(k => kinds.Contains(k) && (k == "garlic" ? EquipSlot.Worn(slot) : slot is EquipSlot.RightHand or EquipSlot.LeftHand)) is { } kind
+                    && WardOff(world, other, c, kind)) return;
+    }
+
+    /// <summary>
+    /// Whether the creature stands in running water: its own int OW_IN_RUNNING_WATER; a trigger it is in that has OW_RUNNING_WATER
+    /// (a string or an int); or water underfoot in an area that has it.
+    /// </summary>
+    public static bool InRunningWater(Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(InWaterLocal) != 0) return true;
+        if (c.Area is not { } area) return false;
+        static bool Marked(GameObject o) => o.Locals.Ints.GetValueOrDefault(RunningWaterArea) != 0 || (o.Locals.Strings.GetValueOrDefault(RunningWaterArea) ?? "").Length > 0;
+        return area.Objects.OfType<Trigger>().Any(t => !t.IsDestroyed && Marked(t) && t.Contains(c.Position))
+            || Marked(area) && area.Walkmesh.SurfaceAt(c.Position) is 6 or 17;
+    }
+
     public static bool WardedFrom(World w, Creature attacker, uint target) =>
         attacker.Locals.Objects.Count > 0 && attacker.Locals.Objects.TryGetValue(WardedByLocal, out uint by) && by == target
         && attacker.Locals.Floats.GetValueOrDefault(WardedUntilLocal) > w.GameTime;
@@ -92,6 +137,7 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         {
             if (Weak(world, c, "sun") && Sun(c)) continue;
             if (Weak(world, c, "water") && Water(c)) continue;
+            Held(c);
             Drain(c);
         }
     }
@@ -120,9 +166,7 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
     /// <summary>A third of its hit points a round in running water, destroyed in the third (MM p.253). True when destroyed.</summary>
     public bool Water(Creature c)
     {
-        bool wet = c.Locals.Ints.GetValueOrDefault(InWaterLocal) != 0
-            || c.Area!.Locals.Ints.GetValueOrDefault(RunningWaterArea) != 0 && c.Area.Walkmesh.SurfaceAt(c.Position) is 6 or 17;
-        if (!wet) return false;
+        if (!InRunningWater(c)) return false;
         CreatureRules.EnsureInit(world, c);
         int parts = Math.Max(1, Rounds(world, c, "water", 3));
         int share = (c.MaxHitPoints + parts - 1) / parts;
@@ -144,6 +188,7 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         c.Area!.CreatureGrid.Near(c.Position, 6f, near);
         var victim = near.FirstOrDefault(o => o != c && !o.IsDead && combat.PinnedBy(o) == c && o.Race != NwRules.RacialTypeUndead && o.Race != CombatK.RaceConstruct);
         if (victim == null) return;
+        ForkTemplateCond.Fed(world, c, "blood");   // request 696: a need:blood row is met by drinking
         var k = EffectConstants.Of(world);
         var drain = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
         drain.Ints[0] = NwRules.AbilityCon;

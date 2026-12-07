@@ -765,6 +765,7 @@ public sealed partial class InventorySystem : IWorldSystem
         PropertyEffects(c, item, slot, applied: true);
         Combat.ForkStack.Equipped(_world, c, item, bit);
         if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
+        Game.Rules.LegacyAbilities.ApplyLater(_world, c);     // request 694: a legacy item's lasting abilities
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
@@ -913,6 +914,7 @@ public sealed partial class InventorySystem : IWorldSystem
         OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
+        if (slot < 0) Game.Rules.LegacyAbilities.Unworn(_world, c, item);   // request 694
         if (_world.Output == null || c.Area == null) return;
         object? visual = null;
         if (slot >= 0 && !item.HiddenWhenEquipped)

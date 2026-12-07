@@ -33,6 +33,7 @@ public sealed partial class CreatureCombatRules
         else if (!_w.ClassicRules) ab += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack); // "attack rolls" (a fork addition, tabletop rules)
         ab += EffectAttackModifier(a);
         ab -= ForkArmor.UnfamiliarPenalty(_w, c);                        // 586-1: exotic armour without its feat
+        ab -= Game.Rules.ForkLegacyCost.Attack(c);                       // 697: a legacy's personal cost
         if (!a.Touch) ab += SituationAttackModifier(a); // native touch_states: no weapon-combat situation bonuses/penalties
         return ab - a.Penalty - ForkShieldGuardian.GuardPenalty(_w, a) + a.Modifier;
     }
@@ -127,7 +128,8 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
         if (!s.Unarmed && !s.Creature && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)
-            && (ForkWeaponProf.Feats(_w, a.Weapon) is { Length: > 0 } listed ? listed : s.ProficiencyFeats) is { Length: > 0 } needed && !needed.Any(f => Has(c, f))) b -= 4;   // request 509: the tabletop categories, over the base item's ReqFeat
+            && (ForkWeaponProf.Feats(_w, a.Weapon, c) is { Length: > 0 } listed ? listed : s.ProficiencyFeats) is { Length: > 0 } needed && !needed.Any(f => Has(c, f))) b -= 4;   // request 509: the tabletop categories, over the base item's ReqFeat
+        if (ForkWeaponProf.GroundPenalty(_w, c, a.Weapon) is > 0 and var grounded) b -= grounded;   // request 698
         if (a.Ranged && !a.Thrown && ForkWeapons.CompositeRating(_w, a.Weapon) is > 0 and var rated) b -= 2 * Math.Max(0, rated - Mod(c, NwRules.AbilityStr));   // request 522: too weak for the bow's rating, -2 a point
         if (a.Weapon?.Locals.Ints.GetValueOrDefault(ForkHiddenBlade.PenaltyLocal) is > 0 and var hidden) b -= hidden;   // request 516: a hidden blade, -2 unless its row says
         // 猴爪：副手拿着东西、单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus

@@ -78,6 +78,9 @@ public static class LegacyWeapons
         try { cost = w.Resources.TwoDA(Table).GetInt(row, tier == 3 ? "Greater" : tier == 2 ? "Lesser" : "Least", 0); }
         catch (Exception) { return null; }
         if (cost <= 999) return null;   // PRC: a ritual always costs at least 1000; less means the item has none
+        // The legacy champion pays no gold for the lesser and greater rituals (Weapons of Legacy; request 694).
+        if (tier == 2 && CreatureRules.HasFeat(w, pc, LegacyAbilities.FeatFreeLesser, ignoreUses: true)
+            || tier == 3 && CreatureRules.HasFeat(w, pc, LegacyAbilities.FeatFreeGreater, ignoreUses: true)) cost = 0;
         var why = new List<string>();
         if (pc.Gold < cost) why.Add($"You need {cost} gold.");
         return new Ritual(tier, cost, why);
@@ -90,6 +93,7 @@ public static class LegacyWeapons
         if (next.Problems.Count > 0) { w.Output?.SendMessage(pc, next.Problems[0]); return false; }
         w.Inventory.ChangeGold(pc, -next.Cost);
         Call(w, pc, OpRitual, Owned(w, pc));
+        LegacyAbilities.ApplyLater(w, pc);
         return true;
     }
 

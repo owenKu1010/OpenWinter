@@ -292,11 +292,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
-            if (!MaySpawn(w, att, target, row)) continue;   // request 672: SpawnMax
+            bool bound = MaySpawn(w, att, target, row);    // request 672: SpawnMax; one over it rises free-willed (MM p.253)
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
-            target.Locals.Objects[SpawnMasterLocal] = att.Id;
+            if (bound) target.Locals.Objects[SpawnMasterLocal] = att.Id; else target.Locals.Objects.Remove(SpawnMasterLocal);
+            target.Locals.Touch(SpawnMasterLocal);
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
-            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            if (hours <= 0) { if (Apply(w, target, spread, bound ? att : null) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
             pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
@@ -326,7 +327,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         {
             int at = p.IndexOf('@');
             if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
-            if (at > 0) Apply(w, c, p[..at]);
+            if (at > 0) Apply(w, c, p[..at], w.Get<Creature>(c.Locals.Objects.GetValueOrDefault(SpawnMasterLocal, GameObject.InvalidId)));
         }
         if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
         else c.Locals.Strings.Remove(PendingLocal);
@@ -377,6 +378,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (row < 0) continue;
             foreach (var part in List(Cell(w, row, "ClassBan")))
             {
+                if (part.Equals("all", StringComparison.OrdinalIgnoreCase)) return $"A {Cell(w, row, "Label")} creature cannot take any more class levels.";   // request 696
                 bool arcane = classes.GetInt(cls, "Arcane") != 0, divine = !arcane && classes.GetInt(cls, "SpellCaster") != 0;
                 bool bans = int.TryParse(part, out int banned) ? banned == cls
                     : part.Equals("arcane", StringComparison.OrdinalIgnoreCase) ? arcane : part.Equals("divine", StringComparison.OrdinalIgnoreCase) && divine;
@@ -727,7 +729,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
-    public static int Remove(World w, Creature c, string label)
+    public static int Remove(World w, Creature c, string label, string? successor = null)
     {
         var list = Of(c);
         string? own = list.FirstOrDefault(l => string.Equals(l, label.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -739,7 +741,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         int row = Row(w, own);
         RemoveEffects(w, c, own);
         ReleaseMaster(w, c, own);                                 // request 594
-        ForkTemplatePick.Release(w, c, own);                      // request 591
+        ForkTemplatePick.Release(w, c, own, successor);           // request 591; 696: the next stage keeps its groups' picks
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
@@ -829,6 +831,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
         if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
         foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
+        foreach (var (save, amount) in SaveKindMods(w, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", save, Math.Abs(amount), NwRules.SaveTypeAll);   // request 696
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {

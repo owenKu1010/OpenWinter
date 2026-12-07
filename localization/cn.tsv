@@ -10238,6 +10238,8 @@ You haven't developed that spell.	你还没有研发这个法术。
 Only seven epic spells can be on the radial menu.	放射选单上最多放七个传奇法术。
 That spell isn't on the radial menu.	这个法术不在放射选单上。
 You have no contingent resurrection to release.	你没有可以解除的应急复生。
+The epic spell fizzles: Spellcraft {0} against {1}.	传奇法术失败：法术辨识 {0}，难度 {1}。
+The epic spell holds: Spellcraft {0} against {1}.	传奇法术成功：法术辨识 {0}，难度 {1}。
 This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
 Those spells don't fit what this class is owed.	这些法术不符合这个职业还能选的数量或清单。
 Nothing to show yet.	还没有可展示的东西。
@@ -10397,20 +10399,360 @@ Only contact and injury poisons on weapons	武器只能涂接触与创伤毒
 On: only contact and injury poisons go on weapons. Off: inhaled and ingested ones too.	开：只有接触型与创伤型毒药能涂在武器上。关：吸入型与食入型也可以。
 No cap on attack bonus	攻击加值不设上限
 On: the attack bonus has no cap. Off: capped as in the original game.	开：攻击加值没有上限。关：照原版游戏设上限。
+Ammunition and thrown weapons	弹药与投掷武器
+Spell Thematics	法术专旨
+Thematic spells: one for each spell level, cast at +1 caster level. A choice can't be changed.	专旨法术：每一环一个，施放时施法者等级 +1。指定后不能更改。
+Look of your casting	施法外观
+The look only changes how your casting appears, not what the spell does.	外观只改变施法时的样子，不改变法术效果。
+You know no spell to choose yet.	你还没有可以指定的法术。
+Fixed	已固定
+No spell of this level to choose.	这一环没有可以指定的法术。
+Choose a thematic spell?	指定专旨法术？
+{0} becomes your level {1} thematic spell. This can't be changed.	{0}将成为你的第 {1} 环专旨法术。之后不能更改。
+Choose a thematic spell for each spell level, and the look of your casting.	为每一环指定专旨法术，并选择施法外观。
+Casting gesture	施法手势
+Projectile	飞行物
+Impact	命中
+Theme preset	主题预设
+Your own mix	自选组合
+All as they were	全部原样
+As it was	原样
+{0}: as the spell itself shows it.	{0}：保持法术原本的样子。
+{0}: {1} (a light or sound, no model to show)	{0}：{1}（光效或声音，没有模型可预览）
+Things	物品与商店
+Game	系统与记录
+System windows	系统窗口
+Status	状态
+Search skills…	搜索技能…
+A companion's ranks cannot be read here; what you set still applies.	这里读不到伙伴的技能等级；你设定的值照样生效。
+Rest now	立即休息
+Rests by the usual rules (place and time still count): restores spells and daily uses.	按平常规则休息（地点与时间限制照算）：回复法术和每日次数。
+Asking for the feat list…	正在读取专长清单…
+Only mine	只看已有
+{0} feats, page {1} of {2}	共 {0} 个专长，第 {1}／{2} 页
+Show the description	显示说明
+Open the windows of the game's systems to try what you have just given yourself.	打开各系统的窗口，试用刚给自己的东西。
+Powers and casting	能力与施法
+Making things	制作
+Body and companions	身体与伙伴
+Game and world	游戏与世界
+Class panel	职业面板
+Resources and buttons of your classes (points, uses, stances, pacts)	各职业的资源与按钮（点数、次数、架势、契约）
+Spells, and the other books your classes use	法术，以及职业用到的其他书页
+Power points and powers	灵能点与异能
+Spells, powers and maneuvers ready to use	可直接使用的法术、异能与招式
+Essentia, soulmelds and chakras	精华、魂器与脉轮
+Active effects	身上的效果
+Everything now on you	现在作用在你身上的一切
+Enchanting, scrolls, staves, rods and relics	附魔、卷轴、法杖、权杖与圣物
+Mundane crafting	凡物打造
+Weapons, armour and gear; copying and repairing	武器、护甲与装备；仿制与修理
+Trap making	制作陷阱
+Traps from components	用材料做陷阱
+Your grafts	你身上的移植体
+Dragonblood rite	龙血仪式
+Rebirth as a dragonborn	重生为龙裔
+Kobold rite	狗头人仪式
+The kobold's draconic rite	狗头人的龙族仪式
+How your companions behave	伙伴的行为
+Ride and dismount	上马与下马
+Change how you and your things look	改变你和物品的外观
+Rules options and the guide pages	规则选项与说明页
+The shop of the new items	贩卖新物品的商店
+The places and what each gives	各个地点和它们给的东西
+The AI dungeon master's panel	AI 城主的面板
+Your character sheet	你的角色卡
+Take the levels your experience allows	按现有经验升级
+A template cannot be taken off again: try it on a copy of your character.	模版套上去就拿不掉：请用角色的副本试。
+AI on/off	AI 开关
+Add a property…	添加属性…
+Add levels	增加等级
+Add or take away a property. You pay what the item is worth more afterwards; nothing comes back for taking one off.	添加或拿掉属性。物品升值的差价由你支付；拿掉属性不退钱。
+Added by this game	本作新增
+Adds levels of a class with automatic choices (a character is given the experience first). These changes are not in the log.	按自动选择增加某职业的等级（角色会先得到经验）。这类改动不进记录。
+All categories	全部分类
+All levels	全部环级
+All sources	全部来源
+Altitude	海拔
+Apply to	套用于
+Asking about the item…	正在查询物品…
+Cast anything for free, or write it into a class's book. Spells, psionic powers, invocations, maneuvers, utterances and mysteries are all here (choose a category).	免费施放任何能力，或写进某职业的书。法术、灵能异能、祈唤、招式、言灵、秘术都在这里（用分类筛选）。
+Cast at	施放目标
+Class levels	职业等级
+Clear skies	晴
+Cold to lava mark the area you are in; 0 takes the mark off.	寒冷到熔岩是给当前区域打标记；设 0 拿掉。
+Dust	沙尘
+Every item the game can make, identified, into the target's pack.	游戏能生成的每一件物品，已鉴定，放进目标的背包。
+Finish what is being made	立即完工
+Free crafting	免费打造
+Go	前往
+Go to an area	传送到区域
+Heat	炎热
+Hour of day	几点
+Lava	熔岩
+Learn into	写入职业
+Look around again	重新查看周围
+Moon phase	月相
+Nearby	附近
+No creatures close by.	附近没有生物。
+Original game	原版
+Remove all spawned here	清除本台生成的生物
+Spawn	生成
+Summon for a test	生成测试对象
+The area's own	区域原本天气
+The target above	上方选的目标
+This module has no planes to travel to.	这个模组没有可去的位面。
+Time and weather	时间与天气
+Wait days	等待天数
+Wait rounds	等待回合
+Waiting and crafting	等待与打造
+Waiting for the server's list…	等待服务端清单…
+Weather	天气
+Class and feat prerequisites do not hold this character back at level-up.	升级时这个角色不受职业与专长先决条件限制。
+List by where they come from	按来源列出
+All a finished rest gives back, at once: spells, daily uses, power points, maneuvers.	立刻拿回一次完整休息的全部：法术、每日次数、灵能点、招式。
+Charges and flags	充能与标记
+Clear effects	清除效果
+Health and abilities	生命与属性
+Ignore prerequisites	无视先决条件
+Item catalogue	物品目录
+Not while dead.	死亡时不能这样做。
+Restore everything	全部恢复
+Sets the experience to that level's threshold. Lower takes levels away; higher, you choose the levels yourself.	把经验设到该等级的门槛。调低会降级；调高后等级由你自己选。
+Spells and powers	法术与能力
+Takes off effects, diseases, poisons and negative levels.	去掉效果、疾病、毒素与负向等级。
+Templates and classes	模版与职业
+That character has no level in that class.	这个角色没有该职业的等级。
+That template cannot be applied to this creature.	这个生物不能套用该模版。
+The server could not do that here.	服务端在这里做不到。
+There is nothing to do or undo.	没有可做或可还原的。
+World	世界
+Known: {0}	已知：{0}
+{0} ({1} areas)	{0}（{1} 个区域）
+{0} found, page {1} of {2}	找到 {0} 个，第 {1} / {2} 页
+0 = your character level	0 = 你的角色等级
+0 new, 4 full	0 朔，4 望
+Search by name, resref or number…	按名称、资源名或编号搜索…
+Worth {0} gold	价值 {0} 金币
+base score	基础值
+1 – maximum	1 – 上限
+The binder's vestiges	缚魂师的残灵
+Develop and release epic spells	研发与释放传奇法术
+Wild shape, polymorph and the like	荒野变身、变形术之类
+How your spells look	法术的外观
+Legacy weapons and their rituals	传承武器与仪式
 A wish: make or improve a magic item	祈愿术：制造或强化魔法物品
 Conjure a new item	凭空造出新物品
 Pick an item to give it abilities. It takes no feat, spells, gold or time; it takes twice the usual experience and 5,000 more. Closing the page gives up the wish.	选一件物品赋予能力。不需要专长、法术、金币和时间；经验为平常的两倍再加 5000。关掉页面就放弃这次祈愿。
+Blanks and materials	空白物品与材料
+Empty potion bottle	空药水瓶
+Blank scroll	空白卷轴
+Blank wand	空白魔杖
+Blank rod	空白权杖
+Blank staff	空白法杖
+Blank scepter	空白短杖
+Empty vial	空小瓶
+Herb	药草
+Crafting is turned off.	制作已被关闭。
+Crafting is turned off in this area.	这个区域禁止制作。
 Your armour can't turn you into a whirlwind now.	现在无法借盔甲化为旋风。
 You become a whirlwind ({0} uses left today).	你化为旋风（今天还能用 {0} 次）。
 You are no longer a whirlwind.	你恢复了原形。
+Vessel	载具
+The item's making waits: today's power points are needed.	物品制作暂停：需要今天的灵能点。
+You need {0} power points today.	今天需要 {0} 点灵能点。
+You don't have the power points for it today.	你今天的灵能点不够。
+A relic's base effect works for anyone of its god's alignment or one step from it.	圣物的基础效果，阵营与其神祇相同或只差一步的人都能使用。
+Its relic powers work only for a worshipper with the divine connection: give up a spell slot of the tier's level until you rest (a paladin only a slot of level 4 or more).	圣物之力只对建立了神圣联系的信徒生效：交出一个对应阶位环级的法术位，直到休息为止（圣武士只能交出 4 环以上的法术位）。
+With the feat True Believer, a character of high enough level has the connection without giving up a slot.	拥有“虔诚信徒”专长、且角色等级够高的人，不用交出法术位就有联系。
+Making one takes Sanctify Relic and the feat for that kind of item: half the price in gold, 1/25 in experience, a day for each 1,000 gp, at caster level 20.	制作圣物需要“致崇圣物”专长和该类物品的制造专长：付一半价格的金币和 1/25 的经验值，每 1000 金币要一天，施法者等级为 20。
+These are the tabletop rules; under the classic rules a relic is an item like any other.	以上是桌面规则；经典规则下圣物和一般物品没有两样。
+Relic rules	圣物规则
+Hold Shift, then point at it, for the full text	按住 Shift 再指向它，可看完整说明
+Become a whirlwind	化为旋风
+Whirlwind elemental armour only: once a day; use it again to stop	仅限旋风元素盔甲：每日一次；再按一次结束
+Alignment lapses cost class powers	阵营不符失去职业能力
+On: a class whose alignment you no longer have loses what its book says. Everything (abilities and spells, not proficiencies): paladin, druid, cleric (more than one step from the deity), hexblade, healer, incarnate, soulborn, enlightened spirit, holy scourge, holy liberator, antipaladin; companions, mounts and familiars of that class leave. Part: a lawful barbarian loses rage, an unlawful samurai the Charisma tricks. Where the book asks an atonement it is needed once the game has such a spell. Off: powers stay whatever the alignment.	开：阵营不再符合职业要求时，照各职业原书失去能力。全部失去（能力与法术，擅长保留）：圣武士、德鲁伊、牧师（与神祇阵营差超过一步）、魔剑客、治疗师、魂能师、天魂者、启迪之魂、神圣鞭笞者、神圣解放者、反圣武士；该职业的动物伙伴、坐骑、魔宠会离开。部分失去：变守序的野蛮人失去狂暴，变非守序的武士失去以魅力为基础的能力。书上要求赎罪术的职业，等游戏里有这个法术后才会要求。关：不论阵营能力都保留。
+You have lost this class's powers: the spell fails.	你已失去这个职业的能力：法术失败。
+# ---- K2 传古物品 ----
+Unearth a legacy	发掘传古
+Make one of your own items a legacy item, paid for with gold and part of yourself	把自己的一件物品变成传古物品，代价是金币和自己的一部分
+Table of personal costs	个人代价表
+The legacy tables aren't in the game's data yet.	传古数据表还没进游戏资料。
+Rituals: {0} / {1} / {2} gp	仪式费用（初级／次级／高级）：{0} / {1} / {2} 金币
+Legacy abilities	传古能力
+Lists A–C are least, D–F lesser, G–I greater. In its own tier, B, E and H take two slots and C, F and I three.	清单A–C为初级，D–F为次级，G–I为高级。在本级中，B、E、H占两个能力位，C、F、I占三个。
+Not in the game	尚无
+List {0} · caster level {1}	清单{0} · 施法者等级{1}
+Legacy item	传古物品
+Pick abilities in the middle; each takes the next free level.	在中间选能力，按顺序放到下一个空位。
+All saves	全部豁免
+One save	单项豁免
+Skill checks	技能检定
+Manifester level	显能者等级
+Spell slot (circle)	失去法术位（环级）
+Choose the item to become your legacy.	请选择要成为传古的物品。
+Choose a table of personal costs.	请选择个人代价表。
+Choose the legacy abilities.	请选择传古能力。
+There is no such legacy ability.	没有这项传古能力。
+No legacy ability slot is left for it.	没有剩下的传古能力位。
+Too few slots are left in that tier for it.	这一级剩下的能力位不够。
+Only a weapon can take that ability.	只有武器能放这项能力。
+Only armour or a shield can take that ability.	只有护甲或盾牌能放这项能力。
+Armour and shields can't take that ability.	护甲和盾牌不能放这项能力。
+That ability can only be chosen once.	这项能力只能选一次。
+The game can't apply a legacy's abilities and costs yet, so the ritual can't be done.	游戏还不能套用传古能力和代价，暂时无法完成仪式。
 Class this level raises	本级提升的职业
 This level raises no class of your choice.	这一级不能选择提升职业。
 Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
+Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
+The powers of your class are yours again.	你的职业能力恢复了。
+Effective bonus {0}	有效加值 {0}
+Choose which one	选择是哪一个
+Say which one each ability with a choice is for.	有细项的能力要先选定是哪一个。
+Choose a different one each time you take that ability.	重复选这项能力时，每次要选不同的一个。
+That enhancement can't raise the item any further.	这项强化已经不能再提高这件物品。
+Pick a class…	选择职业…
+Pick a class to see its feats.	选一个职业看它的专长。
+Pick a category above, or search by name.	先点上面的分类，或按名称搜索。
+Other systems	灵能与其他系统
+Learn directly	直接学会
+No prerequisites and no limit on how many are known. Some need a level in a class of that system first.	不看先决条件，也不受已知数量限制。有些要先有该系统职业的等级。
+The new version of this system is on.	这个系统的新版规则已开启。
+The new version of this system is off (see the rules options).	这个系统的新版规则未开启（见规则选项）。
+Resources	资源
+This character has nothing to count here.	这个角色在这里没有可计数的资源。
+Classes of this system	该系统的职业
+Add one level	加一级
+The new version of that system is not being played.	该系统的新版规则没有开启。
+There is no free place left.	没有空位了。
+You have no such legacy ability.	你没有这项传古能力。
+You can't exchange that ability.	这项能力现在不能替换。
+That ability can't take its place.	那项能力不能用来替换它。
+Your item has that ability already.	你的物品已经有那项能力了。
+You can't give that ability another use.	这项能力现在不能增加次数。
+You must be wearing your legacy item.	必须把传古物品穿戴在身上。
+That ability has not woken yet.	这项能力还没有苏醒。
+That ability is not activated.	这项能力不需要启动。
+You have no such target.	没有这个目标。
+You can't choose that ability for this feat.	这项能力不能指定给这个专长。
+You haven't chosen that ability for channelling.	你没有把这项能力指定为引导对象。
+Every use of it for the day must still be there.	这项能力今天的次数必须一次都没用过。
+You have no immediate action left.	本轮已经没有直觉动作了。
+You don't have that feat.	你没有那个专长。
+No ability waits one level ahead of you.	没有只差一级就能苏醒的能力。
+Only an ability with uses a day can be moved.	只有每日有次数的能力能转移。
+That ability was moved already today.	这项能力今天已经转移过了。
+You can't move another ability today.	今天不能再转移能力了。
+It needs another magic item.	需要另一件魔法物品。
+That item can't take another ability.	那件物品装不下别的能力了。
+You must be able to touch it.	必须碰得到它。
+You have no standard action left.	本轮已经没有标准动作了。
+You haven't chosen that ability to empower.	你没有把这项能力指定为强效对象。
+You haven't chosen that ability to quicken.	你没有把这项能力指定为瞬发对象。
+You have no swift action left.	本轮已经没有迅捷动作了。
+That ability is on another item now.	这项能力现在在另一件物品上。
+You can't do that with a moved ability.	转移出来的能力不能这样用。
 The {0} pick of this level must be a new one.	本级的{0}只能选新的。
 Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。
+Master legacy is in effect	传古大师效果中
+Master legacy	传古大师
+Always on	常驻
+{0}/{1} today	今日 {0}/{1}
+Not woken	尚未苏醒
+Aim	指定目标
+Channel	引导
+Exchange	替换
+One more use	每日多一次
+Exchange {0} for {1} for good?	要把「{0}」永久换成「{1}」吗？
+Choose to channel	指定用于引导
+Choose to heal with	指定用于治愈
+Choose to empower	指定用于强效
+Choose to quicken	指定用于瞬发
+Choose the saving throw the cost falls on.	选择代价落在哪项豁免上。
+You can't pay your legacy's next price: it wakes no further until you can.	你付不出传古的下一项个人代价：付清之前它不会再苏醒更多力量。
+Your legacy item is destroyed: what you paid for it comes back to you.	你的传古物品被毁了：为它付出的个人代价都还给了你。
 Song of Deneir	丹尼尔之歌
 Sing	颂唱
 Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache.	不用准备直接施放，需整轮动作。超过每日法术量时要过体质检定，否则头痛。
 Constitution check against the headache: {0} against DC {1}.	抵抗头痛的体质检定：{0} 对 DC {1}。
 A splitting headache: you are dazed.	剧烈头痛：你陷入晕眩。
+Give the spell a name and at least one seed.	请给法术取名，并至少放一个种子。
+The engine cannot act out one of those seeds yet.	其中有种子目前还做不出效果。
+The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要学识 24 级。
+Those factors don't go together.	这些因子不能这样组合。
+You can keep no more spells of your own.	自创法术已达上限。
+You have no such spell.	没有这个法术。
+# 侦测锥（ForkDetectCone）
+An aura is here.	这里有灵光。
+No aura.	没有灵光。
+An overwhelming aura dazzles you.	压倒性的灵光让你目眩。
+{0} auras; the strongest is {1}.	灵光 {0} 道，最强的是{1}。
+{0} {1} aura, {2} m {3}.	{3}方 {2} 米处有{0}的{1}灵光。
+{0} x {1}	{0} 道：{1}
+aura:faint	微弱
+aura:moderate	中等
+aura:strong	强烈
+aura:overwhelming	压倒性
+aura:unknown	不明
+aura:life	生命
+aura:hostile	敌意
+aura:abjuration	防护系
+aura:conjuration	咒法系
+aura:divination	预言系
+aura:enchantment	惑控系
+aura:evocation	塑能系
+aura:illusion	幻术系
+aura:necromancy	死灵系
+aura:transmutation	变化系
+aura:general	通用
+aura:east	东
+aura:north	北
+aura:west	西
+aura:south	南
+aura:north-east	东北
+aura:north-west	西北
+aura:south-west	西南
+aura:south-east	东南
+Aim	点选施放
+Then click a creature, an object or a spot on the ground; right click cancels.	接着点一个生物、物件或地面位置；右键取消。
+Cancelled.	已取消。
+Vehicle stops	载具停靠点
+Mark the area you are in so an elemental galleon or the lightning rail can set out from it and come to it. Do it in two areas to have somewhere to go.	给当前区域打标记，让元素帆船或闪电列车能从这里出发、开到这里。要在两个区域打标记才有地方可去。
+Galleon harbour	帆船港口
+Lightning rail station	闪电列车车站
+Marked	已标记
+Not marked	未标记
+Take the mark off	拿掉标记
+Mark this area	标记此区域
+Favorites	收藏
+Recently used	最近用过
+Favorite	收藏
+No favorites yet: press ☆ beside a row.	还没有收藏：点某一行前面的 ☆。
+Nothing used yet.	还没用过什么。
+Arena	战斗测试场
+Everything here reaches creatures within 20 m of you.	这里的操作作用于你 20 米内的生物。
+Fight	战斗
+Kill all hostiles	击杀所有敌人
+Switch everyone's AI	开关所有人的 AI
+Each creature's AI is switched over: pressing it again switches it back.	逐个把 AI 反过来：再按一次换回去。
+Heal everyone	治疗所有人
+Restore yourself	恢复自己
+Opponents	对手
+Find training dummies	找训练木桩
+My favorite creatures	我收藏的生物
+Doors and traps	门与陷阱
+Unlock and disarm everything near	附近全部开锁、解除陷阱
+Done to {0} creatures.	已对 {0} 个生物执行。
+Ready for testing	测试准备
+Experience, a million gold, all restored	给经验、一百万金币、全部恢复
+Identify everything	全部鉴定
+Nothing used up	不消耗
+Spells, power points and daily uses are not used up	法术位、灵能点与每日次数不消耗
+Conditions	状态
+Rounds	轮数
+0 = until removed	0 = 直到移除
+Saving throws and immunities count	照常过豁免与免疫
+The target is immune to it.	目标对此免疫。
+The target made its saving throw.	目标豁免成功。

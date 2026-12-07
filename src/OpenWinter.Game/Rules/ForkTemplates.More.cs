@@ -147,6 +147,7 @@ public sealed partial class ForkTemplates
             locals[AlsoRaceLocal] = 1;
             locals[AlsoRacePrefix + race] = 1;
         }
+        if (Int(w, row, "GhostGear") == 1) locals[Combat.ForkIncorporeal.GhostGearLocal] = 1;   // request 672
         if (Cell(w, row, "Vision").Equals("lowlight", StringComparison.OrdinalIgnoreCase)) locals[LowLightOnlyLocal] = 1;
         foreach (var name in List(Cell(w, row, "Untrained")))
             if (SkillRow(w, name) is >= 0 and var skill) locals[UntrainedPrefix + skill] = 1;
@@ -291,6 +292,7 @@ public sealed partial class ForkTemplates
     {
         string key = LaIfPrefix + own.ToUpperInvariant();
         int extra = Cell(w, row, "LAIf").Length > 0 ? LaIf(w, c, row) : 0;
+        if (c.Locals.Ints.GetValueOrDefault(SizeLocalPrefix + own.ToUpperInvariant()) > 0) extra += Int(w, row, "SizeLA");   // request 685
         if (extra != 0) SetInt(c, key, extra); else ForgetInt(c, key);
     }
 

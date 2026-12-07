@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Combat;
 /// attacker has it), Effect (an EFFECT_TYPE_ name such as DAZED, FRIGHTENED, SLEEP, PARALYZE, or NAUSEATED = dazed and tagged
 /// nauseated, or SHAKEN = -2 on attacks, saves and skills and on ability checks), Save (1 Fortitude, 2 Reflex, 3 Will, blank = none),
 /// SaveType (SAVING_THROW_TYPE_*, blank = all), DC (blank = 10), Rounds (blank = 1), Chance (percent, blank = 100), Melee (1 = melee
-/// blows only). It goes on when the blow dealt damage and the target does not make the save; a target immune to the save's kind
+/// blows only). Effect POISON:row (request 696) poisons with that poison.2da row, DC replacing the row's Save_DC (leave Save empty: the poison has its own). It goes on when the blow dealt damage and the target does not make the save; a target immune to the save's kind
 /// is not touched. Optional columns (request 456, 5): Uses (1: each trigger spends a daily use of the Feat, none left = the row does
 /// nothing), Armed (the name of an integer on the attacker that must be set: a declared blow; it is cleared when the row triggers),
 /// DC may be a sum of terms split by +: a number, LEVEL (character level), HALF (half of it), CLASS:n (levels in class n), HALFCLASS:n,
@@ -47,6 +47,17 @@ public sealed partial class CombatSystem
             {
                 string onSave = table.Get(i, "OnSave").Trim().ToUpperInvariant();
                 if (onSave.Length > 0 && onSave != "****" && PutCondition(onSave, att, t, seconds)) o.Feedback.Add(onSave);
+                continue;
+            }
+            if (effect.StartsWith("POISON:", StringComparison.OrdinalIgnoreCase))   // request 696: a poison.2da row, its save DC the row's DC cell
+            {
+                if (int.TryParse(effect[7..], out int poison))
+                {
+                    var venom = MakeEffect("POISON", att, poison);
+                    venom.Ints[5] = table.Get(i, "DC").Trim() is "" or "****" ? 0 : Dc(table.Get(i, "DC"), att);
+                    ApplyEffect(venom, t, -1);
+                    o.Feedback.Add(effect);
+                }
                 continue;
             }
             if (PutCondition(effect, att, t, seconds)) o.Feedback.Add(effect);

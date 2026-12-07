@@ -19,7 +19,7 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "JumpToCrystal")]
     static void JumpToCrystal(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } m ? ForkPsicrystal.JumpToLinked(n.World, m) : 0);
 
-    /// <summary>RebirthBind (push the creature, the anchor's tag, the dice of days; pops 1 bound, 2 bound but the book rules are off, 3 not for a player's character or no creature): Rules.ForkRebirth.Bind.</summary>
+    /// <summary>RebirthBind (push the creature, the anchor's tag, the dice of days; pops 1 bound, 2 bound but the book rules are off, 3 no creature): Rules.ForkRebirth.Bind.</summary>
     [NwnxFunc("OpenWinter", "RebirthBind")]
     static void RebirthBind(NwnxCall n)
     {
@@ -27,7 +27,7 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkRebirth.Bind(n.World, c, tag, dice) : ForkRebirth.Refused);
     }
 
-    /// <summary>RevenantBind (push the creature, the dice of days, the level check's DC, the home's tag; pops 1 bound, 2 bound but the book rules are off, 3 not for a player's character or no creature): Rules.ForkRebirth.BindFree (request 533c).</summary>
+    /// <summary>RevenantBind (push the creature, the dice of days, the level check's DC, the home's tag; pops 1 bound, 2 bound but the book rules are off, 3 no creature): Rules.ForkRebirth.BindFree (request 533c).</summary>
     [NwnxFunc("OpenWinter", "RevenantBind")]
     static void RevenantBind(NwnxCall n)
     {
