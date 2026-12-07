@@ -264,6 +264,7 @@ public static partial class CreatureRules
         // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.
         if (result == SaveSucceeded && ForkSpellthief.Absorb(w, c, CasterOf(w, versus), spell, cast)) return SaveImmune;
         if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);
+        else if (result == SaveFailed) ForkSlipperyMind.Failed(w, c, save, dc, saveType, versus, spell);   // request 675
         return result;
     }
 

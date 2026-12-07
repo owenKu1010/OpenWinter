@@ -77,6 +77,9 @@ public partial class ChoiceWindow : UiTheme.Window
             int value = option.GetProperty("value").GetInt32();
             var box = new CheckBox { Text = option.GetProperty("name").GetString() ?? "", ButtonPressed = before.Contains(value) };
             if (before.Contains(value)) _picked.Add(value);
+            string why = option.TryGetProperty("why", out var said) ? said.GetString() ?? "" : "";
+            box.Disabled = why.Length > 0 && !before.Contains(value);
+            box.TooltipText = box.Disabled ? UiLanguage.T(why) : option.TryGetProperty("desc", out var desc) ? desc.GetString() ?? "" : "";
             box.Toggled += on =>
             {
                 if (!on) _picked.Remove(value);

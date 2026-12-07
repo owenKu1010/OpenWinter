@@ -114,6 +114,7 @@ public class ForkChoiceTests
         Assert.Equal(3, ForkChoice.Slots(w, c, 0));                    // character levels 1, 2 and 4
         Assert.True(ForkChoice.Pick(w, c, "Vow", [1]));
         Assert.DoesNotContain(ForkChoice.Options(w, c, 0), o => o.Value == 1);   // not again without Repeat
+        Assert.Equal("Already chosen", ForkChoice.Options(w, c, 0, listAll: true).Single(o => o.Value == 1).Why);   // but the window lists it, greyed
         Assert.True(ForkChoice.Pick(w, c, "Vow", []));                 // may be passed over
         Assert.True(ForkChoice.Pick(w, c, "Vow", [2]));
         Assert.False(ForkChoice.Pick(w, c, "Vow", [3]));

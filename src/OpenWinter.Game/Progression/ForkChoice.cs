@@ -24,7 +24,8 @@ namespace OpenWinter.Game.Progression;
 public static class ForkChoice
 {
     public const string Table = "fork_choice", Picked = "OW_CHOICE_", Gave = "OW_CHOICE_GAVE_", SkillLocal = "OW_CHOICE_SKILL_", Done = "OW_CHOICE_DONE_", Owed = "OW_CHOICE_OWED_";
-    public sealed record Option(int Value, string Name, int[] Feats);
+    /// <param name="Why">Empty for one that may be picked; else why it may not be (only with listAll).</param>
+    public sealed record Option(int Value, string Name, int[] Feats, string Desc = "", string Icon = "", string Why = "");
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column).Trim() is var v && v != "****" ? v : "";
 
@@ -113,9 +114,10 @@ public static class ForkChoice
 
     /// <summary>
     /// What may be picked now from the row's Options (or, with <paramref name="instead"/>, its Else). Left out: what was picked before (unless Repeat), options whose immediate feats are all had already (unless the row has an Else),
-    /// those a feat result finds no feat for, and with Prereq those whose prerequisites aren't met.
+    /// those a feat result finds no feat for, and with Prereq those whose prerequisites aren't met. With <paramref name="listAll"/> (the window) what was picked before, is had, or lacks a prerequisite is listed too,
+    /// with Why saying so (not for anyfeat, where that would be most of the feat table).
     /// </summary>
-    public static List<Option> Options(World w, Creature c, int row, IReadOnlyCollection<int>? ignore = null, bool instead = false)
+    public static List<Option> Options(World w, Creature c, int row, IReadOnlyCollection<int>? ignore = null, bool instead = false, bool listAll = false)
     {
         string source = Cell(w, row, instead ? "Else" : "Options");
         string kind = KindOf(source), rest = source.IndexOf(':') is >= 0 and var at ? source[(at + 1)..].Trim() : "";
@@ -129,15 +131,21 @@ public static class ForkChoice
         if (ignore != null) before.ExceptWith(ignore);
         bool Had(int f) => ignore?.Contains(f) != true && CreatureRules.OwnsFeat(w, c, f);
         var found = new List<Option>();
-        void Add(int value, string name, int tableFeat = -1)
+        string Resref(string table, int r, string column) => w.Resources.TwoDA(table).Get(r, column).Trim() is var v && v != "****" ? v.ToLowerInvariant() : "";
+        void Add(int value, string name, int tableFeat = -1, string desc = "", string icon = "")
         {
-            if (before.Contains(value)) return;
             var feats = results.SelectMany(r => Gives(r, kind, w, value, tableFeat)).ToList();
             if (maps && feats.Count == 0) return;
-            if (maps && !mayHave && feats.All(Had)) return;
-            if (prereq && feats.Any(f => !Had(f) && ProgressionRules.FeatPrerequisiteErrors(w, c, f, c.Feats.ToHashSet()).Count > 0)) return;
-            if (power && ignore?.Contains(value) != true && c.Classes.Any(k => k.KnownSpells.Any(l => l.Contains(value)))) return;
-            found.Add(new Option(value, name.Length > 0 ? name : value.ToString(), feats.ToArray()));
+            string why = "";
+            if (before.Contains(value)) why = "Already chosen";
+            else if (maps && !mayHave && feats.All(Had) || power && ignore?.Contains(value) != true && c.Classes.Any(k => k.KnownSpells.Any(l => l.Contains(value)))) why = "Already known";
+            else if (prereq)
+                why = feats.Where(f => !Had(f)).SelectMany(f => ProgressionRules.FeatPrerequisiteErrors(w, c, f, c.Feats.ToHashSet())).Select(e => e.Message).FirstOrDefault() ?? "";
+            if (why.Length > 0 && (!listAll || kind == "anyfeat")) return;
+            int shown = tableFeat >= 0 ? tableFeat : kind is "feats" or "anyfeat" ? value : -1;
+            if (desc.Length == 0 && shown >= 0) desc = ProgressionRules.Tlk(w, "feat", shown, "DESCRIPTION");
+            if (icon.Length == 0 && shown >= 0) icon = Resref("feat", shown, "ICON");
+            found.Add(new Option(value, name.Length > 0 ? name : value.ToString(), feats.ToArray(), desc, icon, why));
         }
         IEnumerable<int> Numbered(string what) => Parts(what).Select(v => int.TryParse(v, out int n) ? n : -1).Where(n => n >= 0);
         IEnumerable<int> Rows(string table, string what) => what == "*" ? Enumerable.Range(0, w.Resources.TwoDA(table).RowCount) : Numbered(what);
@@ -146,7 +154,7 @@ public static class ForkChoice
         {
             bool proficient = what.Equals("proficient", StringComparison.OrdinalIgnoreCase);
             foreach (int b in Rows("baseitems", proficient ? "*" : what))
-                if (w.Resources.TwoDA("baseitems").GetInt(b, "WeaponType", 0) > 0 && (!proficient || Proficient(w, c, b)) && Named("baseitems", b, "Name") is { Length: > 0 } weapon) Add(b, weapon);
+                if (w.Resources.TwoDA("baseitems").GetInt(b, "WeaponType", 0) > 0 && (!proficient || Proficient(w, c, b)) && Named("baseitems", b, "Name") is { Length: > 0 } weapon) Add(b, weapon, desc: Named("baseitems", b, "Description"), icon: Resref("baseitems", b, "DefaultIcon"));
         }
         switch (kind)
         {
@@ -160,7 +168,7 @@ public static class ForkChoice
                 break;
             case "skills":
                 foreach (int skillRow in Rows("skills", rest))
-                    if (Named("skills", skillRow, "Name") is { Length: > 0 } skill) Add(skillRow, skill);
+                    if (Named("skills", skillRow, "Name") is { Length: > 0 } skill) Add(skillRow, skill, desc: Named("skills", skillRow, "Description"), icon: Resref("skills", skillRow, "Icon"));
                 break;
             case "abilities":
                 foreach (int a in rest == "*" ? Enumerable.Range(0, 6) : Numbered(rest))
@@ -177,7 +185,7 @@ public static class ForkChoice
                 break;
             case "domains":
                 foreach (int d in Rows("domains", rest))
-                    if (Named("domains", d, "Name") is { Length: > 0 } domain) Add(d, domain);
+                    if (Named("domains", d, "Name") is { Length: > 0 } domain) Add(d, domain, desc: Named("domains", d, "Description"), icon: Resref("domains", d, "Icon"));
                 break;
             case "powers":
                 var spec = rest.Split(':');
@@ -187,7 +195,7 @@ public static class ForkChoice
                 var seen = new HashSet<int>();
                 foreach (int cls in classes)
                     foreach (var p in ForkPsionics.PowerList(w, cls).Where(p => p.Level == level))
-                        if (seen.Add(p.Spell)) Add(p.Spell, w.Resources.TwoDA("spells").GetInt(p.Spell, "Name", -1) is >= 0 and var n ? w.Resources.TlkString(unchecked((uint)n)) : "");
+                        if (seen.Add(p.Spell)) Add(p.Spell, Named("spells", p.Spell, "Name"), desc: Named("spells", p.Spell, "SpellDesc"), icon: Resref("spells", p.Spell, "IconResRef"));
                 break;
             case "table":
                 var t = w.Resources.TwoDA(rest);
@@ -195,10 +203,11 @@ public static class ForkChoice
                 {
                     int tableFeat = t.GetInt(r, "Feat", -1), value = t.GetInt(r, "Value", tableFeat);
                     if (value < 0) continue;
-                    string name = t.Get(r, "Name").Trim();
-                    if (uint.TryParse(name, out uint strref)) name = w.Resources.TlkString(strref);
-                    if (name.Length == 0 || name == "****") name = tableFeat >= 0 ? ProgressionRules.FeatName(w, tableFeat) : "";
-                    Add(value, name, tableFeat);
+                    // optional Name, Desc (text or a TLK number) and Icon columns
+                    string Text(string column) => t.Get(r, column).Trim() is var v && v != "****" ? uint.TryParse(v, out uint strref) ? w.Resources.TlkString(strref) : v : "";
+                    string name = Text("Name");
+                    if (name.Length == 0) name = tableFeat >= 0 ? ProgressionRules.FeatName(w, tableFeat) : "";
+                    Add(value, name, tableFeat, Text("Desc"), Resref(rest, r, "Icon"));
                 }
                 break;
         }
@@ -395,13 +404,14 @@ public static class ForkChoice
         var picked = again ? Numbers(c, Picked + label).Skip(Math.Max(0, made - 1) * count).Where(v => v >= 0).ToList() : [];
         // a choice made again lists what it gave as well, so those don't count as had
         var mine = again ? picked.Concat(Numbers(c, Gave + label)).ToHashSet() : null;
-        var options = Options(w, c, row, mine, instead);
-        if (options.Count == 0) return null;
+        var options = Options(w, c, row, mine, instead, listAll: true);
+        int open = options.Count(o => o.Why.Length == 0);
+        if (open == 0) return null;
         return new
         {
-            label, name = name.Length > 0 ? name : label, count = instead ? 1 : Math.Min(count, options.Count), picked,
+            label, name = name.Length > 0 ? name : label, count = instead ? 1 : Math.Min(count, open), picked,
             optional = !instead && w.Resources.TwoDA(Table).GetInt(row, "Optional", 0) == 1, instead,
-            options = options.Select(o => new { value = o.Value, name = o.Name }).ToArray(),
+            options = options.Select(o => new { value = o.Value, name = o.Name, desc = o.Desc, icon = o.Icon, why = o.Why }).ToArray(),
         };
     }
 

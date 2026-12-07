@@ -77,6 +77,9 @@ public static class ForkTemplateClass
 
     public static bool IsTemplateClass(World w, int cls) => Rows(w).ContainsKey(cls);
 
+    /// <summary>Request 674: a template class that is played under these rules: the class lists' filter and tag.</summary>
+    public static bool Listed(World w, int cls) => Rows(w).TryGetValue(cls, out var row) && Plays(w, row);
+
     /// <summary>Whether a level of the class gives no Hit Die (and so no hit points, skill points or feat): its Empty column, tabletop rules.</summary>
     public static bool EmptyLevel(World w, int cls) => Rows(w).TryGetValue(cls, out var row) && row.Empty && ForkRaceGaps.Tabletop(w);
 

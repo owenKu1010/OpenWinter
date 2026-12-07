@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 510 | 需求 675（A14 契灵）：`OW_Grant` 新项目 `HP`（最大生命值加减，随来源收回）、`SlipperyMind`（>0 即有，PHB p.51：附魔系法术豁免失败后下一轮同 DC 再掷一次，成功就结束该施法者该法术的效果；只 PnP）；攻击条件 `LowerHD`（目标生命骰比攻击者少）。`fork_auraeffect` 的 ac／save／attack／skill 填负数＝减值（配 Target enemy 与 Local 开关做减值灵光）。`OW_NEXT_ATTACK` 条件加 `ONLY:阵营`、`RACE:racialtypes 行`、`TYPE:生物类型`；能量骰直接用 `EffectDamageIncrease` 的伤害类型。需求 654 补充（C）：`choice-data` 的 options 多 `desc`（说明）、`icon`（图标 resref，可空）、`why`（空＝可选；已选过、已经会、先决条件不满足的也列出来并写原因，anyfeat 除外）；`table:` 来源可另给 Desc、Icon 栏。需求 674：创角／升级／职业规划器的职业列表加「模板职业」筛选按钮与卡片标签（职业数据多一栏 `templateClass`；客户端与服务器都要新版）。 |
 | 509 | 需求 654（通用「选一项」）：新表 `fork_choice.2da`（见下方表说明）：职业或专长要求的一次性选择，该选时玩家端自动弹窗（现代与经典界面都有），结果记在角色身上。客户端请求 `choice-open`、`choice-pick`，通知 `choice-data`；脚本 `OW_ChoiceOpen`、`OW_ChoicePicked`。需求 666：脚本问话窗（PromptWindow）过场模式中也看得到。需求 667、670：`fork_choice` 多了异能清单与学会异能、神祇偏好武器（`fork_deity` 选填列 `Weapon`，多把用 `|`）、休息重选、人物等级里程碑、已有专长时另选。需求 665 第 4 项（XPH 心灵术士杀手，只 PnP）：`OW_POWER_IMMUNE` 灵能免疫；`OW_DISPEL_PSIONICS`／`OW_DispelPsionics` 解除灵能爆发。 |
 | 508 | 需求 631 更正（O3）：`fork_gunfx` 加 `Weapon` 栏（fork_weapons 行号），枪是借弩的基底物品做的，按 baseitems 分不出来。客户端从装备外观拿到行号（`ItemVisual` 护甲部件后多一格，协议不变）；客户端与服务器都要新版。 |
 | 507 | 需求 650（XPH 灵冠、灵容，只 PnP 灵能系统开着）：物品整数 `OW_PSI_POOL`（现有点数）、`OW_PSI_POOL_MAX`。**灵冠**＝有点池且带异能 CastSpell 属性的物品：要戴着、异能在使用者的异能列表上，从池里扣该异能点数，可用池点增幅（照 `OW_PSI_AUGMENT`，总消耗不超过使用者显能者等级，不能用自己的点）；显能者等级取使用者与物品较高者，豁免 DC 用使用者的；不动充能次数。**灵容**＝只有点池的物品：`OW_PsiPoolSource(生物, 灵容)` 选为来源（要同调 10 分钟），之后自己的异能若灵容够付就全由灵容付，不够就全用自己的点；`OW_PsiPoolCharge(生物, 物品, 点数)` 把自己的点一换一存进去。 |
@@ -2782,7 +2783,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAPPLE_LIMBS` | 生物整数：现在附着在对手身上的肢体数（夺心魔的触手），生物自己的脚本记，fork_grappleaction 的 Limbs 看它 |
 | `OW_SENSE_MOTIVE_SKILL` | **模块**整数：哪一列 skills.2da 当察言观色（感知调整值＋它的级数）；有设就盖过标签 `SenseMotive` 那列，给旧模块用 |
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
-| `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击）。需求 345：标签后可接 `|NOT:Good`（Good、Evil、Lawful、Chaotic，`;` 隔开多个，可跟在 `:<ObjectToString>` 后），只对不是这些阵营的目标算，打到那些阵营的目标既不用也不扣。需求 596-1：标签再加条件 `|TOUCH`（`OW_NEXT_ATTACK|TOUCH`，可与 `|NOT:Evil` 并用）＝那一击算接触攻击，无视护甲、盾牌、天生护甲、强化加值（灵能锤击术） |
+| `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击）。需求 345：标签后可接 `|NOT:Good`（Good、Evil、Lawful、Chaotic，`;` 隔开多个，可跟在 `:<ObjectToString>` 后），只对不是这些阵营的目标算，打到那些阵营的目标既不用也不扣。需求 675：条件 `|ONLY:Evil`（只对这些阵营）、`|RACE:24;11`（只对这些 racialtypes 行）、`|TYPE:Undead;Outsider`（只对这些生物类型），不符的目标既不用也不扣。需求 596-1：标签再加条件 `|TOUCH`（`OW_NEXT_ATTACK|TOUCH`，可与 `|NOT:Evil` 并用）＝那一击算接触攻击，无视护甲、盾牌、天生护甲、强化加值（灵能锤击术） |
 | `OW_ARMOR_SPIKES` | 生物整数（需求 632，PnP，PHB p.123）：非 0 且穿着尖刺盔甲时，甲刺作副手攻击（军用轻武器、穿刺 1d6／小型 1d4、×2、照双武器减值；不占手，持盾照用；副手有武器或在盾击时以它们为先；护甲的增强不加到这一击） |
 | `OW_CONFUSION_IGNORE` | 生物整数（需求 597 第 7 项）：非 0＝混乱（精神崩溃）的人选「最近的生物」时不选它（灵晶仆） |
 | `OW_DOUBLE_DAMAGE` | **效果标签**（`TagEffect`，需求 606）：带着它的期间每一击多一倍伤害倍数（与重击相加，PHB p.304；精准伤害等额外骰不乘）。只要那一击就用 `OW_NEXT_ATTACK\|DOUBLE`（打完就没）。整轮单击：脚本先挂标签，再 `OW_FreeAttack`（躲闪攻击另挂一轮的闪避 AC，反击在 `OW_ON_ALLY_ATTACKED`／被打事件里 `OW_FreeAttack`） |

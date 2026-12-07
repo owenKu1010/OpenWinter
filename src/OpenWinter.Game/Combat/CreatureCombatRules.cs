@@ -370,7 +370,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var att = a.Attacker;
         // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
         if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
-        if (ForkNextAttack.Touches(att, a.Target)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
+        if (ForkNextAttack.Touches(att, a.Target, _w)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }
