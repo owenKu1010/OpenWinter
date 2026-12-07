@@ -547,6 +547,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void OnRemoved(Effect e, GameObject target)
     {
         ForkIncarnum.TempRemoved(_world, e, target);   // request 677
+        ForkCommands.Removed(_world, e, target);
         var k = K;
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool

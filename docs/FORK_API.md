@@ -119,6 +119,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 354 | 需求 677 F：暗示／指使框架（只 PnP）。`OW_Command(下令者, 目标, 指令, "suggestion"／"lessergeas"／"geas", 游戏小时, 代价)`、`OW_CommandEnd`、`OW_CommandDefied`；豁免与法术抗力由施法脚本自己过。持续期间目标带 `OW_COMMAND`（指令文字）、`OW_COMMAND_KIND`、`OW_COMMAND_BY` 给脚本和 AI 读。次级指使术违令每天全属性 −2（最多 −8）；指使术违令每天 3d6 伤害并强韧（DC 20），失败反胃一天（PHB p.235）；代价 1＝每天另受 1d4 力量伤害（恶意指使）。事件 `OW_ON_COMMAND`、`OW_ON_COMMAND_END`。AI 城主卡 `commands`（command_creature、end_command、defy_command）。 |
 | 353 | 需求 677 E（魂能祈唤，只 PnP）：①可叠加、会到期的临时魂能点：脚本 `OW_TempEssentia(生物, 点数, 秒)`；C# `ForkIncarnum.TempEffect/AddTemp`（每次一个效果，可随存档、到期、解除；消失后超出的投入点自动退）。②魂能投入到祈唤：`fork_invocation` 选填 `Essentia`＝1，学会的这种祈唤列进魂能面板，容器名 `I<法术号>`，像魂能专长一样每天投一次、休息解锁；读投入量 `ForkIncarnum.InvestedInInvocation`，投入时的即时效果登记在 `ForkIncarnum.InvocationInvest`。③`fork_inv_blast` 选填 `VsOpposed`＝1（异变效果只对阵营至少一轴相对的活物；对它们每投入 1 点魂能多 1d6）、`EssentiaLoss`（豁免失败时再失去几点魂能，对有魂能池者）。 |
 | 352 | 需求 672 引擎侧（只 PnP、新模板）：`fork_template` 新栏 `HDStep`（种族生命骰升几档，职业骰不动，上限 d12）、`WingsMinSize`（体型达到才有这一行的飞行；半龙填 4＝大型）、`Weakness`（`sun;water;holy;garlic;mirror`：阳光下一轮只剩单一动作、第二轮毁灭；流水中每轮失三分之一生命、第三轮毁灭——区域整数 `OW_RUNNING_WATER`＝1 时踩水面算流水，或触发器给生物设 `OW_IN_RUNNING_WATER`；圣徽／大蒜／镜子用 `OW_WardOff` 逼退一轮，不能攻击出示者）、`BloodDrain`（擒抱压制中每轮吸取体质的骰，自身回 5）、`SpawnMax`（`4` 或 `2HD`：同时最多几个衍体）。`fork_rebirth` 选填 `Hours`（按小时返回：吸血鬼回棺填 1，Anchor 写 `{tag}_coffin`；被阳光或流水毁掉的不回来）。`fork_spelllike` 选填 `MinAbil`（`Int:8;Wis:8`，任一达到）。`fork_natural` 选填 `SaveHalf`＝`Will`（巫妖损伤之触：意志 10＋HD/2＋魅力减半）。阶段列不叠加：模板职业升级时先撤掉上一阶段的行，它给的专长一起撤，所以按专长挂的吐息／类法术／灵光／天生武器自然只剩当前级。 |
 | 351 | 需求 671（《龙之书》表 3-21，只 PnP）：新表 `fork_dragonla.2da`（Race、Step、HD、LA、Star、Years），有行的种族用当前步的 LA（`OW_CreatureInfo(o,"LevelAdjustment")`），盖过 `fork_dragon` 的 LA 栏；走完最后一步保持最后值。下一步 Star=1 时升龙类等级只加等级调整：不加生命骰、攻击、豁免、技能、专长，不跑 OnPlayerLevelUp，但照样占掉一级的经验（下一级门槛后移一级）。走过的星号步数记在生物整数 `OW_DRAGON_LASTEPS`。升级资料的职业行多 `laOnly`。 |
@@ -1106,6 +1107,9 @@
 | `OpenWinter.SlaMetaLeft` | 生物、专长 | 今天剩余次数。包装 `OW_SlaMetaLeft` |
 | `OpenWinter.WardOff` | 出示者、目标、"holy"／"garlic"／"mirror" | 目标有这项弱点就退缩一轮；1＝成功（需求 672）。包装 `OW_WardOff` |
 | `OpenWinter.TempEssentia` | 生物、点数、秒数 | 给可叠加、会到期的临时魂能点（需求 677）。包装 `OW_TempEssentia` |
+| `OpenWinter.Command` | 下令者、目标、指令、种类、小时、代价 | 下暗示／指使（需求 677）；1＝成功。包装 `OW_Command` |
+| `OpenWinter.CommandEnd` | 目标、种类或 "" | 结束指令；包装 `OW_CommandEnd` |
+| `OpenWinter.CommandDefied` | 目标 | 记今天没有服从；包装 `OW_CommandDefied` |
 | `OpenWinter.SunMoonAsk` | 生物 | 弹出设日月法术位的窗口（需求 604）。包装 `OW_SunMoonAsk` |
 | `OpenWinter.SunMoonSet` | 生物、职业、环、槽、日法术、月法术 | 直接设好日月法术位；1＝成功。包装 `OW_SunMoonSet` |
 | `OpenWinter.TransmuteMemoryAsk` | 生物 | 弹出转换记忆的窗口（需求 604）。包装 `OW_TransmuteMemory` |
@@ -3315,6 +3319,15 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_REBIRTH_NEVER` | 生物，整数：1＝彻底毁灭，不返魂（引擎写） |
 | `OW_NATURAL_SAVEHALF` | 天生武器物品，整数：意志豁免伤害减半（引擎写） |
 | `OW_ESSENTIA_TEMP` | 效果字符串标记：临时魂能点的效果（引擎用） |
+| `OW_COMMAND` | 生物，字符串：正在执行的指令（需求 677，引擎写，脚本／AI 读） |
+| `OW_COMMAND_KIND` | 生物，字符串：suggestion、lessergeas 或 geas（引擎写） |
+| `OW_COMMAND_BY` | 生物，对象：下令者（引擎写） |
+| `OW_COMMAND_DEFIED` | 生物，整数：1＝今天没有服从 |
+| `OW_COMMAND_NEXT` | 生物，字符串：指使术下次结算的时钟毫秒（引擎写） |
+| `OW_COMMAND_EFFECT` | 效果字符串标记：指令效果（引擎用） |
+| `OW_COMMAND_PENALTY` | 效果标签：次级指使术的属性减值（引擎用） |
+| `OW_ON_COMMAND` | NWNX 事件：下指令前后（数据 KIND TEXT BY，可跳过） |
+| `OW_ON_COMMAND_END` | NWNX 事件：指令结束（数据 KIND TEXT BY） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
