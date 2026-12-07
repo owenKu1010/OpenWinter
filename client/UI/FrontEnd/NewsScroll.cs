@@ -76,11 +76,11 @@ public partial class NewsScroll : VBoxContainer
     {
         static string Esc(string s) => s.Replace("[", "[lb]");
         var sb = new System.Text.StringBuilder();
-        sb.Append("[b][color=#f2cf86]联系方式[/color][/b]\n");
+        sb.Append($"[b][color={Palette.Hex(Palette.AccentBright)}]联系方式[/color][/b]\n");
         foreach (var (label, value) in Contacts)
             sb.Append(value.Contains('@') ? $"{Esc(label)}：[url=mail]{Esc(value)}[/url]\n" : $"{Esc(label)}：{Esc(value)}\n");
         sb.Append("[color=#6f6b63]可选取文字后右键复制。[/color]\n\n");
-        sb.Append("[b][color=#f2cf86]更新日志[/color][/b]\n");
+        sb.Append($"[b][color={Palette.Hex(Palette.AccentBright)}]更新日志[/color][/b]\n");
         foreach (var (version, date, items) in ForkChangelog.UpTo(ForkChangelog.All, ForkRelease.Current))
         {
             sb.Append($"\n[b]{Esc(version)}[/b]  [color=#aba596]{Esc(date)}[/color]\n");

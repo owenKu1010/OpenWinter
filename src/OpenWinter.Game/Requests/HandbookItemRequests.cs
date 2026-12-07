@@ -35,6 +35,11 @@ public static class HandbookItemRequests
     static void LegacyReforge(Request r) =>
         Answer(r, r.Obj<Objects.Item>("item") is { } item ? LegacyDiscovery.Reforge(r.World, r.Player, item, r.Int("save", 0)) : "Those aren't the remains of a legacy item.");
 
+    /// <summary>Studies the remains of a legacy item, to learn what they are and their ritual: {item}.</summary>
+    [ClientRequest("legacy-study")]
+    static void LegacyStudy(Request r) =>
+        Answer(r, r.Obj<Objects.Item>("item") is { } item ? LegacyDiscovery.Study(r.World, r.Player, item) : "Those aren't the remains of a legacy item.");
+
     /// <summary>Destroys the remains of a legacy item for good: {item}.</summary>
     [ClientRequest("legacy-destroy-remains")]
     static void LegacyDestroyRemains(Request r) =>
@@ -136,6 +141,7 @@ public static class HandbookItemRequests
                 {
                     id = x.item.Id, name = x.item.Name.Resolve(w.Resources.Talk), tier = x.ritual!.Tier, cost = x.ritual.Cost, can = x.ritual.Problems.Count == 0, why = x.ritual.Problems,
                     destroyCost = LegacyDiscovery.Destroying(w, pc, x.item)!.Cost, canDestroy = LegacyDiscovery.Destroying(w, pc, x.item)!.Problems.Count == 0,
+                    known = LegacyDiscovery.Known(w, pc, x.item), studyWhy = LegacyDiscovery.Known(w, pc, x.item) < 2 ? LegacyDiscovery.StudyProblems(w, pc, x.item) : [],
                     needSave = !LegacyDiscovery.FormerOwner(w, pc, x.item)
                                && LegacyDiscovery.Tables(w).FirstOrDefault(t => t.Code == x.item.Locals.Strings.GetValueOrDefault(LegacyDiscovery.BrokenTable, "")) is { } t && LegacyDiscovery.NeedsSave(t),
                 }).ToArray(),

@@ -692,6 +692,8 @@ Interface skin	界面皮肤
 The look of the modern interface: Original is brass on near-black; Adventurer's Handbook prints windows like a character sheet on a deep blue table; Dungeon Stone carves them in slate with torchlight. Windows that are already open take it when they are next opened.	现代界面的外观：“原版”是近黑底配黄铜色；“冒险者手册”把窗口印成摊在深蓝桌布上的角色纸；“地城石刻”是板岩石刻配火把光。已经打开的窗口要重新打开后才换上。
 Adventurer's Handbook	冒险者手册
 Dungeon Stone	地城石刻
+New games: {0}	新游戏：{0}
+The rules a new single-player game starts with. Change them on the character selection screen.	新单人游戏开始时使用的规则，可在选择角色界面更改。
 Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.	经典是原版游戏界面（用原版美术绘制）；现代是 OpenWinter 重新设计的界面。下一个菜单或下一局游戏起生效。
 Quality	画质
 Quality preset	画质预设
@@ -11402,3 +11404,12 @@ Destroy for good	永久摧毁
 Pay {0} gold to destroy the remains for good? This cannot be undone.	支付 {0} 金币永久摧毁残片？此举无法挽回。
 The least ritual is performed and paid ({0} gold), and the remains are gone past recovery.	进行初级传古仪式并支付费用（{0} 金币），残片将无可挽回地消失。
 The remains are destroyed for good.	残片被永久摧毁了。
+You need ranks in Knowledge (history), or bardic knowledge.	你需要知识（历史）的等级，或吟游知识。
+You can study these again once your knowledge has grown.	等你的知识长进了才能再研究这些残片。
+You already know these remains and their ritual.	你已经了解这些残片和它的仪式。
+You learn what these remains are, and their least ritual.	你认出了这些残片的来历，也得知了它的初级传古仪式。
+You learn what these remains are, but not yet their ritual.	你认出了这些残片的来历，但还不知道它的仪式。
+The remains tell you nothing yet.	你还看不出这些残片的来历。
+Study the remains first.	要先研究这些残片。
+Study the remains	研究残片
+A Knowledge (history) or bardic knowledge check tells what they are, a second one their ritual.	一次知识（历史）或吟游知识检定认出来历，再一次得知仪式。

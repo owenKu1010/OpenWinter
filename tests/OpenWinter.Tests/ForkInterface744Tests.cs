@@ -83,4 +83,21 @@ public class ForkInterface744Tests
         int added = main.GetProperty("parts").EnumerateArray().Sum(p => p.GetProperty("amount").GetInt32());
         Assert.Equal(main.GetProperty("min").GetInt32(), Math.Max(1, main.GetProperty("diceMin").GetInt32() + added));
     }
+
+    [Fact]
+    public void GrappleAbilitiesAndConditions()   // request 772
+    {
+        using var s = new Scene();
+        var combat = s.W.System<CombatSystem>();
+        var grapple = ForkStatBreakdown.Breakdown(s.W, s.Pc, "grapple")!;
+        Assert.Equal(combat.GrappleBonus(s.Pc), grapple.Total);
+        Assert.Equal(grapple.Total, grapple.Parts.Sum(p => p.Counted));
+
+        s.Pc.Effects.Add(new Effect { Type = NwRules.EffectAbilityDecrease, UniqueId = 8001, DurationType = OpenWinter.Game.Inventory.ItemRules.DurationPermanent, Ints = { [0] = 0, [1] = 2 } });
+        var str = ForkStatBreakdown.Breakdown(s.W, s.Pc, "ability:0")!;
+        Assert.Equal(CreatureRules.AbilityScore(s.W, s.Pc, 0), str.Total);
+        Assert.Equal(str.Total, str.Parts.Sum(p => p.Counted));
+        Assert.Contains(str.Parts, p => p.Source == "Damage" && p.Counted == -2);
+        Assert.Contains(ForkConditionList.Of(s.W, s.Pc), x => x.Key == "damage:str" && x.Value == 2);
+    }
 }

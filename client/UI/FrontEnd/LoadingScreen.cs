@@ -122,7 +122,7 @@ public partial class LoadingScreen : CanvasLayer
         _kicker.HorizontalAlignment = HorizontalAlignment.Center;
         _kicker.Visible = false;                                   // 原版不显示模组名，保留供经典界面读取
         column.AddChild(_kicker);
-        _title = Ui.Text("", Ui.TextStyle.Display, new Color("f4dca6"), 38);
+        _title = Ui.Text("", Ui.TextStyle.Display, UiSkin.Active == UiSkin.Original ? new Color("f4dca6") : Palette.Text, 38);
         _title.HorizontalAlignment = HorizontalAlignment.Center;
         _title.ClipText = true;
         _title.Visible = false;

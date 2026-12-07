@@ -36,7 +36,7 @@ public static class ForkStatBreakdown
 
     /// <summary>
     /// The total of one statistic, by the resolving function: "ac", "touch", "flatfooted", "attack", "attack-off", "fort", "reflex",
-    /// "will", "skill:N", "sr", "initiative", "spelldc:N" (the spell's row). Null for a name that is not one of these.
+    /// "will", "skill:N", "sr", "initiative", "grapple", "ability:N" (0 Str to 5 Cha), "spelldc:N" (the spell's row). Null for a name that is not one of these.
     /// </summary>
     public static int? Total(World w, Creature c, string stat, GameObject? versus = null)
     {
@@ -58,7 +58,9 @@ public static class ForkStatBreakdown
             case "will": return CreatureRules.SavingThrow(w, c, NwRules.SaveWill, NwRules.SaveTypeAll, versus);
             case "sr": return CreatureRules.SpellResistance(w, c);
             case "initiative": return w.System<CombatSystem>().Initiative(c);
+            case "grapple": return w.System<CombatSystem>().GrappleBonus(c);   // request 772
         }
+        if (Number(stat, "ability:") is { } ability) return ability <= 5 ? CreatureRules.AbilityScore(w, c, ability) : null;
         if (Number(stat, "skill:") is { } skill) return CreatureRules.SkillRank(w, c, skill);
         if (Number(stat, "spelldc:") is { } spell) return SpellDc(w, c, spell);
         return null;
@@ -120,7 +122,9 @@ public static class ForkStatBreakdown
                 if (delta == 0 && s.Said.Value == 0) continue;
                 var first = s.Effects.FirstOrDefault(e => Nominal(w, e, stat).Value != 0) ?? s.Effects.FirstOrDefault();
                 double left = first == null || first.DurationType == EffectConstants.Of(w).Permanent || first.ExpiresAt <= 0 ? -1 : Math.Max(0, first.ExpiresAt - w.GameTime);
-                parts.Add(new StatPart(s.Item != null ? "item" : SourceName(w, first!), s.Said.Type, s.Said.Value != 0 ? s.Said.Value : delta, delta,
+                // An ability's lines are sorted by what they are (request 772); the spell or item is in the other fields.
+                string named = Number(stat, "ability:") is { } score ? AbilitySource(w, s.Effects, s.Item, score) : s.Item != null ? "item" : SourceName(w, first!);
+                parts.Add(new StatPart(named, s.Said.Type, s.Said.Value != 0 ? s.Said.Value : delta, delta,
                     delta == 0 && s.Said.Value > 0, left, s.Item?.Id ?? GameObject.InvalidId, first?.SpellId ?? -1));
             }
         }
@@ -144,6 +148,16 @@ public static class ForkStatBreakdown
         return e.Tag.Length > 0 ? e.Tag : "Effect";
     }
 
+    static string AbilitySource(World w, List<Effect> effects, Item? item, int ability)
+    {
+        if (item != null) return "Enhancement";
+        var mine = effects.FirstOrDefault(e => e.Type is NwRules.EffectAbilityIncrease or NwRules.EffectAbilityDecrease && e.Ints[0] == ability);
+        if (mine == null) return "Other";
+        if (mine.Type == NwRules.EffectAbilityIncrease) return "Enhancement";
+        if (mine.Tag == ForkAbilityRecovery.DrainTag) return "Drain";
+        return mine.DurationType == EffectConstants.Of(w).Permanent ? "Damage" : "Other";
+    }
+
     static string AcType(int type) => type switch
     {
         NwRules.AcDodge => "dodge", NwRules.AcNatural => "natural", NwRules.AcArmour => "armor", NwRules.AcShield => "shield", _ => "deflection",
@@ -152,6 +166,8 @@ public static class ForkStatBreakdown
     static (int Value, string Type) Nominal(World w, Effect e, string stat)
     {
         string Typed(string kind) => ForkBonusTypes.OfEffect(w, e, kind) ?? "";
+        if (Number(stat, "ability:") is { } score && e.Type is NwRules.EffectAbilityIncrease or NwRules.EffectAbilityDecrease && e.Ints[0] == score)
+            return e.Type == NwRules.EffectAbilityIncrease ? (e.Ints[1], Typed(ForkBonusTypes.Ability)) : (-e.Ints[1], "penalty");
         switch (stat)
         {
             case "ac" or "touch" or "flatfooted":
@@ -182,12 +198,12 @@ public static class ForkStatBreakdown
     static (int Value, string Type) ItemNominal(World w, Item item, List<ItemProperty> properties, string stat)
     {
         int wanted = stat is "ac" or "touch" or "flatfooted" ? NwRules.IpAcBonus : stat == "sr" ? NwRules.IpSpellResistance
-            : Number(stat, "skill:") != null ? NwRules.IpSkillBonus : -1;
+            : Number(stat, "skill:") != null ? NwRules.IpSkillBonus : Number(stat, "ability:") != null ? NwRules.IpAbilityBonus : -1;
         int value = 0;
         string type = "";
         foreach (var p in properties)
         {
-            bool mine = p.Type == wanted && (wanted != NwRules.IpSkillBonus || p.SubType == Number(stat, "skill:"))
+            bool mine = p.Type == wanted && (wanted != NwRules.IpSkillBonus || p.SubType == Number(stat, "skill:")) && (wanted != NwRules.IpAbilityBonus || p.SubType == Number(stat, "ability:"))
                 || stat.StartsWith("attack", StringComparison.Ordinal) && p.Type is CombatK.IpEnhancement or CombatK.IpAttackBonus
                 || stat is "fort" or "reflex" or "will" && p.Type is NwRules.IpSaveBonus or NwRules.IpSaveBonusSpecific;
             if (!mine) continue;
@@ -237,6 +253,20 @@ public static class ForkStatBreakdown
             case "initiative":
                 Add("Dexterity", "dex", CreatureRules.AbilityModifier(w, c, NwRules.AbilityDex));
                 break;
+            case "grapple":
+                Add("Base attack", "", CreatureRules.BaseAttackBonus(w, c));
+                Add("Strength", "ability", CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr));
+                Add("Size", "size", Math.Clamp(4 * (c.Size - 3), -16, 16));
+                break;
+        }
+        if (Number(stat, "ability:") is { } score and <= 5)
+        {
+            int raised = c.Template.GetList("LvlStatList").Count(e => e.Has("LvlStatAbility") && e.GetInt("LvlStatAbility") == score);
+            Add("Base", "", c.Abilities[score] - raised);
+            Add("Level", "", raised);
+            Add("Race", "racial", Progression.ProgressionRules.RacialAdjustment(w, c.Race, score) + ForkRaceOverlay.Adjustment(w, c, score));
+            Add("Template", "", ForkTemplates.AbilityBonus(w, c, score));
+            Add("Size", "size", ForkTemplates.SizeAbility(c, score));
         }
         if (Number(stat, "skill:") is { } skill)
         {
@@ -359,12 +389,12 @@ public sealed class ForkStatBreakdownCard : IAiDmCapability
     public IReadOnlyList<Type> Covers => [typeof(ForkStatBreakdown)];
 
     public string Guide =>
-        "stat_breakdown takes: ac, touch, flatfooted, attack, attack-off, fort, reflex, will, sr, initiative, skill:<name or row> or spelldc:<row>. " +
+        "stat_breakdown takes: ac, touch, flatfooted, attack, attack-off, fort, reflex, will, sr, initiative, grapple, ability:<0-5>, skill:<name or row> or spelldc:<row>. " +
         "A skill is named by its skills.2da label (Spot, MoveSilently) or row; a spell DC by the spells.2da row. " +
         "Each line is source, bonus type and what it adds here. \"beaten\" means a better bonus of the same type is already counted, so this one adds nothing. " +
         "The heading says which rules decided the numbers: tabletop (PnP) or classic.";
 
-    const string Wanted = "unknown statistic; use ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<name or row>, sr, initiative or spelldc:<row>";
+    const string Wanted = "unknown statistic; use ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<name or row>, sr, initiative, grapple, ability:<0-5> or spelldc:<row>";
 
     /// <summary>"skill:Spot" as "skill:17": a skill may be named by its label.</summary>
     static string Named(World w, string stat)
@@ -380,7 +410,7 @@ public sealed class ForkStatBreakdownCard : IAiDmCapability
     public IReadOnlyList<AiDmToolSpec> Tools =>
     [
         new("stat_breakdown", 1, "The total of one statistic of a creature and where each point comes from.",
-            [new("who", AiDmType.ObjectId, "The creature."), new("stat", AiDmType.String, "ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<row>, sr, initiative or spelldc:<row>.")],
+            [new("who", AiDmType.ObjectId, "The creature."), new("stat", AiDmType.String, "ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<row>, sr, initiative, grapple, ability:<0-5> or spelldc:<row>.")],
             (c, a) => a.Creature("who") is not { } who ? "no such creature" : ForkStatBreakdown.Total(c.World, who, Named(c.World, a.Str("stat"))) != null ? null : Wanted,
             (c, a) =>
             {

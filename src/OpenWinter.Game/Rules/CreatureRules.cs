@@ -567,6 +567,7 @@ public static partial class CreatureRules
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]) + Progression.ForkVariants.Bonus(w, c, cls, lvl, save switch { 1 => "Fort", 2 => "Ref", _ => "Will" });
         total += ForkTemplates.SaveShift(w, c, save, SaveColumns[save]) + epic / 2 + Combat.KensaiRules.Instilled(c, save);
+        if (ForkMountShare.MasterOf(w, c) is { } paladin && paladin != c) total = Math.Max(total, BaseSave(w, paladin, save));   // request 737
         return FamiliarStats.BondMaster(w, c) is { } master ? Math.Max(total, BaseSave(w, master, save)) : total;
     }
 

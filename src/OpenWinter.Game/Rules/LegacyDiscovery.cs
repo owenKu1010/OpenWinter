@@ -429,9 +429,71 @@ public static class LegacyDiscovery
         if (Has(w, c)) why.Add("You already have a legacy item.");
         else if (LegacyAbilities.ItemOf(w, c) != null) why.Add("You are carrying another legacy item.");
         if (w.Inventory.Owner(item) != c) why.Add("You need your legacy item with you.");
+        if (Known(w, c, item) < 2) why.Add("Study the remains first.");
         if (Combat.ForkSunder.Ruined(item)) why.Add("Repair the remains first.");
         if (c.Gold < cost) why.Add($"You need {cost} gold.");
         return new LegacyWeapons.Ritual(tier, cost, why);
+    }
+
+    // ---- knowing the remains (Weapons of Legacy ch.1): the former owner does; anyone else needs a Knowledge (history) or
+    // bardic knowledge check to learn what they are, and a second one to learn the least ritual.
+
+    /// <summary>The book takes the DC from each item's own history, which one's own legacy has none of; a module may set it on the item.</summary>
+    public const int ResearchDC = 20;
+    public const string ResearchDcLocal = "OW_LEG_DC";
+    /// <summary>Remains int + character uuid: 1 knows what they are, 2 knows the least ritual too.</summary>
+    public const string KnownLocal = "OW_LEG_KNOWN_";
+    /// <summary>Remains int + character uuid: the bonus a check failed with; it is tried again only with a higher one.</summary>
+    public const string StudiedLocal = "OW_LEG_STUDIED_";
+    const int BardicKnowledge = 197;
+
+    public static int Known(World w, Creature c, Item item) =>
+        FormerOwner(w, c, item) ? 2 : item.Locals.Ints.GetValueOrDefault(KnownLocal + w.System<Persistence.PersistenceSystem>().GetUuid(c));
+
+    /// <summary>The skill the character studies with and its bonus; null with neither the knowledge nor bardic knowledge.</summary>
+    static (int Skill, int Bonus)? Research(World w, Creature c)
+    {
+        var skills = w.System<Skills.SkillSystem>();
+        int history = w.Resources.TwoDA("skills").Find("Label", "KnowHistory");
+        var ways = new List<int>();
+        if (history >= 0 && skills.CanUse(c, history)) ways.Add(history);
+        if (history < 0 || CreatureRules.HasFeat(w, c, BardicKnowledge, ignoreUses: true)) ways.Add(Skills.SkillIds.Lore);
+        return ways.Count == 0 ? null : ways.Select(s => (s, skills.Bonus(c, s))).MaxBy(x => x.Item2);
+    }
+
+    /// <summary>Why the character can't study these remains now; empty when a check may be made.</summary>
+    public static List<string> StudyProblems(World w, Creature c, Item item)
+    {
+        var why = new List<string>();
+        if (w.Inventory.Owner(item) != c) why.Add("You need your legacy item with you.");
+        if (c.InCombat || c.IsDead) why.Add("You can't do that now.");
+        if (Research(w, c) is not { } way) why.Add("You need ranks in Knowledge (history), or bardic knowledge.");
+        else if (item.Locals.Ints.TryGetValue(StudiedLocal + w.System<Persistence.PersistenceSystem>().GetUuid(c), out int was) && way.Bonus <= was)
+            why.Add("You can study these again once your knowledge has grown.");
+        return why;
+    }
+
+    /// <summary>Studies remains: what they are first, then their least ritual. "" once the checks are made, or why none could be.</summary>
+    public static string Study(World w, Creature c, Item item)
+    {
+        if (!IsRemains(item)) return "Those aren't the remains of a legacy item.";
+        int known = Known(w, c, item);
+        if (known >= 2) return "You already know these remains and their ritual.";
+        if (StudyProblems(w, c, item) is [var first, ..]) return first;
+        var way = Research(w, c)!.Value;
+        string uuid = w.System<Persistence.PersistenceSystem>().GetUuid(c);
+        int dc = item.Locals.Ints.GetValueOrDefault(ResearchDcLocal, ResearchDC);
+        while (known < 2)
+        {
+            if (!w.System<Skills.SkillSystem>().Check(c, way.Skill, dc).Success) break;
+            known++;
+        }
+        if (known > 0) Write(item, KnownLocal + uuid, known);
+        if (known < 2) Write(item, StudiedLocal + uuid, way.Bonus);
+        w.Output?.SendMessage(c, known >= 2 ? "You learn what these remains are, and their least ritual."
+            : known == 1 ? "You learn what these remains are, but not yet their ritual." : "The remains tell you nothing yet.");
+        w.MarkChanged(c);
+        return "";
     }
 
     public static bool FormerOwner(World w, Creature c, Item item) =>
@@ -469,6 +531,7 @@ public static class LegacyDiscovery
         var why = new List<string>();
         if (c.InCombat || c.IsDead) why.Add("You can't do that now.");
         if (w.Inventory.Owner(item) != c) why.Add("You need your legacy item with you.");
+        if (Known(w, c, item) < 2) why.Add("Study the remains first.");
         if (c.Gold < table.Least) why.Add($"You need {table.Least} gold.");
         return new LegacyWeapons.Ritual(1, table.Least, why);
     }
