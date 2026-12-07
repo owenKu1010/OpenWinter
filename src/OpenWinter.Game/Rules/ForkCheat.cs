@@ -24,6 +24,16 @@ public static class ForkCheat
     public const string NoCostLocal = "OW_CHEAT_NOCOST";
 
     public static bool NoCost(Creature c) => c.Locals.Ints.Count != 0 && c.Locals.Ints.GetValueOrDefault(NoCostLocal) != 0;
+
+    /// <summary>
+    /// PRC8's new spellbook counts the casts left of a class down by writing its persistent array NewSpellbookMem_class_index (a
+    /// string: in the character's database for a player's own character, a local for others). While nothing is to be paid, a
+    /// lower number written there keeps what was there.
+    /// </summary>
+    public static string CastsLeft(World w, GameObject? owner, string name, string value) =>
+        name.StartsWith("NewSpellbookMem_", StringComparison.Ordinal) && owner is Creature c && NoCost(c)
+        && int.TryParse(value, out int now) && int.TryParse(PrcPsionics.ReadText(w, c, name), out int had) && now < had
+            ? had.ToString(System.Globalization.CultureInfo.InvariantCulture) : value;
     static readonly JsonSerializerOptions Whole = new() { IncludeFields = true };
     public static readonly string[] Flags = ["plot", "immortal", "droppable", "cursed", "stolen", "pickpocketable"];
 

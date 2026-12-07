@@ -117,6 +117,9 @@ public sealed class SqlQuery
 {
     public object? Statement;
     public string Error = "";
+    /// <summary>The object whose database it reads (SqlPrepareQueryObject), and what was bound to @varname: see ForkCheat.CastsLeft.</summary>
+    public Objects.GameObject? Owner;
+    public string VarName = "";
     /// <summary>The SQL text and database name, for error messages.</summary>
     public string Sql = "", Db = "(unknown db)";
     /// <summary>Stepped since it was prepared or reset (binding is then refused).</summary>

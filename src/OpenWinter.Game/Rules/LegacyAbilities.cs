@@ -348,11 +348,11 @@ public static partial class LegacyAbilities
     /// </summary>
     public static void Apply(World w, Creature c)
     {
-        if (ItemOf(w, c) is not { } item) { Granted(w, c, []); return; }
+        if (ItemOf(w, c) is not { } item) { Granted(w, c, null, []); return; }
         ForkLegacyCost.Update(w, c);                      // request 697: a ritual just done has its levels paid first
         var effects = w.System<EffectSystem>();
         var open = List(w, c, item).Where(e => e.Open).ToList();
-        Granted(w, c, c.Equipment.ContainsValue(item) ? open : []);
+        Granted(w, c, item, c.Equipment.ContainsValue(item) ? open : []);
         var kept = StripExchanged(w, c, item);
         var wanted = Properties(w, item, open);
         wanted.AddRange(kept);
@@ -397,7 +397,10 @@ public static partial class LegacyAbilities
         foreach (var steps in open.Where(e => e.Ability.Kind == "PROP" && e.Ability.Param1 is "enh_weapon" or "enh_armor" or "deflect" or "save_resist")
                      .GroupBy(e => e.Ability.Param1))
         {
-            int value = Math.Min(steps.Count(), steps.Max(e => Cap(e.Ability.Param2)));
+            // request 712: on an item of one's own making each enhancement slot says what the bonus stands at once it is had
+            int written = steps.Key is "enh_weapon" or "enh_armor" && item.Locals.Ints.ContainsKey(CountLocal)
+                ? steps.Max(e => item.Locals.Ints.GetValueOrDefault(ChoiceLocal + e.Index)) : 0;
+            int value = written > 0 ? Math.Min(written, MaxEnhancement) : Math.Min(steps.Count(), steps.Max(e => Cap(e.Ability.Param2)));
             list.Add(steps.Key switch
             {
                 "enh_weapon" => Property(w, k["ITEM_PROPERTY_ENHANCEMENT_BONUS"], -1, value),
@@ -484,9 +487,24 @@ public static partial class LegacyAbilities
         c.Locals.Ints.Count != 0 && level is >= 0 and < 31 && (c.Locals.Ints.GetValueOrDefault(WizardryLocal) & 1 << level) != 0
         && w.Resources.TwoDA("classes").GetInt(cls, "Arcane") != 0 ? tableSlots : 0;
 
-    /// <summary>Wizardry and the reduction against ranged weapons, from the abilities of the item worn (none when it isn't).</summary>
-    static void Granted(World w, Creature c, List<Entry> worn)
+    /// <summary>The feet enhanced movement adds to one way of moving (<see cref="LegacyDiscovery.SpeedNames"/>: land, swim, fly, climb).</summary>
+    public const string SpeedLocal = "OW_LEG_SPD";
+
+    public static int Speed(Creature c, int way) => c.Locals.Ints.Count == 0 ? 0 : c.Locals.Ints.GetValueOrDefault(SpeedLocal + way);
+
+    /// <summary>Wizardry, the reduction against ranged weapons and enhanced movement, from the abilities of the item worn (none when it isn't).</summary>
+    static void Granted(World w, Creature c, Item? item, List<Entry> worn)
     {
+        for (int way = 0; way < LegacyDiscovery.SpeedNames.Length; way++)
+        {
+            // the best one for that way: they are enhancement bonuses, which don't add up
+            int feet = item == null ? 0 : worn.Where(e => e.Ability.Param1 == "speed" && item.Locals.Ints.TryGetValue(ChoiceLocal + e.Index, out int chosen) && chosen == way)
+                .Select(e => Number(e.Ability.Param2, 5)).DefaultIfEmpty(0).Max();
+            if (feet == Speed(c, way)) continue;
+            if (feet == 0) c.Locals.Ints.Remove(SpeedLocal + way); else c.Locals.Ints[SpeedLocal + way] = feet;
+            c.Locals.Touch(SpeedLocal + way);
+            w.MarkChanged(c);
+        }
         int levels = 0, reduction = 0;
         foreach (var e in worn.Where(e => e.Ability.Kind == "PROP"))
         {
