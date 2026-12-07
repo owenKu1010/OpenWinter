@@ -474,7 +474,7 @@ public sealed class AbilityUser
                 else
                 {
                     var info = Casting.Info.GetValueOrDefault(s.Id);
-                    if (Casting.ShowsAoeCursor(s.Id)) Casting.ShowAoeFor(s.Id);
+                    if (Casting.ShowsAoeCursor(s.Id)) Casting.ShowAoeFor(s.Id, s.Meta);
                     Aim(info?.TargetType ?? TargetSelf, null, info?.Name ?? "the spell", (t, pos) =>
                     {
                         Arm();

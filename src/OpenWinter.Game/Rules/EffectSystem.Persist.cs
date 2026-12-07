@@ -54,6 +54,17 @@ public sealed partial class EffectSystem
                 aoe.ExpiresAt = _world.RuleTime + (aoe.ExpiresAt - _world.RuleTime) * factor;
     }
 
+    /// <summary>
+    /// Extend Spell done by the engine on what <see cref="Stretch"/> couldn't see yet: an effect the cast's script made and
+    /// a delayed command applies later. What an area puts on those inside keeps its own time.
+    /// </summary>
+    static void StretchLanding(Scripting.Effect leaf)
+    {
+        if (leaf.OfArea || leaf.Cast is not { Longer: > 1f and var factor, Returned: true }) return;
+        leaf.Duration *= factor;
+        leaf.ExpiresAt = leaf.AppliedAt + leaf.Duration;
+    }
+
     /// <summary>A plain cast of the same spell by the same caster ends the earlier Persistent one's window.</summary>
     public void EndPersistWindow(uint creator, int spell) => _persistWindows.RemoveAll(x => x.Creator == creator && x.Spell == spell);
 

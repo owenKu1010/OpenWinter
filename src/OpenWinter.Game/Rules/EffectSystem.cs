@@ -227,7 +227,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 leaf.ExpiresAt = now + drained;
                 leaf.LinkId = NewLinkId();
             }
-            if (durationType == k.Temporary) PersistLanding(leaf);
+            if (durationType == k.Temporary) { StretchLanding(leaf); PersistLanding(leaf); }
             if (!Admit(k, leaf, target)) continue;
             if (!hidden && leaf.Type == NwRules.EffectAbilityDecrease && target is Creature hurt && !AbilityDamageTaken(leaf, hurt)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
@@ -1124,6 +1124,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie
         ForkAreaLight.Apply(_world, e, aoe);    // 接口 262: brighter or darker inside
         _world.AddToArea(aoe, area, position, facing);
+        ForkMetaMagic.KeepCast(e, aoe);         // the cast's metamagic, for an area that comes back from a saved game
         if (aoe.LastSpell is { } context)
         {
             // Native fills the applied AoE effect's script-visible spell context at creation.

@@ -41,6 +41,10 @@ public sealed partial class SpellSystem
         public int IgnoreResist;           // request 768: points of energy resistance this cast passes
         public bool? Saved;
         public double Until;
+        /// <summary>What the engine multiplies this cast's durations by (Extend Spell it does itself); 1: nothing.</summary>
+        public float Longer = 1f;
+        /// <summary>The impact script has returned and what it applied is stretched already: only what comes later still is to be.</summary>
+        public bool Returned;
     }
     public const double ContextSeconds = 12;
     readonly List<ImpactCtx> _ctx = new();
@@ -49,12 +53,12 @@ public sealed partial class SpellSystem
     /// <summary>The spell the creature is casting right now (its impact script is running), or -1.</summary>
     public int RunningSpell(uint creator) => _running is { } now && now.Creator == creator ? now.Spell : -1;
 
-    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0, int ignoreResist = 0)
+    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0, int ignoreResist = 0, float longer = 1f)
     {
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
         _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
-        if (!empower && !critical && exalted == 0 && ignoreResist == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
-        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, IgnoreResist = ignoreResist, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
+        if (!empower && !critical && exalted == 0 && ignoreResist == 0 && longer <= 1f && EnergyOverride == 0 && !ChainSecondary) return null;
+        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, IgnoreResist = ignoreResist, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds, Longer = longer };
         _ctx.Add(made);
         return made;
     }
@@ -209,7 +213,7 @@ public sealed partial class SpellSystem
         string? own = power ? impactScript : null;
         // Elemental Specialty: a savant's own spells deal the savant's energy, whatever the spell or its metamagic says.
         int savant = item == null && impactScript == null && info.FeatId < 0 ? Combat.SavantRules.SpellEnergy(_world, caster) : 0;
-        if (item != null || impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
+        if (impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
         {
             int outer = EnergyOverride;
             if (savant != 0) EnergyOverride = savant;
@@ -233,9 +237,9 @@ public sealed partial class SpellSystem
             {
                 DamageSeen = false;
                 int extra = (flags & ForkMetaMagic.SplitRay) != 0 ? 1 : 0;
-                Volley(c, info.Copy(), null, extra, own);
+                Volley(c, info.Copy(), item, extra, own);   // a wand's or staff's trigger metamagic is staged like a slot's
                 bool damaging = DamageSeen;
-                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra, own);
+                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), item, extra, own);
                 if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging, own);
             }
             finally { EnergyOverride = outerEnergy; }
@@ -266,7 +270,7 @@ public sealed partial class SpellSystem
             if (holder.IsDestroyed || !holder.Effects.Any(e => e.Tag == mark)) return;
             _world.System<EffectSystem>().RemoveWhere(holder, e => e.Tag == mark);
             // The spell fails if what was true when it was cast no longer can be: a ranged spell's target out of range.
-            float range = SpellTable.Range(_world, info.SpellId, caster, info.CasterLevel);
+            float range = CastRange(caster, info);
             if (info.Target != GameObject.InvalidId && info.Target != caster.Id && range > SpellTable.TouchRange
                 && (_world.Get(info.Target) is not { IsDestroyed: false } aimed || Vector3.Distance(aimed.Position, from) > range + 1f)) return;
             CastAndRepeat();
@@ -274,6 +278,10 @@ public sealed partial class SpellSystem
     }
 
     long _delays;
+
+    /// <summary>How far this cast reaches: the caster's own range for the spell, doubled by Enlarge Spell.</summary>
+    float CastRange(GameObject caster, SpellCastInfo info) =>
+        SpellTable.Range(_world, info.SpellId, caster, info.CasterLevel) * ((info.MetaMagic & ForkMetaMagic.Enlarge) != 0 ? 2f : 1f);
 
     /// <summary>
     /// A delayed spell shows as a magical effect on its target (on the caster when it is aimed at a place), so Dispel

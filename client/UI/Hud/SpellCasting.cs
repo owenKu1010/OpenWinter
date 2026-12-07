@@ -19,10 +19,11 @@ public sealed class SpellCasting
     public readonly Dictionary<int, SpellInfo> Info = new();
 
     /// <summary>Shows the spell's ground area (if it has one); the spellbook, quickbar and radial reuse this.</summary>
-    public void ShowAoeFor(int spell)
+    public void ShowAoeFor(int spell, int meta = 0)
     {
         if (AoeShape(spell) is not { } aoe) return;
-        Interaction.ShowAoe(aoe.Mode, aoe.Length, aoe.Width, aoe.AtSelf, TintFor(spell), SuppressOnCreature(spell));
+        var (mode, length, width, atSelf) = OpenWinter.Game.Rules.ForkMetaMagic.AimArea(meta, aoe.Mode, aoe.Length, aoe.Width, aoe.AtSelf);   // Widen and Sculpt Spell
+        Interaction.ShowAoe(mode, length, width, atSelf, TintFor(spell), SuppressOnCreature(spell));
     }
 
     int TargetFlags(int spell) =>
@@ -105,7 +106,7 @@ public sealed class SpellCasting
             return;
         }
         // 范围法术：在地上画作用范围（形状/尺寸见 AoeShape）
-        if (ShowsAoeCursor(spell)) ShowAoeFor(spell);
+        if (ShowsAoeCursor(spell)) ShowAoeFor(spell, meta);
         Interaction.Targeting = (target, ground) =>
         {
             Interaction.Targeting = null;

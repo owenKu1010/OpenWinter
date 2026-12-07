@@ -157,8 +157,10 @@ public sealed partial class SpellSystem : IWorldSystem
         var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
+        using var onItem = Rules.ForkMetaMagic.ShowItemMeta(caster, info);
         var outerCast = _running;
-        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full), info.IgnoreResist);
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full), info.IgnoreResist, longer);
+        var made = _running;
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try
         {
@@ -176,6 +178,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
         Rules.ForkTraces.SpellUsed(_world, caster, info.SpellId, _world.Get(info.Target));
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, longer, knownAreas);   // Extend Spell together with Empower or Maximize
+        if (made != null) made.Returned = true;   // what its delayed commands apply from here on is stretched as it lands
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))
@@ -209,6 +212,7 @@ public sealed partial class SpellSystem : IWorldSystem
         int spell = iprp.GetInt(iprpSpell, "SpellIndex", -1);
         if (spell < 0) return;
         int level = iprp.GetInt(iprpSpell, "InnateLvl", SpellTable.Innate(_world, spell));
+        level = Math.Min(Math.Max(9, level), level + Rules.ForkMetaMagic.HeightenBy(metaMagic));   // Heighten Spell on a trigger: a higher level, a higher DC
         var info = new SpellCastInfo
         {
             SpellId = spell,

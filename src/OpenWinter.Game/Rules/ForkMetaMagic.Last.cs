@@ -50,6 +50,27 @@ public static partial class ForkMetaMagic
         _ => null,
     };
 
+    /// <summary>
+    /// The area the client draws while a spell with this metamagic is aimed. <paramref name="mode"/> and the two sizes are
+    /// the client's: 0 a circle (radius), 1 a cone (length), 2 a line from the caster (length, width), 4 a rectangle round
+    /// the aimed point. A sculpted shape takes the place of the spell's own; Widen Spell doubles what is left.
+    /// A value of 255 is "any slot": nothing is known of its metamagic.
+    /// </summary>
+    public static (int Mode, float Length, float Width, bool AtSelf) AimArea(int meta, int mode, float length, float width, bool atSelf)
+    {
+        if (meta <= 0 || meta == Spells.SpellSlots.MetaAny) return (mode, length, width, atSelf);
+        (mode, length, width, atSelf) = SculptShape(meta) switch
+        {
+            1 => (0, 10 * Foot, 10 * Foot, atSelf),
+            2 => (1, 40 * Foot, 0f, false),
+            3 => (4, 20 * Foot, 20 * Foot, false),
+            4 => (0, 20 * Foot, 20 * Foot, atSelf),
+            5 => (2, 120 * Foot, LineWidth, false),
+            _ => (mode, length, width, atSelf),
+        };
+        return (meta & Widen) != 0 ? (mode, length * 2, width * 2, atSelf) : (mode, length, width, atSelf);
+    }
+
     /// <summary>What of a cast's metamagic changes where it reaches: Widen Spell and the sculpted shape.</summary>
     public static int ReachBits(int meta) => (meta & Widen) | (SculptShape(meta) != 0 ? meta & (Sculpt | (7 << SculptShift)) : 0);
 
@@ -73,6 +94,37 @@ public static partial class ForkMetaMagic
         aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2;
         aoe.ReachMeta |= Widen;
         if (aoe.PlacedBy is { } e) ForkAreaShapes.SetToken(e, ReachMark, (aoe.ReachMeta | WidenSaved).ToString());
+    }
+
+    /// <summary>The mark that keeps what a placed area knows of the cast that made it.</summary>
+    const string CastMark = "OW_CAST:";
+
+    /// <summary>
+    /// A saved game keeps an area's effect but not the cast behind it: without this the area comes back without its
+    /// Maximize, Empower, Consecrate or Purify and Energy Substitution. A new area writes them on its effect (only when it
+    /// has any); one made again from such an effect, with no cast to take them from, reads them back.
+    /// </summary>
+    internal static void KeepCast(Effect e, AreaOfEffect aoe)
+    {
+        if (aoe.LastSpell is { } info)
+        {
+            var cast = aoe.Cast;
+            if (info.MetaMagic == 0 && info.MetaMagicCast == 0 && aoe.SwapEnergy == 0 && cast is not { Empower: true } and not { Exalted: > 0 } and not { Energy: > 0 }) return;
+            ForkAreaShapes.SetToken(e, CastMark, string.Join(',', info.MetaMagic, info.MetaMagicCast, info.CasterLevel, info.SaveDC, info.ClassType, info.SpellLevel,
+                info.AreaDc, aoe.SwapEnergy, cast?.Empower == true ? 1 : 0, cast?.Exalted ?? 0, cast?.Energy ?? 0));
+            return;
+        }
+        if (ForkAreaShapes.Token(e, CastMark)?.Split(',') is not { Length: 11 } parts) return;
+        var n = new int[parts.Length];
+        for (int i = 0; i < n.Length; i++)
+            if (!int.TryParse(parts[i], out n[i])) return;
+        aoe.LastSpell = new SpellCastInfo
+        {
+            SpellId = aoe.SpellId, MetaMagic = n[0], MetaMagicCast = n[1], CasterLevel = n[2], SaveDC = n[3], ClassType = n[4], SpellLevel = n[5], AreaDc = n[6],
+        };
+        aoe.SwapEnergy = n[7];
+        if (n[8] != 0 || n[9] > 0 || n[10] > 0)
+            aoe.Cast = new Spells.SpellSystem.ImpactCtx { Creator = aoe.Creator, Spell = aoe.SpellId, Empower = n[8] != 0, Exalted = n[9], Energy = n[10] };
     }
 
     const float LineWidth = 3f, ConeCell = 1f;   // the line is 1.5 m to each side of its axis, as ShapeTest has it
