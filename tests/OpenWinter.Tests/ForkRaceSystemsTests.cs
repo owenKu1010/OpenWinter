@@ -510,7 +510,7 @@ public class ForkRaceSystemsTests
         Assert.Equal((3, 0), (c.Size, c.SizeShift));
         Assert.DoesNotContain(c.Effects, e => e.Tag == ForkSizeChange.SmallerTag);
 
-        c.Size = 5;
+        c.Size = ForkSizeChange.Colossal;   // request 748: nothing grows past colossal
         Assert.Equal(ForkSizeChange.NotApplicable, ForkSizeChange.Change(w, c, 1, 60));
         Assert.Equal((2, 6), ForkSizeChange.Dice(1, 8, 1));
         Assert.Equal((1, 10), ForkSizeChange.Dice(2, 6, -1));
