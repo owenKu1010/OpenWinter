@@ -10634,3 +10634,5 @@ You must be wearing your legacy item.	必须把传古物品穿戴在身上。
 That ability has not woken yet.	这项能力还没有苏醒。
 That ability is not activated.	这项能力不需要启动。
 You have no such target.	没有这个目标。
+The {0} pick of this level must be a new one.	本级的{0}只能选新的。
+Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。

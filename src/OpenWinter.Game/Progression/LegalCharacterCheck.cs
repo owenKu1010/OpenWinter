@@ -78,6 +78,7 @@ public static class LegalCharacterCheck
             var gainedFeats = e.GetList("FeatList").Select(f => (int)f.GetInt("Feat")).ToList();
             // A level lists the class's feats again when the character had them already; those weren't chosen.
             ch.Feats = gainedFeats.Where(f => !probe.AllGrantedFeats.Contains(f)).ToList();
+            ch.Feats.AddRange(e.GetList(ForkPickGroups.RepeatField).Select(f => (int)f.GetInt("Feat")));
             foreach (var g in probe.GrantedFeats.Where(f => !gainedFeats.Contains(f) && !outside.Contains(f) && !e.Has(CreatureRules.TemplateLevelField)))
                 errors.Add(new("history", $"Level {i + 1}: the granted feat {ProgressionRules.FeatName(w, g)} is missing.", i + 1, g));
             var granted = probe.Spells.SelectMany(p => p.Granted.SelectMany(k => k.Value.Select(sp => (k.Key, sp)))).ToHashSet();
