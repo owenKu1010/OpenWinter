@@ -137,6 +137,11 @@ public static class ForkWhyNot
         public string Name => "why_not";
         public string Summary => "Ask why a character can't use a feat, spell, skill, item or action right now, from the engine's own checks.";
         public IReadOnlyList<Type> Covers => [typeof(ForkWhyNot)];
+        public string Guide => "Ask before you tell a player why something fails, instead of guessing. what=feat, spell or skill needs id: " +
+            "the row number in feat.2da, spells.2da or skills.2da. Use only a number the engine or another tool has given you; never invent one. " +
+            "what=equip needs item (the item's object id), and slot if a particular place is meant. what=action needs cost " +
+            "(standard, move, full, swift or immediate); cost may also be added to feat or spell to include the action it takes. " +
+            "Give the player the engine's reason in your own words; an empty answer does not promise success.";
         public IReadOnlyList<AiDmToolSpec> Tools =>
         [
             new("why_not", 1, "List what stands in a character's way; an empty answer means nothing known does.",
@@ -146,9 +151,15 @@ public static class ForkWhyNot
                     new AiDmParam("id", AiDmType.Integer, "The feat, spell or skill row.") { Required = false },
                     new AiDmParam("item", AiDmType.ObjectId, "The item, for equip.") { Required = false },
                     new AiDmParam("slot", AiDmType.Integer, "The inventory slot, for equip.") { Required = false },
-                    new AiDmParam("cost", AiDmType.String, "standard, move, full, swift or immediate") { Required = false },
+                    new AiDmParam("cost", AiDmType.String, "standard, move, full, swift or immediate") { Required = false, Choices = ["standard", "move", "full", "swift", "immediate"] },
                 ],
-                Check: (_, a) => a.Object("who") is Creature ? null : "no such character",
+                Check: (_, a) => a.Object("who") is not Creature ? "no such character" : a.Str("what") switch
+                {
+                    "feat" or "spell" or "skill" when !a.Has("id") => a.Str("what") + " needs id (the " + a.Str("what") + " row)",
+                    "equip" when a.Object("item") is not Item => "equip needs item",
+                    "action" when a.Str("cost").Length == 0 => "action needs cost",
+                    _ => null,
+                },
                 Execute: (ctx, a) =>
                 {
                     var reasons = Ask(ctx.World, (Creature)a.Object("who")!, a.Str("what"), a.Has("id") ? a.Int("id") : -1, a.Object("item") as Item, a.Has("slot") ? a.Int("slot") : -1, a.Str("cost"));

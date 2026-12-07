@@ -1,5 +1,7 @@
 using System.Text;
+using System.Text.Json;
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Capabilities;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -49,5 +51,20 @@ public class ForkWhyNotTests
         pc.Feats.Add(45);   // FEAT_WEAPON_PROFICIENCY_MARTIAL
         Assert.Empty(ForkWhyNot.Equip(w, pc, sword, 4));
         Assert.True(w.Inventory.Equip(pc, sword, 4));
+    }
+
+    [DataFact]
+    public void TheCardRefusesACallThatLacksWhatItsKindNeeds()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var pc = f.Join("Asked").Item1.Creature!;
+        var tool = Assert.Single(new ForkWhyNot.Card().Tools);
+        string? Check(string rest) => tool.Check(null!, new AiDmArgs(w, JsonDocument.Parse($"{{\"who\":\"{pc.Id:x}\",{rest}}}").RootElement));
+
+        Assert.Equal("feat needs id (the feat row)", Check("\"what\":\"feat\""));
+        Assert.Equal("equip needs item", Check("\"what\":\"equip\""));
+        Assert.Equal("action needs cost", Check("\"what\":\"action\""));
+        Assert.Null(Check("\"what\":\"skill\",\"id\":0"));
     }
 }
