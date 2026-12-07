@@ -276,7 +276,7 @@ public sealed partial class CombatSystem
             return true;
         }
         if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
-                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs))
+                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs, c, target))
         {
             bool fell = CanFall(target, c);
             if (fell) KnockProne(c, target);
@@ -288,7 +288,7 @@ public sealed partial class CombatSystem
         }
         TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
         if (how?.NoCounter == true) return false;
-        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
+        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _, target, c);
         bool back = Movement.StepTo(_world, c, -way * Square);
         if (down || !back && CanFall(c, target))
         {

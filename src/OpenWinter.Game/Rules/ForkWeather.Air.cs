@@ -75,8 +75,8 @@ public sealed partial class ForkWeatherSystem
     }
 
     bool ConstitutionCheck(Creature c, int dc) =>
-        Dice(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true)
-        + CreatureRules.EnduranceBonus(_world, c) >= dc;      // hunger, thirst, holding the breath
+        ForkOnceEffect.CheckPasses(_world, c, Dice(20), CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon))
+            + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) + CreatureRules.EnduranceBonus(_world, c), dc, out _, () => Dice(20));      // hunger, thirst, holding the breath
 
     void Altitude(Creature c, double seconds)
     {
