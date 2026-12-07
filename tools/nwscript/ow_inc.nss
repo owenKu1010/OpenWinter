@@ -209,6 +209,10 @@ const int OW_FALL_FLIGHT = 2;
 const int OW_FALL_PUSH = 3;
 const int OW_FALL_RELEASED = 4;
 
+// oCreature gets one more 5-foot step as a swift action for the rest of this round, with no attack of opportunity and not counting as the round's move
+// (request 563 item 4: Hustle, the psionic haste's extra move). Returns 1, or 0 for no creature. On an old engine it is a no-op.
+int OW_GrantSwiftStep(object oCreature);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -4540,6 +4544,13 @@ int OW_ExtractCount(object oHolder)
 {
     NWNXPushObject(oHolder);
     NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_GrantSwiftStep(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GrantSwiftStep");
     return NWNXPopInt();
 }
 

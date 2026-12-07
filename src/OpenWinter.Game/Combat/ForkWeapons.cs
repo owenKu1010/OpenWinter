@@ -128,7 +128,20 @@ public static class ForkWeapons
         weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, weapon.Locals.Ints.GetValueOrDefault(CompositeLocal));
 
     /// <summary>fork_weaponuse SetAgainstCharge 1: a weapon that may be set against a charge (PHB p.113: spear, longspear and the like); tabletop only.</summary>
-    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && UseOr(w, weapon, "SetAgainstCharge", 0) == 1;
+    public static bool SetsAgainstCharge(World w, Item? weapon) =>
+        weapon != null && ForkClassRules.Pnp(w) && (UseOr(w, weapon, "SetAgainstCharge", 0) == 1 || BayonetSetsAgainstCharge(w, weapon));
+
+    /// <summary>Request 586 item 11: a crossbow with a bayonet (fork_gear Blade names the spear it counts as) may be set against a charge when that spear may.</summary>
+    static bool BayonetSetsAgainstCharge(World w, Item weapon)
+    {
+        int blade = Rules.ForkGear.BladeBase(w, weapon);
+        if (blade < 0) return false;
+        var t = w.Resources.TwoDA("fork_weaponuse");
+        if (t.ColumnIndex("SetAgainstCharge") < 0) return false;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == blade) return t.GetInt(i, "SetAgainstCharge", 0) == 1;
+        return false;
+    }
 
     static int UseOr(World w, Item weapon, string column, int otherwise)
     {

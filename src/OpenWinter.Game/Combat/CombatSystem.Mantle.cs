@@ -22,7 +22,8 @@ public sealed partial class CombatSystem
     public const string LivingArrowLocal = "OW_LIVING_ARROW";
 
     readonly Dictionary<uint, double> _perfectRiposte = new();
-    readonly Dictionary<uint, double> _livingArrow = new();
+    readonly Dictionary<uint, (double Start, int Used)> _livingArrow = new();
+    public const string LivingArrowEvent = "OW_ON_LIVING_ARROW", LivingArrowEndEvent = "OW_ON_LIVING_ARROW_END";
 
     /// <summary>
     /// Whether this blow's damage is all nonlethal: a local int on the weapon or on the creature, or a weapon that is
@@ -42,8 +43,19 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>The first shot of a round of a creature with <see cref="LivingArrowLocal"/>.</summary>
-    bool TakeLivingArrow(Creature shooter) =>
-        shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal) != 0 && OncePerRound(_livingArrow, shooter.Id);
+    /// <summary>
+    /// Request 565 item 5 and 578 item 1: the local int is how many shots a round it covers (1 as before; Living Arrow augmented: one more for each 3 points).
+    /// </summary>
+    bool TakeLivingArrow(Creature shooter)
+    {
+        int n = shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal);
+        if (n <= 0) return false;
+        _livingArrow.TryGetValue(shooter.Id, out var entry);
+        if (_world.Time - entry.Start >= RoundSeconds) entry = (_world.Time, 0);
+        if (entry.Used >= n) { _livingArrow[shooter.Id] = entry; return false; }
+        _livingArrow[shooter.Id] = (entry.Start, entry.Used + 1);
+        return true;
+    }
 
     /// <summary>After a melee attack missed: the target's perfect riposte, if it has one left this round.</summary>
     void PerfectRiposte(AttackOutcome o)

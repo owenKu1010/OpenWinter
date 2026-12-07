@@ -730,6 +730,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if ((bit & EquipSlot.ExtraHands) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 553: the second pair of hands holds only weapons, and only a creature with four arms has it
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
+        if (bit == EquipSlot.Chest && !force && Game.Rules.ForkDonning.Begin(_world, this, c, item, slot)) return true;   // 579: putting on body armour in combat takes time
         // Moving an equipped item to another slot only works into an empty one.
         if (current != null && SlotOf(c, item) >= 0) return false;
         // NWNX_ON_VALIDATE_ITEM_EQUIP: a skip with a result decides alone, "0" refusing and anything else allowing any slot.
