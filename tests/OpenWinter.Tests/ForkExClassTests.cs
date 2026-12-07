@@ -19,7 +19,7 @@ public class ForkExClassTests
     }
 
     [DataFact]
-    public void AnExPaladinAndExDruidFallUntilTheAlignmentComesBack()
+    public void AnExPaladinAndExDruidFall()
     {
         using var s = new ForkManeuversTests.Scene(false);
         s.Pc.Classes.Add(new CreatureClass { Class = NwRules.ClassPaladin, Level = 3 });
@@ -47,5 +47,45 @@ public class ForkExClassTests
         Assert.False(ForkFallen.Is(s.W, s.Pc, NwRules.ClassBarbarian));
         Align(s.Pc, 50, 50);
         Assert.True(CreatureRules.HasFeat(s.W, s.Pc, ForkClassRules.FeatBarbarianRage, ignoreUses: true));
+    }
+
+    [DataFact]
+    public void AClericTwoStepsFromTheDeityFalls()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Classes.Add(new CreatureClass { Class = NwRules.ClassCleric, Level = 3 });
+        s.Pc.Deity = "Pelor";
+        Play(s.W, true);
+        if (ForkDeity.AlignmentOf(s.W, s.Pc.Deity).Length == 0) return;   // this data has no fork_deity row for the god
+        Align(s.Pc, 50, 100);    // neutral good, Pelor's own
+        Assert.False(ForkFallen.Is(s.W, s.Pc, NwRules.ClassCleric));
+        Align(s.Pc, 100, 50);    // lawful neutral: two steps
+        Assert.True(ForkFallen.Is(s.W, s.Pc, NwRules.ClassCleric));
+    }
+
+    [DataFact]
+    public void ClassesTheTableGivesNoRestrictionKeepTheirBooks()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Classes.Add(new CreatureClass { Class = ForkFallen.ClassHolyLiberator, Level = 1 });
+        Play(s.W, true);
+        Align(s.Pc, 100, 100);   // lawful good: not chaotic good
+        Assert.True(ForkFallen.Is(s.W, s.Pc, ForkFallen.ClassHolyLiberator));
+        Align(s.Pc, 0, 100);
+        Assert.False(ForkFallen.Is(s.W, s.Pc, ForkFallen.ClassHolyLiberator));
+    }
+
+    [DataFact]
+    public void WithNoAtonementSpellTheAlignmentAloneBringsThePowersBack()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Classes.Add(new CreatureClass { Class = NwRules.ClassPaladin, Level = 3 });
+        Play(s.W, true);
+        Align(s.Pc, 100, 0);
+        ForkFallen.Look(s.W, s.Pc);
+        Align(s.Pc, 100, 100);
+        var spells = s.W.Resources.TwoDA("spells");
+        bool atonement = Enumerable.Range(0, spells.RowCount).Any(i => spells.Get(i, "Label").Contains("Atonement", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(atonement, ForkFallen.Is(s.W, s.Pc, NwRules.ClassPaladin));
     }
 }

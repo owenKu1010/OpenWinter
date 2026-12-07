@@ -10568,7 +10568,7 @@ Hold Shift, then point at it, for the full text	按住 Shift 再指向它，可�
 Become a whirlwind	化为旋风
 Whirlwind elemental armour only: once a day; use it again to stop	仅限旋风元素盔甲：每日一次；再按一次结束
 Alignment lapses cost class powers	阵营不符失去职业能力
-On: a paladin no longer lawful good, or a druid with no neutral part in their alignment, loses that class's abilities and spells (not its proficiencies); a barbarian turned lawful loses rage. All of it comes back with the alignment. A lawful bard or an unlawful monk keeps everything and only takes no more levels, on or off. Off: powers stay whatever the alignment.	开：不再守序善良的圣武士、阵营两轴都不含中立的德鲁伊，失去该职业的能力与法术（武器防具擅长保留）；变成守序的野蛮人失去狂暴。阵营改回来就全部恢复。变守序的吟游诗人、变非守序的武僧能力照旧，只是不能再升该职业（这点开关都一样）。关：不论阵营能力都保留。
+On: a class whose alignment you no longer have loses what its book says. Everything (abilities and spells, not proficiencies): paladin, druid, cleric (more than one step from the deity), hexblade, healer, incarnate, soulborn, enlightened spirit, holy scourge, holy liberator, antipaladin; companions, mounts and familiars of that class leave. Part: a lawful barbarian loses rage, an unlawful samurai the Charisma tricks. Where the book asks an atonement it is needed once the game has such a spell. Off: powers stay whatever the alignment.	开：阵营不再符合职业要求时，照各职业原书失去能力。全部失去（能力与法术，擅长保留）：圣武士、德鲁伊、牧师（与神祇阵营差超过一步）、魔剑客、治疗师、魂能师、天魂者、启迪之魂、神圣鞭笞者、神圣解放者、反圣武士；该职业的动物伙伴、坐骑、魔宠会离开。部分失去：变守序的野蛮人失去狂暴，变非守序的武士失去以魅力为基础的能力。书上要求赎罪术的职业，等游戏里有这个法术后才会要求。关：不论阵营能力都保留。
 You have lost this class's powers: the spell fails.	你已失去这个职业的能力：法术失败。
 # ---- K2 传古物品 ----
 Unearth a legacy	发掘传古
@@ -10604,3 +10604,5 @@ Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
 Crafting is turned off.	制作已被关闭。
 Crafting is turned off in this area.	这个区域禁止制作。
+Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
+The powers of your class are yours again.	你的职业能力恢复了。
