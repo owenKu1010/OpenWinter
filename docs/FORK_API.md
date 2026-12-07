@@ -28,6 +28,7 @@
 | 676 | 需求 728：生物皮肤（creature armour 槽）上的 OnHitCastSpell 被近战命中时照原版触发 |
 | 677 | 需求 725、730（只 PnP）：`fork_legendloc` 的 Grant 增 `focus_choice_train:技能,…`、`no_luck`、`shop_discount:百分比:单笔上限`、`leadership_cha2[:信物标签]`；Prereq 增 `anyfeat:行,行`、`canspeak` |
 | 678 | 需求 731-1：`fork_spelllike` 选填栏 `Su`＝1：这一项是超自然能力，施放不引发借机攻击（PnP） |
+| 679 | 需求 731-8：活化咒语包卷（`OpenWinter.Engulf`，触及内两个以上敌人时自动做） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1030,6 +1031,7 @@
 | `OpenWinter.RevealAreaOfEffect` | 区域效果物件、生物 | 1＝本来不知道，现在它、它的玩家与玩家的随从都知道了，玩家看得到；2＝本来就知道 |
 | `OpenWinter.ShieldAreaOfEffect` | 效果、共用吸收量 | 1，然后是标好的效果；2＝吸收量不对（见“共用吸收罩”）。ow_inc 的 `OW_ShieldAreaOfEffect` |
 | `OpenWinter.LivingSpellReady` | 施法者 | 1；2＝经典规则。它下一个范围／效果法术变成活化咒语（见「模版的戒备」）。ow_inc 的 `OW_LivingSpellReady` |
+| `OpenWinter.Engulf` | 活化咒语, 目标或 OBJECT_INVALID（`OW_Engulf`） | 需求 731-8：包卷。回过豁免失败的人数；-1 做不了（不是活化咒语、没有标准动作、够不着） |
 | `OpenWinter.AbilityDcModifier` | 生物、属性（0–5） | 它的能力豁免 DC 用的调整值（梦育生物可用智力代替感知／魅力）。ow_inc 的 `OW_AbilityDcModifier` |
 | `OpenWinter.TruthAreaOfEffect` | 效果、豁免难度、哪种豁免（1 强韧 2 反射 3 意志）、豁免类型 | 1，然后是标好的效果；2＝难度或豁免不对（见“不能说谎与诚实之域”，需求 260）。ow_inc 的 `OW_TruthAreaOfEffect` |
 | `OpenWinter.TruthZoneResistance` | 效果（已用 TruthAreaOfEffect 标好）、施法者等级、法术／异能行号（−1＝法术抗力） | 1，然后是标好的效果；2＝施法者等级不是正数。每个进到区域的生物先对施法者等级掷一次法术抗力（异能给行号就用异能抗力），抗住的不被困住、不掷豁免（需求 260 追加五，ApiLevel 206；ow_inc `OW_TruthZoneResistance`） |
@@ -4677,7 +4679,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 哪些法术算读心：spells.2da 的 Label 含 detectthought、readthought、probethought、mindprobe、dominat、mindcontrol、telepath、mindlink，另可用表 `fork_mindread`（列 Spell）加行。只看直接以该生物为目标的施放。
 - `fork_template` 新列 `OnDeath`：生物死亡时在它身上跑的脚本（Imix 之血死亡爆炸）。
 - `OW_PP_BONUS`>0 现在在桌面规则的灵能点里也算数，所以这样的生物是灵能生物、满足灵能专长先决（XPH）。
-- 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。没做：包卷。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
+- 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。包卷（需求 731）：标准动作，触及内不比它大的敌人过反射 DC 10＋环级＋魅调，失败就中该法术；有两个以上可包时每轮自动做，脚本可用 `OW_Engulf`。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
 
 ## 传古能力（需求 694）
 

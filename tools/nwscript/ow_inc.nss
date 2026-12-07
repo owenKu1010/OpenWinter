@@ -4966,6 +4966,15 @@ int OW_CannotTarget(object oWho, object oWhom, float fSeconds)
     return NWNXPopInt();
 }
 
+// Request 731: a living spell engulfs oTarget, or all it can (OBJECT_INVALID). How many failed the save, or -1.
+int OW_Engulf(object oLivingSpell, object oTarget = OBJECT_INVALID)
+{
+    NWNXPushObject(oLivingSpell);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "Engulf");
+    return NWNXPopInt();
+}
+
 int OW_QuickRecovery(object oCreature)
 {
     NWNXPushObject(oCreature);
