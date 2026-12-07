@@ -3357,6 +3357,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POWER_EXTRA` | 生物（整数）：本轮已用额外迅捷动作展现过异能（需求 599；轮边界清） |
 | `OW_POWER_NORMAL` | 生物（整数）：本轮已用正常动作展现过异能（需求 599；轮边界清） |
 | `OW_TEMPLE_IDENTIFY` | 生物（整数）＝1：这个 NPC 提供神殿代鉴定圣物（110 gp，本项目自定价，非原书规则）；要开选用规则 `TempleRelicIdentify`（PnpRule 68，默认关），经典规则无效。跟它对话打开页面。 |
+| `OW_LAPSED_` | 引擎自己写（后接职业行号）：阵营不符而失去能力、等待赎罪术的职业（规则 ExClassAlignment）；脚本只读 |
+| `OW_LAPSE_SEEN_` | 引擎自己写（后接职业行号）：这次堕落已经处理过（伙伴离开、已告知玩家）；脚本只读 |
+| `fork_legacy_ability` | 2da 表：自制传古物品的能力清单 A–I（《传古武器》第 4 章），传古物品发掘页读 |
+| `fork_legacy_cost` | 2da 表：自制传古物品的个人代价表 4-1～4-10 与三个仪式的价钱，传古物品发掘页读 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
