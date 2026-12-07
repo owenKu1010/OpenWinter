@@ -346,6 +346,7 @@ public sealed partial class CombatSystem
                 o.Context.Weapon == null || o.Context.CreatureWeapon || NaturalWeapons.CountsAs(o.Context.Weapon));   // 735-3
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
+        Counterattacks(a);   // request 740-8
 
         // Bounded presentation approximation: native nonfatal melee controls voiced
         // 100/152 damaging hits (Wilson 95% 57.94-72.86%). Use 65%, not an asserted

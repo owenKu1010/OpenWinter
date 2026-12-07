@@ -365,7 +365,7 @@ public sealed partial class CombatSystem
         int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, false) + (how?.Bonus ?? 0);
         // Something that isn't a melee weapon is defended bare-handed, at -4 more.
         var held = melee ? item : null;
-        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, ForkBodyMods.Disarm);
         bool won = roll + bonus > theirs;
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
@@ -392,7 +392,7 @@ public sealed partial class CombatSystem
         bool melee = ForkWeapons.IsMelee(_world, item);
         var held = melee ? item : null;
         int mine = Dice.Roll(20) + bonus;
-        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, ForkBodyMods.Disarm);
         bool won = mine > theirs;
         TellBoth(c, target, won ? $"Disarm: disarmed ({mine} vs. {theirs})." : $"Disarm failed ({mine} vs. {theirs}).");
         return won && LoseWeapon(target, item, c, bareHanded: false, seize: seize) ? ManeuverDone : ManeuverFailed;

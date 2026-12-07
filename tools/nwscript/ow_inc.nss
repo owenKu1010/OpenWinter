@@ -238,6 +238,8 @@ int OW_RollAgain(int nId);
 int OW_MimicVoice(object oCreature, object oTarget);
 // Request 702: Quick Recovery. 0 not stunned or dazed, 1 recovered, 2 failed, 3 the move action is spent.
 int OW_QuickRecovery(object oCreature);
+// Request 740-6: full-round action, one melee attack on each of two creatures. 1 done, 0 cannot.
+int OW_StrikeTwo(object oCreature, object oFirst, object oSecond);
 // Request 706: take this round's turn now (1), else first next round (2); turn an area back to before the caster's previous turn.
 int OW_ActNow(object oCreature);
 int OW_TimeRewindTurn(object oCreature);
@@ -4972,6 +4974,15 @@ int OW_Engulf(object oLivingSpell, object oTarget = OBJECT_INVALID)
     NWNXPushObject(oLivingSpell);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "Engulf");
+    return NWNXPopInt();
+}
+
+int OW_StrikeTwo(object oCreature, object oFirst, object oSecond)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFirst);
+    NWNXPushObject(oSecond);
+    NWNXCall("NWNX_OpenWinter", "StrikeTwo");
     return NWNXPopInt();
 }
 

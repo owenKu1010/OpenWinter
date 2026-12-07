@@ -185,7 +185,14 @@ public static class NaturalWeapons
             if (p.Length < 3 || !int.TryParse(p[0], out int item) || !int.TryParse(p[1], out int count) || count is < 1 or > 8) continue;
             var dice = p[2].Split('d', 'D');
             if (dice.Length != 2 || !int.TryParse(dice[0], out int number) || !int.TryParse(dice[1], out int die) || number < 1 || die < 1) continue;
-            list.Add(new(item, count, number, die, Secondary: p.Length > 3 && p[3].Equals("secondary", StringComparison.OrdinalIgnoreCase)));
+            // Then, in any order: "secondary", "full" (all of the Strength modifier), an energy all of its damage is (a name or DAMAGE_TYPE_*).
+            bool secondary = false, full = false;
+            int energy = 0;
+            foreach (var word in p.Skip(3))
+                if (word.Equals("secondary", StringComparison.OrdinalIgnoreCase)) secondary = true;
+                else if (word.Equals("full", StringComparison.OrdinalIgnoreCase)) full = true;
+                else if (Rules.ForkBonuses.DamageTypes.FirstOrDefault(d => d.Name.Equals(word, StringComparison.OrdinalIgnoreCase) || word == d.Type.ToString()).Type is > 0 and var type) energy = type;
+            list.Add(new(item, count, number, die, Secondary: secondary, StrHalves: full ? FullStrength : 0, AllEnergy: energy));
         }
         return list;
     }
@@ -198,7 +205,7 @@ public static class NaturalWeapons
         {
             var k = new Kind(-1, spec.Count, spec.Secondary, 0, Spec: spec);
             for (int i = 0; i < spec.Count; i++)
-                list.Add(new() { Weapon = MakeOf(w, k, spec.Secondary ? HalfStrength : FullStrength), Penalty = spec.Secondary ? SecondaryOf(c) : 0 });
+                list.Add(new() { Weapon = MakeOf(w, k, spec.StrHalves > 0 ? spec.StrHalves : spec.Secondary ? HalfStrength : FullStrength), Penalty = spec.Secondary ? SecondaryOf(c) : 0 });
         }
     }
 
@@ -225,7 +232,7 @@ public static class NaturalWeapons
                 if (t.Get(r, "Relic") is { Length: > 0 } code && code != "****" && Rules.ForkRelicEffects.Has(w, c, code))
                     kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         foreach (var spec in ExtraSpecs(c))   // request 735-4
-            kinds.Add(new(-1, spec.Count, spec.Secondary, 0, false, 0, 0, 0, 0, spec));
+            kinds.Add(new(-1, spec.Count, spec.Secondary, 0, false, 0, 0, 0, spec.StrHalves, spec));
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Spec is { } spec)
@@ -471,6 +478,7 @@ public static class NaturalWeapons
         if (made.TryGetValue((spec, strength), out var item)) return item;
         item = MakeWeapon(w, spec.BaseItem, spec.NumDice, spec.Die, strength);
         item.Locals.Strings[DiceLocal] = $"{spec.NumDice}d{spec.Die}";
+        if (spec.AllEnergy > 0) item.Locals.Ints[ItemEnergyLocal] = spec.AllEnergy;
         if (spec.AttackBonus > 0 && spec.AttackBonus == spec.DamageBonus)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpEnhancement, CostTableValue = spec.AttackBonus });
         else

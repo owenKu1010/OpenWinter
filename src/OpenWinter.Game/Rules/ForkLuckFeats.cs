@@ -65,7 +65,7 @@ public static class ForkLuckFeats
     static readonly Dictionary<string, string> Names = new()
     {
         ["skill"] = "技能检定失败", ["init"] = "先攻掷得低", ["damage"] = "武器伤害掷得低", ["caster"] = "施法者等级检定失败", ["manifester"] = "显能者等级检定失败",
-        ["strengthbreak"] = "破门力量检定失败", ["sunder"] = "敌人破坏物品得手", ["redirect"] = "邻近盟友被击中",
+        ["strengthbreak"] = "破门力量检定失败", ["spelldamage"] = "法术伤害掷得低", ["powerdamage"] = "异能伤害掷得低", ["heal"] = "治疗量掷得低", ["sunder"] = "敌人破坏物品得手", ["redirect"] = "邻近盟友被击中",
     };
 
     /// <summary>
@@ -111,6 +111,26 @@ public static class ForkLuckFeats
         if (guard == null) return false;
         HitPoints.Damage(w, guard, damager, byType.ToDictionary(x => x.Key, x => x.Value > 0 ? x.Value * 3 / 2 : x.Value));
         return true;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, Dictionary<(uint Caster, int Spell), double>> PaidCasts = new();
+
+    /// <summary>
+    /// Request 741: a spell script's damage or healing dice. A total under the average is rolled again; one point pays for the whole
+    /// casting (the dice that follow it within a few seconds are rolled again free when they are low).
+    /// </summary>
+    public static int SpellDice(World w, Creature c, int spell, int sides, int count, int total, Func<int> again)
+    {
+        if (spell < 0 || total * 2 >= Math.Max(1, count) * (sides + 1) || !Rows(w, c).Any(r => r.Roll is "spelldamage" or "powerdamage" or "heal")) return total;
+        var spells = w.Resources.TwoDA("spells");
+        string label = spells.Get(spell, "Label").Replace("_", "");
+        bool heal = new[] { "Cure", "MassCure", "Heal", "MassHeal" }.Any(x => label.StartsWith(x, StringComparison.OrdinalIgnoreCase));
+        if (!heal && spells.GetInt(spell, "HostileSetting", 0) != 1) return total;
+        var paid = PaidCasts.GetOrCreateValue(w);
+        if (paid.TryGetValue((c.Id, spell), out double until) && until > w.RuleTime) return again();
+        if (!Take(w, c, heal ? "heal" : ForkPowerResistance.Answers(w, spell) ? "powerdamage" : "spelldamage")) return total;
+        paid[(c.Id, spell)] = w.RuleTime + 3;
+        return again();
     }
 
     /// <summary>Spends on a thing a feat of this creature's can do (a script's own reroll). False: no feat, points or uses for it.</summary>
