@@ -48,6 +48,7 @@ static class MundaneCraftRequests
     static string ModelOf(World w, MundaneCraft.Option o)
     {
         if (o.Part == MundaneCraft.Part.Race) return "";
+        if (o.Part == MundaneCraft.Part.Armor && o.Resref.Length > 0) return o.Resref;
         if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon or MundaneCraft.Part.Misc) return o.Resref;
         if (o.Part == MundaneCraft.Part.Poison)
         {

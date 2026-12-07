@@ -74,7 +74,7 @@ public static class MundaneDragoncraft
             switch (e.Kind)
             {
                 case "armor":
-                    if (o.Part != MundaneCraft.Part.Armor || ItemMaterials.PlainItem(w, o.BaseItem) is not { } armor) break;
+                    if (o.Part != MundaneCraft.Part.Armor || MundaneCraft.Plain(w, o) is not { } armor) break;
                     int ac = CreatureRules.ArmourItemAC(w, armor);
                     fits = e.Label.EndsWith("light") ? ac is >= 1 and <= 3 : e.Label.EndsWith("medium") ? ac is >= 4 and <= 5 : e.Label.EndsWith("heavy") && ac >= 6;
                     break;

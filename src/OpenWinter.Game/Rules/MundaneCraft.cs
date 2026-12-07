@@ -34,7 +34,7 @@ public static class MundaneCraft
     public sealed record Option(int BaseItem, string Name, Part Part, int Price, int Skill, int Dc, string Resref = "")
     {
         /// <summary>What a request names this by: "item:&lt;base item&gt;" or "alch:&lt;resref&gt;".</summary>
-        public string Key => Part == Part.Race ? "race:" + Resref : Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
+        public string Key => Part == Part.Race ? "race:" + Resref : Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Armor && Resref.Length > 0 ? "armor:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
     }
 
     /// <summary>skills.2da rows with this Label (the module may carry the skill twice: PRC8's and the game's own).</summary>
@@ -265,6 +265,7 @@ public static class MundaneCraft
         if (key.StartsWith("pois:")) return PoisonOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("alch:")) return AlchemicalOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("item:") && int.TryParse(key[5..], out int baseItem) && ItemMaterials.PlainItem(w, baseItem) is { } plain) return Describe(w, plain);
+        if (key.StartsWith("armor:")) return ArmorOptions(w).FirstOrDefault(o => o.Key == key);
         return null;
     }
 
@@ -273,6 +274,7 @@ public static class MundaneCraft
     {
         foreach (var (baseItem, _) in ItemMaterials.PlainBlueprints(w))
             if (ItemMaterials.PlainItem(w, baseItem) is { } plain && Describe(w, plain) is { } o) yield return o;
+        foreach (var o in ArmorOptions(w)) yield return o;
         foreach (var o in MiscOptions(w)) yield return o;
         foreach (var o in AmmoOptions(w)) yield return o;
         foreach (var o in AlchemicalOptions(w)) yield return o;
@@ -280,6 +282,20 @@ public static class MundaneCraft
         foreach (var o in DragonOptions(w)) yield return o;
         foreach (var o in RaceOptions(w)) yield return o;
     }
+
+    /// <summary>The suits of armor of the stock game (all one base item, so the plain list above has only one of them).</summary>
+    static readonly string[] Armors = ["nw_aarcl009", "nw_aarcl001", "nw_aarcl002", "nw_aarcl004", "nw_aarcl008", "nw_aarcl003", "nw_aarcl012", "nw_aarcl010", "nw_aarcl005", "nw_aarcl011", "nw_aarcl006", "nw_aarcl007"];
+
+    public static IEnumerable<Option> ArmorOptions(World w)
+    {
+        var plainArmor = ItemMaterials.PlainBlueprints(w).Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var resref in Armors)
+            if (!plainArmor.Contains(resref) && w.Items.FromBlueprint(resref) is { } item && Describe(w, item) is { Part: Part.Armor } o) yield return o with { Resref = resref };
+    }
+
+    /// <summary>A new plain item for this option, not in the world yet: a suit of armor's own blueprint, else its base item's.</summary>
+    public static Item? Plain(World w, Option o) =>
+        o.Part == Part.Armor && o.Resref.Length > 0 ? w.Items.FromBlueprint(o.Resref) : ItemMaterials.PlainItem(w, o.BaseItem);
 
     public static Option? Describe(World w, Item plain)
     {
@@ -333,7 +349,7 @@ public static class MundaneCraft
         if (material.Length > 0 && MundaneDragoncraft.IsOwnMaterial(material)) { why.Add("This item can't be made of that material."); material = ""; }
         if (material.Length > 0)
         {
-            var plain = ItemMaterials.PlainItem(w, option.BaseItem);
+            var plain = Plain(w, option);
             if (w.ClassicRules) why.Add("Special materials follow the tabletop rules.");
             surcharge = plain == null ? -1 : ItemMaterials.Gold(w, plain, material);
             if (surcharge < 0) { why.Add("This item can't be made of that material."); surcharge = 0; }
@@ -538,7 +554,7 @@ public static class MundaneCraft
             w.Output?.SendMessage(maker, "Item created.");
             return true;
         }
-        if (ItemMaterials.PlainItem(w, option.BaseItem) is not { } plain) return false;
+        if (Plain(w, option) is not { } plain) return false;
         var item = w.Inventory.CreateOn(plain, maker, 1, "");
         if (item == null) return false;
         if (material.Length > 0 && dragon.Length == 0)
