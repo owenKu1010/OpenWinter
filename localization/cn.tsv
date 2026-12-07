@@ -4714,7 +4714,7 @@ End turn	结束回合
 Its turns: leave to the computer	回合制：交给电脑
 Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
-Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
 This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
@@ -8410,6 +8410,9 @@ Incarnum radiance	魂能光辉
 Perfect meldshaper	完美塑魂
 Totem embodiment	图腾化身
 Share incarnum defense	共享魂能防护
+Smite opposition	破对斩
+Detect opposition	侦测对立
+Smites the creature you are fighting.	对正在交战的目标使用破对斩。
 {0} (active)	{0}（生效中）
 {0} ({1} left)	{0}（剩 {1} 次）
 Share with allies	分享给盟友
@@ -9477,3 +9480,23 @@ The quicksand pulls you under!	流沙把你拖了下去！
 The lava burns you!	熔岩灼烧着你！
 The lava scorches you!	熔岩烫伤了你！
 The long march wears you out.	长途行军让你筋疲力尽。
+Leave Body	离开身体
+Forsakers cannot use invocations.	弃魔者不能使用邪术。
+Become incorporeal	化为虚体
+Turn ethereal	化为灵体
+Phase step	相位穿行
+Make a special item	制作特定奇物
+Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
+You know no special item you can make.	你没有能制作的特定奇物。
+Choose the item to make.	请选择要制作的物品。
+Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
+Lesser iceheart	次级冰心
+Greater iceheart	高级冰心
+Metamagic armed: click a shape to throw it, or the feat again to put it away	超魔已备好：点一个塑形施放，或再点专长收回
+Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
+{0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
+Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+{0} ({1}/{2})	{0}（{1}/{2}）
+This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。

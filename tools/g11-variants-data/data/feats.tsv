@@ -265,6 +265,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28628	Distribute Soul Energy (Su)	分配魂能(Su)	标准动作：牺牲一个 5 环以上的法术位，自己与 30 尺内的盟友得到等于该环数的魂能素，持续到你下回合结束；没有魂能池的盟友改为每点恢复 1 生命值。每天 3＋魅力调整值次。取代 5 环以上的自发施放治疗法术（尚未去掉）。需开启魂能。	supernatural		
 28624	Energy Support	能量支持	龙血牧师 9 级（取代标准牧师能力的替代等级）：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每 3 点伤害治疗 1 点；超出最大生命值的部分变成临时生命值，持续至多 1 小时；此时对该能量效果的豁免自愿失败。能量类型在 1 级取代驱散亡灵时选定。目前使用时不扣驱散次数（尚未实装）。	supernatural		
 28620	Spell-Like Abilities	类法术能力	龙血术士 4 级：玩家从已知法术中选一个非最高环的法术，变成每天 3 次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需消耗昂贵材料、经验值或器材的法术不能选。	supernatural		
+28860	Tiefling Radiance Shroud	提夫林光辉隐蔽（标记）	魂能光辉期间由引擎给予，不进选单；feat.2da 的 LABEL 必须是 TieflingRadianceShroud	MARKER		
 28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
 28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
 28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		

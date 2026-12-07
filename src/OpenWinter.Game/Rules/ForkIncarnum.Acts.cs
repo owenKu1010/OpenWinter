@@ -10,11 +10,11 @@ namespace OpenWinter.Game.Rules;
 /// What a soulmeld lets its shaper do (Magic of Incarnum, chapter 4): spit acid, a ray of cold, a line of lightning, a touch of
 /// negative energy, a cone of fire, a gaze that turns to stone. fork_meld_act.2da, a row each:
 /// Label (what the window asks for), Name (what it shows, in English: the client translates it), Meld (the Label of fork_meld), When (ALWAYS, LINK:&lt;chakra&gt;, ESSENTIA: only with essentia in it; NOLINK:&lt;chakra&gt;: while not linked there, for the plain form of what a link changes),
-/// Shape (HEAL the user heals Flat + Per × essentia, twice with Status SoulDouble when it could link the soul chakra; RAY a ranged touch attack, TOUCH a melee touch attack, TARGET one creature that saves, LINE, CONE, BURST all round the shaper),
+/// Shape (SELF with Status Incorporeal: the user turns incorporeal for Flat + Per × essentia rounds; HEAL the user heals Flat + Per × essentia, twice with Status SoulDouble when it could link the soul chakra; RAY a ranged touch attack, TOUCH a melee touch attack, TARGET one creature that saves, LINE, CONE, BURST all round the shaper),
 /// Faces, Flat, Per (Flat + Per × essentia dice of that many faces; 0 faces: no damage), Damage (Acid, Cold, Electrical, Fire, Sonic,
 /// Negative, Positive, Magical), Save (Reflex, Fort, Will, or **** none; a save halves the damage, and a status needs a failed save),
 /// Feet, FeetPer (range, or the length of a line or cone, the radius of a burst: Feet + FeetPer × essentia), Action (Standard, Move,
-/// Swift, FullRound, Free), Cooldown (seconds; DAY once a day; ESSENTIA as many times a day as the essentia in it; **** none), Target (Undead, Living, or **** anyone), Status (on a
+/// Swift, FullRound, Free), Cooldown (seconds; DAY once a day; LEVEL rounds a day up to the meldshaper level, for SELF Incorporeal; ESSENTIA as many times a day as the essentia in it; **** none), Target (Undead, Living, or **** anyone), Status (on a
 /// Spell (SPELL, SPELLAT: the spells.2da Label of the spell cast, as a spell-like ability at the meldshaper level, on itself or at the
 /// creature aimed at), Status (on a failed save, or on a hit when there is no save: Frightened, Shaken, Stunned, Dazed, Petrified, Fatigued; Again: the same damage
 /// once more a round later; Unmeld: the soulmeld ends when used), Rounds (of the status: a number, a dice like 1d4, -1 for good).
@@ -49,8 +49,9 @@ public static partial class ForkIncarnum
         : when.StartsWith("NOLINK:", StringComparison.OrdinalIgnoreCase) ? Enum.TryParse<Chakra>(when[7..], true, out var n) && (s.Links & n) == 0
         : when.StartsWith("LINK:", StringComparison.OrdinalIgnoreCase) && Enum.TryParse<Chakra>(when[5..], true, out var k) && (s.Links & k) != 0;
 
-    static bool ActCooling(World w, Creature c, string label, string cooldown, int essentia = 0) =>
+    static bool ActCooling(World w, Creature c, string label, string cooldown, int essentia = 0, int level = 0) =>
         cooldown.Equals("DAY", StringComparison.OrdinalIgnoreCase) ? c.Locals.Ints.GetValueOrDefault(LocalActDay + label) != 0
+            : cooldown.Equals("LEVEL", StringComparison.OrdinalIgnoreCase) ? c.Locals.Ints.GetValueOrDefault(LocalActDay + label) >= level
             : cooldown.Equals("ESSENTIA", StringComparison.OrdinalIgnoreCase) ? c.Locals.Ints.GetValueOrDefault(LocalActDay + label) >= essentia
             : double.TryParse(c.Locals.Strings.GetValueOrDefault(LocalActCool + label), CultureInfo.InvariantCulture, out double until) && w.GameTime < until;
 
@@ -68,13 +69,16 @@ public static partial class ForkIncarnum
             if (shape == "INFUSE")                                  // one for each receptacle: the label carries the choice
             {
                 foreach (var name in Receptacles(w, c))
-                    list.Add(new Act(r, label + ":" + name, t.Get(r, "Name") + ": " + name, s.Meld, shape, false, ActCooling(w, c, label, t.Get(r, "Cooldown"), ess)));
+                    list.Add(new Act(r, label + ":" + name, t.Get(r, "Name") + ": " + name, s.Meld, shape, false, ActCooling(w, c, label, t.Get(r, "Cooldown"), ess, ActLevel(w, c, s))));
                 continue;
             }
-            list.Add(new Act(r, label, t.Get(r, "Name"), s.Meld, shape, shape is "RAY" or "TOUCH" or "TARGET" or "SPELLAT", ActCooling(w, c, label, t.Get(r, "Cooldown"), ess)));
+            list.Add(new Act(r, label, t.Get(r, "Name"), s.Meld, shape, shape is "RAY" or "TOUCH" or "TARGET" or "SPELLAT", ActCooling(w, c, label, t.Get(r, "Cooldown"), ess, ActLevel(w, c, s))));
         }
         return list;
     }
+
+    /// <summary>The meldshaper level an act's daily rounds go by (Cooldown LEVEL).</summary>
+    static int ActLevel(World w, Creature c, Shaped s) => s.Class >= 0 ? MeldshaperLevel(w, c, s.Class) : 0;
 
     static int ActionOf(string name) => name.ToLowerInvariant() switch
     {
@@ -116,7 +120,8 @@ public static partial class ForkIncarnum
         if (ess < 0 || !ActWhen(t.Get(row, "When"), s, ess)) return ActError.NotShaped;
         if (InDeadMagic(w, c)) return ActError.DeadMagic;
         string cooldown = t.Get(row, "Cooldown");
-        if (ActCooling(w, c, label, cooldown, ess)) return ActError.Cooling;
+        int level = ActLevel(w, c, s);
+        if (ActCooling(w, c, label, cooldown, ess, level)) return ActError.Cooling;
         int faces = t.GetInt(row, "Faces", 0), dice = t.GetInt(row, "Flat", 0) + t.GetInt(row, "Per", 0) * ess;
         string status = t.Get(row, "Status");
         if (faces > 0 && dice <= 0 && (status.Length == 0 || status.Equals("Again", StringComparison.OrdinalIgnoreCase))) return ActError.NoEssentia;
@@ -141,6 +146,21 @@ public static partial class ForkIncarnum
         int dc = SaveDc(w, c, s.Class, ess);
         string saveName = t.Get(row, "Save").ToLowerInvariant();
         int save = saveName switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, "reflex" => NwRules.SaveReflex, _ => -1 };
+        if (shape == "SELF" && status.Equals("Incorporeal", StringComparison.OrdinalIgnoreCase))
+        {
+            // Apparition Ribbon, Shedu Crown, Phase Cloak (request 626 item 7): incorporeal for Flat + Per × essentia rounds; with Cooldown LEVEL
+            // the rounds of a day add up to the meldshaper level at most.
+            int rounds = Math.Max(1, t.GetInt(row, "Flat", 1) + t.GetInt(row, "Per", 0) * ess);
+            if (cooldown.Equals("LEVEL", StringComparison.OrdinalIgnoreCase))
+            {
+                int used = c.Locals.Ints.GetValueOrDefault(LocalActDay + label);
+                rounds = Math.Min(rounds, level - used);
+                c.Locals.Ints[LocalActDay + label] = used + rounds;
+            }
+            Combat.ForkIncorporealTimer.Begin(w, c, rounds * 6.0);
+            Done();
+            return ActError.None;
+        }
         if (shape == "HEAL")
         {
             // Healing Soul: Per hit points for each essentia, twice as many when a soulmeld could be linked to the soul chakra (Status SoulDouble).

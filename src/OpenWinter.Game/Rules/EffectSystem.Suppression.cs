@@ -38,6 +38,8 @@ public sealed partial class EffectSystem
         return !(e.Type == k.AreaOfEffect && _world.Get(e.AreaObject) is { } own && own.Locals.Ints.GetValueOrDefault(NullField.Local) > 0);
     }
 
+    public const string ShapeResumedEvent = "OW_ON_SHAPE_RESUMED";
+
     /// <summary>Holds an applied effect still, or lets it work again.</summary>
     public void SetSuppressed(Creature target, Effect e, bool suppressed)
     {
@@ -96,6 +98,17 @@ public sealed partial class EffectSystem
                 }
             }
             if (!e.Hidden) Notify("effect-applied", target, Describe(k, e));
+            // Request 564 item 15: the form's items are new ones, so what a script put on them has to be put there again.
+            if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature { PolymorphForm: { } resumed } && resumed.EffectId == e.UniqueId)
+            {
+                int spell = e.SpellId; uint creator = e.Creator;
+                _world.After(0, () =>
+                {
+                    if (target.IsDestroyed || Nwnx.NwnxEvent.Begin(_world, ShapeResumedEvent, target) is not { } ev) return;
+                    ev.Add("SPELL_ID", spell).AddObject("CREATOR", creator);
+                    ev.Fire();
+                });
+            }
         }
         ForkSizeChange.Sync(_world, target);
         _world.MarkChanged(target);

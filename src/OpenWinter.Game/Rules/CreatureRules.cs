@@ -646,6 +646,7 @@ public static partial class CreatureRules
         foreach (var e in Effects(c))
         {
             // Saves versus a race or alignment count only against a matching object (WillSave's oSaveVersus).
+            if (ForkSaveVersus.Kinds(e) != null) continue;   // request 596 item 2: only against some kinds of spell (SpellSaveBonus)
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);

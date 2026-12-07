@@ -47,6 +47,8 @@ public static class ForkPlaneLayer
     public static bool Set(World w, GameObject o, int layer)
     {
         if (layer is not (Material or Ethereal or Shadow) && !(layer == Force && o is not Creature)) return false;
+        // request 624: a dimensionally anchored creature cannot leave the material layer (PHB p.221)
+        if (layer is Ethereal or Shadow && o is Creature held && o.Locals.Ints.GetValueOrDefault(Local) == Material && ForkPlanes.Anchored(held)) return false;
         if (layer == Material) o.Locals.Ints.Remove(Local);
         else o.Locals.Ints[Local] = layer;
         o.Locals.Touch(Local);

@@ -714,6 +714,24 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 90: flanking by position
 
     [DataFact]
+    public void AKinFlankingWithAnImprovedFlankerGetsTheSameExtra()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var ally = s.Spawn(1.2f, 1.4f);
+        s.Enemies(ally, foe);
+        s.Give(ally, EquipSlot.RightHand, s.Make(Longsword));
+        ally.InCombat = foe.InCombat = s.Pc.InCombat = true;
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(2.4f, 0, 0), 0, exact: true);   // opposite the attacker
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Locals.Ints[CreatureCombatRules.FlankAllyExtraLocal] = 2;
+        Assert.Equal(ForkRaceOverlay.TraitRace(ally) == ForkRaceOverlay.TraitRace(s.Pc) ? 2 : 0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Race = (ushort)(s.Pc.Race == 6 ? 0 : 6);
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));                                          // not of the same race
+    }
+
+    [DataFact]
     public void OnTheTabletopAFriendOppositeOrItsDesignatedSquareFlanks()
     {
         using var s = new Scene();
@@ -1534,6 +1552,33 @@ public class ForkCombatApiTests
         s.Pc.Effects.Clear();
         s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
         Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+    }
+
+    [DataFact]
+    public void ADoubleDamageTagAddsOneMultiplierToTheBlow()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|DOUBLE" });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.DoubleTag });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+    }
+
+    [DataFact]
+    public void AConfusedCreatureDoesNotPickOneMarkedToBeLeftAlone()
+    {
+        using var s = new Scene();
+        var servant = s.Foe(0.8f, 0);
+        var other = s.Foe(2.5f, 0);
+        Assert.Equal(servant, ForkConfusion.Nearest(s.Pc));
+        servant.Locals.Ints[ForkConfusion.IgnoreLocal] = 1;
+        Assert.Equal(other, ForkConfusion.Nearest(s.Pc));
     }
 
     // ------------------------------------------------------------------ 86: feint
@@ -2842,6 +2887,23 @@ public class ForkCombatApiTests
         m.Ints["skip"] = 1;
         Run(s, Drain);
         Assert.Equal(str - 1, CreatureRules.AbilityScore(s.W, s.Pc, NwRules.AbilityStr));
+    }
+
+    [DataFact]
+    public void AResistanceThatSoaksUpDamageTellsTheAbsorbedEvent()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_abs", "void main() { object m = GetModule(); NWNXPushString(\"AMOUNT\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"took\", NWNXPopString()); NWNXPushString(\"TAG\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"tag\", NWNXPopString()); }");
+        var reg = s.W.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_abs"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(HitPoints.AbsorbedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectDamageResistance(DAMAGE_TYPE_FIRE, 10), \"adapt\"), o); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(7, DAMAGE_TYPE_FIRE), o);");
+        s.W.Step(0.5f);
+        Assert.Equal("7", m.Strings["took"]);
+        Assert.Equal("adapt", m.Strings["tag"]);
     }
 
     [DataFact]

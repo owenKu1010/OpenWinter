@@ -132,15 +132,22 @@ public class ForkIncarnumTests
 10 TestPlain 78 CROWN|FEET **** 1");
         Table("fork_inc_ability", @"2DA V2.0
 
-  Class Level Kind Value Align Items Type Flat
-0 76 5 RAPID 1 **** **** **** 0
-1 76 11 RAPID 2 **** **** **** 0
-2 78 8 REBIND 1 **** **** **** 0
-3 78 12 REBIND 2 **** **** **** 0
-4 77 2 DEFENSE 0 LG Immune:Fear untyped 1
-5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1
-6 76 3 RADIANCE 1 **** **** **** 0
-7 76 6 PERFECT 1 **** **** **** 0");
+  Class Level Kind Value Align Items Type Flat Feat
+0 76 5 RAPID 1 **** **** **** 0 ****
+1 76 11 RAPID 2 **** **** **** 0 ****
+2 78 8 REBIND 1 **** **** **** 0 ****
+3 78 12 REBIND 2 **** **** **** 0 ****
+4 77 2 DEFENSE 0 LG Immune:Fear untyped 1 ****
+5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1 ****
+6 76 3 RADIANCE 1 **** **** **** 0 ****
+7 76 6 PERFECT 1 **** **** **** 0 ****
+8 77 2 DEFENSE 0 LG Spot insight 2 28216
+9 76 3 RADIANCE_ITEM 0 **** Listen insight 3 28216
+10 77 1 SMITE 1 **** **** **** 0 ****
+11 77 5 SMITE 2 **** **** **** 0 ****
+12 76 1 DETECT 1 **** **** **** 0 ****
+13 78 3 PASSIVE 0 **** SaveVsRace:19 untyped 4 ****
+14 76 20 PASSIVE 0 **** CountsAs:Mine untyped 1 ****");
         Table("fork_meld_bonus", @"2DA V2.0
 
   Meld When Items Type Flat Per
@@ -163,7 +170,10 @@ public class ForkIncarnumTests
 16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0
 17 TestGauntlets ALWAYS Feat:Alertness untyped 1 0
 18 TestGauntlets ALWAYS Conceal untyped 20 0
-19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10");
+19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10
+20 TestHelm ALWAYS Spec:Claw:2:1d6:EAcid4 untyped 1 1
+21 TestHelm ALWAYS Local:OW_DEATH_LOWER untyped 0 3
+22 TestHelm ALWAYS DR untyped 0 1");
         Table("fork_meld_act", @"2DA V2.0
 
   Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds
@@ -171,7 +181,8 @@ public class ForkIncarnumTests
 1 TestGaze Gaze TestGauntlets ALWAYS TARGET 0 0 0 **** Will 30 0 Free DAY **** Shaken 1
 2 TestTurn Turn TestGauntlets ALWAYS TOUCH 6 1 0 Positive **** 5 0 Free **** Undead **** ****
 3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****
-4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****");
+4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****
+5 TestGhost Ghost TestHelm ALWAYS SELF 0 1 1 **** **** 0 0 Free LEVEL **** Incorporeal ****");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -189,8 +200,11 @@ public class ForkIncarnumTests
 11 Healing 28211 CONTAINER **** **** **** 0 0
 12 Resist 28212 RESIST **** **** **** 0 0
 13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
-14 Talent 28214 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
-15 Meta 28215 CONTAINER **** **** **** 0 0");
+14 Swiftness 28214 RECEPTACLE **** Reflex insight 0 1
+15 Swiftness2 28214 RECEPTACLE **** Will insight 0 1
+16 Insight 28215 PERMELD **** Fortitude insight 0 1
+17 Talent 28216 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
+18 Meta 28217 CONTAINER **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -212,9 +226,9 @@ public class ForkIncarnumTests
     {
         var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
         Con(w, pc, 16);
-        pc.Feats.Add(28214);
+        pc.Feats.Add(28216);
         Assert.Contains(10, ForkIncarnum.CountsAsFeats(w, pc));
-        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 1 };
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28216)] = 1 };
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
         Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));
         Assert.Equal(2, ForkBonuses.Extra(w, pc, "PowerPoints"));      // a 4th-level incarnate links the crown
@@ -228,14 +242,14 @@ public class ForkIncarnumTests
         var source = new MemorySource("hook acts");
         source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.ASCII.GetBytes(
             "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Spell Status Rounds\r\n" +
-            "0 Blade Blade F28214 ESSENTIA PSIBLADE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n" +
-            "1 Meta Meta F28215 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** 2 **** ****\r\n" +
-            "2 Fill Fill F28215 ALWAYS INFUSE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n"));
+            "0 Blade Blade F28216 ESSENTIA PSIBLADE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n" +
+            "1 Meta Meta F28217 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** 2 **** ****\r\n" +
+            "2 Fill Fill F28217 ALWAYS INFUSE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n"));
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
-        pc.Feats.Add(28214);
-        pc.Feats.Add(28215);
-        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 1, [ForkIncarnum.ContainerOf(28215)] = 1 };
+        pc.Feats.Add(28216);
+        pc.Feats.Add(28217);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28216)] = 1, [ForkIncarnum.ContainerOf(28217)] = 1 };
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
 
         Assert.Equal(ForkIncarnum.ActError.NoFocus, ForkIncarnum.UseAct(w, pc, "Blade", null));
@@ -248,10 +262,10 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "Meta", null));
         Assert.Equal(2, pc.Locals.Ints[ForkMetaMagic.SuddenLocal]);
         ForkIncarnum.MetaSpent(w, pc, 2);                                       // a spell took it: the essentia is free again
-        Assert.False(ForkIncarnum.Others(pc).ContainsKey(ForkIncarnum.ContainerOf(28215)));
+        Assert.False(ForkIncarnum.Others(pc).ContainsKey(ForkIncarnum.ContainerOf(28217)));
 
         pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
-        string fill = "Fill:" + ForkIncarnum.ContainerOf(28214);
+        string fill = "Fill:" + ForkIncarnum.ContainerOf(28216);
         Assert.Contains(ForkIncarnum.Acts(w, pc), a => a.Label == fill);
         int speed = ForkBonuses.Extra(w, pc, "RunSpeed");
         Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, fill, null));
@@ -799,7 +813,7 @@ public class ForkIncarnumTests
         Assert.Equal(2, ForkInitiative.Bonus(w, pc));
         Assert.True(CreatureRules.IsImmune(w, pc, NwRules.ImmunityDisease));
         Assert.Equal(5 + 5 * 3, pc.Effects.Single(e => e.Tag == ForkIncarnum.EffectTag && e.Type == OpenWinter.Game.Scripting.EffectConstants.Of(w).DamageResistance).Ints[1]);
-        Assert.Equal(5, pc.Effects.Count(e => e.Tag == ForkIncarnum.EffectTag));
+        Assert.Equal(6, pc.Effects.Count(e => e.Tag == ForkIncarnum.EffectTag));                   // with the test helm's DR
         ForkIncarnum.Rested(w, pc);
         Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
         Assert.Equal(before, Deflection());
@@ -920,6 +934,38 @@ public class ForkIncarnumTests
         int melds = ForkIncarnum.MaxMelds(w, pc, Incarnate);
         pc.Feats.Add(28213);
         Assert.Equal(melds, ForkIncarnum.MaxMelds(w, pc, Incarnate));
+    }
+
+    [DataFact]
+    public void ASubstitutionLevelsFeatGivesAReceptacleABonusForEachSoulmeldAndMoreDefenseAndRadiance()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        // A class feature receptacle: no essentia of its own, invested and changed as often as a soulmeld.
+        int pool = ForkIncarnum.EssentiaPool(w, pc);
+        pc.Feats.Add(28214);
+        Assert.Equal(pool, ForkIncarnum.EssentiaPool(w, pc));
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
+        Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveWill));                       // a second row of the same feat
+        Assert.Single(ForkIncarnum.FeatContainers(w, pc), o => o.Container == ForkIncarnum.ContainerOf(28214));
+        others[ForkIncarnum.ContainerOf(28214)] = 1;
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
+        // One for each soulmeld shaped (the dwarf soulborn's stone insight).
+        pc.Feats.Add(28215);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
+        // A radiance row with a Feat counts only with that feat.
+        int listen = ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0;
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(listen, ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0);
+        pc.Feats.Add(28216);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(listen + 3, ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0);
     }
 
     [DataFact]
@@ -1049,6 +1095,34 @@ public class ForkIncarnumTests
     }
 
     [DataFact]
+    public void ASoulmeldGivesAClawWithAcidTurnsIncorporealForTheRoundsOfADayAndLowersTheDeathThreshold()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown)]).Ok);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        var claw = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.NaturalsOf(pc)).Spec!;
+        Assert.Equal((69, 2, 1, 6, 0), (claw.BaseItem, claw.Count, claw.NumDice, claw.Die, claw.EnergyDice));
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        claw = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.NaturalsOf(pc)).Spec!;
+        Assert.Equal((2, 4, 6), (claw.EnergyDice, claw.EnergyDie, claw.EnergyType));             // 2d4 acid for 2 essentia
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag && e.Type == k.DamageReduction && e.Ints[0] == 2 && e.Strings[ForkReduction.BypassString] == "-");
+        // Incorporeal for 1 + essentia rounds, no more rounds a day than the meldshaper level.
+        int level = ForkIncarnum.MeldshaperLevel(w, pc, Incarnate);
+        int uses = 0;
+        while (ForkIncarnum.UseAct(w, pc, "TestGhost", pc) == ForkIncarnum.ActError.None) { uses++; Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local)); if (uses > 20) break; }
+        Assert.Equal((level + 2) / 3, uses);
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestGhost", pc));
+        // The death threshold 3 lower for each essentia; taking the essentia back kills one already below the usual -10.
+        Assert.Equal(6, pc.Locals.Ints.GetValueOrDefault("OW_DEATH_LOWER"));
+        pc.CurrentHitPoints = -14;
+        Assert.False(HitPoints.IsDead(pc));
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [0]));
+        Assert.True(HitPoints.IsDead(pc));
+    }
+
+    [DataFact]
     public void ASoulmeldGivesAFeatConcealmentAndAFlySpeedAndKeepsTheCreaturesOwnFlySpeed()
     {
         var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
@@ -1130,5 +1204,66 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Perfect));
         int full = ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]);
         Assert.Equal(plain + 3 * full, ForkIncarnum.MeldHitPoints(w, pc));                // counted as full of essentia
+    }
+
+    static Creature Beside(World w, Creature pc, int race, int goodEvil, int lawChaos, float dx = 2)
+    {
+        var c = new Creature { Tag = "other", Faction = 2, Race = (ushort)race, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        c.GoodEvil = goodEvil; c.LawfulChaotic = lawChaos;
+        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(dx, 0, 0), 0);
+        CreatureRules.EnsureInit(w, c);
+        return c;
+    }
+
+    [DataFact]
+    public void ASoulbornsSmiteOppositionArmsTheNextAttackOnlyAgainstAnOpposedFoeAndIsSpentEitherWay()
+    {
+        var (f, w, pc) = Setup((Soulborn, 5)); using var _ = f;
+        Align(pc, 80, 80); SetScore(w, pc, NwRules.AbilityCha, 14);                         // lawful good, Cha +2
+        Assert.Equal(2, ForkIncarnum.Left(w, pc, ForkIncarnum.Activated.Smite));            // twice a day from fifth level
+        var neutralGood = Beside(w, pc, 6, 80, 50);
+        Assert.Equal(ForkIncarnum.AbilityError.Alignment, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: neutralGood));
+        Assert.Equal(1, ForkIncarnum.Left(w, pc, ForkIncarnum.Activated.Smite));            // wrong side: spent for nothing
+        Assert.DoesNotContain(pc.Effects, e => OpenWinter.Game.Combat.ForkNextAttack.Is(e));
+        var chaoticNeutral = Beside(w, pc, 6, 50, 20, 3);                                  // chaos is opposed to law
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: chaoticNeutral));
+        var armed = pc.Effects.Where(OpenWinter.Game.Combat.ForkNextAttack.Is).ToList();
+        Assert.Equal(2, armed.Count);                                                       // +2 to hit, +5 damage
+        Assert.All(armed, e => Assert.True(OpenWinter.Game.Combat.ForkNextAttack.Fits(e, chaoticNeutral)));
+        Assert.All(armed, e => Assert.False(OpenWinter.Game.Combat.ForkNextAttack.Fits(e, neutralGood)));
+        Assert.Contains(armed, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectAttackIncrease && e.Ints[0] == 2);
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: chaoticNeutral));
+    }
+
+    [DataFact]
+    public void AnIncarnateDetectsTheOpposedAlignmentInFront()
+    {
+        var (f, w, pc) = Setup((Incarnate, 2)); using var _ = f;
+        Align(pc, 80, 50); pc.Facing = 0;                                                   // neutral good, facing east
+        var evilAhead = Beside(w, pc, 6, 20, 50, 5);
+        Beside(w, pc, 6, 20, 50, -5);                                                       // behind: not seen
+        Beside(w, pc, 6, 80, 50, 4);                                                        // good: not sought
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.DetectOpposition(w, pc, out var found));
+        Assert.Equal(evilAhead, Assert.Single(found).Who);
+        var (f2, w2, soulborn) = Setup((Soulborn, 2)); using var _2 = f2;
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.DetectOpposition(w2, soulborn, out var none));
+    }
+
+    [DataFact]
+    public void TotemsProtectionAndTrueIncarnation()
+    {
+        var (f, w, pc) = Setup((Totemist, 3)); using var _ = f;
+        ForkIncarnum.ApplyBonuses(w, pc);
+        var beast = Beside(w, pc, 19, 50, 50);
+        var man = Beside(w, pc, 6, 50, 50, 3);
+        Assert.Equal(4, CreatureRules.SavingThrow(w, pc, NwRules.SaveFort, versus: beast) - CreatureRules.SavingThrow(w, pc, NwRules.SaveFort, versus: man));
+        var (f2, w2, inc) = Setup((Incarnate, 20)); using var _2 = f2;
+        Align(inc, 20, 50);                                                                  // neutral evil
+        ForkIncarnum.ApplyBonuses(w2, inc);
+        Assert.Contains(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Evil", StringComparison.Ordinal));
+        Align(inc, 50, 80);                                                                  // lawful neutral now
+        ForkIncarnum.ApplyBonuses(w2, inc);
+        Assert.DoesNotContain(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Evil", StringComparison.Ordinal));
+        Assert.Contains(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Lawful", StringComparison.Ordinal));
     }
 }

@@ -79,6 +79,7 @@ public static partial class CreatureRules
             || Combat.SavantRules.Immune(w, c, immunity) || Combat.AntiPaladinRules.Immune(w, c, immunity)) return true;
         if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
         if (ForkElementals.Immune(w, c, immunity)) return true;   // request 424: OW_IMM_SLEEP, OW_IMM_STUN
+        if (ForkPlantTraits.Immune(w, c, immunity)) return true;   // MM plant type: mind, poison, sleep, paralysis, stun, crits, sneak attacks
         if (ForkFeatImmunity.Immune(w, c, immunity)) return true;   // request 426: fork_feat_immune
         if (ForkBonuses.Immune(w, c, immunity)) return true;   // request 455: OW_Grant "Immune:Confusion" (with the condition Focus)
         // Immunities versus a race or alignment only count against a matching object.
@@ -121,11 +122,11 @@ public static partial class CreatureRules
     }
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
-    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0, int saveType = 0) =>
+    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0, int saveType = 0, SpellCastInfo? cast = null) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell)
         + ForkFamiliar.MasterSaveBonus(w, c, spell, saveType == NwRules.SaveTypeMind) + ForkMetaconcert.SaveBonus(w, c, spell) + ForkSpellthief.Spellgrace(w, c)
-        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0);
+        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0) + ForkSaveVersus.Bonus(w, c, spell, save, cast);   // request 596 item 2
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
@@ -221,6 +222,11 @@ public static partial class CreatureRules
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0, SpellCastInfo? cast = null)
     {
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
+        if (ForkCreatureKind.Immune(w, c, spell))   // request 597 item 5: held breath
+        {
+            Feedback(w, target, versus, $"{Name(w, target)} : 闭息 : *immune*");
+            return SaveImmune;
+        }
         var resonance = Resonance(w, c, spell, versus);
         if (resonance is { Immune: true })
         {
@@ -228,7 +234,7 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        int extra = SpellSaveBonus(w, c, spell, versus, save, saveType) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
+        int extra = SpellSaveBonus(w, c, spell, versus, save, saveType, cast) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus
             + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell)   // request 348 L1
             + (save == NwRules.SaveReflex ? Combat.ForkShooting.CoverSave(w, c, versus, cast) : 0);   // cover, PHB p.151

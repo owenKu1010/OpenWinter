@@ -33,7 +33,7 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
-    /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
+    /// <summary>The party control switch, the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
     public TurnBasedChooser? PartyControl;
     CheckBox _partyControl = null!;
     /// <summary>One replaced system as the list shows it.</summary>
@@ -273,7 +273,7 @@ public partial class CharacterSelectPanel : Control
         _partyControl.SetPressedNoSignal(PartyControl.On());
         _partyControl.Disabled = fixedByModule;
         _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
-            : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
+            : "Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
     }
 
     /// <summary>The sub-rules mean nothing under the classic rules, so the button is hidden then.</summary>

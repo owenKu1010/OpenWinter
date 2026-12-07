@@ -66,7 +66,7 @@ public static class ForkChecks
     {
         int roll = ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
         int bonus = CreatureRules.Modifier(CreatureRules.AbilityScore(w, c, ability)) + Combat.ForkClassRules.AbilityCheck(w, c, ability, rolled: true);
-        bool ok = roll + bonus >= dc;
+        bool ok = ForkOnceEffect.CheckPasses(w, c, roll, bonus, dc, out roll);
         string text = $"{c.Name.Resolve(w.Resources.Talk)} : {AbilityNames[ability]} Check{(reason.Length > 0 ? " (" + reason + ")" : "")} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})";
         if (c.HasPlayer) w.Output?.SendFeedback(c, text, FeedbackKind.UseSkill);
         return new CheckResult(Ability, ability, dc, roll, bonus, roll + bonus, ok, false, reason);

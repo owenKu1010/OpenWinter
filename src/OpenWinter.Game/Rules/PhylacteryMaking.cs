@@ -10,11 +10,13 @@ namespace OpenWinter.Game.Rules;
 /// The book gives the cost outright: 120,000 gp and 4,800 XP (the gold is the whole cost, not half of a price). The phylactery's caster level is the
 /// maker's. Tiny, 40 hit points, hardness 20, break DC 40 (the item's own blueprint; here only the local is set). The finished item carries
 /// <c>OW_PHYLACTERY</c> (ConstructMaking.PhylacteryLocal) so the grisgol maker and the lich rules read it. Time: a day for each 1,000 gp of the gold. Made on the wand shell
-/// (no spell), named Lich's phylactery.
+/// (no spell) when the module has no zh_phylactery blueprint, named Lich's phylactery.
 /// </summary>
 public static class PhylacteryMaking
 {
     public const int MinCasterLevel = 11, GoldCost = 120000, XpCost = 4800;
+    /// <summary>Q's blueprint: the phylactery's own look, 40 hit points, hardness 20; the wand shell stands in when the module has none.</summary>
+    public const string Blueprint = "zh_phylactery";
     public const string CasterLevelLocal = "OW_PHYLACTERY_CL";
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<string> Problems);
@@ -41,7 +43,7 @@ public static class PhylacteryMaking
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.Phylactery, Spell = -1, SpellRow = -1, CasterLevel = plan.CasterLevel, Days = plan.Days, Done = 1,
-            StartMs = w.Clock.TotalMs, Groups = "", Resref = ItemCreation.Product(w, CraftKind.Wand),
+            StartMs = w.Clock.TotalMs, Groups = "", Resref = w.Resources.Contains(Blueprint, OpenWinter.Aurora.Resources.ResType.Uti) ? Blueprint : ItemCreation.Product(w, CraftKind.Wand),
         };
         var jobs = w.System<ItemCreationJobs>();
         if (plan.Days > 0)
@@ -61,7 +63,7 @@ public static class PhylacteryMaking
     {
         var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
-        made.Properties.Clear();
+        if (j.Resref != Blueprint) made.Properties.Clear();
         made.Charges = 0;
         made.Locals.Ints[ConstructMaking.PhylacteryLocal] = 1;
         made.Locals.Touch(ConstructMaking.PhylacteryLocal);

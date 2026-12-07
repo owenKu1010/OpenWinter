@@ -20,7 +20,7 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge);
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge + ForkNextAttack.DoubleDamage(c, a.Target));
         int baseType = PhysicalType(a, s);
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
@@ -79,7 +79,7 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         bool precise = d.Sneak > 0;
-        foreach (var (count, faces) in ForkPrecision.Dice(_w, this, a)) { d.Add(baseType, a.Dice.Roll(count, faces)); precise = true; }   // request 393 (E23)
+        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) { d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces)); precise = true; }   // request 393 (E23)
         if (precise && ForkBonuses.Extra(_w, c, "PrecisionDamage") is > 0 and var keen) d.Add(baseType, keen);   // request 630: once a blow
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
@@ -496,6 +496,8 @@ public sealed partial class CreatureCombatRules
         // Spellthief: sneak dice given up to steal from the target when the blow lands.
         var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
         if (steal != 0) { sneak -= cost; d.Steal = steal; }
+        // Request 617 Breathstealer: sneak dice given up to put off a dragon's next breath.
+        if (ForkBreathSteal.Dice(_w, a.Attacker, a.Target, sneak) is > 0 and var given) { sneak -= given; ForkBreathSteal.Delay(_w, (Creature)a.Target, given); }
         sneak = ForkSneak.Dice(_w, a.Attacker, sneak, a.Target, a.Ranged);
         int per = ForkSneak.PerDie(_w, a.Attacker, a.Target);   // request 450: a fixed number of points a die
         int amount = per > 0 ? sneak * per + (death > 0 ? a.Dice.Roll(death, 6) : 0) : a.Dice.Roll(sneak + death, 6);

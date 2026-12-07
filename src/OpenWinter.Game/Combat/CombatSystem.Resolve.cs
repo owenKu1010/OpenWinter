@@ -163,6 +163,7 @@ public sealed partial class CombatSystem
         }
         Crit();
         o.Hit = hit;
+        if (a.Kind == AttackKind.Normal || a.Kind == AttackKind.Opportunity) ForkHellfire.Shield(_world, a);   // request 624 item 5: a hellfire shield answers a melee attack
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
         else if (a.Kind == AttackKind.GreatCleave) o.Feedback.Insert(0, "Great Cleave");
@@ -899,7 +900,8 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row));   // request 631
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

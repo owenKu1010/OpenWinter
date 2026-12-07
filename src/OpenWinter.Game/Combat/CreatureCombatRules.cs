@@ -108,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkArmorSpikes.Is(_w, weapon) ? ForkArmorSpikes.Stats() : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
 
     public WeaponStats Stats(int baseItem)
     {
@@ -185,6 +185,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
+        // Request 632: armour spikes take the off hand's attack when nothing else has it (a melee weapon or a bare right hand in front).
+        if (off == null && (main != null ? !Stats(main).Ranged : right == null) && ForkArmorSpikes.OffHand(_w, c) is { } spikes) off = spikes;
         // Request 553: a four-armed creature with nothing in its first pair of hands fights with the second pair's first weapon.
         if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
@@ -421,6 +423,25 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends)
             || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
+    }
+
+    /// <summary>Request 617 (MoI Rilkan Rogue's Improved Flanking: "other scale-kin who flank the same target with the rogue also get +4 instead of +2"): creature local int, how much more the flank
+    /// bonus is for an ally of the same race that flanks with this creature (the number the creature's own <see cref="FlankExtraLocal"/> gives itself; 2 = +4). Tabletop rules, flanking by position only.</summary>
+    public const string FlankAllyExtraLocal = "OW_FLANK_ALLY_EXTRA";
+
+    /// <summary>The extra flank bonus the attacker gets from a same-race creature that flanks the target with it and has <see cref="FlankAllyExtraLocal"/> (the largest; 0: none).</summary>
+    public int AllyFlankExtra(Creature att, Creature t)
+    {
+        if (t.Area == null || !ForkClassRules.Pnp(_w) || !_w.Pnp(PnpRule.Positioning)) return 0;
+        var combat = _w.System<CombatSystem>();
+        int race = ForkRaceOverlay.TraitRace(att), best = 0;
+        foreach (var o in t.Area.Objects.OfType<Creature>())
+        {
+            if (o == t || o == att || o.IsDead || ForkRaceOverlay.TraitRace(o) != race || !combat.Threatens(o, t)) continue;
+            int extra = o.Locals.Ints.GetValueOrDefault(FlankAllyExtraLocal);
+            if (extra > best && ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), [new ForkFlanking.Flanker(Flat(o.Position), 1, true)])) best = extra;
+        }
+        return best;
     }
 
     /// <summary>

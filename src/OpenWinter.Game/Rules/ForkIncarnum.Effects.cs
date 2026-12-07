@@ -44,7 +44,7 @@ public static partial class ForkIncarnum
             bool condition = held != null && part.Split(',').All(p => BlowWords.Contains(p, StringComparer.OrdinalIgnoreCase)
                 || p.StartsWith("Race:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("Subtype:", StringComparison.OrdinalIgnoreCase)
                 || p.StartsWith("Align:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("As:", StringComparison.OrdinalIgnoreCase)
-                || p.StartsWith("Type:", StringComparison.OrdinalIgnoreCase));
+                || p.StartsWith("Type:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("Dice:", StringComparison.OrdinalIgnoreCase));
             if (condition) { held += "|" + part; continue; }
             if (held != null) yield return held;
             held = part;
@@ -90,10 +90,19 @@ public static partial class ForkIncarnum
     /// <summary>Tag of the effects given here (armour class, spell resistance, initiative, immunities, resistances).</summary>
     public const string EffectTag = "OW_INCARNUM_EFFECT", LocalEffects = "OW_INC_EFFECTS";
 
+    /// <summary>
+    /// "CountsAs:&lt;Good|Evil|Lawful|Chaotic|Magic|…&gt;": every blow of the creature counts as that against damage reduction (ForkReduction's
+    /// OW_WEAPON_COUNTS_AS effect tag, marked as this system's by <see cref="CountsAsMark"/>). "SaveVsRace:&lt;racialtypes row&gt;": the value on
+    /// every saving throw against a creature of that race (Totem's Protection: magical beasts).
+    /// </summary>
+    const string CountsAsPrefix = "CountsAs:", SaveVsRacePrefix = "SaveVsRace:", CountsAsMark = ";IncarnumFx";
+
+    static bool IsOurs(Effect e) => e.Tag == EffectTag || e.Tag.StartsWith(ForkReduction.CountsAsTag, StringComparison.Ordinal) && e.Tag.EndsWith(CountsAsMark, StringComparison.Ordinal);
+
     static bool IsEffect(string item) =>
-        item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) ||
-        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) ||
-        // "Immune:Exhaustion" (request 633) is no effect of the game: it stays a bonus
+        item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) || item.Equals("DR", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || // "Immune:Exhaustion" (request 633) is no effect of the game: it stays a bonus
         item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) && !item.Equals("Immune:Exhaustion", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
@@ -108,8 +117,9 @@ public static partial class ForkIncarnum
 
     public const string LocalLocals = "OW_INC_LOCALS", GivenMark = "_INCGIVEN";
 
-    static void ApplyLocals(Creature c, List<Given> locals)
+    static void ApplyLocals(World world, Creature c, List<Given> locals)
     {
+        bool recheck = false;
         var want = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var g in locals)
         {
@@ -130,7 +140,10 @@ public static partial class ForkIncarnum
             }
             if (w > 0 && ints.GetValueOrDefault(name) == w) ints[name + GivenMark] = w; else ints.Remove(name + GivenMark);
             c.Locals.Touch(name + GivenMark);
+            // Rageclaws (626): the death threshold rose again, a creature already below it dies now.
+            if (name == HitPoints.DeathLowerLocal && ints.GetValueOrDefault(name) < now) recheck = true;
         }
+        if (recheck) HitPoints.Recheck(world, c);
         string sign = string.Join(';', want.Keys.OrderBy(k => k, StringComparer.Ordinal));
         if (sign.Length == 0) c.Locals.Strings.Remove(LocalLocals); else c.Locals.Strings[LocalLocals] = sign;
     }
@@ -171,7 +184,7 @@ public static partial class ForkIncarnum
         return hp;
     }
 
-    static bool IsGrant(string item) => item.StartsWith("Natural:", StringComparison.OrdinalIgnoreCase) ||
+    static bool IsGrant(string item) => item.StartsWith("Natural:", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Spec:", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Retaliate:", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase);
 
     public const string GrantSource = "OW_INCARNUM_CG/", LocalSenses = "OW_INC_SENSES";
@@ -197,7 +210,9 @@ public static partial class ForkIncarnum
         {
             if (same && !g.Item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase)) continue;
             var p = g.Item.Split(':');
-            if (p[0].Equals("Natural", StringComparison.OrdinalIgnoreCase) && int.TryParse(p[1], out int row))
+            if (p[0].Equals("Spec", StringComparison.OrdinalIgnoreCase) && NaturalSpecOf(p, g.Value - 1) is { } spec)
+                Combat.ForkCombatGrants.GrantNaturalSpec(w, c, GrantSource + g.Source, spec);
+            else if (p[0].Equals("Natural", StringComparison.OrdinalIgnoreCase) && int.TryParse(p[1], out int row))
                 Combat.ForkCombatGrants.GrantNatural(w, c, GrantSource + g.Source, row, Math.Max(0, g.Value - 1));
             else if (p[0].Equals("Retaliate", StringComparison.OrdinalIgnoreCase) && p.Length == 3 && int.TryParse(p[1], out int faces) && DamageOf(p[2]) is > 0 and var type)
                 Combat.ForkCombatGrants.GrantRetaliation(c, GrantSource + g.Source, g.Value, faces, type);
@@ -219,6 +234,38 @@ public static partial class ForkIncarnum
             system.Apply(e, k.Permanent, c, 0);
         }
         if (sign.Length == 0) c.Locals.Strings.Remove(LocalSenses); else c.Locals.Strings[LocalSenses] = sign;
+    }
+
+    /// <summary>
+    /// A626 "Spec:&lt;Claw|Bite|Gore|Sting|Slam|Tentacle|Tail&gt;:&lt;count&gt;:&lt;N&gt;d&lt;D&gt;[:options joined by +]", a natural attack with no fork_natural row
+    /// (ForkCombatGrants.GrantNaturalSpec). The value less 1 (Flat 1 Per 1: the essentia) is an enhancement bonus on attack and damage, or with the
+    /// option Atk on attack only, Dmg on damage only, or E&lt;Acid|Cold|Electrical|Fire|Sonic&gt;&lt;faces&gt; that many dice of that energy instead;
+    /// Sec makes it a secondary attack.
+    /// </summary>
+    static Combat.ForkCombatGrants.NaturalSpec? NaturalSpecOf(string[] p, int bonus)
+    {
+        if (p.Length < 4 || !int.TryParse(p[2], out int count)) return null;
+        int baseItem = p[1].ToLowerInvariant() switch { "claw" => 69, "gore" or "sting" or "horn" => 70, "slam" or "tentacle" or "tail" => 71, "bite" => 72, _ => -1 };
+        int d = p[3].IndexOf('d');
+        if (baseItem < 0 || d <= 0 || !int.TryParse(p[3][..d], out int n) || !int.TryParse(p[3][(d + 1)..], out int die)) return null;
+        bonus = Math.Max(0, bonus);
+        bool sec = false, atkOnly = false, dmgOnly = false;
+        int eDice = 0, eDie = 0, eType = -1;
+        foreach (var o in (p.Length > 4 ? p[4] : "").Split('+', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (o.Equals("Sec", StringComparison.OrdinalIgnoreCase)) sec = true;
+            else if (o.Equals("Atk", StringComparison.OrdinalIgnoreCase)) atkOnly = true;
+            else if (o.Equals("Dmg", StringComparison.OrdinalIgnoreCase)) dmgOnly = true;
+            else if (o.Length > 1 && (o[0] == 'E' || o[0] == 'e'))
+            {
+                string rest = o[1..], name = new(rest.TakeWhile(char.IsLetter).ToArray());
+                eType = name.ToLowerInvariant() switch { "acid" => 6, "cold" => 7, "electrical" => 9, "fire" => 10, "sonic" => 13, _ => -1 };
+                if (eType < 0 || !int.TryParse(rest[name.Length..], out eDie)) return null;
+                eDice = bonus;
+            }
+        }
+        if (eType >= 0) return eDice > 0 ? new(baseItem, count, n, die, sec, 0, 0, eDice, eDie, eType) : new(baseItem, count, n, die, sec);
+        return new(baseItem, count, n, die, sec, dmgOnly ? 0 : Math.Min(bonus, 20), atkOnly ? 0 : Math.Min(bonus, 10));
     }
 
     static int AcKind(string type) => type.ToLowerInvariant() switch
@@ -270,17 +317,17 @@ public static partial class ForkIncarnum
         }
         ApplyEffects(w, c, fx);
         ApplyGrants(w, c, grants);
-        ApplyLocals(c, locals);
+        ApplyLocals(w, c, locals);
     }
 
     // The effects are real ones (the engine works out what counts); redone only if they are not as wanted.
     static void ApplyEffects(World w, Creature c, List<Given> fx)
     {
         string sign = string.Join(';', fx.Select(g => $"{g.Item}={g.Type}={g.Value}").OrderBy(s => s, StringComparer.Ordinal));
-        int have = c.Effects.Count(e => e.Tag == EffectTag);
+        int have = c.Effects.Count(IsOurs);
         if (sign == c.Locals.Strings.GetValueOrDefault(LocalEffects, "") && have >= fx.Count(g => Make(w, c, g) != null)) return;
         var system = w.System<EffectSystem>();
-        system.RemoveWhere(c, e => e.Tag == EffectTag, includeHidden: true);
+        system.RemoveWhere(c, IsOurs, includeHidden: true);
         var k = EffectConstants.Of(w);
         foreach (var g in fx)
             if (Make(w, c, g) is { } e) system.Apply(e, k.Permanent, c, 0);
@@ -292,10 +339,32 @@ public static partial class ForkIncarnum
         var k = EffectConstants.Of(w);
         Effect e;
         string item = g.Item;
-        if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
+        if (item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            // A carrier that does nothing itself (armour class +0): the tag is what damage reduction reads.
+            string what = item[CountsAsPrefix.Length..];
+            if (what.Length == 0 || !what.All(char.IsAsciiLetter)) return null;
+            e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = ForkReduction.CountsAsTag + what + CountsAsMark };
+            e.Ints[1] = NwRules.AcDodge; e.Ints[2] = NwRules.AcVsDamageTypeAll;
+            return e;
+        }
+        if (item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!int.TryParse(item[SaveVsRacePrefix.Length..], out int race) || race < 0) return null;
+            e = new Effect { Type = NwRules.EffectSavingThrowIncrease, SubType = k.Extraordinary, VersusRace = race };
+            e.Ints[0] = NwRules.SaveAll; e.Ints[1] = g.Value; e.Ints[2] = NwRules.SaveTypeAll;
+        }
+        else if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
         {
             e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary };
             e.Ints[0] = g.Value; e.Ints[1] = AcKind(g.Type); e.Ints[2] = NwRules.AcVsDamageTypeAll;
+        }
+        else if (item.Equals("DR", StringComparison.OrdinalIgnoreCase))
+        {
+            // Damage reduction value/— (616: the dusklord barbarian's incarnum defense).
+            e = new Effect { Type = k.DamageReduction, SubType = k.Extraordinary };
+            e.Ints[0] = g.Value;
+            e.Strings[ForkReduction.BypassString] = "-";
         }
         else if (item.Equals("SR", StringComparison.OrdinalIgnoreCase))
         {

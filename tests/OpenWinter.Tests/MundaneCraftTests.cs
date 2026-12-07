@@ -62,6 +62,7 @@ public class MundaneCraftTests
     public void AWeekAddsResultTimesDcAndAMissByFiveRuinsHalfTheMaterials()
     {
         var w = Make();
+        w.PnpOff3Choice = 1 << ((int)PnpRule.CraftTools - 64);   // the weekly rule alone: no tool penalty
         var maker = Maker(w, 10); maker.Gold = 100;
         var job = new MundaneCraftJobs.Job { Maker = maker.Id, Key = "item:1", Skill = MundaneCraft.SkillWeapon, Dc = 15, PriceSp = 1000, RawGp = 40 };
         MundaneCraft.Week(w, maker, job, 10);   // 10 + rank 10 = 20 >= 15
@@ -187,18 +188,19 @@ public class MundaneCraftTests
     }
 
     [Fact]
-    public void ToolsChangeTheCheckOnlyWhenTheModuleAsksForThem()
+    public void ToolsChangeTheCheckUnlessTheRuleIsLeftOut()
     {
         var w = Make();
         var maker = Maker(w, 10);
-        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // rule off: nothing changes
-        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
+        w.PnpOff3Choice = 1 << ((int)PnpRule.CraftTools - 64);
+        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // rule left out: nothing changes
+        w.PnpOff3Choice = 0;
         Assert.Equal(-2, MundaneCraft.ToolMod(w, maker));                                 // no tools: -2
         var kit = w.Items.FromBlueprint(MundaneClone.PlainResref(w, 1)!)!;
-        kit.Locals.Ints[MundaneCraft.VarTools] = 1;
+        kit.Locals.Ints[MundaneCraft.ToolLocal] = 1;
         var own = w.Inventory.CreateOn(kit, maker, 1, "")!;
         Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // ordinary tools: no penalty
-        own.Locals.Ints[MundaneCraft.VarTools] = 2;
+        own.Locals.Ints[MundaneCraft.ToolLocal] = 2;
         Assert.Equal(2, MundaneCraft.ToolMod(w, maker));                                  // masterwork tools: +2
     }
 
@@ -207,7 +209,6 @@ public class MundaneCraftTests
     {
         var w = Make();
         var maker = Maker(w, 10);
-        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
         var bench = new Placeable();
         w.Register(bench);
         bench.Locals.Ints[MundaneCraft.WorkshopLocal] = 1;

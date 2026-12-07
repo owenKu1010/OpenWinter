@@ -312,19 +312,19 @@ public static class MundaneCraft
         return j.Component == 2 && j.ProgressSp >= j.DragonGp * 10;
     }
 
-    public const string VarTools = "OW_CRAFT_TOOLS", WorkshopLocal = "OW_WORKSHOP";
+    public const string ToolLocal = "OW_CRAFT_TOOLS", WorkshopLocal = "OW_WORKSHOP";
     public const float WorkshopReach = 10f;
 
     /// <summary>
-    /// PHB p.70 tools: without proper artisan's tools a Craft check has a -2 circumstance penalty; masterwork tools give +2. Off unless the module sets
-    /// <see cref="VarTools"/> = 1 (then 0 means nothing changes). Tools are a carried item with local OW_CRAFT_TOOLS (1 ordinary, 2 masterwork) or a workshop
+    /// PHB p.70 tools: without proper artisan's tools a Craft check has a -2 circumstance penalty; masterwork tools give +2. Part of the tabletop rules
+    /// (<see cref="PnpRule.CraftTools"/>: on unless left out, never under classic rules; 0 then). Tools are a carried item with local <see cref="ToolLocal"/> (1 ordinary, 2 masterwork) or a workshop
     /// (a placeable with local OW_WORKSHOP, same values) within <see cref="WorkshopReach"/> metres of the maker.
     /// </summary>
     public static int ToolMod(World w, Creature maker)
     {
-        if (w.Module.Locals.Ints.GetValueOrDefault(VarTools) != 1) return 0;
+        if (!w.Pnp(PnpRule.CraftTools)) return 0;
         int best = 0;
-        foreach (var i in w.Inventory.AllItems(maker)) best = Math.Max(best, i.Locals.Ints.GetValueOrDefault(VarTools));
+        foreach (var i in w.Inventory.AllItems(maker)) best = Math.Max(best, i.Locals.Ints.GetValueOrDefault(ToolLocal));
         if (maker.Area is { } area)
             foreach (var p in area.Objects.OfType<Placeable>())
                 if (!p.IsDestroyed && p.Locals.Ints.GetValueOrDefault(WorkshopLocal) is > 0 and int v && System.Numerics.Vector3.Distance(p.Position, maker.Position) <= WorkshopReach) best = Math.Max(best, v);

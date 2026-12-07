@@ -283,6 +283,67 @@ string OW_GetPicked(object oPlayer);
 int OW_GetPickedAppearance(object oPlayer);
 int OW_PromptOk(object oPlayer);
 
+// Ask a player to pick one of a list the script made up just now (request 578 item 2). sRows: one row a line, each "key|text" (or only "text", then the key is the row number);
+// at most 200 rows. Returns how many were offered (-1 could not ask). On the answer sCallback runs with OBJECT_SELF the player; OW_GetPickedKey is the key ("" cancelled),
+// OW_GetPickedIndex the row number (-1 cancelled), OW_PromptOk 1 or 0. The text is shown as written, so it is the script's to translate.
+int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallback);
+string OW_GetPickedKey(object oPlayer);
+int OW_GetPickedIndex(object oPlayer);
+
+// Skill Mastery the player picks (request 605, fork_skillmastery): the server asks by itself; this opens the window again (1 opened) or counts the picks still owed.
+int OW_SkillMasteryAsk(object oPlayer);
+int OW_SkillMasteryOwed(object oCreature);
+
+// A pool of hit points to heal with each day (request 617, fork_healpool: Mult x (Plus + level) a day, kept like lay on hands). OW_HealPoolLeft: the points left today for the feat's pool (0 none);
+// OW_HealPoolHeal: spends up to nPoints on oTarget (a living creature is healed only up to what it is missing; an undead one takes them as positive energy) and returns the points spent.
+int OW_HealPoolLeft(object oCreature, int nFeat);
+int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints);
+
+// A save bonus only against some kinds of spell or power (request 596 item 2): nSave SAVING_THROW_ALL, FORT, REFLEX or WILL (the SAVING_THROW_* numbers); sKinds the names of fork_spell_effect
+// (";" between, such as "MINDREADING"). Counts when the save is rolled against a spell with one of them; no other save gets it. Not psionic only: any spell the table lists.
+effect OW_EffectSaveVersus(int nSave, int nBonus, string sKinds);
+
+// The manifester level of a psionic item (its int OW_ITEM_PSIONIC, which the psionic crafting feats set, or a fork_psiitem row); 0 when it is not one. Dispel Psionic's check is DC 11 + this.
+int OW_ItemPsionicLevel(object oItem);
+// 接口 597（ApiLevel 493）。OW_EffectEnergyDice 的 bWaiting＝TRUE：效果先不生效，等 OW_EnergyDiceArm（即时动作的脚本里叫）才算（能量操控「显现后即时触发」）。
+int OW_EnergyDiceArm(object oCreature);
+// 喷吐小偷（617）：偷袭龙时牺牲 nDice 个偷袭骰（偶数，至少 2；0＝不用；-1 只问）来推迟它的喷吐半数轮；返回现在设的数。龙的喷吐阻塞时间在龙的浮点变量 OW_BREATH_BLOCKED_UNTIL（游戏时间秒）。只 PnP。
+int OW_BreathStealDice(object oCreature, int nDice = -1);
+// 用毒的危险（617，DMG 3.5）：nWhen 0＝抹毒（5%）、1＝抹毒武器攻击掷出自然 1（反射 DC 15）；毒到自己（把 nPoison 行的毒加在使用者身上）回 1。生物整数 OW_POISON_USE>0（卓尔用毒训练）或 fork_poison 的 Use=1 行符合则永不中招。只 PnP。
+int OW_PoisonMishap(object oUser, int nPoison, int nWhen);
+// 狱火灌注（624，狱火术师 2 级）：迅捷动作，下一次用物品施法套上 nKind＝1 强化、2 扩大、3 延长、10＋1～5 能量替换（酸冷电火音）；每天魅力调整值次。成功回 1。
+int OW_HellfireInfuse(object oWarlock, int nKind);
+// 次元锚（624，PHB）：一个挡住传送、位面旅行与进入以太／影子层的原生效果，照一般效果施加（时长、驱散）。旧引擎回无效果。
+effect OW_EffectDimensionalAnchor();
+// 1＝这个生物的跨次元移动被挡住（次元锚效果，或 PRC 的两个本地变量）。
+int OW_DimensionallyAnchored(object oCreature);
+// 神之眷顾（624，魔焰信徒 184）：花一次驱散／喝斥不死、迅捷动作。nGift 1 不洁之焰 2 伤害减免 3 恐惧之视（要 oTarget） 4 炼狱抗力 5 治疗之焰 6 守护灵光 7 意志之力 8 狂野之怒。成功回 1。
+int OW_DivineGift(object oDisciple, int nGift, object oTarget = OBJECT_INVALID);
+// 法术接魔焰（624）：下一个合适的法术走这条路（整轮动作）。nMode 0 取消 1 魔焰织法（5 级） 2 法术之焰（185 的 3 级） 3 远射之焰（185 的 10 级）。成功回 1。
+int OW_EldritchArm(object oCaster, int nMode);
+// 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
+// 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
+int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
+int OW_SpellRaises(int nSpell);
+// 生物种类标记（强光爆发）：fork_creaturekind 表或本地变量 OW_KIND_<种类>。SUNLIGHT 怕阳光，UNDEADLIKE 当不死生物看（不死种族本来就算）。nOn 1 加、-1 排除、0 回到表。
+int OW_CreatureKind(object oCreature, string sKind);
+void OW_CreatureKindSet(object oCreature, string sKind, int nOn);
+// 驱散 lAt 周围 fRadius 米内带黑暗描述的法术区域，各做驱散检定（d20＋nLevel 对 11＋对方施法者等级；nLevel 0＝不检定）；返回消掉几个。
+int OW_DispelDarkness(location lAt, float fRadius, int nLevel);
+// 吸入（闭息术）：fork_spell_effect 的种类 INHALED＝毒气怪物能力、陷阱气体的法术；OW_SpellInhaled 问法术算不算；生物整数 OW_NO_INHALE>0（屏住呼吸）时不受这类法术（豁免前就免疫）。
+int OW_SpellInhaled(int nSpell);
+// 稳固（沉重大地）：绊摔、冲撞（bOverrun 为 TRUE 时是冲越）抵抗检定可加的加值，来自 fork_stable（多腿、矮人等），飞行为 0。
+int OW_Stability(object oCreature, int bOverrun = FALSE);
+// 禁类动作（心灵骚乱）：nMask 1 类法术能力、2 类灵能能力、4 要启动的物品（法杖、卷轴、指令激活，药水照喝）、8 带超魔的法术、16 带超能专长的灵能。OW_ForbiddenActions 问现在被禁的位元。
+effect OW_EffectForbidActions(int nMask);
+int OW_ForbiddenActions(object oCreature);
+// 造物（次级／高级／真实造物术、鬼斧神工）：在 oMaker 前方地上做出 sResRef，fDuration 秒后消失；nMaxCuft 立方尺上限、nStuff 材质位元（1 植物 2 矿物 4 贵金属，8／16／32 自定）、oRaw 为他带着的原料物品（用掉一个，可 OBJECT_INVALID）、bMasterwork 加精制品。
+// 返回物品；失败回 OBJECT_INVALID；代码用 OW_CreationCode(oMaker) 问（存在 oMaker 的整数 OW_CREATION_CODE）， -1 没这物品、-2 太大、-3 材质不对、-4 原料不对，成功 0。
+object OW_CreateCreation(object oMaker, string sResRef, float fDuration, int nMaxCuft, int nStuff, object oRaw = OBJECT_INVALID, int bMasterwork = FALSE);
+int OW_CreationCode(object oMaker);
+// 超态变化：生物整数 OW_POLY_KEEPS>0 时变形后仍能用自己的法术与灵能。OW_PolymorphKeepsPowers 设（1／0）或问（-1）。
+int OW_PolymorphKeepsPowers(object oCreature, int nOn = -1);
+
 // An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
 // against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
 int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
@@ -2978,10 +3039,11 @@ effect OW_EffectConfirmOnce()
 // hostile to the bearer with spell resistance is first checked against the effect's caster level. Variable damage is
 // what the ability's script rolled (d2-d12); damage with no dice rolled for it is left alone. On the old engine: an
 // effect that does nothing.
-effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
+effect OW_EffectEnergyDice(int nDice, float fRange = 0.0, int bWaiting = FALSE)
 {
     NWNXPushInt(nDice);
     NWNXPushFloat(fRange);
+    NWNXPushInt(bWaiting);
     NWNXCall("NWNX_OpenWinter", "EffectEnergyDice");
     if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
     return NWNXPopEffect();
@@ -3237,6 +3299,9 @@ int OW_WalkedSeconds(object oCreature);
 // The NWNX event OW_ON_VISIBLE_CHANGE runs on the one who made it (data: KIND "area" or "script", SPELL_ID, AREA, POS_X, POS_Y, POS_Z). The engine raises it
 // when a creature makes an area of effect that is not hidden; this raises it for a change of a script's own (a conjured wall, a changed terrain). 1 raised.
 int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1);
+// how big a thing is (接口 564 item 13; Isolation's 2 cubic feet a level)
+// oObject's volume in cubic feet: its int OW_VOLUME_CUFT, else fork_volume.2da (Type Item/Placeable/Door, Row = baseitems row or appearance row, Cuft); -1 when unknown.
+int OW_ObjectVolume(object oObject);
 // moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
 // Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
 int OW_AreaOfEffectMove(object oAoE, location lTo);
@@ -7787,5 +7852,271 @@ int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1)
     NWNXPushLocation(lAt);
     NWNXPushInt(nSpell);
     NWNXCall("NWNX_OpenWinter", "NotifyVisibleChange");
+    return NWNXPopInt();
+}
+
+int OW_ObjectVolume(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "ObjectVolume");
+    return NWNXPopInt();
+}
+
+int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallback)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushString(sTitle);
+    NWNXPushString(sRows);
+    NWNXPushString(sCallback);
+    NWNXCall("NWNX_OpenWinter", "PickFromList");
+    return NWNXPopInt();
+}
+
+string OW_GetPickedKey(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedKey");
+    return NWNXPopString();
+}
+
+int OW_GetPickedIndex(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedIndex");
+    return NWNXPopInt();
+}
+
+int OW_SkillMasteryAsk(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "SkillMasteryAsk");
+    return NWNXPopInt();
+}
+
+int OW_SkillMasteryOwed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SkillMasteryOwed");
+    return NWNXPopInt();
+}
+
+int OW_HealPoolLeft(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "HealPoolLeft");
+    return NWNXPopInt();
+}
+
+int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints)
+{
+    NWNXPushObject(oHealer);
+    NWNXPushInt(nFeat);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "HealPoolHeal");
+    return NWNXPopInt();
+}
+
+effect OW_EffectSaveVersus(int nSave, int nBonus, string sKinds)
+{
+    NWNXPushInt(nSave);
+    NWNXPushInt(nBonus);
+    NWNXPushString(sKinds);
+    NWNXCall("NWNX_OpenWinter", "EffectSaveVersus");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_ItemPsionicLevel(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "ItemPsionicLevel");
+    return NWNXPopInt();
+}
+
+int OW_EnergyDiceArm(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EnergyDiceArm");
+    return NWNXPopInt();
+}
+
+int OW_DeathRaiseOnly(object oCreature, int nOn = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "DeathRaiseOnly");
+    return NWNXPopInt();
+}
+
+int OW_SpellRaises(int nSpell)
+{
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellRaises");
+    return NWNXPopInt();
+}
+
+int OW_CreatureKind(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "CreatureKind");
+    return NWNXPopInt();
+}
+
+void OW_CreatureKindSet(object oCreature, string sKind, int nOn)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "CreatureKindSet");
+}
+
+int OW_DispelDarkness(location lAt, float fRadius, int nLevel)
+{
+    NWNXPushLocation(lAt);
+    NWNXPushFloat(fRadius);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "DispelDarkness");
+    return NWNXPopInt();
+}
+
+int OW_SpellInhaled(int nSpell)
+{
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellInhaled");
+    return NWNXPopInt();
+}
+
+int OW_Stability(object oCreature, int bOverrun = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOverrun);
+    NWNXCall("NWNX_OpenWinter", "Stability");
+    return NWNXPopInt();
+}
+
+effect OW_EffectForbidActions(int nMask)
+{
+    NWNXPushInt(nMask);
+    NWNXCall("NWNX_OpenWinter", "EffectForbidActions");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_ForbiddenActions(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ForbiddenActions");
+    return NWNXPopInt();
+}
+
+object OW_CreateCreation(object oMaker, string sResRef, float fDuration, int nMaxCuft, int nStuff, object oRaw = OBJECT_INVALID, int bMasterwork = FALSE)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushString(sResRef);
+    NWNXPushFloat(fDuration);
+    NWNXPushInt(nMaxCuft);
+    NWNXPushInt(nStuff);
+    NWNXPushObject(oRaw);
+    NWNXPushInt(bMasterwork);
+    NWNXCall("NWNX_OpenWinter", "CreateCreation");
+    if (NWNXPopInt() != OW_YES) return OBJECT_INVALID;
+    object oItem = NWNXPopObject();
+    SetLocalInt(oMaker, "OW_CREATION_CODE", NWNXPopInt());
+    return oItem;
+}
+
+int OW_CreationCode(object oMaker)
+{
+    return GetLocalInt(oMaker, "OW_CREATION_CODE");
+}
+
+int OW_PolymorphKeepsPowers(object oCreature, int nOn = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "PolymorphKeepsPowers");
+    return NWNXPopInt();
+}
+
+int OW_BreathStealDice(object oCreature, int nDice = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nDice);
+    NWNXCall("NWNX_OpenWinter", "BreathStealDice");
+    return NWNXPopInt();
+}
+
+int OW_PoisonMishap(object oUser, int nPoison, int nWhen)
+{
+    NWNXPushObject(oUser);
+    NWNXPushInt(nPoison);
+    NWNXPushInt(nWhen);
+    NWNXCall("NWNX_OpenWinter", "PoisonMishap");
+    return NWNXPopInt();
+}
+
+int OW_HellfireInfuse(object oWarlock, int nKind)
+{
+    NWNXPushObject(oWarlock);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "HellfireInfuse");
+    return NWNXPopInt();
+}
+
+effect OW_EffectDimensionalAnchor()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectDimensionalAnchor");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_DimensionallyAnchored(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DimensionallyAnchored");
+    return NWNXPopInt();
+}
+
+int OW_DivineGift(object oDisciple, int nGift, object oTarget)
+{
+    NWNXPushObject(oDisciple);
+    NWNXPushInt(nGift);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "DivineGift");
+    return NWNXPopInt();
+}
+
+int OW_EldritchArm(object oCaster, int nMode)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nMode);
+    NWNXCall("NWNX_OpenWinter", "EldritchArm");
+    return NWNXPopInt();
+}
+
+
+// Request 563 item 3: the points of ABILITY_* nAbility that oCreature has lost to lasting damage (nKind 0), to drain (EffectAbilityDecrease tagged OW_DRAIN, 1)
+// or both (2). Old engine: 0.
+int OW_AbilityPoints(object oCreature, int nAbility, int nKind = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "AbilityPoints");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// Takes up to nPoints of ability damage off nAbility (ABILITY_*, or -1 for each of the six), the oldest first; drain stays. Returns the points healed.
+int OW_HealAbilityDamage(object oCreature, int nAbility, int nPoints)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "HealAbilityDamage");
+    if (NWNXPopInt() != OW_YES) return 0;
     return NWNXPopInt();
 }

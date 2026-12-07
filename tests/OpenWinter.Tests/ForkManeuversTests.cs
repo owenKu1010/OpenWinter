@@ -1102,6 +1102,22 @@ public class ForkManeuversTests
     static bool Marked(Creature c) => c.Locals.Ints.GetValueOrDefault(GrappleSystem.PrcLocal) == 1;
 
     [DataFact]
+    public void InAGrappleASpellWithGesturesCannotBeCastButAPowerCan()                      // request 575
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var table = s.W.Resources.TwoDA("spells");
+        int somatic = Enumerable.Range(0, table.RowCount).First(r => OpenWinter.Game.Spells.SpellTable.Somatic(s.W, r));
+        var cast = new OpenWinter.Game.Spells.CastSpellAction { Spell = somatic };
+        Assert.Null(cast.GrappleBars(s.W, s.Pc));
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        Assert.NotNull(cast.GrappleBars(s.W, s.Pc));
+        Assert.NotNull(cast.GrappleBars(s.W, foe));
+        Assert.Null(new OpenWinter.Game.Spells.CastSpellAction { Spell = somatic, FeatId = 1 }.GrappleBars(s.W, s.Pc));
+    }
+
+    [DataFact]
     public void AGrappleStartsWithATouchAndOpposedChecksAndHurts()
     {
         using var s = Grapples();
@@ -1415,6 +1431,36 @@ public class ForkManeuversTests
         Assert.Equal(plain.CritMult, spiked.CritMult);
         s.Classic();
         Assert.Equal(plain.Die, rules.Stats(shield).Die);                                  // tabletop rules only
+    }
+
+    [DataFact]
+    public void ArmourSpikesAttackInTheOffHandAsALightPiercingWeaponEvenWithAShield()
+    {
+        using var s = Feats();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));                           // longsword
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(ForkArmorSpikes.ArmourBaseItem));
+        armour.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        Assert.Null(rules.Weapons(s.Pc).Off);                                               // not asked for
+        s.Pc.Locals.Ints[ForkArmorSpikes.Local] = 1;
+        Assert.Equal((sword, armour), (rules.Weapons(s.Pc).Main, rules.Weapons(s.Pc).Off));
+        var stats = rules.Stats(armour);
+        Assert.Equal((6, 1, 2), (stats.Die, stats.Type, stats.CritMult));
+        s.Classic();
+        Assert.Null(rules.Weapons(s.Pc).Off);
+    }
+
+    [DataFact]
+    public void TheTwoLightConditionWantsALightWeaponInEachHand()
+    {
+        using var s = Feats();
+        Assert.False(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(22));                                      // dagger
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(22));
+        Assert.True(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));                                       // longsword: not light
+        Assert.False(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
     }
 
     [DataFact]
