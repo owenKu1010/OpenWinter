@@ -27,6 +27,7 @@ public sealed partial class ForkOwnedMounts
     public static (int Result, int Dc, int Weeks) CanTrain(World w, Creature owner, Mount m, int kind, int row)
     {
         if (m.TrainKind >= 0) return (NotNow, 0, 0);
+        if (m.Legacy) return (NotSuited, 0, 0);
         if (CreatureRules.SkillRankBase(owner, HandleAnimal) <= 0) return (NoSkill, 0, 0);
         var bred = Bred(w, m.Row);   // request 719, 12
         int extra = (m.Animal ? 0 : 5) + bred.Dc, most = Math.Max(bred.TrickCap, Math.Max(0, m.Int) * 3);

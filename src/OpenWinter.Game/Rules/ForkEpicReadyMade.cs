@@ -20,7 +20,7 @@ public static class ForkEpicReadyMade
         ["HELBALL"] = Hellball, ["RUIN"] = c => c.Ruin(20), ["GR_RUIN"] = c => c.Ruin(35), ["MORI"] = MomentoMori,
         ["ANBLAST"] = c => c.Animus(10, "nw_skeleton", 20), ["ANBLIZZ"] = c => c.Animus(30, "nw_wight", 5), ["MUMDUST"] = MummyDust,
         ["MASSPEN"] = MassFrog, ["EP_M_AR"] = MageArmor, ["EP_SP_R"] = Reflection, ["NAILSKY"] = NailedToTheSky,
-        ["PESTIL"] = Pestilence, ["RAINFIR"] = RainOfFire,
+        ["PESTIL"] = Pestilence, ["RAINFIR"] = RainOfFire, ["ET_FREE"] = EternalFreedom, ["ENSLAVE"] = Enslave,
     };
 
     public static bool Has(string label) => Spells.ContainsKey(label);
@@ -126,6 +126,32 @@ public static class ForkEpicReadyMade
                 each();
                 EveryRound(o, mark, rounds - 1, each);
             });
+    }
+
+    /// <summary>Permanently immune to entangle, hold and paralysis, petrification, sleep, slow, stunning and web; what of
+    /// those is on the subject now ends.</summary>
+    static void EternalFreedom(Cast c)
+    {
+        var o = c.Target ?? c.Caster;
+        var effects = c.W.System<EffectSystem>();
+        string[] ended = ["PARALYZE", "ENTANGLE", "SLOW", "MOVEMENT_SPEED_DECREASE", "PETRIFY", "SLEEP", "STUNNED"];
+        var types = ended.Select(t => c.K["EFFECT_TYPE_" + t]).ToList();
+        foreach (var e in o.Effects.Where(e => types.Contains(e.Type)).ToList()) effects.Remove(o, e);
+        foreach (string immunity in new[] { "PARALYSIS", "ENTANGLE", "SLOW", "MOVEMENT_SPEED_DECREASE", "SLEEP", "STUN" })
+        {
+            var e = c.Of("IMMUNITY", c.K["IMMUNITY_TYPE_" + immunity]);
+            e.SubType = c.K.Supernatural;
+            c.Apply(e, o, c.K.Permanent);
+        }
+    }
+
+    /// <summary>A permanent thrall of any living creature: spell resistance and Will negate. Each casting takes another.</summary>
+    static void Enslave(Cast c)
+    {
+        if (c.Target is not Creature o || o == c.Caster || o.IsPC || o.Plot || !c.Living(o) || c.Resisted(o) || c.Saves(o, NwRules.SaveWill, 1)) return;
+        var e = c.Of("DOMINATED", 7);
+        e.SubType = c.K.Supernatural;
+        c.Apply(e, o, c.K.Permanent);
     }
 
     static void Hellball(Cast c)

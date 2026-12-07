@@ -707,6 +707,7 @@ public sealed partial class CastSpellAction : GameAction
 
         // Item creation that can't be made: told before anything is spent (the slot stays)
         if (!Fake && !IsItem && !IsPower && owner is Creature previewer && previewer.IsPC && target is Item blankTarget && Rules.ItemCreation.Preview(world, previewer, _info, blankTarget)) return false;
+        if (!Fake && !IsItem && !IsPower && owner is Creature filler && target is Item vessel && Rules.ForkSpellVessel.Preview(world, filler, _info, vessel)) return false;   // request 720
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
@@ -1000,6 +1001,7 @@ public sealed partial class CastSpellAction : GameAction
             if (IsPower) caster = Rules.ForkRemoteView.OntoBody(world, caster, info);   // 接口 328: a power at the sensor itself is the body's
             // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
             if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
+            if (!IsPower && !Fake && caster is Creature infuser && world.Get<Item>(Target) is { } instrument && Rules.ForkSpellVessel.TryInfuse(world, infuser, info, instrument)) return;   // request 720
             string? script = IsPower ? _slot!.Script : null;
             // request 722: a copied power runs the script fork_powers gives it, as a power
             string? copied = Copy && !IsPower ? Rules.ForkCastAs.PowerScript(world, Spell) : null;
