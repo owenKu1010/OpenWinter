@@ -48,10 +48,11 @@ public static class ForkNativeSpells
         return false;
     }
 
-    /// <summary>What fork_magic.2da's CL rows add to this cast; 0 for a spell from an item.</summary>
+    /// <summary>What fork_magic.2da's CL rows and Spell Thematics add to this cast; 0 for a spell from an item.</summary>
     public static int CasterLevelBonus(World w, GameObject caster, SpellCastInfo info) =>
         caster is Creature c && info.CastItem == GameObject.InvalidId
-            ? CreatureRules.ForkMagicBonus(w, c, CreatureRules.MagicCasterLevel, info.SpellId, casterLevel: info.CasterLevel) : 0;
+            ? CreatureRules.ForkMagicBonus(w, c, CreatureRules.MagicCasterLevel, info.SpellId, casterLevel: info.CasterLevel)
+                + (info.ThematicAdded ? 0 : ForkSpellThematics.Bonus(w, c, info.SpellId)) : 0;   // request 686
 
     /// <summary>The module's spell hook (module string X2_S_UD_SPELLSCRIPT), which the PRC spell scripts ran at their start and a native
     /// handler would skip. Runs it with the caster as OBJECT_SELF; false when it asked to stop this cast by setting the module int
