@@ -36,6 +36,7 @@ public static partial class ClassPanels
             rows.Add(Text("Quest", "{0}", done ? PanelSeverity.Good : PanelSeverity.Normal, Tlk(w, Cell("Title", -1), quest)));
             if (Tlk(w, Cell("Desc", -1), "") is { Length: > 0 } desc) rows.Add(Text("Quest goal", "{0}", PanelSeverity.Normal, desc));
             if (progress.Length > 0) rows.Add(Text("Quest progress", "{0}", stage == 2 ? PanelSeverity.Good : PanelSeverity.Normal, progress));
+            if (!done && state == 1 && need > 1) rows.Add(Text("Quest steps", "{0} / {1}", PanelSeverity.Normal, $"{Math.Min(steps, need)}", $"{need}"));
             if (!done && button >= 0 && (needFeat < 0 || Has(w, pc, needFeat)))
                 rows.Add(new(PanelRowKind.Action, "Go to the trial") { Feat = button, NoDrag = true });
         }

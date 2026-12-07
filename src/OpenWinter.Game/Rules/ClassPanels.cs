@@ -88,7 +88,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Lycanthrope, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Bowman, BloodArcher, Alaghar, Vigilant, ClassQuests, Switches, StackedLevels,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Bowman, BloodArcher, Alaghar, Vigilant, ClassQuests, ClassDeeds, Switches, StackedLevels,
     ];
 
     /// <summary>
