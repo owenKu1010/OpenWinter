@@ -114,9 +114,11 @@ public static class RelicDesign
         return list;
     }
 
+    /// <summary>The properties of the tiers, each tagged with its group for the relic interface (OW_RELIC_T1, OW_RELIC_T2).</summary>
     static List<ItemProperty> PropsOf(World w, IEnumerable<Tier> tiers, List<Ability> catalog) =>
-        tiers.SelectMany(t => t.Spells.Select(p => MakeSpell(w, p))
-            .Concat(t.Abilities.Select(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { } row ? MakeAbility(row, a.Value) : null).Where(p => p != null).Select(p => p!))).ToList();
+        tiers.SelectMany((t, i) => t.Spells.Select(p => MakeSpell(w, p))
+            .Concat(t.Abilities.Select(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { } row ? MakeAbility(row, a.Value) : null).Where(p => p != null).Select(p => p!))
+            .Select(p => { p.Tag = i == 0 ? "OW_RELIC_T1" : "OW_RELIC_T2"; return p; })).ToList();
 
     public static Plan Evaluate(World w, Creature maker, uint itemId, IReadOnlyList<Tier> tiers)
     {
@@ -162,11 +164,17 @@ public static class RelicDesign
                 foreach (var sp in row.MakeSpells) groups.Add([sp]);
             }
             if (points > WeaponBudget(t.Slot)) why.Add($"The weapon abilities come to {points}; this slot allows {WeaponBudget(t.Slot)}.");
+            // the book: a relic ability is not just one more spell of the slot's own circle (one spell of the top circle used three times a day)
+            if (t.Abilities.Count == 0 && t.Spells.Count == 1 && t.Slot >= MinSpellSlot && t.Spells[0].Uses >= MaxUses
+                && StaffMaking.LevelFor(w, maker, t.Spells[0].Spell).Level >= t.Slot - 1)
+                why.Add("That is only one more spell of that circle, not a relic's ability.");
         }
 
         var added = PropsOf(w, tiers, catalog);
         var now = item.Properties.Where(p => p.Valid).ToList();
-        decimal market = Math.Max(0, ItemPricing.Price(w, item.BaseItem, now.Concat(added)).Gold - ItemPricing.Price(w, item.BaseItem, now).Gold) / 2m;
+        // the design's price (12.4, the user's yes): the lowest tier's abilities as ordinary properties, times one half; the second tier is free
+        var lowest = added.Where(p => p.Tag == "OW_RELIC_T1").ToList();
+        decimal market = Math.Max(0, ItemPricing.Price(w, item.BaseItem, now.Concat(lowest)).Gold - ItemPricing.Price(w, item.BaseItem, now).Gold) / 2m;
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(market, s));
         var kind = ItemEnchanting.KindOf(w, item) ?? CraftKind.Wondrous;
         if (s.NeedFeat)
@@ -219,7 +227,17 @@ public static class RelicDesign
     {
         if (w.Get<Item>(j.Item) is not { } item) { w.Output?.SendMessage(maker, "The item being enchanted is gone."); return; }
         var f = j.Props.Split('#', 2);
-        foreach (var p in PropsOf(w, FromWire(f.Length > 1 ? f[1] : ""), Catalog(w))) item.Properties.Add(p);
+        // what the item had is the base effect (OW_RELIC_BASE); the tiers' slots and character levels (MinHD = 2 x slot - 1) are the interface's (接口 568)
+        foreach (var p in item.Properties.Where(p => p.Tag.Length == 0)) p.Tag = "OW_RELIC_BASE";
+        var tiers = FromWire(f.Length > 1 ? f[1] : "");
+        foreach (var p in PropsOf(w, tiers, Catalog(w))) item.Properties.Add(p);
+        for (int i = 0; i < tiers.Count; i++)
+        {
+            item.Locals.Ints[$"OW_RELIC_SLOT{i + 1}"] = tiers[i].Slot;
+            item.Locals.Ints[$"OW_RELIC_MINHD{i + 1}"] = 2 * tiers[i].Slot - 1;
+            item.Locals.Touch($"OW_RELIC_SLOT{i + 1}");
+            item.Locals.Touch($"OW_RELIC_MINHD{i + 1}");
+        }
         item.Locals.Strings[RelicMaking.RelicLocal] = CustomCode;
         item.Locals.Touch(RelicMaking.RelicLocal);
         item.Locals.Strings[RelicMaking.DeityLocal] = f[0];

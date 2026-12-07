@@ -9337,3 +9337,18 @@ An ability you chose isn't in the catalog.	你选的能力不在目录里。
 An ability you chose can't go in that slot.	你选的能力不能放在这个槽位。
 An ability you chose is for weapons only.	你选的能力只能用于武器。
 Your god doesn't allow an ability you chose.	你的神祇不容你选的能力。
+A relic's slot has to be from {0} to {1}.	圣物的槽位环数必须是 {0} 到 {1} 环。
+A spell can be used {0} times a day at most.	每个法术每天至多使用 {0} 次。
+A spell has to be from the 1st to the {0}th level.	法术必须是 1 环到 {0} 环。
+An ability's value has to be from 1 to {0} at that slot.	这个槽位上能力的数值必须是 1 到 {0}。
+Spells go in a slot of {0} or more.	法术要放在 {0} 环或更高的槽位。
+The levels times the uses come to {0}; this slot allows {1}.	环数×次数合计 {0}，这个槽位至多 {1}。
+The weapon abilities come to {0}; this slot allows {1}.	武器能力合计 {0} 点，这个槽位至多 {1} 点。
+Small skull talisman: {0}	小型头骨护符：{0}
+Medium skull talisman: {0}	中型头骨护符：{0}
+Large skull talisman: {0}	大型头骨护符：{0}
+Minor schema: {0}	次级法纹：{0}
+Dorje: {0}	灵杖：{0}
+Power stone: {0}	灵能石：{0}
+Psionic tattoo: {0}	灵能纹身：{0}
+That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
