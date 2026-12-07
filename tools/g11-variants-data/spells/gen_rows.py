@@ -1,0 +1,54 @@
+"""G11 变体主动能力的法术行（格式照 p_spells/batch28）。用法：python -X utf8 -I -B gen_rows.py <起始行号>
+产生：rows.json、tlk_zh.tsv、feat_cols_add.tsv（专长的 SPELLID 等）、spellaction_add.tsv（动作种类）。行号要先跟 A 要，不要猜。"""
+import json, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, r'E:/Claude/Openwinter/專案資料/p_spells/new')
+from gen_rows import read_2da, SRC, CLASS_COLS, CLEAR  # noqa: E402
+
+BASE = int(sys.argv[1])
+# 专长, 脚本, 射程, 目标, 敌对, 动作, 每日次数（0＝不限）, 名称, 说明
+S = [
+    (29062, 'zh_g11_healpool', 'T', '0x03', 0, 'Standard', 0, '医疗之池', '类法术能力：接触治疗，从医疗之池扣点（活物只扣缺的生命值；对不死生物是正能量伤害）。'),
+    (29031, 'zh_g11_flame', 'P', '0x01', 0, 'Free', 1, '炼狱火环', '超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长武器同样会受伤（尚未区分）。'),
+    (28520, 'zh_g11_aligned', 'P', '0x01', 0, 'Free', 0, '阵营之击', '超自然能力，自由动作：武器在穿透伤害减免时视为你的一种阵营。每用一次换到下一种，最后一次关闭。'),
+    (29023, 'zh_g11_elusive', 'T', '0x02', 1, 'FullRound', 0, '躲闪攻击', '整轮动作：以最高攻击加值攻击一次，到下一轮前闪避AC+2（11级+4，16级+6）。'),
+    (29025, 'zh_g11_overpwr', 'T', '0x02', 1, 'FullRound', 0, '会心一击', '整轮动作：以最高攻击加值攻击一次；这一击与下一轮前的其他攻击伤害加倍。'),
+    (29028, 'zh_g11_decisive', 'T', '0x02', 1, 'FullRound', 0, '决胜打击', '整轮动作：徒手或用武僧武器攻击一次，攻击-2（5级-1，9级无减值）；命中则伤害加倍，下一轮前的其他伤害也加倍。震慑拳DC+2与11级的两次攻击尚未实作。'),
+    (29026, 'zh_g11_adrenal', 'P', '0x01', 0, 'Standard', 1, '肾上腺素激发', '标准动作：30尺内智力3以上的盟友获得等于元帅等级的临时生命值（生命不到一半者加倍），持续每级1分钟。'),
+    (29068, 'zh_g11_natspeak', 'M', '0x03', 0, 'Standard', 3, '智灵交谈', '每日3次：与动物和植物交谈，持续每游侠等级1分钟；对着动物或植物使用会立刻问到它知道的事。'),
+    (29122, 'zh_g11_breath', 'P', '0x01', 0, 'Free', 0, '喷吐小偷', '自由动作：设定偷袭龙时牺牲几个偷袭骰来推迟它的喷吐（每用一次：2、4、6、关闭）。'),
+    (29044, 'zh_g11_sunmoon', 'P', '0x01', 0, 'Free', 0, '日月法术位', '设置日月法术位里的两个法术。'),
+    (28540, 'zh_g11_transmem', 'P', '0x01', 0, 'Standard', 1, '转换记忆', '每日1次：放弃一部分已准备的法术，换成总环级不超过它们的其他法术。'),
+]
+
+
+def main():
+    cols, src = read_2da(SRC)
+    out, tlk, feat, act = {}, [], [], []
+    for i, (fid, script, rng, tt, hostile, cost, uses, name, desc) in enumerate(S):
+        row = BASE + i
+        r = dict(src[453])
+        r.update(Label='ZH_G11_%d' % fid, Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', ImpactScript=script, School='G',
+                 Innate='0', HostileSetting=str(hostile), UserType='3', Range=rng, TargetType=tt,
+                 TargetShape='****', TargetSizeX='****', TargetSizeY='****', VS='****', MetaMagic='0x00', UseConcentration='0')
+        for c in CLASS_COLS: r[c] = '****'
+        for c in CLEAR: r[c] = '****'
+        for c in cols[cols.index('Cultist'):]: r[c] = '****'
+        r['FeatID'] = str(fid)
+        r['IconResRef'] = 'ife_wild_talent'
+        out[row] = r
+        tlk += [(row, 'name', name), (row, 'desc', desc)]
+        feat += [(fid, 'SPELLID', row), (fid, 'TARGETSELF', 1 if tt == '0x01' else 0), (fid, 'TOOLSCATEGORIES', 6)]
+        if uses: feat.append((fid, 'USESPERDAY', uses))
+        act.append(('****', row, '****', cost, '****', '****'))
+    json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+    for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
+                           ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):
+        with open(os.path.join(HERE, fn), 'w', encoding='utf8', newline='\n') as f:
+            for line in [head] + rows:
+                f.write('\t'.join(str(x) for x in line) + '\n')
+    print(len(out), 'rows from', BASE)
+
+
+if __name__ == '__main__':
+    main()
