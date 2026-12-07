@@ -21,7 +21,7 @@ public static class ForkSneak
 {
     static bool Has(World w, Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
-    static int Type(string name) => name.Trim().ToLowerInvariant() switch
+    public static int Type(string name) => name.Trim().ToLowerInvariant() switch
     {
         "acid" => CombatK.DamageAcid, "cold" => CombatK.DamageCold, "divine" => CombatK.DamageDivine,
         "electrical" or "electricity" => CombatK.DamageElectrical, "fire" => CombatK.DamageFire, "negative" => CombatK.DamageNegative,
