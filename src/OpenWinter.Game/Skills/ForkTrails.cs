@@ -246,8 +246,22 @@ public sealed class ForkTrails : IWorldSystem
 
     /// <summary>The Track feat: rangers have it from 1st level, the PRC's feat counts, and so does any feat whose feat.2da
     /// ForkTrack column is 1 (request 416 item 4: the wolf totem barbarian's Track at 5th level).</summary>
-    public bool HasTrack(Creature c) => c.Classes.Any(x => x.Class == RangerClass && x.Level > 0) || CreatureRules.HasFeat(_world, c, FeatTrack, ignoreUses: true)
-        || TrackFeats(_world).Any(f => CreatureRules.HasFeat(_world, c, f, ignoreUses: true));
+    public bool HasTrack(Creature c) => UrbanFeats(_world).Any(f => CreatureRules.HasFeat(_world, c, f, ignoreUses: true))
+        // Request 614: urban tracking takes the place of Track (Unearthed Arcana, urban ranger): it works in a city and only there.
+        ? c.Area != null && ForkTerrain.Of(_world, c.Area, c.Position) == Terrain.City
+        : c.Classes.Any(x => x.Class == RangerClass && x.Level > 0) || CreatureRules.HasFeat(_world, c, FeatTrack, ignoreUses: true)
+            || TrackFeats(_world).Any(f => CreatureRules.HasFeat(_world, c, f, ignoreUses: true));
+
+    /// <summary>The feats that are urban tracking (feat.2da ForkTrack 2).</summary>
+    public static int[] UrbanFeats(World w)
+    {
+        var t = w.Resources.TwoDA("feat");
+        return UrbanCache.GetValue(t, d => d.Columns.Any(x => x.Equals(TrackColumn, StringComparison.OrdinalIgnoreCase))
+            ? Enumerable.Range(0, d.RowCount).Where(r => d.GetInt(r, TrackColumn, 0) == 2).ToArray()
+            : Array.Empty<int>());
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenWinter.Aurora.Formats.TwoDA, int[]> UrbanCache = new();
 
     /// <summary>feat.2da column: 1 the feat counts as Track.</summary>
     public const string TrackColumn = "ForkTrack";

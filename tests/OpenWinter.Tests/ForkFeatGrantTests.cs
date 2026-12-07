@@ -101,6 +101,16 @@ public class ForkFeatGrantTests
     }
 
     [DataFact]
+    public void ACreatureBelongsToTheOrganisationsItsStringNames()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.False(ForkOrganizations.Belongs(w, pc, "Zhent"));
+        pc.Locals.Strings[ForkOrganizations.Local] = "Harpers; Zhent";
+        Assert.True(ForkOrganizations.Belongs(w, pc, "zhent"));
+        Assert.False(ForkOrganizations.Belongs(w, pc, "Red"));
+    }
+
+    [DataFact]
     public void AGiftGivesFlyAndClimbSpeedAndRegenerationAndTakesThemBackWithTheFeat()
     {
         var (f, w, pc) = Setup(); using var fx = f;
