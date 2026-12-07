@@ -10337,3 +10337,63 @@ Vodare (drug)	沃达尔（毒品）
 Weeping stone	嚎哭石
 Liquid agony (drug)	痛苦水（毒品）
 Terran brandy (drug)	泰兰白兰地（毒品）
+[PnP]	【PnP】
+[Convenience]	【便利】
+[Other]	【其他】
+[PnP]: a tabletop rule. On plays it; off plays what the game (NWN or PRC8) does. [Convenience]: not a rule of the book, it only makes playing easier or changes what is shown. [Other]: a module option, a restriction or a house variant.	【PnP】：桌上规则。开＝照桌上规则，关＝照游戏原本（NWN 或 PRC8）的做法。【便利】：不是书上的规则，只让游玩更方便或只改画面显示。【其他】：模组选项、限制条件或自订变体。
+Export rules…	导出方案…
+Import rules…	导入方案…
+Export rules	导出规则方案
+Import rules	导入规则方案
+The rules were taken from the file.	已从文件套用规则。
+The file has no OpenWinter rules.	这个文件里没有 OpenWinter 规则。
+Warblade recovery needs an attack	战刃回气须先攻击
+On: to recover maneuvers with a swift action you must have made a melee attack this round, otherwise it takes a standard action. Off: the swift action is enough.	开：本轮做过近战攻击才能用迅捷动作回复招式，否则要花标准动作。关：迅捷动作即可。
+On (3.5): a hasted caster casts one spell a round as usual, under either rule set; Haste still gives the extra attack, speed and bonuses. Off: as the original game, a hasted caster casts twice a round (the sub-rule "Quickened and spontaneous metamagic", while on, already stops that under the tabletop rules).	开（3.5）：加速状态下仍是一轮施一个法术，两种规则下都一样；加速术照样给额外攻击、速度和加值。关：照原版游戏，加速的施法者一轮可施两个法术（桌上规则下，子规则「瞬发与自发超魔」开着时本来就挡掉了）。
+Neutral clerics convert into	中立牧师转换为
+PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other, both by the book. Classic rules ignore it. In multiplayer the host's setting decides.	PnP 规则：善良牧师把已准备的法术换成治疗术，邪恶牧师换成造成伤害术；中立牧师二选一，两种都合书。经典规则下无效。多人游戏以主机设置为准。
+Cure spells	治疗术
+Inflict spells	造成伤害术
+On: a 16th-level monk's fists (ki strike) count as adamantine against golems. Off: as +3 weapons, as in the original. Only matters while the damage reduction rule is off; with it on, ki strike follows the book either way.	开：16 级武僧的拳头（气击）对魔像视为精金。关：照原版视为 +3 武器。只在「伤害减免」规则关闭时有差别；它开着时，气击一律照书。
+Kobold rites keep their full fast	狗头人仪式照书禁食
+On: the fast of a kobold's Dragon Rite or Greater Dragon Rite takes the book's nine days (three in great heat). Off: one game hour. The 24-hour trance is the same either way.	开：狗头人的龙之仪式／高等龙之仪式照书禁食九天（酷热中三天）。关：缩短为一个游戏小时。24 小时的出神两边都一样。
+Capped Greater Restoration	高等复原术设上限
+On: PRC8's cap applies to Greater Restoration. Off: no cap, as in the original game.	开：高等复原术套用 PRC8 的上限。关：照原版游戏没有上限。
+Capped Heal	医疗术设上限
+On: PRC8's cap applies to Heal. Off: no cap, as in the original game.	开：医疗术套用 PRC8 的上限。关：照原版游戏没有上限。
+Capped Mass Heal	群体医疗术设上限
+On: PRC8's cap applies to Mass Heal. Off: no cap, as in the original game.	开：群体医疗术套用 PRC8 的上限。关：照原版游戏没有上限。
+Capped Harm	重伤术设上限
+On: PRC8's cap applies to Harm. Off: no cap, as in the original game.	开：重伤术套用 PRC8 的上限。关：照原版游戏没有上限。
+Capped Neutralize Poison	中和毒素设上限
+On: PRC8's cap applies to Neutralize Poison. Off: no cap, as in the original game.	开：中和毒素套用 PRC8 的上限。关：照原版游戏没有上限。
+Capped Remove Disease	移除疾病设上限
+On: PRC8's cap applies to Remove Disease. Off: no cap, as in the original game.	开：移除疾病套用 PRC8 的上限。关：照原版游戏没有上限。
+Tabletop Time Stop duration	时间停止照桌上时长
+On: Time Stop lasts 1d4+1 rounds (the greater version 2d4+2). Off: the NWN time, 9 seconds (18).	开：时间停止持续 1d4+1 轮（高等版 2d4+2）。关：照 NWN 的 9 秒（18 秒）。
+PRC8 Invisibility	PRC8 版隐形术
+On: Invisibility and Improved Invisibility use PRC8's versions, which follow the book more closely. Off: the NWN versions.	开：隐形术与高等隐形术用 PRC8 版本（较贴近书）。关：用 NWN 版本。
+Hit Die limit on Sleep	睡眠术有生命骰上限
+On: Sleep and Deep Slumber only affect targets within the book's Hit Die limit. Off: no limit.	开：睡眠术与深度沉睡只影响书上生命骰上限内的目标。关：没有上限。
+PRC8 Plant domain power	PRC8 版植物领域能力
+On: PRC8's version of the Plant domain power. Off: the NWN version (turn vermin).	开：植物领域能力用 PRC8 版本。关：用 NWN 版本（驱散虫类）。
+PRC8 Animal domain power	PRC8 版动物领域能力
+On: PRC8's version of the Animal domain power. Off: the NWN version (better summons).	开：动物领域能力用 PRC8 版本。关：用 NWN 版本（召唤物较强）。
+PRC8 monk attacks	PRC8 版武僧攻击次数
+On: PRC8's monk attack progression. Off: the NWN one, up to 6 monk attacks a round.	开：照 PRC8 的武僧攻击成长。关：照 NWN，一轮最多 6 次武僧攻击。
+PRC8 Divine Power	PRC8 版神能
+On: PRC8's version of Divine Power. Off: the NWN version (bonus attacks at full attack bonus).	开：神能用 PRC8 版本。关：用 NWN 版本（额外攻击用全额攻击加值）。
+Law of Sequence	次序律
+On: truenamers are bound by the Law of Sequence, as on the tabletop. Off: they are not.	开：真名师照桌上受次序律限制。关：不受限制。
+Law of Resistance	抗性律
+On: truenamers are bound by the Law of Resistance, as on the tabletop. Off: they are not.	开：真名师照桌上受抗性律限制。关：不受限制。
+Sneak attack with spells	法术可偷袭
+On: touch and ray spell attacks add sneak attack damage, as in the book. Off: they don't.	开：接触与射线法术攻击可加偷袭伤害，照书。关：不加。
+Tabletop crafting properties and costs	制作照桌上特性与价格
+On: crafting allows the tabletop properties at their costs. Off: any item property, at NWN item costs.	开：只能做桌上有的特性、照桌上价格。关：任意物品特性、照 NWN 物品价格。
+Flat chance to slip when poisoning	涂毒固定失手率
+On: applying poison to a weapon fails 5% of the time, as in the DMG. Off: a Dexterity check against the poison's handling DC.	开：给武器涂毒有固定 5% 失手，照《城主指南》。关：改为对毒药的操作难度做敏捷检定。
+Only contact and injury poisons on weapons	武器只能涂接触与创伤毒
+On: only contact and injury poisons go on weapons. Off: inhaled and ingested ones too.	开：只有接触型与创伤型毒药能涂在武器上。关：吸入型与食入型也可以。
+No cap on attack bonus	攻击加值不设上限
+On: the attack bonus has no cap. Off: capped as in the original game.	开：攻击加值没有上限。关：照原版游戏设上限。
