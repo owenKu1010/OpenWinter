@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 512 | 需求 677 D（CM 蠕行之眼、无形之手，只 PnP）：`OW_SeverPart`：眼或手离体成一个小生物（施法者的复制体，AC 20、生命 2／5、躲藏与潜行＝施法者等级），玩家像操控同伴一样切过去（视角跟着走，本体站着不动）；轮盘「分离部位」里操控／接回（要在 2 米内，移动动作）。离体期间本体最大生命 −2／−5；被毁要 1d4 小时长回（眼：期间目眩）。手带走主手武器、接回时还。C#：`ForkSeveredPart`；客户端请求 `part-control`、`part-rejoin` `{kind}`。 |
+| 511 | 需求 677 H（邪术「危险谜罩」，PHB 迷罩用在物件上，只 PnP）：`OW_Veil`／`OW_Unveil`／`OW_SawThrough`：可置放物换外观（placeables.2da 行）、任何物件换名；检视或使用它的生物掷一次意志豁免看穿，看穿者受 Nd6（法术抗力只挡伤害）。外观对所有人都一样，看穿的人另在检视卡上看到真名。C#：`ForkVeil.Apply／Remove`。 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -669,6 +671,10 @@
 | `OpenWinter.DispelPsionics` | 来源物件、半径（米）、检定加值 | 解除灵能爆发：只解除异能，d20＋加值对 11＋显能者等级，每个生物最多一个（最高的先试），异能的常驻区域各试一次；回解除个数（需求 665，只 PnP 有意义）。包装 `OW_DispelPsionics` |
 | `OpenWinter.ChoiceOpen` | 生物 | 给该玩家弹出待选（或可重选）的 `fork_choice` 窗口；没有则回 0（需求 654）。包装 `OW_ChoiceOpen` |
 | `OpenWinter.ChoicePicked` | 生物、Label | 该项已选的值，`"v,v"`，没选回空串（需求 654）。包装 `OW_ChoicePicked` |
+| `OpenWinter.Veil` | 物件、施法者、placeables.2da 外观（-1 不换）、名字（空不换）、意志 DC、施法者等级、伤害骰数、秒数（0＝直到解除）、法术号 | 幻象伪装一个可置放物、门或物品，回 1 成功（需求 677，只 PnP）。包装 `OW_Veil` |
+| `OpenWinter.Unveil` | 物件 | 解除伪装，回 1 表示本来有。包装 `OW_Unveil` |
+| `OpenWinter.SawThrough` | 生物、物件 | 该生物是否已看穿，回 1／0。包装 `OW_SawThrough` |
+| `OpenWinter.SeverPart` | 生物、0 眼／1 手、施法者等级、appearance.2da 外观（-1＝本人缩小） | 回分离出的部位生物，或 OBJECT_INVALID（需求 677）。包装 `OW_SeverPart` |
 | `OpenWinter.PsiPoolCharge` | 生物、物品、点数 | 存点进物品点池，回实际存入数（需求 650）。包装 `OW_PsiPoolCharge` |
 | `OpenWinter.EldritchArm` | 施法者、方式 0–3 | 让下一个合适的法术接魔焰，成功回 1（需求 624）。包装 `OW_EldritchArm` |
 | `OpenWinter.TerrainOf` | 对象 | 它所在地方的地形名（`Forest` `Marsh` `Hills` `Mountain` `Desert` `Frozen` `Plains` `Beach` `Rock` `Underground` `Aquatic` `City`）；没有、经典规则、不是对象＝空字符串。给区域就答区域本身（不看触发器）。跟引擎自己用的是同一个答案（需求 124）。包装 `OW_GetTerrain`。 |
@@ -3091,6 +3097,22 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CHOICE_DONE_` | 前缀：生物字符串，`fork_choice` 里按 `@触发` 已经处理过的专长（引擎写） |
 | `OW_CHOICE_OWED_` | 前缀：生物整数，因为专长已有而欠着要另选的个数（引擎写） |
 | `OW_PSI_TALENT` | 生物字符串 `"法术:环级,..."`：不靠职业等级会的异能（潜藏天赋）。有灵能职业的用最高的那个显现；没有的当 1 级显能者、以魅力显现（需求 667） |
+| `OW_VEIL` | 被伪装物件的整数：本次伪装的序号（需求 677，引擎写；0／没有＝没伪装）。效果标签同名 |
+| `OW_VEIL_T_` | 前缀：生物整数，后接序号：1 没看穿、2 看穿了（引擎写） |
+| `OW_VEIL_DC` | 被伪装物件：意志 DC（引擎写） |
+| `OW_VEIL_CL` | 被伪装物件：施法者等级（引擎写） |
+| `OW_VEIL_DICE` | 被伪装物件：看穿时受的 d6 个数（引擎写） |
+| `OW_VEIL_CASTER` | 被伪装物件：施法者（引擎写） |
+| `OW_VEIL_LOOK` | 被伪装物件：原外观＋1（引擎写） |
+| `OW_VEIL_REAL` | 被伪装物件：真名（引擎写） |
+| `OW_VEIL_NAME` | 被伪装物件：原来的自定名（引擎写） |
+| `OW_VEIL_RENAMED` | 被伪装物件：名字换过的记号（引擎写） |
+| `OW_SEVERED_` | 前缀：本体生物物件，后接 EYE／HAND：分离出去的部位（需求 677，引擎写） |
+| `OW_SEVERED_MISSING_` | 前缀：本体整数，后接 EYE／HAND：还没回来（引擎写） |
+| `OW_SEVERED_OWNER` | 部位生物：它的本体（引擎写） |
+| `OW_SEVERED_KIND` | 部位生物整数：1 眼、2 手（引擎写） |
+| `OW_SEVERED_WEAPON` | 部位生物：它带走的武器（引擎写） |
+| `OW_REGROW_` | 效果标签前缀，后接 EYE／HAND：部位被毁、正在长回（引擎挂） |
 | `OW_CHOICE_LABEL` | 生物字符串：`fork_choice` 的 Script 跑时的 Label |
 | `OW_CHOICE_PICKED` | 生物字符串：`fork_choice` 的 Script 跑时刚选的值 `"v,v"` |
 | `OW_PSI_AUGMENT2_USED` | 引擎写给灵能脚本：第二种强化实际用的点数 |

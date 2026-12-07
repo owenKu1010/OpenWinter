@@ -9576,6 +9576,11 @@ The blast as set is too high a level for this feat at your invoker level (half t
 {0} ({1}/{2})	{0}（{1}/{2}）
 This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
 The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
+Severed Part	分离部位
+Control the Eye	操控眼睛
+Rejoin the Eye	接回眼睛
+Control the Hand	操控手
+Rejoin the Hand	接回手
 Make your choice	做出选择
 Already chosen	已经选过
 Skip	跳过
