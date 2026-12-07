@@ -52,6 +52,9 @@ public sealed partial class CombatSystem
         public GrappleOption Choice;
         public Vector3? MoveTo;
         public GrabOptions? Grab;
+        /// <summary>The one it holds from farther off than usual, and how far in metres (request 710).</summary>
+        public uint FarId = GameObject.InvalidId;
+        public float Far;
         /// <summary>Who holds it with a field of force (<see cref="ForceGrapple"/>), with the grapple modifier of that hold.</summary>
         public uint ForceBy = GameObject.InvalidId;
         public int ForceBonus;
@@ -380,6 +383,14 @@ public sealed partial class CombatSystem
         return -1;
     }
 
+    /// <summary>The grapple <paramref name="holder"/> has on <paramref name="held"/> lasts while they are within so many metres.</summary>
+    public void HoldFrom(Creature holder, Creature held, float metres)
+    {
+        if (!_grapples.TryGetValue(holder.Id, out var g) || !g.Partners.ContainsKey(held.Id)) return;
+        g.FarId = held.Id;
+        g.Far = Math.Max(GrappleReach, metres);
+    }
+
     Grappler Link(Creature c, Creature target, GrabOptions? grab)
     {
         if (!_grapples.TryGetValue(c.Id, out var g)) _grapples[c.Id] = g = new Grappler { LastAct = _world.Time };
@@ -388,6 +399,7 @@ public sealed partial class CombatSystem
         h.Partners[c.Id] = false;
         g.Grab = grab;
         g.Target = target.Id;
+        if (g.FarId == target.Id) g.FarId = GameObject.InvalidId;
         if (c.Locals.Ints.GetValueOrDefault(ExtractLocal) > 0 && g.AttachedTo != target.Id) { g.AttachedTo = target.Id; g.Attached = 1; }   // the first tentacle goes on the head
         foreach (var x in new[] { c, target })
         {
@@ -807,7 +819,8 @@ public sealed partial class CombatSystem
                 if (_world.Get(other) is not Creature o || o.IsDestroyed || HitPoints.IsDead(o) || !afar && o.Area != c.Area) { Unlink(id, other, "dead"); continue; }
                 if (started && helpless) { Unlink(id, other, "release"); continue; }
                 if (afar || _grapples.GetValueOrDefault(other)?.ForceBy == id) continue;
-                if (Vector3.Distance(c.Position, o.Position) <= GrappleReach) continue;
+                float reach = g.FarId == other ? g.Far : _grapples.GetValueOrDefault(other) is { } far && far.FarId == id ? far.Far : GrappleReach;
+                if (Vector3.Distance(c.Position, o.Position) <= reach) continue;
                 // One that holds with a limb only walks where it likes and takes along what it holds.
                 if (started && g.Grab?.HoldOnly == true && MayBeMoved(o, c) && _world.System<GrappleSystem>().Bring(o, c.Position)) continue;
                 Unlink(id, other, "apart");

@@ -563,6 +563,24 @@ public class ForkMiscApi393Tests
         finally { ForkAberrantFeats.Dice = dice; }
     }
 
+    /// <summary>710: a grapple asked for by script can be held from farther off than 4 m.</summary>
+    [Fact]
+    public void AScriptedGrappleHeldFromAfar()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(8, 0);
+        var grapples = s.W.System<GrappleSystem>();
+        s.Pc.Locals.Ints[GrappleSystem.ReachLocal] = 35;
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.True(grapples.IsHolding(s.Pc));
+        grapples.Release(s.Pc);
+        s.Pc.Locals.Ints.Remove(GrappleSystem.ReachLocal);
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.False(grapples.IsHolding(s.Pc));
+    }
+
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
     [Fact]
     public void AVoiceHeardCanBeImitated()

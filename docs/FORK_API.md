@@ -3144,6 +3144,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_COUNTER` | 模组或生物（整数，位元）：1＝绊摔失败时防守方不反绊，2＝卸除失败时不反卸；生物自己设的优先，−1＝照常反击。不设＝照原书都会反击 |
 | `OW_SHIELD_BASH` | 生物（整数）：1＝盾击开着（按钮、PRC8 选单 2344 或脚本）；−1＝非玩家生物不会自己用盾打（不设时手持武器、有精通盾击或双武器战斗、智力 4 以上的非同伴敌人会自己用盾打） |
 | `OW_GRAPPLE_REQ` | 物件：要擒抱的目标（PnP 新擒抱时带上要求者自己的 `fork_grab` 列：缠勒、体型限制、加值） |
+| `OW_GRAPPLE_REACH_FT` | 生物整数（需求 710）：它用 `OW_GRAPPLE_REQ` 发起的擒抱，双方相距多少英尺以内维持（鏈魔的链条）；不设或小于 4 米照旧 4 米。设着就一直有效，PnP 新擒抱也认 |
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
 | `OW_DISARM_WEAPON` | 物件：被缴械打掉的武器，引擎立刻让它掉落（PRC8 的 DoDisarm） |
