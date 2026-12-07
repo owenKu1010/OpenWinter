@@ -60,7 +60,7 @@ public static class ForkLuckFeats
     /// <summary>Spends on a thing a feat of this creature's can do (a script's own reroll). False: no feat, points or uses for it.</summary>
     public static bool Spend(World w, Creature c, string roll, int skill = -1)
     {
-        if (Usable(w, c, roll.Trim().ToLowerInvariant(), skill) is not { } r) return false;
+        if (ForkLegendLoc.NoLuck(w, c) || Usable(w, c, roll.Trim().ToLowerInvariant(), skill) is not { } r) return false;   // request 730
         Pay(c, r);
         return true;
     }
@@ -87,7 +87,7 @@ public static class ForkLuckFeats
     public static int Reroll(World w, Creature c, int id)
     {
         var log = w.System<ForkRollLog>();
-        if (log.Of(id) is not { } e || For(w, c, e) is not { } use) return -1;
+        if (ForkLegendLoc.NoLuck(w, c) || log.Of(id) is not { } e || For(w, c, e) is not { } use) return -1;
         Pay(c, use.Row);
         var dice = log.Dice;
         if (use.Twenty) log.Dice = _ => 20;

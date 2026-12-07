@@ -19,6 +19,8 @@ public sealed class SpellAbility
     /// <summary>Request 617 (<see cref="Rules.ForkSpellLikeTable"/> columns Per, Pool): a use comes back only a week later, not with a rest (the game clock's millisecond it comes back, 0 none). Not saved.</summary>
     public bool Weekly;
     public long NextReadyMs;
+    /// <summary>Request 731 (fork_spelllike column Su): a supernatural ability, which provokes no attack of opportunity. Not saved.</summary>
+    public bool Supernatural;
     /// <summary>Entries of one pool share their uses: using one spends one of every entry of the pool (empty: none). Not saved.</summary>
     public string Pool = "";
 }

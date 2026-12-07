@@ -25,7 +25,11 @@ namespace OpenWinter.Game.Rules;
 /// virtue is gone (a script sets it; the engine only reads it). A creature earns each location once (OW_LEGEND_LOC_ + Id, creature int).</para>
 /// <para>Grant: items split by '|': feat:id; feat_choice:id,id,... (the player picks one whose prerequisites hold); skill_focus:skill (the
 /// Skill Focus feat of that skill); focus_or_choice:skill:id,id,... (that feat, or a choice from the list when it has it already);
-/// skill_bonus:skill:value[:cond]; train_free:skill (the skill can be used untrained and is trained).</para>
+/// skill_bonus:skill:value[:cond]; train_free:skill (the skill can be used untrained and is trained);
+/// focus_choice_train:skill,skill,... (request 725: the player picks the Skill Focus of one, and that skill becomes usable untrained);
+/// no_luck (request 730: no luck rerolls for the Duration); shop_discount:percent:most (a store's price to the holder, for the Duration);
+/// leadership_cha2[:itemtag] (Leadership counts the Charisma modifier twice for rogue and bard followers, while it carries the item).
+/// Prereq also: anyfeat:row,row (any one of them), canspeak (not silenced or stunned).</para>
 /// The client's page works from the notify "legend-loc" and the requests "legend-loc" {action: state | begin | perform | choose | abandon, feat}.
 /// </summary>
 public sealed class ForkLegendLoc : IWorldSystem
@@ -33,6 +37,33 @@ public sealed class ForkLegendLoc : IWorldSystem
     public const string NotifyKind = "legend-loc", Table = "fork_legendloc";
     public const string PlaceLocal = "OW_LEGEND_LOC", EarnedPrefix = "OW_LEGEND_LOC_", SpentPrefix = "OW_LEGEND_LOC_SPENT_";
     public const string RunLocal = "OW_LEGEND_LOC_RUN", MinutesLocal = "OW_LEGEND_LOC_MINUTES", PickLocal = "OW_LEGEND_LOC_PICK", RetryPrefix = "OW_LEGEND_LOC_RETRY_";
+    /// <summary>Creature ints of request 730; the _UNTIL ones are the game hour the thing ends (int.MaxValue for good).</summary>
+    public const string NoLuckLocal = "OW_NO_LUCK_UNTIL", DiscountLocal = "OW_SHOP_DISCOUNT", DiscountMostLocal = "OW_SHOP_DISCOUNT_MOST",
+        DiscountUntilLocal = "OW_SHOP_DISCOUNT_UNTIL", LeaderUntilLocal = "OW_LEAD_CHA2_UNTIL", LeaderTokenLocal = "OW_LEAD_CHA2_ITEM";
+
+    /// <summary>Whether luck rerolls are closed to the creature now.</summary>
+    public static bool NoLuck(World w, Creature c) => c.Locals.Ints.TryGetValue(NoLuckLocal, out int until) && HourOf(w) < until;
+
+    /// <summary>What a store takes off this price for the creature.</summary>
+    public static long Discount(World w, Creature? c, long price)
+    {
+        if (c == null || !c.Locals.Ints.TryGetValue(DiscountUntilLocal, out int until) || HourOf(w) >= until) return 0;
+        long off = price * Math.Clamp(c.Locals.Ints.GetValueOrDefault(DiscountLocal), 0, 100) / 100;
+        return c.Locals.Ints.GetValueOrDefault(DiscountMostLocal) is > 0 and var most ? Math.Min(off, most) : off;
+    }
+
+    /// <summary>Whether the creature's Leadership counts Charisma twice for rogues and bards now.</summary>
+    public static bool LeadsRogues(World w, Creature c) =>
+        c.Locals.Ints.TryGetValue(LeaderUntilLocal, out int until) && HourOf(w) < until
+        && (c.Locals.Strings.GetValueOrDefault(LeaderTokenLocal) is not { Length: > 0 } tag
+            || c.Equipment.Values.Concat(c.Inventory).Any(i => i.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase)));
+
+    static void Put(Creature c, string name, int value)
+    {
+        c.Locals.Ints[name] = value;
+        c.Locals.Touch(name);
+    }
+
     public const int Done = 1, NotApplicable = 0, Refused = -1, Classic = -5;
 
     sealed class Watch { public long Ms; public string Place = ""; public string Json = ""; }
@@ -116,6 +147,14 @@ public sealed class ForkLegendLoc : IWorldSystem
                 case "skill" when p.Length > 2 && int.TryParse(p[1], out int s) && int.TryParse(p[2], out int ranks):
                     if (CreatureRules.SkillRankBase(c, s) < ranks) return false; break;
                 case "cursed": if (!Cursed(c)) return false; break;
+                case "anyfeat" when p.Length > 1:
+                    if (!Ints(p[1]).Any(f => CreatureRules.HasFeat(_world, c, f, ignoreUses: true))) return false; break;
+                case "canspeak":
+                    {
+                        var k = EffectConstants.Of(_world);
+                        if (c.Effects.Any(e => e.Type == k["EFFECT_TYPE_SILENCE"] || e.Type == k["EFFECT_TYPE_STUNNED"])) return false;
+                        break;
+                    }
                 case "race" when p.Length > 1 && int.TryParse(p[1], out int race): if (c.Race != race) return false; break;
                 default: rest.Add(term); break;
             }
@@ -146,7 +185,7 @@ public sealed class ForkLegendLoc : IWorldSystem
             ("cap", Holders(row) < row.Cap || row.Cap <= 0, "Too many hold its virtue already"),
             ("charge", ChargeOpen(c, row), row.Charge == "one_per_night" ? "Someone has earned it tonight" : row.Charge == "one_per_year" ? "Someone has earned it this year" : row.Charge == "one_per_week" ? "Someone has earned it this week" : "You may try again only when you have grown"),
         };
-        if (row.Grant.Split('|', StringSplitOptions.RemoveEmptyEntries).Any(g => g.StartsWith("feat_choice:", StringComparison.OrdinalIgnoreCase)))
+        if (row.Grant.Split('|', StringSplitOptions.RemoveEmptyEntries).Any(Chooses))
             list.Add(("choice", Choices(c, row).Count > 0, "No feat you qualify for"));
         return list;
     }
@@ -250,6 +289,9 @@ public sealed class ForkLegendLoc : IWorldSystem
 
     static IEnumerable<int> Ints(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(s => int.TryParse(s, out int n) ? n : -1).Where(n => n >= 0);
 
+    static bool Chooses(string grant) => grant.Trim() is var g && (g.StartsWith("feat_choice:", StringComparison.OrdinalIgnoreCase)
+        || g.StartsWith("focus_choice_train:", StringComparison.OrdinalIgnoreCase));
+
     bool CanTake(Creature c, int feat) => !c.Feats.Contains(feat) && ProgressionRules.FeatPrerequisiteErrors(_world, c, feat, c.Feats).Count == 0;
 
     List<int> Choices(Creature c, Row row)
@@ -259,6 +301,8 @@ public sealed class ForkLegendLoc : IWorldSystem
         {
             string[] p = g.Split(':');
             if (p[0].Equals("feat_choice", StringComparison.OrdinalIgnoreCase) && p.Length > 1) list.AddRange(Ints(p[1]));
+            else if (p[0].Equals("focus_choice_train", StringComparison.OrdinalIgnoreCase) && p.Length > 1)
+                list.AddRange(Ints(p[1]).Select(s => FocusFeat(_world, s)).Where(x => x >= 0));
             else if (p[0].Equals("focus_or_choice", StringComparison.OrdinalIgnoreCase) && p.Length > 2 && int.TryParse(p[1], out int skill)
                 && FocusFeat(_world, skill) is var focus and >= 0 && c.Feats.Contains(focus)) list.AddRange(Ints(p[2]));
         }
@@ -278,7 +322,18 @@ public sealed class ForkLegendLoc : IWorldSystem
                 case "feat" when p.Length > 1 && int.TryParse(p[1], out int feat): if (!c.Feats.Contains(feat)) c.Feats.Add(feat); break;
                 case "skill_focus" when p.Length > 1 && int.TryParse(p[1], out int skill) && FocusFeat(_world, skill) is var f and >= 0:
                     if (!c.Feats.Contains(f)) c.Feats.Add(f); break;
-                case "feat_choice": if (!seen) choose = true; break;
+                case "feat_choice" or "focus_choice_train": if (!seen) choose = true; break;
+                case "no_luck": Put(c, NoLuckLocal, Until(row)); break;
+                case "shop_discount" when p.Length > 1 && int.TryParse(p[1], out int percent):
+                    Put(c, DiscountLocal, percent);
+                    Put(c, DiscountMostLocal, p.Length > 2 && int.TryParse(p[2], out int most) ? most : 0);
+                    Put(c, DiscountUntilLocal, Until(row));
+                    break;
+                case "leadership_cha2":
+                    Put(c, LeaderUntilLocal, Until(row));
+                    c.Locals.Strings[LeaderTokenLocal] = p.Length > 1 ? p[1] : "";
+                    c.Locals.Touch(LeaderTokenLocal);
+                    break;
                 case "focus_or_choice" when p.Length > 2 && int.TryParse(p[1], out int sk) && FocusFeat(_world, sk) is var ff and >= 0:
                     if (!c.Feats.Contains(ff)) c.Feats.Add(ff); else if (!seen) choose = true; break;
                 case "skill_bonus" when p.Length > 2 && int.TryParse(p[1], out int s) && int.TryParse(p[2], out int value):
@@ -301,6 +356,8 @@ public sealed class ForkLegendLoc : IWorldSystem
         }
         return choose;
     }
+
+    int Until(Row row) => Hours(row) is > 0 and var hours ? Hour + hours : int.MaxValue;
 
     void Finish(Creature c, Row row)
     {
@@ -388,7 +445,7 @@ public sealed class ForkLegendLoc : IWorldSystem
     {
         if (Classic_(_world)) return Classic;
         if (Find(_world, id) is not { } row || row.Method != "script" || c.IsDead || c.IsDestroyed) return NotApplicable;
-        if (Checks(c, row).Any(k => !k.Ok && k.Code != "choice") || Choices(c, row).Count == 0 && row.Grant.Contains("feat_choice")) return Refused;
+        if (Checks(c, row).Any(k => !k.Ok && k.Code != "choice") || Choices(c, row).Count == 0 && row.Grant.Split('|').Any(Chooses)) return Refused;
         Succeed(c, row);
         return Done;
     }
@@ -421,6 +478,11 @@ public sealed class ForkLegendLoc : IWorldSystem
     {
         if (c.Locals.Ints.GetValueOrDefault(PickLocal) == 0 || Find(_world, Running(c)) is not { } row || !Choices(c, row).Contains(feat)) return false;
         c.Feats.Add(feat);
+        // request 725: the skill whose focus was picked can be used untrained
+        foreach (var p in row.Grant.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(g => g.Split(':')))
+            if (p.Length > 1 && p[0].Equals("focus_choice_train", StringComparison.OrdinalIgnoreCase))
+                foreach (int skill in Ints(p[1]).Where(s => FocusFeat(_world, s) == feat))
+                    ForkBonuses.Grant(_world, c, $"legend/{row.Id}/trained{skill}", $"Trained:{skill}", "untyped", 1, "Keep");
         Finish(c, row);
         return true;
     }
