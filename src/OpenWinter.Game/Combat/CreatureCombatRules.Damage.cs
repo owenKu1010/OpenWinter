@@ -74,6 +74,8 @@ public sealed partial class CreatureCombatRules
 
         int bonusTotal = 0;
         bool pnp = ForkClassRules.Pnp(_w);
+        // Ki Damage: the weapon of choice deals the most its dice can.
+        bool ki = a.SpecialFeat == ForkDeadFeats.FeatKiDamage && !a.Ranged && WeaponOfChoice(c, s);
         bool halved = pnp && a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.SaveHalfLocal) == 1 && a.Target is Creature saver
             && _w.System<CombatSystem>().SavingThrow(saver, NwRules.SaveWill, 10 + c.TotalLevel / 2 + Rules.CreatureRules.AbilityModifier(_w, c, NwRules.AbilityCha), NwRules.SaveTypeNegative, c) != 0;
         for (int m = 0; m < mult; m++)
@@ -82,6 +84,7 @@ public sealed partial class CreatureCombatRules
             // Request 736-4: luck on a low weapon damage roll.
             if (m == 0 && a.Dice is not FixedDice && WeaponDiceOf(a, s) is var (dice, faces) && rolled * 2 < dice * (faces + 1) && ForkLuckFeats.Take(_w, c, "damage"))
                 rolled = DifficultyDice(a, s);
+            if (ki && WeaponDiceOf(a, s) is var (count, faces2)) rolled = count * faces2;
             d.WeaponRoll += rolled;
             d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"

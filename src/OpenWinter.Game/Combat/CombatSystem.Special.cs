@@ -15,6 +15,7 @@ public sealed partial class CombatSystem
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
         CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm, HunterOfTheDeadRules.FeatSmite, AntiPaladinRules.FeatSmite, AlagharRules.FeatStrike,
+        ForkDeadFeats.FeatKiDamage,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -93,6 +94,7 @@ public sealed partial class CombatSystem
             NwRules.FeatSmiteGood or AntiPaladinRules.FeatSmite => "Smite Good",
             CombatK.FeatQuiveringPalm => "Quivering Palm",
             AlagharRules.FeatStrike => "Clangeddin's Strike",
+            ForkDeadFeats.FeatKiDamage => "Ki Damage",
             HunterOfTheDeadRules.FeatSmite => "Smite Undead",
             _ => null,
         },
