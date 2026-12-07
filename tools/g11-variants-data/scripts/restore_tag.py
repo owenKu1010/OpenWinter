@@ -26,6 +26,7 @@ for r in V:
     gives = [g.split('@')[0] for g in v['Gives'].split(';') if g not in ('****', '')]
     ok = [g for g in gives if g in eff or (g.isdigit() and int(g) < 28480)]
     bad = [g for g in gives if g not in ok]
+    if v.get('SetLocal', '****') != '****' and v['Label'] != 'SubDragonbornPaladinL5': ok, bad = ok + bad, []   # 靠生物整数起作用的（617），标记专长本身不用表
     if v['Label'] in veff: ok, bad = ok + bad, []   # 效果表以变体标签为键，给的标记专长不用再各有表
     extra = [c for c in EXTRA if v.get(c, '****') != '****']
     stats = v['Kind'] == 'SUBLEVEL' and any(v.get(c, '****') not in ('****', '0') for c in ('Hd', 'Bab', 'Fort', 'Ref', 'Will'))

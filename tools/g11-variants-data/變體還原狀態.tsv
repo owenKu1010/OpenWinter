@@ -237,7 +237,7 @@ WaterWalking	ALT	5	PART
 Antiquarian	ALT	8	NONE	29117(古物收藏)
 SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
 ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
-SwiftAndDeadly	ALT	60	PART	29120(致命迅捷)
+SwiftAndDeadly	ALT	60	FULL	
 VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
 Breathstealer	ALT	8	NONE	29122(喷吐小偷(Ex))
 GnomeFoe	SUBLEVEL	7	FULL	
@@ -380,7 +380,7 @@ SubAzurinClericL9	SUBLEVEL	2	FULL
 SubDusklingBarbarianL1	SUBLEVEL	0	PART	28629(魂能之速(Su))
 SubDusklingBarbarianL7	SUBLEVEL	0	PART	28630(魂能防御(Su))
 SubDusklingBarbarianL11	SUBLEVEL	0	PART	28631(魂能狂暴(Su))
-SubRilkanRogueL1	SUBLEVEL	8	PART	28559(强化夹击(EX))
+SubRilkanRogueL1	SUBLEVEL	8	FULL	
 SubRilkanRogueL3	SUBLEVEL	8	PART	28632(逸闻知识(EX))
 SubRilkanRogueL3_2	SUBLEVEL	8	PART	28633(奖励专长)
 SubRilkanRogueL10	SUBLEVEL	8	PART	28634(幸运反射(EX))
