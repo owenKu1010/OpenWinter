@@ -1485,7 +1485,7 @@ public class ForkManeuversTests
         using var s = Feats();
         var foe = s.Foe(1.2f, 0);
         Assert.False(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 60));        // off unless chosen
-        s.W.Module.Locals.Ints[OpenWinter.Game.World.PnpOff3Variable] = 1 << (67 - 64);
+        s.W.Module.Locals.Ints[OpenWinter.Game.World.PnpOff3Variable] = 1 << (69 - 64);
         Assert.True(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 50));
         Assert.False(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 49));
         foe.Locals.Ints[OpenWinter.Game.Rules.ForkMassiveDamage.ImmuneLocal] = 1;
