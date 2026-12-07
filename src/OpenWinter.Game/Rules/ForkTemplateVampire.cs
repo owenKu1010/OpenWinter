@@ -188,6 +188,7 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         c.Area!.CreatureGrid.Near(c.Position, 6f, near);
         var victim = near.FirstOrDefault(o => o != c && !o.IsDead && combat.PinnedBy(o) == c && o.Race != NwRules.RacialTypeUndead && o.Race != CombatK.RaceConstruct);
         if (victim == null) return;
+        ForkTemplateCond.Fed(world, c, "blood");   // request 696: a need:blood row is met by drinking
         var k = EffectConstants.Of(world);
         var drain = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
         drain.Ints[0] = NwRules.AbilityCon;

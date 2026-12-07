@@ -213,10 +213,14 @@ public static class PrcPsionics
         return sum + BonusPoints(w, c);
     }
 
+    /// <summary>Creature local int: power points beyond what classes and feats give.</summary>
+    public const string BonusPointsLocal = "OW_PP_BONUS";
+
     static int BonusPoints(World w, Creature c)
     {
         bool Has(int feat) => CreatureRules.OwnsFeat(w, c, feat);
         int sum = 0;
+        sum += c.Locals.Ints.GetValueOrDefault(BonusPointsLocal);   // request 696: a template's Locals
         if (Has(WildTalent)) sum += 2;
         if (Has(HiddenTalent)) sum += 2;
         int talents = Enumerable.Range(PsionicTalent1, 10).Count(Has);
