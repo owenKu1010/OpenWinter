@@ -1213,6 +1213,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (o.IsDestroyed || o is Creature { IsDead: true } or Creature { Player.IsAreaLoading: true }) return false;
         if (o is not Creature) return true;
+        if (Rules.ForkConditions.Has(o, Rules.ForkConditions.Nauseated)) return false;   // request 647
         var k = EffectConstants.Of(world);
         foreach (var e in o.Effects)
         {

@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 443 | 需求 647：`effect OW_EffectNauseated()`（反胃：不能攻击、施法、专注、借机，每轮只一个移动动作，仍可走动；经典规则为恍惚），`OW_EndCondition(目标, OW_CONDITION_NAUSEATED)` 解除。PnP 规则下被震慑的生物掉落双手拿着的东西（盾牌绑在手上不掉；不可丢弃的进背包）。 |
 | 442 | 需求 662（C#）：`ForkPrcConvs.Register(系统代码, 对话脚本名, (world, pc) => …)`：开 `dyncov_base` 前看玩家的 `DynConv_Script`，有登记且该系统新版开着就不开对话、改调用函数；关着照旧开 PRC8 对话。 |
 | 441 | 需求 656：`OW_TempOnce(生物, 法术行, 秒, 施法者等级=0, 来源="")`：限时的一次性类法术能力，用掉就消失（休息不回复），时间到时该生物用这个法术造成的效果一并结束。龙血药剂的来源名用 `OW_DRAGON_ELIXIR`（再喝一瓶会收走上一瓶没用的）。 |
 | 440 | 需求 651（MIC 圣物，只 PnP）：`fork_relic.BaseEffect` 的代号在基础效果生效时（或已建立连接）就有；代号 `Claws_Two_1d6`（`fork_natural` 选填栏 `Relic` 写该代号的列就是爪，视为魔法）、`Claws_GhostTouch`（那对爪有幽冥）、`Coup_Standard`（引擎的慈悲一击本来就是一次攻击，无需加东西）、`Coup_Stack5`、`Fear_Heroism10`、`Blindsense30`、`Belt_FearOff1h`；`fork_relicpower.Props` 解析 `SaveVs <种类> +N 类型`、`Grapple +N 类型`、`<属性> check +N 类型`。 |
