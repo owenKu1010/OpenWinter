@@ -579,7 +579,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r) return null;
         var (main, _, natural) = r.Weapons(c);
-        if (main != null && (NaturalWeapons.Is(main) || ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light && !r.Stats(main).Ranged)) return main;
+        if (main != null && (NaturalWeapons.Is(main) || (ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light || OpenWinter.Game.Rules.ForkRelicEffects.LightInGrapple(_world, c, main)) && !r.Stats(main).Ranged)) return main;
         return natural.FirstOrDefault();
     }
 

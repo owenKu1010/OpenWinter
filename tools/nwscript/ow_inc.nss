@@ -494,6 +494,8 @@ int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions 
 int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
 // The wind where the object stands, in miles an hour (request 766).
 int OW_WindAt(object oWhere);
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -9284,4 +9286,12 @@ object OW_WindWallBetween(location lFrom, location lTo)
     NWNXPushFloat(b.y);
     NWNXCall("NWNX_OpenWinter", "WindWallBetween");
     return NWNXPopObject();
+}
+
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RelicArm");
+    return NWNXPopInt();
 }

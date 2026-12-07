@@ -145,4 +145,18 @@ public class ForkInterface744Tests
         using var s = new Scene();
         Assert.Contains("rage", s.W.Resources.TwoDA("spells").Get(CreatureRules.BarbarianRageSpell, "Label"), StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void BreakdownFieldsAreSentLowerCaseAndARelicWielderRemembers()   // requests 686 and 598
+    {
+        Assert.Contains("\"source\":\"x\"", System.Text.Json.JsonSerializer.Serialize(new StatPart("x", "", 1, 1)));
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var blade = s.Make(1);
+        blade.Locals.Strings[ForkRelic.RelicLocal] = "t598";
+        s.Pc.Equipment[OpenWinter.Game.Objects.EquipSlot.RightHand] = blade;
+        ForkRelicEffects.Hurt(s.W, s.Pc, foe.Id, critical: true);
+        Assert.Equal(2, s.Pc.Locals.Ints[ForkRelicEffects.HurtPrefix + foe.Id]);
+        Assert.Equal(-1, ForkRelicEffects.Arm(s.W, s.Pc));
+    }
 }

@@ -116,6 +116,7 @@ public sealed partial class CreatureCombatRules
         if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
+        if (ForkRelicEffects.Retribution(_w, a) is > 0 and var owed) d.Add(baseType, critical ? owed * Math.Max(1, Critical(a).Multiplier) : owed);   // request 598
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
         bool precise = d.Sneak > 0;
         foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) { d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces)); precise = true; }   // request 393 (E23)

@@ -42,6 +42,7 @@
 | 690 | 需求 775 第 1 点（《传古武器》第一章）：直接删武器的锈蚀类 PRC8 脚本（prc_disp_rust、prc_onhitcast、prc_evnt_strmtl）碰到传古物品时，改为照打坏处理（留残片）；其他脚本的 DestroyObject 照旧 |
 | 691 | 需求 776 第 1 点（PHB 拔武器，只 PnP）：战斗中下指令换上手持武器花一个移动动作（本轮已移动超过 5 尺且基本攻击加值 +1 以上则并进移动；双武器战斗者第二只手随第一只手；花掉时本轮最多一次攻击）；专长标签 ZH_QuickDraw 的人免费。没有它的人，投掷武器每只手每轮只掷一次（手里剑、心灵之刃不受限） |
 | 692 | 需求 781：①蛮族狂暴的法术行改认 307（原来写成 288，冲撞狂奔、职业面板、熊形都认不到狂暴）；②陷阱的攻击算 AC 时，只对陷阱的 AC 效果（VersusTrapEffect）与洞察 AC（OW_AC_INSIGHT）算在内；③射手、武器或弹药有 `OW_LIVING_ARROW` 时射击不需要视线 |
+| 693 | 需求 598 收尾（MIC 圣物武器，只 PnP，写在层的效果代号里）：`KeenHurt`（持用者生命不满时锐锋）、`Retribution:n`（对伤过持用者的目标攻击与伤害 +n 士气；它的重击伤过你就对它锐锋）、`Dominate:DC`（命中后意志豁免失败受支配，一次一个）、`Poison:DC:骰数:每日次数`（`OpenWinter.RelicArm` 备毒，下一次命中强韧豁免失败扣力量，一分钟后再一次，重击改吸取）、`GrappleLight`（擒抱中当轻型武器用）；`stat-breakdown`、`check-odds` 送出的栏位改成小写（与 686 写的一致） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1227,6 +1228,7 @@
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
 | `OpenWinter.WindAt` | 对象 | 它所在处的风速（英里／时，无风 0；区域、触发器、模块的风都算，需求 766）。ow_inc：OW_WindAt |
+| `OpenWinter.RelicArm` | 对象（持用者） | 给手上的圣物武器备毒，回传今天还剩几次（-1＝没备成，需求 598）。ow_inc：OW_RelicArm |
 | `OpenWinter.SpendAction` | 生物、动作种类（ow_inc 的 OW_ACTION_*：1 标准、2 移动、3 迅捷、4 直觉、5 自由、6 整轮） | 让生物花掉一个动作（编号 299）：1 花了，0 现在没有（讯息告诉玩家原因）。ow_inc：OW_SpendAction。移动动作给 OW_ACTION_MOVE（编号 311，远距之手这类）。只在战斗中、PnP 规则且玩家开着 PnP 动作经济时才会不够，其余总是回 1 |
 | `OpenWinter.MayBeMoved` | 目标、搬动者、1＝念力、检定加值 | 能不能把目标搬动（编号 295，见「钉在原地」）：1 可以。目标不是生物回 1。ow_inc：OW_MayBeMoved(目标, 搬动者, 念力, 加值) |
 | `OpenWinter.SuppressItem` | 物品、秒数 | 压制物品的所有属性这么久（0＝马上恢复），1 成功，0 不是物品 |
@@ -3064,6 +3066,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EXTRA_MOVE`、`OW_EXTRA_STANDARD` | 生物整数（需求 563 第 4 条）：这一轮多这么多个移动／标准动作（和 `OW_EXTRA_SWIFT` 一样，轮末清掉；用掉时 `OW_EXTRA_SWIFT_USED`＝1）。`OW_GrantSwiftStep(生物)`：本轮多一次 5 尺步伐（不引发借机攻击、不算本轮的移动） |
 | `OW_EXTRA_MOVE_USED`、`OW_EXTRA_STANDARD_USED` | 生物整数：用掉了额外的移动／标准动作后为 1，轮末清掉；额外迅捷动作用掉只写 `OW_EXTRA_SWIFT_USED`，两边互不影响 |
 | `OW_DRAWN_HANDS` | 生物整数（引擎写，需求 776）：本轮已经拔出武器的手（位），轮末清掉 |
+| `OW_RELIC_HURT_` | 前缀，生物整数（引擎写，需求 598）：后接生物号，那个生物伤过持圣物的它（2＝用重击） |
+| `OW_RELIC_ARMED` `OW_RELIC_POISON_DAY` `OW_RELIC_POISON_USED` | 物品整数（引擎写）：圣物备好了毒、今天是哪天、今天用了几次 |
+| `OW_RELIC_THRALL` `OW_RELIC_DOMINATE` | 生物物件本地量：圣物现在支配着谁；支配效果的标签 |
 | `OW_RETREAT_UNTIL` | 生物整数（需求 564 第 1 条）：强制退避到这个世界秒数为止；引擎写，脚本只读 |
 | `OW_CRIT_DOUBLE` | 生物整数（需求 626 第 5 条，只 PnP）：位和，1＝近战武器的威胁范围加倍，2＝天生攻击与徒手的威胁范围加倍；只加倍一次，不与锐锋、精通重击叠加 |
 | `OW_SWIFT_DEADLY`、`OW_DEADLY_ROUND`、`OW_DEADLY_MAIN`、`OW_DEADLY_OFF` | 生物整数（需求 617 迅捷致命，只 PnP）：≠0＝一轮里主手、副手都命中同一目标，就得一次迅捷动作的 5 尺步伐（一轮一次）。内部记号 `OW_DEADLY_ROUND`、`OW_DEADLY_MAIN`、`OW_DEADLY_OFF` 引擎自己写 |

@@ -361,6 +361,8 @@ public sealed partial class CombatSystem
             WorldObjects.VoiceService.Play(_world, tc, 13 + VoiceDice.Roll(3), caption: false);
 
         o.Landed = true;
+        if (o.Hit && o.Dealt > 0 && tc != null) OpenWinter.Game.Rules.ForkRelicEffects.Hurt(_world, tc, att.Id, o.Critical);   // request 598
+        OpenWinter.Game.Rules.ForkRelicEffects.Landed(_world, o);
         _world.System<Rules.ForkRollLog>().Attacked(o);   // 689
         Report(o);
         AttackResolved?.Invoke(o);
