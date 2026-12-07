@@ -152,7 +152,7 @@ public static class ForkGrisgol
         var combat = w.System<CombatSystem>();
         var k = EffectConstants.Of(w);
         int kind = a.Weapon == null || NaturalWeapons.Is(a.Weapon) ? 2 : w.Resources.TwoDA("baseitems").GetInt(a.Weapon.BaseItem, "WeaponType", 2);   // 1 piercing, 2 bludgeoning, 3 slashing, 4 piercing and slashing
-        bool bare = a.Weapon == null || NaturalWeapons.Is(a.Weapon);
+        bool bare = a.Unarmed || NaturalWeapons.Is(a.Weapon);
         if (kind != 1)
             Dust(w, combat, k, golem, att);
         if (kind == 2 && !att.IsDead && combat.SavingThrow(att, NwRules.SaveReflex, TouchDc, NwRules.SaveTypeAll, golem) == 0)

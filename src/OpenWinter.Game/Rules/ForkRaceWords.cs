@@ -301,7 +301,7 @@ public static class ForkRaceWords
     /// <summary>Vaulaesh's insight bonus to armour class.</summary>
     public static int ArmorClass(World w, Creature c) => Active(w, c, Vaulaesh);
 
-    static bool UnarmedOrSneak(CreatureCombatRules rules, AttackContext a) => rules.Stats(a.Weapon).Unarmed || rules.SneakAttackApplies(a, out _, out _);
+    static bool UnarmedOrSneak(CreatureCombatRules rules, AttackContext a) => a.Unarmed || rules.Stats(a.Weapon).Unarmed || rules.SneakAttackApplies(a, out _, out _);
 
     public static int AttackBonus(World w, CreatureCombatRules rules, AttackContext a)
     {
