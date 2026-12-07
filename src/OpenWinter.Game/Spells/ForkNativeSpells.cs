@@ -32,13 +32,32 @@ public static class ForkNativeSpells
     public static bool Has(int spell) { lock (_lock) return _entries.ContainsKey(spell); }
 
     /// <summary>True when a handler took the cast (the script must not run).</summary>
-    public static bool Handle(World w, GameObject caster, SpellCastInfo info, int meta)
+    public static bool Handle(World w, GameObject caster, SpellCastInfo info, int meta, Scripting.EventContext? ctx = null)
     {
         Entry? e;
         lock (_lock) _entries.TryGetValue(info.SpellId, out e);
         if (e == null || !ForkSystems.On(w, e.System)) return false;
+        if (!PreCast(w, caster, info, ctx)) return true;   // the module's own spell hook stopped the cast: nothing for the script either
         return e.Handler(new NativeSpell(w, caster, info, meta));
     }
+
+    /// <summary>The module's spell hook (module string X2_S_UD_SPELLSCRIPT), which the PRC spell scripts ran at their start and a native
+    /// handler would skip. Runs it with the caster as OBJECT_SELF; false when it asked to stop this cast by setting the module int
+    /// <see cref="HookStopLocal"/> (SetModuleOverrideSpellScriptFinished's job). The grapple concentration check and the
+    /// component/focus/pouch checks are ForkPreCast's, done before the cast starts, so they are not repeated here.</summary>
+    public static bool PreCast(World w, GameObject caster, SpellCastInfo info, Scripting.EventContext? ctx = null)
+    {
+        var hook = w.Module.Locals.Strings.GetValueOrDefault(HookLocal);
+        if (string.IsNullOrEmpty(hook) || w.Scripts == null) return true;
+        ctx ??= new Scripting.EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel).Set("SpellCast", info);
+        w.Module.Locals.Ints.Remove(HookStopLocal);
+        w.Scripts.Run(hook, caster.Id, ctx);
+        bool stop = w.Module.Locals.Ints.GetValueOrDefault(HookStopLocal) != 0;
+        w.Module.Locals.Ints.Remove(HookStopLocal);
+        return !stop;
+    }
+
+    public const string HookLocal = "X2_S_UD_SPELLSCRIPT", HookStopLocal = "OW_SPELLHOOK_STOP";
 }
 
 /// <summary>What a native spell handler works with.</summary>
@@ -52,6 +71,9 @@ public sealed class NativeSpell
     public SpellCastInfo Info { get; }
     /// <summary>Metamagic of this cast (ForkMetaMagic flags).</summary>
     public int Meta { get; }
+
+    /// <summary>Run the pre-cast hook again by hand (a handler that casts a second spell inside itself); false = the hook stopped it.</summary>
+    public bool PreCast() => ForkNativeSpells.PreCast(World, Caster, Info);
 
     internal NativeSpell(World w, GameObject caster, SpellCastInfo info, int meta) { World = w; Caster = caster; Info = info; Meta = meta; }
 
