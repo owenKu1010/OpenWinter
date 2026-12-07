@@ -423,6 +423,25 @@ public sealed partial class CreatureCombatRules : ICombatRules
             || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
+    /// <summary>Request 617 (MoI Rilkan Rogue's Improved Flanking: "other scale-kin who flank the same target with the rogue also get +4 instead of +2"): creature local int, how much more the flank
+    /// bonus is for an ally of the same race that flanks with this creature (the number the creature's own <see cref="FlankExtraLocal"/> gives itself; 2 = +4). Tabletop rules, flanking by position only.</summary>
+    public const string FlankAllyExtraLocal = "OW_FLANK_ALLY_EXTRA";
+
+    /// <summary>The extra flank bonus the attacker gets from a same-race creature that flanks the target with it and has <see cref="FlankAllyExtraLocal"/> (the largest; 0: none).</summary>
+    public int AllyFlankExtra(Creature att, Creature t)
+    {
+        if (t.Area == null || !ForkClassRules.Pnp(_w) || !_w.Pnp(PnpRule.Positioning)) return 0;
+        var combat = _w.System<CombatSystem>();
+        int race = ForkRaceOverlay.TraitRace(att), best = 0;
+        foreach (var o in t.Area.Objects.OfType<Creature>())
+        {
+            if (o == t || o == att || o.IsDead || ForkRaceOverlay.TraitRace(o) != race || !combat.Threatens(o, t)) continue;
+            int extra = o.Locals.Ints.GetValueOrDefault(FlankAllyExtraLocal);
+            if (extra > best && ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), [new ForkFlanking.Flanker(Flat(o.Position), 1, true)])) best = extra;
+        }
+        return best;
+    }
+
     /// <summary>
     /// The target loses its Dexterity bonus to AC: it can't see the attacker, or it's flat-footed (not attacking
     /// anyone, even while being attacked). Uncanny Dodge keeps it. Being paralysed, stunned or asleep doesn't matter
