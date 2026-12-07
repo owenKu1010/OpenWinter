@@ -241,12 +241,13 @@ public static partial class ProgressionRules
         // First-level class options.
         var domains = w.Resources.TwoDA("domains");
         bool variantDomain = firstClassLevel && Classes(w).GetInt(cls, "PickDomains") != 1 && ForkVariantEffects.DomainSlot(w, s, cls) > 0;   // E37: a variant's domain slot
-        if (firstClassLevel && (Classes(w).GetInt(cls, "PickDomains") == 1 || variantDomain))
+        bool knownDomain = ForkSpellLists.KnowsDomain(w, cls);   // request 717
+        if (firstClassLevel && (Classes(w).GetInt(cls, "PickDomains") == 1 || variantDomain || knownDomain))
         {
             plan.PickDomains = true;
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0 && Rules.ForkBooks.DomainOpen(w, d);
             // A class whose spell list is one domain (classes.2da ForkDomainList 1: the Divine Crusader) picks one.
-            if (variantDomain || ForkSpellLists.DomainCount(w, cls) == 1)
+            if (variantDomain || knownDomain || ForkSpellLists.DomainCount(w, cls) == 1)
             {
                 plan.DomainCount = 1;
                 if (!Valid(ch.Domain1)) plan.Errors.Add(new("domains", "Choose a domain."));
