@@ -37,7 +37,7 @@ wr('fork_feat_terrain', ['Feat', 'Terrain', 'Kind', 'Amount'], [(29101, 'Crowd',
 
 # ---- 609 ----
 wr('fork_feat_conceal', ['Feat', 'Percent', 'Light', 'MinHD'], [
-    # 28856 提夫林 3 级：原书只在魂能光辉期间、非明亮处才有隐蔽 20%，常驻的 Dim 行比原书宽，已拿掉，交 A12 的 RADIANCE_ITEM（g11_inc_rows.tsv）
+    (28860, 20, 'Dim', ''),    # 提夫林魂能师 3 级：魂能光辉期间 A12 的 RADIANCE_ITEM 给标记专长 28860（LABEL TieflingRadianceShroud），非明亮处隐蔽 20%
     (28993, 50, 'Dim', ''),    # 阴影塑造者 20 级：照明通常给予隐蔽之处获得全隐蔽（50%）
 ])
 wr('fork_hide_rule', ['Feat', 'Place', 'MinHD'], [
