@@ -336,6 +336,13 @@ public static class MundaneCraft
     /// <summary>The finished item goes into the maker's pack: the plain one, the special material, the masterwork quality.</summary>
     public static bool Finish(World w, Creature maker, string key, string material, bool masterwork, int mighty = 0, string dragon = "", string energy = "", string kind = "")
     {
+        bool made = FinishItem(w, maker, key, material, masterwork, mighty, dragon, energy, kind);
+        if (made) Combat.ForkDeedTable.Crafted(w, maker, false, []);   // request 627
+        return made;
+    }
+
+    static bool FinishItem(World w, Creature maker, string key, string material, bool masterwork, int mighty, string dragon, string energy, string kind)
+    {
         var option = Find(w, key);
         if (option == null) return false;
         if (option.Part == Part.Alchemical)

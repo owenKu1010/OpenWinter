@@ -167,6 +167,17 @@ public sealed class ItemCreationJobs : IWorldSystem
 
     void Finish(Creature maker, Job j)
     {
+        // Request 627: what the job leaves in the maker's pack is the work; its recipe tags (OW_SPECIAL) are what the Craft deeds read.
+        var before = _world.Inventory.AllItems(maker).Select(i => i.Id).ToHashSet();
+        FinishWork(maker, j);
+        var specials = _world.Inventory.AllItems(maker).Where(i => !before.Contains(i.Id) && !i.IsDestroyed)
+            .Select(i => i.Locals.Strings.GetValueOrDefault("OW_SPECIAL", "")).Where(s => s.Length > 0).ToList();
+        if (_world.Inventory.AllItems(maker).Any(i => !before.Contains(i.Id) && !i.IsDestroyed) || j.Item != GameObject.InvalidId)
+            Combat.ForkDeedTable.Crafted(_world, maker, true, specials);
+    }
+
+    void FinishWork(Creature maker, Job j)
+    {
         if (j.Item != GameObject.InvalidId) { ItemEnchanting.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Staff) { StaffMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Rod) { RodMaking.Finish(_world, maker, j); return; }
