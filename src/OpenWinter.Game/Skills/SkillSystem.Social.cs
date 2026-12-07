@@ -26,6 +26,7 @@ public sealed partial class SkillSystem
     {
         if (victim == thief || victim.IsDestroyed || !CanUse(thief, SkillIds.PickPocket)) return false;
         if (Rules.ForkTimeStop.HeldFrom(victim, thief)) { Tell(thief, Rules.ForkTimeStop.Refusal); return false; }
+        if (Combat.ForkIncorporeal.GhostGear(_world, victim) && !Combat.ForkIncorporeal.Is(_world, thief)) { Tell(thief, "Your hand passes through it."); return false; }   // request 672
         var items = victim.Inventory.Where(i => !i.IsDestroyed && i.Pickpocketable && !i.Plot).ToList();
         if (items.Count == 0 && victim.Gold <= 0)
         {

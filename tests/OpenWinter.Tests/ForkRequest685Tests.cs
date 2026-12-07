@@ -20,11 +20,11 @@ public class ForkRequest685Tests
         var source = new MemorySource("r685");
         void Table(string name, string text) => source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(("2DA V2.0\n\n" + text).Replace("\n", "\r\n")));
         Table(ForkTemplates.Table,
-            "    Label SizeAdd SizeFrom SizeSpeed Str NatAC AlsoRace Vision Untrained Immune UndeadTraits\n" +
-            "0   ogre  1       3        10        4   2     Giant    ****   ****      ****   ****\n" +
-            "1   blood ****    ****     ****      **** ****  ****     lowlight Spellcraft ****   ****\n" +
-            "2   chosen ****   ****     ****      **** ****  ****     ****   ****      choice:Ward   ****\n" +
-            "3   husk  ****    ****     ****      **** ****  ****     ****   ****      ****   all\n");
+            "    Label SizeAdd SizeFrom SizeSpeed Str NatAC AlsoRace Vision Untrained Immune UndeadTraits SizeLA\n" +
+            "0   ogre  1       3        10        4   2     Giant    ****   ****      ****   ****   1\n" +
+            "1   blood ****    ****     ****      **** ****  ****     lowlight Spellcraft ****   ****   ****\n" +
+            "2   chosen ****   ****     ****      **** ****  ****     ****   ****      choice:Ward   ****   ****\n" +
+            "3   husk  ****    ****     ****      **** ****  ****     ****   ****      ****   all   ****\n");
         if (choice.Length > 0) Table(ForkChoice.Table, choice);
         if (spelllike.Length > 0) Table(ForkSpellLikeTable.Table, spelllike);
         w.Resources.AddFirst(source);
@@ -50,6 +50,7 @@ public class ForkRequest685Tests
         Assert.Equal(dex - 2, CreatureRules.AbilityScore(w, c, NwRules.AbilityDex));
         Assert.Equal(natural + 4, CreatureRules.AbilityScore(w, c, NwRules.AbilityCon));
         Assert.Equal(10, ForkTemplates.SpeedAdd(c));
+        Assert.Equal(1, ForkTemplates.TemplateLA(w, c));
         Assert.True(c.IsRace(CombatK.RaceGiant));
         Assert.True(c.CountsAsRace(CombatK.RaceGiant));
 
@@ -74,6 +75,7 @@ public class ForkRequest685Tests
         ForkTemplates.ApplyStage(w, c, "ogre");
         Assert.Equal(4, c.Size);
         Assert.Equal(0, ForkTemplates.SpeedAdd(c));
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, c));
         Assert.True(c.IsRace(CombatK.RaceGiant));
     }
 

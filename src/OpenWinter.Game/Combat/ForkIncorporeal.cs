@@ -31,6 +31,12 @@ public static class ForkIncorporeal
     }
 
 
+    /// <summary>Request 672 (MM p.117 Ghostly Equipment; fork_template GhostGear): creature local int 1: what it wears and carries is as incorporeal as it is.</summary>
+    public const string GhostGearLocal = "OW_GHOST_GEAR";
+
+    /// <summary>Whether the creature's equipment is ghostly now (it has the local and is incorporeal).</summary>
+    public static bool GhostGear(World w, Creature c) => c.Locals.Ints.GetValueOrDefault(GhostGearLocal) != 0 && ForkClassRules.Pnp(w) && Is(w, c);
+
     public static bool GhostTouch(Item? item) => item != null && item.Locals.Ints.GetValueOrDefault(GhostTouchLocal) != 0;
 
     /// <summary>
@@ -50,6 +56,14 @@ public static class ForkIncorporeal
     /// <summary>Why this weapon blow goes through the target, or null when it lands.</summary>
     public static string? Misses(World w, AttackContext a, IDice dice)
     {
+        // request 672: a ghostly weapon against the material: nonmagical ones pass through, magic ones half the time, ghost touch ones strike
+        if (a.Target is Creature solid && GhostGear(w, a.Attacker) && !Is(w, solid) && !a.CreatureWeapon && a.Weapon != null
+            && w.System<CombatSystem>().Rules is CreatureCombatRules ghostly && ghostly.IsWeapon(a.Weapon))
+        {
+            if (GhostTouch(a.Weapon) || Rules.ForkMaterialMore.GhostTouch(w, a.Weapon)) return null;
+            if (ghostly.Enhancement(a) <= 0) return "Ghostly weapon: passes through";
+            return dice.Roll(100) <= 50 ? "Ghostly weapon: 50%" : null;
+        }
         if (!ForkClassRules.Pnp(w) || a.Target is not Creature t || !Is(w, t) || Is(w, a.Attacker)) return null;
         if (GhostTouch(a.Weapon) || GhostTouch(a.Ammo) || KensaiRules.GhostTouches(a)) return null;
         if (Rules.ForkMaterialMore.GhostTouch(w, a.Weapon) || Rules.ForkMaterialMore.GhostTouch(w, a.Ammo)) return null;   // request 581: serren
