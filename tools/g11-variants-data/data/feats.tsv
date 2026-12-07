@@ -166,7 +166,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29028	Decisive Strike	乾坤一击	整轮动作：徒手或用武僧武器攻击一次，攻击-2（5级-1，9级无减值）；命中则伤害加倍，下一轮前的其他伤害也加倍。震慑拳DC+2与11级的两次攻击尚未实作。	MARKER		
 29029	Shield of Blades	剑刃之盾	游荡剑客变体：剑刃之盾（PHB2），5 级	MARKER		
 29030	Spontaneous Domain Casting	自发领域法术	牧师变体：自发领域法术（PHB2）	MARKER		
-29031	Fiendish Flamewreath	炼狱火环	超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长武器同样会受伤（尚未区分）。	MARKER		
+29031	Fiendish Flamewreath	炼狱火环	超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长触及武器打你的不受伤。	MARKER		
 29032	Dark Companion	黑暗伙伴	魔剑客变体：黑暗伙伴（PHB2），4 级	MARKER		
 29033	Deity's Favor	神之惠	天佑者变体：神之惠（PHB2），3 级	MARKER		
 29034	Trap Killer	陷阱杀手	野蛮人变体：陷阱杀手（DScape），3 级	MARKER		

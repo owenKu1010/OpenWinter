@@ -117,19 +117,19 @@ TrapSpecialist	ALT	7	FULL
 UrbanTracker	ALT	7	FULL	
 ChargingSmite	ALT	6	PART	
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
-SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
+SpontaneousRejuvenation	ALT	3	FULL	
 Shapeshift	ALT	3	PART	
 ElusiveAttack	ALT	4	FULL	
-Counterattack	ALT	4	NONE	29024(反击（战士）)
+Counterattack	ALT	4	FULL	
 OverpoweringAttack	ALT	4	FULL	
 AdrenalineBoost	ALT	59	PART	
 EclecticLearning	ALT	62	PART	
-DecisiveStrike	ALT	5	PART	
+DecisiveStrike	ALT	5	FULL	
 ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
 FiendishFlamewreath	ALT	112	PART	
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
-DeitysFavor	ALT	225	NONE	29033(神之惠)
+DeitysFavor	ALT	225	FULL	
 TrapKiller	ALT	0	PART	
 MimicrySong	ALT	1	NONE	29035(拟声歌曲)
 DivineRestoration	ALT	2	FULL	
@@ -218,7 +218,7 @@ PhynxkinCompanionRanger	ALT	7	PART	29099(猫龙搭档)
 CityShape	ALT	3	NONE	29100(城市化身)
 CrowdWalkerDruid	ALT	3	PART	
 CrowdWalkerRanger	ALT	7	PART	
-Ferocity	ALT	0	NONE	29102(凶暴)
+Ferocity	ALT	0	PART	
 GoToGroundDruid	ALT	3	NONE	29103(低调立场)
 GoToGroundScout	ALT	63	NONE	29103(低调立场)
 HiddenStalkerRanger	ALT	7	PART	
@@ -226,7 +226,7 @@ HiddenStalkerScout	ALT	63	PART
 Riposte	ALT	63	PART	
 RivalOrganization	ALT	7	NONE	29106(敌对组织)
 RoofDweller	ALT	0	NONE	29107(顶上居民)
-StandFast	ALT	6	PART	
+StandFast	ALT	6	FULL	
 StreetFighter	ALT	0	NONE	29109(街头战士)
 VoiceOfTheCityDruid	ALT	3	NONE	29110(城市之声)
 VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)

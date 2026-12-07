@@ -33,7 +33,8 @@
 29 21817 **** 1+Wizard/5 Wizard **** TransmuterAugmentAttribute Wizard:1 **** g11_augment
 30 21818 **** 1+Wizard/5 Wizard **** TransmuterAugmentAttribute Wizard:1 **** g11_augment
 31 21819 **** 1+Wizard/5 Wizard **** DivinerForeknowledge Wizard:1 **** g11_prescience
-32 538 **** 1 Paladin/2 **** VariantPaladin Paladin:16 **** ****
-33 126 **** 1 Ranger/2 **** VariantRanger Ranger:13 **** g11_healtouch
-34 147 **** 1 Ranger/2 **** VariantRanger Ranger:13 **** g11_healtouch
-35 62 **** 1 Ranger/2 **** VariantRanger Ranger:16 **** ****
+32 21820 **** 1+Paladin/11+Paladin/18 Paladin **** StandFast Paladin:5 **** g11_standdef
+33 538 **** 1 Paladin/2 **** VariantPaladin Paladin:16 **** ****
+34 126 **** 1 Ranger/2 **** VariantRanger Ranger:13 **** g11_healtouch
+35 147 **** 1 Ranger/2 **** VariantRanger Ranger:13 **** g11_healtouch
+36 62 **** 1 Ranger/2 **** VariantRanger Ranger:16 **** ****
