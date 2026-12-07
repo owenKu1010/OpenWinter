@@ -44,6 +44,8 @@ public sealed partial class CombatSystem
         ForkGolems.OnHit(_world, o.Context, o.Dealt);
         ForkDissolve.Struck(_world, o.Context);          // request 514
         ForkDissolve.OnHit(_world, o.Context, o.Dealt);
+        if (o.Dealt > 0) LegacyAbilities.OnHit(_world, o);   // request 718: a charged blow
+        if (o.Dealt > 0) ForkLivingSpell.OnHit(_world, o);    // request 719
         if (o.Dealt > 0) ForkRods.OnHit(_world, o);   // request 397: Withering, the Viper
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;

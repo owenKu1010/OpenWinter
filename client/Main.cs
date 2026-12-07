@@ -234,6 +234,7 @@ public partial class Main : Node3D
             world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
             world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
+            world.PnpOff3Choice = Settings.Current.Gameplay.PnpOff3;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             // PRC8's module switches: the host's values are written each time a module loads, a saved game's too.
             foreach (var (name, value) in Settings.Current.Gameplay.PrcSwitchChoices()) world.PrcSwitchChoices[name] = value;
@@ -249,6 +250,7 @@ public partial class Main : Node3D
                     _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
                     _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
+                    _server.World.PnpOff3Choice = s.Gameplay.PnpOff3;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                     var prc = s.Gameplay.PrcSwitchChoices();
                     if (!prc.OrderBy(p => p.Key).SequenceEqual(_server.World.PrcSwitchChoices.OrderBy(p => p.Key))) _server.World.ChoosePrcSwitches(prc);
@@ -470,9 +472,11 @@ public partial class Main : Node3D
         dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
         dialog.HostsRules = () => _server != null;
         var legacy = UI.LegacyWindow.Create(_session);   // K2: Weapons of Legacy (legacy-open / take / ritual)
+        legacy.UseInteraction(_interaction);
         dialog.OpenLegacy = legacy.Open;
         var epic = UI.EpicWindow.Create(_session);   // A4: epic spells (epic-state / develop / radial / release)
         dialog.OpenEpic = epic.Open;
+        epic.Interaction = _interaction;   // A4: cast a spell of one's own on a clicked target
         dialog.OpenSpellbook = () => { if (Spellbook != null && !Spellbook.Visible) Spellbook.Toggle(); };
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
@@ -496,6 +500,12 @@ public partial class Main : Node3D
         UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        UI.CheatWindow.IsHostile = id => _session.Objects.TryGetValue(id, out var v) && _interaction.Reaction(v) == Interaction.Hostile;
+        UI.CheatWindow.PickInWorld = picked => _interaction.Targeting = (target, ground) =>
+        {
+            _interaction.Targeting = null;
+            picked(target?.ObjectId, ground);
+        };
         hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
         // request 462: a script asks for a line or a creature. On a layer of its own (request 666): cutscene mode hides the HUD, and a script may ask during one.
         var promptLayer = new CanvasLayer { Layer = 7, Name = "Prompt" };
@@ -543,7 +553,8 @@ public partial class Main : Node3D
         };
         AddChild(buffs);
         // In the HUD's layer like the other windows (it covers the chat, bars and minimap while open).
-        hud.AddChild(new IncarnumWindow { Session = _session, Interaction = _interaction });
+        var incarnum = new IncarnumWindow { Session = _session, Interaction = _interaction };
+        hud.AddChild(incarnum);
         hud.AddChild(UI.WishWindow.Create(_session, _interaction));   // K: limited wish (wish-pick / wish-answer)
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
@@ -551,11 +562,46 @@ public partial class Main : Node3D
         hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)
         hud.AddChild(legacy);
         hud.AddChild(epic);
-        hud.AddChild(UI.ShapeWindow.Create(_session, _interaction));   // A7 / 659: shapechange (shift-state / shift-do / shift-quick ...)
+        var shape = UI.ShapeWindow.Create(_session, _interaction);   // A7 / 659: shapechange (shift-state / shift-do / shift-quick ...)
+        hud.AddChild(shape);
+        var thematic = UI.ThematicWindow.Create(_session);   // 686: Spell Thematics (thematic-list / thematic-set)
+        hud.AddChild(thematic);
+        hud.AddChild(UI.MountShopWindow.Create(_session));   // W027 / 705: mounts bought, stabled, trained (the bazaar's Mounts button)
         var (runeCircle, runeButton) = UI.RuneCircleWindow.Create(_session);   // 669: a rune circle's active powers
         hud.AddChild(runeButton);
         hud.AddChild(runeCircle);
         hud.AddChild(UI.PickAskWindow.Create(_session));   // 655: a script asks for a place or a creature (places / known-creatures, ask)
+        // the cheat console's "System windows" page: every system's window in one place, by kind
+        UI.CheatWindow.Systems =
+        [
+            ("Powers and casting", "Class panel", "Resources and buttons of your classes (points, uses, stances, pacts)", () => _input.ToggleClassPanel?.Invoke()),
+            ("Powers and casting", "Spellbook", "Spells, and the other books your classes use", () => hud.OpenSpellbook?.Invoke()),
+            ("Powers and casting", "Psionics", "Power points and powers", Spellbook.ShowPsionics),
+            ("Powers and casting", "Quick cast", "Spells, powers and maneuvers ready to use", QuickCast.Toggle),
+            ("Powers and casting", "Incarnum", "Essentia, soulmelds and chakras", incarnum.Open),
+            ("Powers and casting", "Active effects", "Everything now on you", buffs.Toggle),
+            ("Powers and casting", "Vestige pacts", "The binder's vestiges", () => UI.BinderWindow.OpenFor(_session)),
+            ("Powers and casting", "Epic spells", "Develop and release epic spells", epic.Open),
+            ("Powers and casting", "Shapechange", "Wild shape, polymorph and the like", () => shape.Open()),
+            ("Powers and casting", "Spell Thematics", "How your spells look", thematic.Open),
+            ("Making things", "Crafting", "Enchanting, scrolls, staves, rods and relics", () => hud.OpenCraft?.Invoke()),
+            ("Making things", "Mundane crafting", "Weapons, armour and gear; copying and repairing", () => MundaneCraftWindow.Show(hud, _session)),
+            ("Making things", "Trap making", "Traps from components", () => TrapCraftWindow.Show(hud, _session)),
+            ("Making things", "Weapons of Legacy", "Legacy weapons and their rituals", legacy.Open),
+            ("Body and companions", "Grafts", "Your grafts", () => Graft.Open(0)),
+            ("Body and companions", "Graft Workshop", "Choose a grafter", () => Graft.OpenWorkshops()),
+            ("Body and companions", "Dragonblood rite", "Rebirth as a dragonborn", rite.Open),
+            ("Body and companions", "Kobold rite", "The kobold's draconic rite", () => KoboldRiteWindow.Show(hud, _session)),
+            ("Body and companions", "Companions", "How your companions behave", () => hud.OpenHench?.Invoke()),
+            ("Body and companions", "Mounts", "Ride and dismount", () => hud.OpenMount?.Invoke()),
+            ("Body and companions", "Appearance workshop", "Change how you and your things look", () => hud.OpenLook?.Invoke()),
+            ("Game and world", "Adventurer's handbook", "Rules options and the guide pages", () => _session.Request("prc-options")),
+            ("Game and world", "Curio Bazaar", "The shop of the new items", bazaar.Open),
+            ("Game and world", "Legendary locations", "The places and what each gives", () => UI.LegendBookWindow.Show(hud)),
+            ("Game and world", "Dungeon Master", "The AI dungeon master's panel", () => hud.OpenAiDm?.Invoke()),
+            ("Game and world", "Character", "Your character sheet", () => hud.OpenCharacter?.Invoke()),
+            ("Game and world", "Level up", "Take the levels your experience allows", () => hud.OpenLevelUp?.Invoke()),
+        ];
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its

@@ -69,6 +69,23 @@ public class ForkChoiceSpellsTests
         Assert.False(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
     }
 
+    /// <summary>700: an item's XP was paid when it was made.</summary>
+    [DataFact]
+    public void AWishFromAnItemCostsTheCasterNoXp()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Player!.IsDM = false;
+        CreatureRules.SetXP(s.W, s.Pc, CreatureRules.XPForLevel(s.W, s.Pc.TotalLevel) + 5000);
+        int xp = s.Pc.Experience;
+        var scroll = new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13, CastItem = s.Make(1).Id };
+        Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, scroll, 0));
+        Assert.True(ForkChoiceSpells.Answer(s.W, s.Pc, ForkChoiceSpells.LastWishId, -1, s.Pc, null, cancel: false));
+        Assert.Equal(xp, s.Pc.Experience);
+        Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
+        Assert.True(ForkChoiceSpells.Answer(s.W, s.Pc, ForkChoiceSpells.LastWishId, -1, s.Pc, null, cancel: false));
+        if (ForkPreCast.Pays(s.W, s.Pc)) Assert.Equal(xp - ForkChoiceSpells.WishXp, s.Pc.Experience);
+    }
+
     [DataFact]
     public void AGrantedWishCannotBeAnsweredAgain()
     {

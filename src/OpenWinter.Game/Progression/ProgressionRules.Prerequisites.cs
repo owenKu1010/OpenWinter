@@ -158,7 +158,7 @@ public static partial class ProgressionRules
         string name = ClassName(w, cls);
         bool open = IsPlayerClass(w, cls);
         // Forced racial Hit Dice: the race's own class is open while its Hit Dice are owed, whatever its table says.
-        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls);
+        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls) || player && checkVariables && RacialClassOwed(w, c, cls);
         Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player || racialDice);
         int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
         Rule("LEVELCAP", CreatureRules.MaxLevel, total, total < CreatureRules.MaxLevel, "The maximum level has been reached.");
@@ -190,12 +190,12 @@ public static partial class ProgressionRules
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         // A class whose levels aren't all built yet: listed only when it refuses.
         if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
-        bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
+        bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil) && !Rules.ForkFallen.OutOfAlignment(w, c, cls);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
         // A fallen class (request 420): listed only when it refuses.
-        if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
+        if (Rules.ForkFallen.Is(w, c, cls) && !(!aligned && Rules.ForkFallen.Lapsed(w, c, cls))) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
         list.AddRange(TablePrerequisites(w, c, cls, checkVariables && !racialDice));
         return list;
     }
@@ -234,6 +234,7 @@ public static partial class ProgressionRules
             {
                 case "FEAT": Yes(HasPrerequisiteFeat(w, c, i1), NeedsFeat(w, i1), FeatName(w, i1)); break;
                 case "SKILL": Amount(i2, CreatureRules.SkillRankBase(c, i1), NeedsSkill(w, i1, i2), SkillName(w, i1)); break;
+                case "CHARLEVEL": Amount(i1, c.TotalLevel, $"Requires character level {i1}."); break;   // request 693
                 case "BAB": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), NeedsAttack(i1)); break;
                 case "VAR":
                 {

@@ -38,7 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
-        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
+        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att, a.Weapon, a.Ammo);   // request 243
         // A shot into a grapple strikes one of those in it at random (PHB p.156), unless the shooter is one of them.
         if (a.Ranged && a.Kind == AttackKind.Normal && tc != null && InGrapple(tc) && att is Creature shooter && !GrapplingWith(shooter, tc)
             && ForkClassRules.Pnp(_world) && _world.Pnp(PnpRule.Grapple))
@@ -120,6 +120,8 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // Request 719: only its singular enemy's blows reach it.
+        if (hit && tc != null && ForkSoleFoe.Blocks(_world, tc, att.Id)) { hit = false; o.Feedback.Add("无法伤及"); }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
@@ -354,6 +356,7 @@ public sealed partial class CombatSystem
             WorldObjects.VoiceService.Play(_world, tc, 13 + VoiceDice.Roll(3), caption: false);
 
         o.Landed = true;
+        _world.System<Rules.ForkRollLog>().Attacked(o);   // 689
         Report(o);
         AttackResolved?.Invoke(o);
         if (o.Hit) att.Locals.Ints[ForkOnAttackSystem.LastCritLocal] = o.Critical ? 1 : 0;   // request 707: OW_GetLastHitWasCritical
@@ -702,7 +705,9 @@ public sealed partial class CombatSystem
         }
         int bonus = CreatureRules.SavingThrow(_world, target, save, saveType, versus) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);   // versus: the source of the save (a trap, a hazard, an enemy)
         int roll = Dice.Roll(20);
-        return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
+        bool made = roll == 20 || (roll != 1 && roll + bonus >= dc);
+        _world.System<Rules.ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, made);   // 689
+        return made ? 1 : 0;
     }
 
     /// <summary>A skill check on the combat dice (d20 + rank against a DC).</summary>

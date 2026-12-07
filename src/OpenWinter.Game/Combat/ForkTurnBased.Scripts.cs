@@ -41,6 +41,12 @@ public sealed partial class ForkTurnBased
             _waits.GetValue(this, _ => new()).Queue.Enqueue((variable, script, on));
     }
 
+    /// <summary>The NWNX event of a creature's own round beginning (request 706-14; data CREATURE, TURNBASED).</summary>
+    public const string RoundStartEvent = "OW_ON_ROUND_START";
+
+    // In the queue with the turn scripts, so that it comes after them and in their order.
+    void RaiseRound(uint on) => _waits.GetValue(this, _ => new()).Queue.Enqueue((RoundStartEvent, "", on));
+
     // The turn under way is about to be over: its owner's script, unless it is a readied action or already closed.
     void TurnOver()
     {
@@ -56,7 +62,12 @@ public sealed partial class ForkTurnBased
         {
             for (int n = 0; n < MostScriptsAtOnce && w.Queue.TryDequeue(out var next); n++)
             {
-                if (_world.Get(next.On) is not { IsDestroyed: false }) continue;
+                if (_world.Get(next.On) is not { IsDestroyed: false } who) continue;
+                if (next.Variable == RoundStartEvent)
+                {
+                    Nwnx.NwnxEvent.Begin(_world, RoundStartEvent, who)?.Add("CREATURE", who).Add("TURNBASED", 1).Fire();
+                    continue;
+                }
                 Raised?.Invoke(next.Variable, next.Script, next.On);
                 _world.Scripts?.Run(next.Script, next.On);
             }

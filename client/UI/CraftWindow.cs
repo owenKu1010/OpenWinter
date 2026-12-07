@@ -16,6 +16,8 @@ public partial class CraftWindow : Control
 
     ParchmentSlip _panel = null!;
     VBoxContainer _body = null!;
+    DM.DmBlueprintPreview? _stand;
+    PanelContainer? _standBox;
 
     public override void _Ready()
     {
@@ -26,7 +28,7 @@ public partial class CraftWindow : Control
         _panel = new ParchmentSlip
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -210, OffsetRight = 210, OffsetTop = -170, OffsetBottom = 170,
+            OffsetLeft = -210, OffsetRight = 210, OffsetTop = -250, OffsetBottom = 250,
         };
         AddChild(_panel);
         _body = _panel.Body;
@@ -70,6 +72,7 @@ public partial class CraftWindow : Control
             string spell = d.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             string kind = KindName(d.GetProperty("kind").GetString() ?? "");
             _body.AddChild(CraftArt.InkText($"{kind}: {spell}", CraftArt.Ink, 19, style: Ui.TextStyle.Title));
+            Stand(d.GetProperty("kind").GetString() ?? "");
             _body.AddChild(CraftArt.InkText(UiLanguage.F("Spell level {0}, caster level {1}", d.GetProperty("level").GetInt32(), d.GetProperty("casterLevel").GetInt32()), CraftArt.InkMuted, 13));
             _body.AddChild(CraftArt.Rule());
             _body.AddChild(CraftArt.Ledger(UiLanguage.T("Market price"), UiLanguage.F("{0} gp", d.GetProperty("market").GetInt64())));
@@ -89,6 +92,30 @@ public partial class CraftWindow : Control
         _body.AddChild(Ui.Pad(close, 0, 6, 0, 0));
         Visible = true;
         MoveToFront();
+    }
+
+    /// <summary>What is being made, on a turning stand: the blank of its kind (the user, 12-07: "全部的東西都要3d 預覽").</summary>
+    void Stand(string kind)
+    {
+        if (Session.Content is not { } content) return;
+        // made again for each quote: the body is cleared above
+        _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 140) };
+        _standBox.AddThemeStyleboxOverride("panel", Styles.Box(new Color("120d09"), 6, CraftArt.Stitch with { A = 0.5f }, 1, 2));
+        _stand = DM.DmBlueprintPreview.Make(content);
+        _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+        _standBox.AddChild(_stand);
+        _body.AddChild(_standBox);
+        string blank = kind switch
+        {
+            "Potion" => OpenWinter.Game.Rules.ItemCreation.PotionBlueprint,
+            "Scroll" => OpenWinter.Game.Rules.ItemCreation.ScrollBlueprint,
+            "Wand" => OpenWinter.Game.Rules.ItemCreation.WandBlueprint,
+            "Staff" => OpenWinter.Game.Rules.StaffMaking.Blueprint,
+            "Ring" => "nw_it_mring001",
+            "ArmsArmor" => "nw_wswls001",
+            _ => "nw_it_mneck020",
+        };
+        _stand.ShowItem(blank);
     }
 
     public override void _UnhandledKeyInput(InputEvent e)

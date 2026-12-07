@@ -1149,6 +1149,7 @@ public partial class RadialMenu : Control
             // the way out and the door's setting both have to live somewhere and there is only the one wedge to
             // spare. Fork: docs/ and ForkHomes.
             else if (list[4].Hidden) list[4] = _homeInside ? Category("Home", "home", HomeRing) : HomeEntry();
+            if (Fact("burning")) PutFree(list, DouseEntry(t));
         }
         else
         {
@@ -1273,6 +1274,7 @@ public partial class RadialMenu : Control
                     "attack", new { attack = !Fact("standInAttack") }));
             }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
+            if (Fact("burning") && !Fact("associate")) PutFree(list, DouseEntry(t));
             // Fork: a grafter can graft onto someone else (request 334); the server takes bodies within 10 m.
             if (!dead && GraftWindow.CanGraft && GraftWindow.Instance is { } grafts)
                 PutFree(list, new RadialEntry { Label = "Graft for them", Glyph = "heal", Act = () => grafts.Open(t.ObjectId) });
@@ -1679,8 +1681,16 @@ public partial class RadialMenu : Control
         }
         // Fork: party control takes a place the original leaves empty (after the henchman's orders when there is none).
         if (Fact("canControl")) PutFree(ring, ControlEntry(t));
+        if (Fact("burning")) PutFree(ring, DouseEntry(t));
         return ring;
     }
+
+    /// <summary>Fork: put out the fire on oneself or a companion (request 714).</summary>
+    RadialEntry DouseEntry(ObjectView t) => new()
+    {
+        Label = "Put out the fire", Glyph = "cancel",
+        Act = () => Session.Request("douse", new { target = t.ObjectId }),
+    };
 
     /// <summary>Fork: take direct control of one of the player's own companions (party control, docs/FORK_API.md OW_PARTY_CONTROL).</summary>
     RadialEntry ControlEntry(ObjectView t) => Icon(new RadialEntry

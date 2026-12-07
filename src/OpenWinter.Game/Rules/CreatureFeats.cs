@@ -97,6 +97,7 @@ public static partial class CreatureRules
         var feats = w.Resources.TwoDA("feat");
         int f = HighestOwnedFeat(w, c, feat);
         if (f < 0) return 0;
+        if (LegacyAbilities.Blocked(w, c, f)) return 0;      // request 694: an exchanged legacy ability
         if (ForkRaceFeats.DevilUses(w, c, f) is >= 0 and var devil) return devil;
         // A rank supplied only by EffectBonusFeat/item bonus feats has unlimited uses.
         if (!c.Feats.Contains(f)) return -1;
@@ -135,6 +136,7 @@ public static partial class CreatureRules
         if (uses > 0) uses = Combat.AntiPaladinRules.TurnUses(w, c, f, uses);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
         if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);
+        if (uses > 0) uses += LegacyAbilities.ExtraFeatUses(w, c, f);   // request 694: the champion's extra use
         if (uses < 0) return -1;
         return Math.Min(uses, 100);
     }
@@ -154,6 +156,7 @@ public static partial class CreatureRules
     public static void AdjustFeatUses(World w, Creature c, int feat, int delta)
     {
         EnsureInit(w, c);
+        if (delta < 0 && ForkCheat.NoCost(c)) return;
         int rank = HighestOwnedFeat(w, c, feat);
         if (rank < 0) return;
         // Native IncrementRemainingFeatUses requires the exact feat to be granted;
@@ -170,6 +173,7 @@ public static partial class CreatureRules
         if (weekly) ForkClassCounts.WeekAdjust(w, c, rank, now - left, max);
         else c.FeatUses[rank] = now;
         ev?.Add("REMAINING_USES", now).After();
+        if (delta < 0 && now < left) LegacyAbilities.FeatUsed(w, c, feat);   // request 694: Curative Legacy on PRC8's own abilities
     }
 
     /// <summary>Restores every limited feat to its maximum uses.</summary>

@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// huge +8) and, if the attacker wins, holds the target: both are entangled (they cannot move) for as long as it lasts.
 /// Every round (6 seconds) the holder crushes for 1d3 + Strength modifier, and the held creature tries to break free:
 /// its own grapple check, or Escape Artist if that is better, against the holder's. A hold also ends when either side
-/// dies or is helpless, leaves the area or gets more than 4 m apart. A player held may use Escape Artist at once
+/// dies or is helpless, leaves the area or gets more than 4 m apart (<see cref="ReachLocal"/>). A player held may use Escape Artist at once
 /// (<see cref="Skills.SkillSystem"/>); the holder releases by trying to Escape. The holder always crushes here: the
 /// choices of a round (pin, drag, ...) belong to PRC8's own grapple, which every character has on its radial menu and
 /// which paralyses both sides. The two systems never hold the same creature (<see cref="PrcLocal"/>), and this one
@@ -42,8 +42,13 @@ public sealed class GrappleSystem : IWorldSystem
     public const string HeldPinLocal = "OW_HELD_PIN";
     const int FeatImprovedGrapple = 2804;
     const float Reach = 4f, Interval = 0.5f, MetresPerFoot = 0.3048f;
+    /// <summary>
+    /// Creature int local on the one asking for a grapple (request 710): how many feet apart a grapple it starts by script may
+    /// be before it ends (a chain devil's chains); never less than the usual 4 m.
+    /// </summary>
+    public const string ReachLocal = "OW_GRAPPLE_REACH_FT";
 
-    sealed class Hold { public required Creature Holder, Held; public double NextRound; }
+    sealed class Hold { public required Creature Holder, Held; public double NextRound; public float Reach; }
 
     readonly World _world;
     readonly Dictionary<uint, Hold> _byHeld = new();
@@ -80,7 +85,13 @@ public sealed class GrappleSystem : IWorldSystem
         if (holder == target || holder.IsDead || target.IsDead || holder.Area == null || holder.Area != target.Area) return false;
         // Asked for by a script after its touch attack hit: no touch, no attack of opportunity.
         // The holder's own fork_grab row goes with it (a constricting tail).
-        if (Replaced) return Fights.GrappleAttempt(holder, target, 0, 1f, Fights.GrabAsked(holder));
+        float reach = Math.Max(Reach, holder.Locals.Ints.GetValueOrDefault(ReachLocal) * MetresPerFoot);
+        if (Replaced)
+        {
+            if (!Fights.GrappleAttempt(holder, target, 0, 1f, Fights.GrabAsked(holder))) return false;
+            Fights.HoldFrom(holder, target, reach);
+            return true;
+        }
         if (!Tabletop(_world) || _byHeld.ContainsKey(target.Id) || IsHolding(holder) || HolderOf(holder) != null) return false;
         Unmark(holder); Unmark(target);   // a mark without a hold is left over from a save
         if (holder.Locals.Ints.GetValueOrDefault(PrcLocal) != 0 || target.Locals.Ints.GetValueOrDefault(PrcLocal) != 0) return false;
@@ -91,7 +102,7 @@ public sealed class GrappleSystem : IWorldSystem
         foreach (var c in new[] { holder, target })
             fx.Apply(new Effect { Type = NwRules.EffectEntangle, Tag = HoldTag, Creator = holder.Id }, EffectConstants.Of(_world).Permanent, c, 0);
         foreach (var c in new[] { holder, target }) { c.Locals.Ints[PrcLocal] = 1; c.Locals.Ints[PrcMarkLocal] = 1; }
-        _byHeld[target.Id] = new Hold { Holder = holder, Held = target, NextRound = _world.Time + RoundSeconds };
+        _byHeld[target.Id] = new Hold { Holder = holder, Held = target, NextRound = _world.Time + RoundSeconds, Reach = reach };
         Say(holder, "You grab your opponent!");
         Say(target, "You are grabbed!");
         return true;
@@ -284,7 +295,7 @@ public sealed class GrappleSystem : IWorldSystem
             if (!_byHeld.ContainsKey(hold.Held.Id)) continue;
             var (a, b) = (hold.Holder, hold.Held);
             if (a.IsDestroyed || b.IsDestroyed || a.IsDead || b.IsDead || a.Area == null || a.Area != b.Area
-                || Vector3.Distance(a.Position, b.Position) > Reach || Combat.CombatVision.Helpless(a))
+                || Vector3.Distance(a.Position, b.Position) > hold.Reach || Combat.CombatVision.Helpless(a))
             { Release(a); continue; }
             if (_world.Time >= hold.NextRound) { hold.NextRound = _world.Time + RoundSeconds; Round(b); }
         }

@@ -74,6 +74,7 @@ public static partial class ProgressionRules
     /// </summary>
     public static List<RuleError> ClassErrors(World w, Creature c, int cls, bool player, bool checkVariables = true)
     {
+        if (c.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0 && ClassExists(w, cls)) return new();   // request 687: a test character
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
         var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
@@ -97,6 +98,19 @@ public static partial class ProgressionRules
         if (hd <= 0 || rc < 0 || cls == rc) return null;
         int left = hd - CreatureRules.ClassLevel(c, rc);
         return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cls"/> is the race's own class with racial Hit Dice still owed (request 347). Such a class is
+    /// open to a player whatever its table says, as with forced racial Hit Dice: Monstrous, Humanoid and the other racial
+    /// classes aren't player classes, and an Arkamoi (4 Hit Dice of Monstrous) was refused every class at its second level.
+    /// </summary>
+    public static bool RacialClassOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return false;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        return hd > 0 && cls == rc && CreatureRules.ClassLevel(c, rc) < hd;
     }
 
     /// <summary>
@@ -474,6 +488,7 @@ public static partial class ProgressionRules
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
         if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
+        if (after.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0) return errors;   // request 687
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
@@ -481,6 +496,9 @@ public static partial class ProgressionRules
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
+        // Epic Spellcasting by the book also asks for 9th-level spells; PRC8's feat row only has the skill ranks.
+        if (feat == ClassResources.FeatEpicSpellcasting && ForkEpicSpells.Enabled(w) && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < 9)
+            Fail("requires the ability to cast level 9 spells.");
         // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
         if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
         // request 630: an incarnum feat may stand for another (fork_inc_feat Arg "AS:row")
@@ -531,6 +549,10 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 686, both rule sets: ForkMinArcaneCasterLevel, the same for the arcane casting classes only.
+        if (t.GetInt(feat, "ForkMinArcaneCasterLevel") is > 0 and var arcaneMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && ForkVariantEffects.IsArcane(w, after, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= arcaneMin))
+            Fail($"requires arcane caster level {arcaneMin}.");
         // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
         if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
             Fail($"requires a spell-like ability of caster level {slaMin}.");

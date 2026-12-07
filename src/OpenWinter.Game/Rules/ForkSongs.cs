@@ -85,9 +85,9 @@ public static class ForkSongs
             if (!PoolIs(t.Get(r, "Pool"), pool) || t.GetInt(r, "Class", -1) is not (>= 0 and var cls)) continue;
             rows = true;
             if (t.GetInt(r, "Levels", 1) == 0) continue;   // request 456, 3: a row that counts only daily uses, not the song level
-            level += CreatureRules.ClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1));
+            level += CreatureRules.EffectiveClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1));
         }
-        if (!rows && pool == Bardic) level = CreatureRules.ClassLevel(c, NwRules.ClassBard);
+        if (!rows && pool == Bardic) level = CreatureRules.EffectiveClassLevel(c, NwRules.ClassBard);
         return level;
     }
 
@@ -106,11 +106,11 @@ public static class ForkSongs
             if (t.GetInt(r, "Class", -1) is >= 0 and var cls)
             {
                 rows = true;
-                if (!(skipBard && cls == NwRules.ClassBard)) uses += CreatureRules.ClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1)) * per;
+                if (!(skipBard && cls == NwRules.ClassBard)) uses += CreatureRules.EffectiveClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1)) * per;
             }
             else if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) uses += per;
         }
-        if (!rows && pool == Bardic && !skipBard) uses += CreatureRules.ClassLevel(c, NwRules.ClassBard);
+        if (!rows && pool == Bardic && !skipBard) uses += CreatureRules.EffectiveClassLevel(c, NwRules.ClassBard);
         return uses;
     }
 
@@ -148,6 +148,7 @@ public static class ForkSongs
     static bool Spend(World w, Creature c, string pool)
     {
         if (Uses(w, c, pool) <= 0) return false;
+        if (ForkCheat.NoCost(c)) return true;
         if (BardFeat(w, c, pool)) CreatureRules.AdjustFeatUses(w, c, NwRules.FeatBardSongs, -1);
         else c.Locals.Ints[UsedLocal + pool] = c.Locals.Ints.GetValueOrDefault(UsedLocal + pool) + 1;
         return true;

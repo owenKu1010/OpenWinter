@@ -20,7 +20,7 @@ public partial class TrapCraftWindow : UiTheme.Window
     public static TrapCraftWindow? Instance { get; private set; }
 
     public sealed record Component(string ResRef, string Name, int Need, int Have);
-    public sealed record Trap(string Id, string Name, string Power, int Dc, double Chance, double CritFail, List<Component> Components, bool Can, string Why);
+    public sealed record Trap(string Id, string Name, string Power, int Dc, double Chance, double CritFail, List<Component> Components, bool Can, string Why, string Kit = "");
 
     ClientSession _session = null!;
     VBoxContainer _body = null!;
@@ -28,6 +28,10 @@ public partial class TrapCraftWindow : UiTheme.Window
     List<Trap> _traps = [];
     bool _answered, _usable = true;
     string _skillName = "";
+    PanelContainer _standBox = null!;
+    DM.DmBlueprintPreview? _stand;
+    Label _standName = null!;
+    string _shownKit = "";
 
     static string Str(JsonElement d, string n) => d.TryGetProperty(n, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ValueKind == JsonValueKind.Number ? v.ToString() : "" : "";
     static int Int(JsonElement d, string n) => d.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : 0;
@@ -73,6 +77,12 @@ public partial class TrapCraftWindow : UiTheme.Window
         _result = Ui.Text("", Ui.TextStyle.Body, Palette.Success);
         _result.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Body.AddChild(_result);
+        // The trap kit on a turning stand: the first trap until another is hovered (the user, 12-07: "全部的東西都要3d 預覽").
+        _standBox = new PanelContainer { Name = "TrapStand", CustomMinimumSize = new Vector2(0, 150) };
+        Body.AddChild(_standBox);
+        _standName = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary);
+        _standName.HorizontalAlignment = HorizontalAlignment.Center;
+        Body.AddChild(_standName);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _body = Ui.VBox(Palette.Space2);
         _body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -92,7 +102,7 @@ public partial class TrapCraftWindow : UiTheme.Window
                 var comps = new List<Component>();
                 if (t.TryGetProperty("components", out var cs) && cs.ValueKind == JsonValueKind.Array)
                     foreach (var c in cs.EnumerateArray()) comps.Add(new Component(Str(c, "resref"), Str(c, "name"), Math.Max(1, Int(c, "need")), Int(c, "have")));
-                list.Add(new Trap(Str(t, "id"), Str(t, "name"), Str(t, "power"), Int(t, "dc"), Num(t, "chance"), Num(t, "critFail"), comps, Bool(t, "can"), Str(t, "why")));
+                list.Add(new Trap(Str(t, "id"), Str(t, "name"), Str(t, "power"), Int(t, "dc"), Num(t, "chance"), Num(t, "critFail"), comps, Bool(t, "can"), Str(t, "why"), Str(t, "kit")));
             }
         _traps = list;
         _usable = !(d.TryGetProperty("usable", out var us) && us.ValueKind == JsonValueKind.False);
@@ -140,6 +150,24 @@ public partial class TrapCraftWindow : UiTheme.Window
             if (group.Key.Length > 0) _body.AddChild(Ui.Text(PowerName(group.Key), Ui.TextStyle.Strong, Palette.Accent));
             foreach (var t in group) _body.AddChild(Row(t));
         }
+        if (_traps.All(t => t.Kit != _shownKit)) Look(_traps[0]);
+    }
+
+    /// <summary>A trap's kit on the stand; a kit with no model of its own shows a trap kit's kind, never an empty frame.</summary>
+    void Look(Trap t)
+    {
+        _standName.Text = t.Name;
+        if (t.Kit == _shownKit && _stand != null) return;
+        _shownKit = t.Kit;
+        if (_stand == null && _session.Content is { } content)
+        {
+            _stand = DM.DmBlueprintPreview.Make(content);
+            _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+            _standBox.AddChild(_stand);
+        }
+        if (_stand == null) return;
+        const int TrapKit = 64;
+        if (!(t.Kit.Length > 0 && _stand.ShowItem(t.Kit, orBag: false))) _stand.ShowBaseItem(TrapKit);
     }
 
     static readonly string[] PowerOrder = ["minor", "average", "strong", "deadly", "epic"];
@@ -157,6 +185,7 @@ public partial class TrapCraftWindow : UiTheme.Window
     Control Row(Trap t)
     {
         var card = new PanelContainer { Name = $"Trap{t.Id}" };
+        card.MouseEntered += () => Look(t);
         card.AddThemeStyleboxOverride("panel", Styles.Box(t.Can ? Palette.Bg2 : Palette.Bg2.Darkened(0.25f), Palette.Radius, Palette.Line, 1, 10, 8));
         card.Modulate = t.Can ? Colors.White : new Color(1, 1, 1, 0.6f);
         var row = Ui.HBox(10);

@@ -62,14 +62,19 @@ public static class ForkElementals
 /// Creatures on fire (request 424, tabletop rules only). A burning creature takes 1d6 fire damage every round (6 seconds) until its
 /// rounds run out, it is put out (<see cref="Extinguish"/>: water, a douse blow, or a move action: <see cref="Douse"/>), or the fire
 /// does it no harm (immune to fire). The creature int OW_BURNING is 1 while it burns (the engine writes it, scripts read it).
+/// Request 714 (PHB alchemist's fire): a fire may have its own dice and a difficulty to put it out; with one above 0 that takes a
+/// full-round action and a Reflex save (+2 for rolling on the ground), else a move action as before. One not played by anybody
+/// tries by itself before the next round burns. A burning creature wears flames and a portrait icon.
 /// </summary>
 public sealed class ForkBurning : IWorldSystem
 {
     public const string BurningLocal = "OW_BURNING";
-    public const int Done = 1, NotApplicable = 0, NotBurning = 2, NoMoveAction = -1, Classic = -5;
+    public const int Done = 1, NotApplicable = 0, NotBurning = 2, Failed = 3, NoMoveAction = -1, Classic = -5;
     public const float Round = 6f;
+    public const string EffectTag = "OW_BURNING";
+    const int Rolling = 2;
 
-    sealed class Fire { public int Rounds; public double Next; public uint Source; }
+    sealed class Fire { public int Rounds, Dice = 1, Sides = 6, Dc; public double Next; public uint Source; public bool Tried; }
 
     readonly World _w;
     readonly Dictionary<uint, Fire> _fires = new();
@@ -81,12 +86,22 @@ public sealed class ForkBurning : IWorldSystem
     public bool IsBurning(Creature c) => _fires.ContainsKey(c.Id);
 
     /// <summary>Sets a creature on fire for this many rounds (one already burning keeps the longer). False for what cannot burn: the dead, a swimmer, classic rules.</summary>
-    public bool Ignite(Creature c, int rounds, GameObject? source)
+    public bool Ignite(Creature c, int rounds, GameObject? source, int dice = 1, int sides = 6, int douseDc = 0)
     {
         if (c.IsDead || rounds <= 0 || !ForkRaceGaps.Tabletop(_w) || CreatureRules.IsSwimming(_w, c)) return false;
-        if (_fires.TryGetValue(c.Id, out var fire)) { fire.Rounds = Math.Max(fire.Rounds, rounds); return true; }
-        _fires[c.Id] = new Fire { Rounds = rounds, Next = _w.Time + Round, Source = source?.Id ?? GameObject.InvalidId };
+        dice = Math.Max(1, dice);
+        sides = Math.Max(1, sides);
+        if (_fires.TryGetValue(c.Id, out var fire))
+        {
+            fire.Rounds = Math.Max(fire.Rounds, rounds);
+            if (dice * (sides + 1) > fire.Dice * (fire.Sides + 1)) (fire.Dice, fire.Sides) = (dice, sides);
+            fire.Dc = Math.Max(fire.Dc, douseDc);
+            return true;
+        }
+        _fires[c.Id] = new Fire { Rounds = rounds, Dice = dice, Sides = sides, Dc = Math.Max(0, douseDc), Next = _w.Time + Round, Source = source?.Id ?? GameObject.InvalidId };
         Mark(c, true);
+        Show(c);
+        Tell(c, "着火了！可以在环形菜单选“扑灭火焰”。");
         return true;
     }
 
@@ -95,15 +110,26 @@ public sealed class ForkBurning : IWorldSystem
     {
         if (!_fires.Remove(c.Id)) return false;
         Mark(c, false);
+        Hide(c);
+        Tell(c, "身上的火熄灭了。");
         return true;
     }
 
-    /// <summary>A creature puts its own fire out by spending a move action: <see cref="Done"/>, <see cref="NotBurning"/>, <see cref="NoMoveAction"/> or <see cref="Classic"/>.</summary>
+    /// <summary>
+    /// A creature tries to put its own fire out: a move action, or for a fire with a difficulty a full-round action and a Reflex
+    /// save with +2 for rolling. <see cref="Done"/>, <see cref="Failed"/>, <see cref="NotBurning"/>, <see cref="NoMoveAction"/> (the
+    /// action is spent already) or <see cref="Classic"/>.
+    /// </summary>
     public int Douse(Creature c)
     {
         if (!ForkRaceGaps.Tabletop(_w)) return Classic;
-        if (!IsBurning(c)) return NotBurning;
-        if (!TurnEconomy.Spend(_w, c, TurnEconomy.Move)) return NoMoveAction;
+        if (!_fires.TryGetValue(c.Id, out var fire)) return NotBurning;
+        if (!TurnEconomy.Spend(_w, c, fire.Dc > 0 ? TurnEconomy.FullRound : TurnEconomy.Move)) return NoMoveAction;
+        if (fire.Dc > 0 && CreatureRules.RollSave(_w, c, NwRules.SaveReflex, fire.Dc - Rolling, NwRules.SaveTypeFire, _w.Get<Creature>(fire.Source)) == CreatureRules.SaveFailed)
+        {
+            Tell(c, "没能扑灭身上的火。");
+            return Failed;
+        }
         Extinguish(c);
         return Done;
     }
@@ -114,6 +140,32 @@ public sealed class ForkBurning : IWorldSystem
         else c.Locals.Ints.Remove(BurningLocal);
         c.Locals.Touch(BurningLocal);
     }
+
+    void Tell(Creature c, string text)
+    {
+        if (c.HasPlayer) _w.Output?.SendMessage(c, text);
+        else if (_w.Get<Creature>(c.Master) is { HasPlayer: true } master) _w.Output?.SendMessage(master, $"{c.DisplayName(_w.Resources.Talk)}：{text}");
+    }
+
+    void Show(Creature c)
+    {
+        var k = EffectConstants.Of(_w);
+        var effects = _w.System<EffectSystem>();
+        var flames = new Effect { Type = k.VisualEffect, SubType = k.Extraordinary, Creator = c.Id, Tag = EffectTag };
+        flames.Ints[0] = k["VFX_DUR_INFERNO_CHEST"];
+        effects.Apply(flames, k.Permanent, c, 0);
+        var table = _w.Resources.TwoDA("effecticons");
+        for (int row = 1; row < table.RowCount; row++)
+            if (table.Get(row, "Label").Equals("DAMAGE_IMMUNITY_FIRE_DECREASE", StringComparison.OrdinalIgnoreCase))
+            {
+                var icon = new Effect { Type = k.Icon, SubType = k.Extraordinary, Creator = c.Id, Tag = EffectTag };
+                icon.Ints[0] = row;
+                effects.Apply(icon, k.Permanent, c, 0);
+                break;
+            }
+    }
+
+    void Hide(Creature c) => _w.System<EffectSystem>().RemoveWhere(c, x => x.Tag == EffectTag);
 
     public void Step(float dt)
     {
@@ -126,13 +178,23 @@ public sealed class ForkBurning : IWorldSystem
             if (_w.Get(id) is not Creature c || c.IsDead || c.IsDestroyed || !ForkRaceGaps.Tabletop(_w))
             {
                 _fires.Remove(id);
-                if (_w.Get(id) is Creature gone) Mark(gone, false);
+                if (_w.Get(id) is Creature gone) { Mark(gone, false); if (!gone.IsDestroyed) Hide(gone); }
                 continue;
             }
             if (CreatureRules.IsSwimming(_w, c)) { Extinguish(c); continue; }
+            // Nobody plays it: it tries once a round, before the fire bites again.
+            if (!fire.Tried && !c.HasPlayer && _w.Time >= fire.Next - Round / 2 && !CombatVision.Helpless(c))
+            {
+                int tried = Douse(c);
+                if (tried == Done) continue;
+                fire.Tried = tried == Failed;
+            }
             if (_w.Time < fire.Next) continue;
             fire.Next += Round;
-            int dealt = HitPoints.Damage(_w, c, fire.Source, 1 + Random.Shared.Next(6), CombatK.DamageFire);
+            fire.Tried = false;
+            int roll = 0;
+            for (int i = 0; i < fire.Dice; i++) roll += 1 + Random.Shared.Next(fire.Sides);
+            int dealt = HitPoints.Damage(_w, c, fire.Source, roll, CombatK.DamageFire);
             if (dealt <= 0 || --fire.Rounds <= 0) Extinguish(c);
         }
     }

@@ -155,7 +155,7 @@ public static class ForkMartial
     /// <summary>Whether the character is proficient with the weapon (the tabletop categories when the module has them, else the base item's ReqFeat).</summary>
     public static bool Proficient(World w, Creature c, Item weapon)
     {
-        var needed = ForkWeaponProf.Feats(w, weapon);
+        var needed = ForkWeaponProf.Feats(w, weapon, c);
         if (needed.Length == 0)
         {
             var items = w.Resources.TwoDA("baseitems");

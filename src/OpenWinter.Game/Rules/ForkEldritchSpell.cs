@@ -79,7 +79,7 @@ public static class ForkEldritchSpell
         var system = w.System<SpellSystem>();
         if (mode == Weave)
         {
-            c.Locals.Ints[UsedLocal] = c.Locals.Ints.GetValueOrDefault(UsedLocal) + 1;
+            if (!ForkCheat.NoCost(c)) c.Locals.Ints[UsedLocal] = c.Locals.Ints.GetValueOrDefault(UsedLocal) + 1;
             // an essence that changes the damage changes the woven spell's energy damage to this creature too
             int outer = system.EnergyOverride;
             if (energy != 0) { system.EnergyOverride = energy; system.EnergyOnly = target.Id; }

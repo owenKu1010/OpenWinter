@@ -149,7 +149,8 @@ public static class PrcPsionics
     }
 
     public static bool IsPsionicCharacter(World w, Creature c) =>
-        Classes.Any(k => CreatureRules.ClassLevel(c, k) > 0)
+        ForkPsionics.IsPsionic(w, c) || c.Locals.Ints.GetValueOrDefault(BonusPointsLocal) > 0
+        || Classes.Any(k => CreatureRules.ClassLevel(c, k) > 0)
         || new[] { WildTalent, HiddenTalent, KalashtarPointsFeat, NaturalPsionic1, NaturalPsionic1 + 1, NaturalPsionic1 + 2 }
             .Concat(Enumerable.Range(25903, 44)) // the hidden talents, one per power
             .Any(f => CreatureRules.OwnsFeat(w, c, f));
@@ -187,8 +188,14 @@ public static class PrcPsionics
         return sum;
     }
 
-    public static int ManifesterLevel(World w, Creature c, int cls) =>
-        CreatureRules.ClassLevel(c, cls) is > 0 and var own ? own + PrestigeLevels(w, c, cls) : 0;
+    public static int ManifesterLevel(World w, Creature c, int cls)
+    {
+        int own = CreatureRules.ClassLevel(c, cls);
+        if (own <= 0) return 0;
+        int level = own + PrestigeLevels(w, c, cls);
+        level += ForkPsionics.PracticedManifester(w, c, cls, level);   // psi_inc_core PracticedManifesting (player report 12-07)
+        return Math.Max(1, level - ForkLegacyCost.ManifesterLevel(c));
+    }
 
     public static int MaxPoints(World w, Creature c)
     {
@@ -210,7 +217,7 @@ public static class PrcPsionics
             };
             sum += Math.Min(level, cap) * CreatureRules.AbilityModifier(w, c, ability) / 2;
         }
-        return sum + BonusPoints(w, c);
+        return Math.Max(0, sum + BonusPoints(w, c) - ForkLegacyCost.PowerPoints(c));   // 697
     }
 
     /// <summary>Creature local int: power points beyond what classes and feats give.</summary>

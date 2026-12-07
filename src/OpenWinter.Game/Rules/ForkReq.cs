@@ -23,7 +23,7 @@ public static class ForkReq
             for (int r = 0; r < t.RowCount; r++)
                 if (t.Get(r, "Label").Trim().Equals(cls, StringComparison.OrdinalIgnoreCase)) { id = r; break; }
         }
-        return id < 0 ? 0 : c.Classes.Where(k => k.Class == id).Sum(k => k.Level);
+        return id < 0 ? 0 : CreatureRules.EffectiveClassLevel(c, id);
     }
 
     /// <summary>Whether the creature took the fork_variant label, in any class.</summary>

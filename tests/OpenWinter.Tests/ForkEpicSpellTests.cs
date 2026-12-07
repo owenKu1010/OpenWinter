@@ -101,6 +101,31 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void CastingIsJudgedByTheBooksCheck()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var s = Cheapest(w);
+        Learn(w, pc, s);
+        Assert.Equal(Error.None, ForkEpicSpells.Develop(w, pc, s.Row));
+        pc.Skills[7] = 23;                                       // two slots by ranks, however many PRC8 gave
+        pc.Skills[16] = 0;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 5;
+        Assert.Equal(2, ClassResources.EpicSlotsLeft(w, pc));   // shown no higher than the limit
+        Assert.True(ForkEpicSpells.Judge(w, pc, s, 1));          // 0 + a d20 never makes DC 41
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        pc.Skills[16] = 40;                                      // 10 taken out of combat is enough
+        Assert.False(ForkEpicSpells.Judge(w, pc, s, 1));
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);   // the script uses the slot
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 0;
+        Assert.False(ForkEpicSpells.Judge(w, pc, s, 1));         // the script says there is none
+        pc.Classes[0].School = 5;
+        Assert.Equal(5, ForkEpicSpells.SchoolModifier(w, pc, 5));
+        int opposed = w.Resources.TwoDA("spellschools").GetInt(5, "Opposition", -1);
+        Assert.Equal(-15, ForkEpicSpells.SchoolModifier(w, pc, opposed));
+        Assert.Equal(0, ForkEpicSpells.SchoolModifier(w, pc, 0));
+    }
+
+    [DataFact]
     public void WhoMayNotAndTheContingencyAndPrcsVersion()
     {
         var (f, w, pc) = Setup(feat: false); using var _ = f;
@@ -112,5 +137,152 @@ public class ForkEpicSpellTests
         Assert.False(ForkEpicSpells.HasContingentRez(pc));
         w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.EpicSpells)] = ForkSystems.Prc;
         Assert.Equal(Error.Off, ForkEpicSpells.Develop(w, pc, s.Row));
+    }
+
+    [DataFact]
+    public void EpicSpellsAreTenthLevelAndSpellFocusAddsNothingToTheSave()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Assert.Equal(10, OpenWinter.Game.Spells.SpellDefense.LevelOf(w, null, 4000));
+        int plain = ForkEpicSpells.SaveDc(w, pc, 4000, 30);
+        Assert.Equal(30, plain);                                  // no focus feat, nothing to take off
+        Assert.Equal(30, ForkEpicSpells.SaveDc(w, pc, 1, 30));    // another spell
+    }
+
+    [DataFact]
+    public void OwnSpellIsCastWithASlotAndACheck()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = new ForkEpicDesign.Design("skin", [new(ForkEpicDesign.Armor)], new(Personal: true));
+        Assert.Equal(60f, ForkEpicCasting.CastingSeconds(d));
+        Assert.Equal(3f, ForkEpicCasting.CastingSeconds(d with { Factors = new(OneAction: true) }));
+        pc.Skills[7] = 30; pc.Skills[16] = 40;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 2;
+        Assert.True(ForkEpicCasting.Resolve(w, pc, d, pc));
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkEpicCasting.EffectTag);
+        pc.Skills[16] = 0;                                        // DC 12: a d20 may or may not do; DC 62 never does
+        Assert.False(ForkEpicCasting.Resolve(w, pc, new("hard", [new(ForkEpicDesign.Destroy, "", 20)]), pc));
+        Assert.Equal(0, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        Assert.False(ForkEpicCasting.Resolve(w, pc, d, pc));      // no slot left
+    }
+
+    [DataFact]
+    public void ReadyMadeSpellsTakeTheBooksNumbers()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("epicbook");
+        source.Set(ResKey.Of(ForkEpicSpells.Table, ResType.TwoDA), Encoding.Latin1.GetBytes("""
+            2DA V2.0
+
+            LABEL SpellFeatID ResFeatID SpellFeatIPID DC CastingXP School
+            0 RUIN 30001 30002 1 29 0 T
+            """));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var ruin = ForkEpicSpells.Get(w, 0)!;
+        Assert.Equal((27, 2000, 29, 0), (ruin.Dc, ruin.CastingXp, ruin.ScriptDc, ruin.ScriptXp));
+        Assert.Equal(27 * 9000, ForkEpicSpells.GoldCost(w, ruin));
+    }
+
+    [Fact]
+    public void OwnSpellsAddSeedsThenFactorsThenMitigation()
+    {
+        var bolt = new ForkEpicDesign.Design("bolt", [new(ForkEpicDesign.Energy, "fire", 10)]);
+        Assert.Equal(39, ForkEpicDesign.Dc(bolt));                                   // 19 + 10 more dice
+        var quick = bolt with { Factors = new(OneAction: true, SaveDc: 2, Backlash: 10) };
+        Assert.Equal(53, ForkEpicDesign.Dc(quick));                                  // 39 + 20 + 4 - 10
+        var ward = new ForkEpicDesign.Design("skin", [new(ForkEpicDesign.Armor), new(ForkEpicDesign.Fortify, "con", 3)],
+            new(Permanent: true, Personal: true));
+        Assert.Equal(183, ForkEpicDesign.Dc(ward));                                  // (14 + 23) x 5 - 2
+        Assert.Equal(-1, ForkEpicDesign.Dc(bolt with { Factors = new(Permanent: true) }));   // instantaneous
+        Assert.Equal(-1, ForkEpicDesign.Dc(bolt with { Factors = new(OneAction: true, SlowerMinutes: 1) }));
+        Assert.Equal(-1, ForkEpicDesign.Dc(new ForkEpicDesign.Design("x", [new(ForkEpicDesign.Energy, "love")])));
+    }
+
+    [Fact]
+    public void LaterSeedsTakeTheBooksNumbers()
+    {
+        static int Of(int seed, string choice = "", int extra = 0) =>
+            ForkEpicDesign.Dc(new ForkEpicDesign.Design("x", [new(seed, choice, extra)]));
+        Assert.Equal(11, Of(ForkEpicDesign.AnimateDead));                 // 23 - 12 for skeletons
+        Assert.Equal(29 + 6, Of(ForkEpicDesign.AnimateDead, "vampire", 2));
+        Assert.Equal(47, Of(ForkEpicDesign.Banish, "other"));
+        Assert.Equal(29, Of(ForkEpicDesign.Compel, "dominate"));
+        Assert.Equal(67, Of(ForkEpicDesign.Reflect, "spells", 2));
+        Assert.Equal(26, Of(ForkEpicDesign.Transform, "cow"));
+        Assert.Equal(35, Of(ForkEpicDesign.Transport, "timestop"));
+        Assert.Equal(-1, Of(ForkEpicDesign.Transform, "dragon"));
+        Assert.Equal(0, ForkEpicDesign.Seed(7) + ForkEpicDesign.Seed(8) + ForkEpicDesign.Seed(9));   // nothing to act out
+    }
+
+    [DataFact]
+    public void LaterSeedsActInTheGame()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        pc.Skills[7] = 100; pc.Skills[16] = 120;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 6;
+        bool Cast(int seed, string choice = "") =>
+            ForkEpicCasting.Resolve(w, pc, new("x", [new(seed, choice)]), pc);
+        Assert.True(Cast(ForkEpicDesign.Reveal));
+        Assert.True(Cast(ForkEpicDesign.Reflect));
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicCasting.EffectTag));
+        Assert.True(Cast(ForkEpicDesign.AnimateDead, "zombie"));
+        Assert.Contains(OpenWinter.Game.Society.AssociateService.AllAssociates(w, pc), a => a.Tag == ForkEpicCasting.UndeadTag);
+        Assert.True(Cast(ForkEpicDesign.Summon));
+        Assert.True(Cast(ForkEpicDesign.Foresee));
+        Assert.True(Cast(ForkEpicDesign.Transport));
+    }
+
+    [DataFact]
+    public void BookVersionsOfReadyMadeSpellsRun()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        foreach (var label in new[] { "HELBALL", "RUIN", "GR_RUIN", "MORI", "ANBLAST", "ANBLIZZ", "MASSPEN", "NAILSKY", "PESTIL", "RAINFIR" })
+            Assert.True(ForkEpicReadyMade.Has(label));
+        ForkEpicReadyMade.Run(w, pc, "EP_M_AR", pc, pc.Location);
+        ForkEpicReadyMade.Run(w, pc, "EP_SP_R", pc, pc.Location);
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicReadyMade.EffectTag));
+        ForkEpicReadyMade.Run(w, pc, "MUMDUST", pc, pc.Location);
+        Assert.Equal(2, OpenWinter.Game.Society.AssociateService.AllAssociates(w, pc).Count(a => a.Tag == ForkEpicReadyMade.MinionTag));
+        var victim = w.Creatures.FromBlueprint("nw_skeleton")!;
+        w.AddToArea(victim, pc.Area!, pc.Position, 0);
+        foreach (var label in new[] { "NAILSKY", "PESTIL", "RAINFIR", "RUIN", "MORI", "MASSPEN", "ANBLAST", "HELBALL" })
+            ForkEpicReadyMade.Run(w, pc, label, victim, victim.Location);
+    }
+
+    [DataFact]
+    public void MissingBookSpellsAreDevelopedAndCast()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = ForkEpicDesign.Parse("""{"name":"放开我","book":"LETGO","parts":[]}""")!;
+        Assert.Equal(43, ForkEpicDesign.Dc(d));
+        Assert.Equal(0.5f, ForkEpicCasting.CastingSeconds(d));
+        Assert.Equal(ForkEpicDesign.Error.UnknownSeed, ForkEpicDesign.Check(w, pc, d));
+        PrcPsionics.Write(w, pc, ForkEpicSpells.SeedVariable + ForkEpicDesign.Destroy, 1);
+        Assert.Equal(ForkEpicDesign.Error.None, ForkEpicDesign.Develop(w, pc, d).Error);
+        var victim = w.Creatures.FromBlueprint("nw_skeleton")!;
+        w.AddToArea(victim, pc.Area!, pc.Position, 0);
+        foreach (var spell in ForkEpicBookSpells.All) ForkEpicBookSpells.Run(w, pc, spell, victim, victim.Location);
+        pc.Skills[7] = 100; pc.Skills[16] = 120;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 1;
+        HitPoints.Heal(w, pc, 10_000);
+        Assert.True(ForkEpicCasting.Resolve(w, pc, new("绿", [], null, "VERDIGRIS"), pc));
+    }
+
+    [DataFact]
+    public void OwnSpellIsPaidForAndKept()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = ForkEpicDesign.Parse("""{"name":"挫敌","parts":[{"seed":0,"choice":"attack","extra":2}]}""")!;
+        Assert.Equal(ForkEpicDesign.Error.UnknownSeed, ForkEpicDesign.Check(w, pc, d));
+        PrcPsionics.Write(w, pc, ForkEpicSpells.SeedVariable + ForkEpicDesign.Afflict, 1);
+        int gold = pc.Gold;
+        var (error, slot) = ForkEpicDesign.Develop(w, pc, d);
+        Assert.Equal(ForkEpicDesign.Error.None, error);
+        Assert.Equal(gold - 18 * 9000, pc.Gold);
+        Assert.Equal("挫敌", ForkEpicDesign.Get(pc, slot)!.Name);
+        Assert.Equal(ForkEpicDesign.Error.None, ForkEpicDesign.Forget(w, pc, slot));
+        Assert.Empty(ForkEpicDesign.All(pc));
     }
 }

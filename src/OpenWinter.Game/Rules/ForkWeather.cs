@@ -113,7 +113,6 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (!c.IsDead && _world.Pnp(PnpRule.ColdWater)) Water(c, seconds, cold);
         if (!c.IsDead && _world.Pnp(PnpRule.DustStorms)) { Dust(c, seconds); Smoke(c, seconds); }
         if (!c.IsDead && _world.Pnp(PnpRule.DifficultTerrain)) Quicksand(c, seconds);
-        if (!c.IsDead && _world.Pnp(PnpRule.ColdAndHeat)) Lava(c, seconds);
         if (!c.IsDead && _world.Pnp(PnpRule.Altitude)) Altitude(c, seconds);
     }
 
@@ -142,7 +141,6 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         }
         if (!_world.Pnp(PnpRule.DustStorms)) { _dust.Remove(c.Id); _smoke.Remove(c.Id); }
         if (!_world.Pnp(PnpRule.DifficultTerrain)) _sand.Remove(c.Id);
-        if (!_world.Pnp(PnpRule.ColdAndHeat)) _lava.Remove(c.Id);
         if (!_world.Pnp(PnpRule.Altitude))
         {
             _air.Remove(c.Id);
@@ -416,7 +414,6 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             _dust.Remove(c.Id);
             _smoke.Remove(c.Id);
             _sand.Remove(c.Id);
-            _lava.Remove(c.Id);
             _air.Remove(c.Id);
             _wet.Remove(c.Id);
             _sky.Remove(c.Id);

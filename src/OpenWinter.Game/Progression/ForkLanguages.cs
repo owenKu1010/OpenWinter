@@ -100,7 +100,7 @@ public static class ForkLanguages
     /// <summary>An existing character gets the languages its race has from birth; none is taken away.</summary>
     public static void GrantRaceAuto(World w, Creature c)
     {
-        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0) return;
+        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0 || Rules.ForkReincarnate.Reincarnated(c)) return;   // a new body teaches no tongue
         foreach (int language in RaceAutoRows(w, c.Race)) Teach(c, language);
     }
 
@@ -218,6 +218,8 @@ public static class ForkLanguages
     public const string CreatureTable = "fork_creature_lang";
     /// <summary>A local int or an effect's tag: speaks and understands every spoken language (tongues); understands and reads every one (comprehend languages).</summary>
     public const string AllName = "OW_LANG_ALL", HearName = "OW_LANG_HEAR";
+    /// <summary>Request 706: like <see cref="AllName"/> but mind-affecting (psionic tongues): no use with a creature immune to such effects.</summary>
+    public const string MindName = "OW_LANG_MIND";
     /// <summary>A local int or an effect's tag (OW_TELEPATHY_100): feet within which it talks mind to mind with anything that has a language.</summary>
     public const string TelepathyName = "OW_TELEPATHY";
     /// <summary>Set once a character that started as a barbarian has paid to read and write.</summary>
@@ -317,6 +319,22 @@ public static class ForkLanguages
 
     static bool HasTongues(World w, Creature c) => ForkSenses.Named(c, AllName) > 0 || CreatureColumn(w, c, "Tongues", 0) != 0;
 
+    static bool MindTongues(Creature c) => ForkSenses.Named(c, MindName) > 0;
+
+    static bool MindImmune(World w, Creature c) =>
+        Rules.EffectImmunity.IsImmune(w, c, Scripting.EffectConstants.Of(w)["IMMUNITY_TYPE_MIND_SPELLS"]);
+
+    /// <summary>Whether the listener understands this speaker's words: <see cref="Understands"/>, save where only mind tongues carry them and the other end is immune.</summary>
+    public static bool Hears(World w, Creature listener, Creature speaker, int language)
+    {
+        if (!Understands(w, listener, language)) return false;
+        if (!MindTongues(listener) && !MindTongues(speaker)) return true;
+        bool listenerOwn = ForkSenses.Named(listener, HearName) > 0 || HasTongues(w, listener) || Knows(w, listener, language);
+        if (!listenerOwn && MindImmune(w, speaker)) return false;
+        bool speakerOwn = HasTongues(w, speaker) || Knows(w, speaker, language);
+        return speakerOwn || !MindTongues(speaker) || !MindImmune(w, listener);
+    }
+
     static bool Mute(World w, Creature c) => CreatureColumn(w, c, "Speaks", 1) == 0;
 
     // AbilityScore never goes below 3; an animal's 1 or 2 is in its own score.
@@ -324,7 +342,7 @@ public static class ForkLanguages
 
     /// <summary>Whether the creature can say something in the language.</summary>
     public static bool CanSpeak(World w, Creature c, int language) =>
-        !Tabletop(w) || (uint)language < MaxLanguages && !Mute(w, c) && (Knows(w, c, language) || HasTongues(w, c));
+        !Tabletop(w) || (uint)language < MaxLanguages && !Mute(w, c) && (Knows(w, c, language) || HasTongues(w, c) || MindTongues(c));
 
     /// <summary>A character reads and writes what it speaks, save one who has only ever been a barbarian and hasn't paid for it.</summary>
     public static bool Literate(World w, Creature c) =>
@@ -339,7 +357,7 @@ public static class ForkLanguages
     public static bool Understands(World w, Creature c, int language, bool written = false)
     {
         if (!Tabletop(w) || (uint)language >= MaxLanguages) return true;
-        if (ForkSenses.Named(c, HearName) > 0 || !written && HasTongues(w, c)) return true;
+        if (ForkSenses.Named(c, HearName) > 0 || !written && (HasTongues(w, c) || MindTongues(c))) return true;
         return Knows(w, c, language) && (!written || Literate(w, c));
     }
 
@@ -361,7 +379,8 @@ public static class ForkLanguages
         if (Telepathy(w, speaker, listener)) return true;
         if (Mute(w, speaker)) return false;
         if (HasTongues(w, speaker) && KnownRows(w, listener).Count > 0) return true;
-        return KnownRows(w, speaker).Any(l => Understands(w, listener, l));
+        if (MindTongues(speaker) && KnownRows(w, listener).Count > 0 && !MindImmune(w, listener)) return true;
+        return KnownRows(w, speaker).Any(l => Hears(w, listener, speaker, l));
     }
 
     /// <summary>Mind to mind: either has telepathy that reaches the other, and both have a language.</summary>

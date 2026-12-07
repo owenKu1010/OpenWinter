@@ -46,10 +46,19 @@ public static class ClassResources
         }
 
         object? epic = CreatureRules.HasFeat(w, c, FeatEpicSpellcasting, ignoreUses: true)
-            ? new { left = c.Locals.Ints.GetValueOrDefault(EpicSlotsLocal), max = EpicSlotLimit(w, c) }
+            ? new { left = EpicSlotsLeft(w, c), max = EpicSlotLimit(w, c) }
             : null;
 
         return points == null && classes.Count == 0 && epic == null ? null : new { points, classes, epic };
+    }
+
+    /// <summary>The slots left as shown. PRC8's rest script counts the whole Lore skill, so under the engine's epic spells
+    /// the count is held to the book's limit (the next cast writes it back).</summary>
+    public static int EpicSlotsLeft(World w, Creature c)
+    {
+        int left = c.Locals.Ints.GetValueOrDefault(EpicSlotsLocal);
+        bool held = ForkEpicSpells.Enabled(w) && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") == 0;
+        return held ? Math.Min(left, Math.Max(0, EpicSlotLimit(w, c))) : left;
     }
 
     /// <summary>
@@ -61,7 +70,8 @@ public static class ClassResources
     {
         if (w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") != 0) return 0;
         const int lore = 7;
-        return CreatureRules.SkillRank(w, c, lore) / 10 + c.Locals.Ints.GetValueOrDefault("nSpellSlotBonus") - c.Locals.Ints.GetValueOrDefault("nSpellSlotPenalty");
+        // The engine's epic spells go by the book: ranks in Knowledge (Lore here), not the skill's total.
+        return (ForkEpicSpells.Enabled(w) ? CreatureRules.SkillRankBase(c, lore) : CreatureRules.SkillRank(w, c, lore)) / 10 + c.Locals.Ints.GetValueOrDefault("nSpellSlotBonus") - c.Locals.Ints.GetValueOrDefault("nSpellSlotPenalty");
     }
 
     /// <summary>PRC8's class windows this character can open through <c>prc-window</c> (request 618), the checks PRC8's own
@@ -69,8 +79,8 @@ public static class ClassResources
     public static string[] Windows(World w, Creature c)
     {
         var list = new List<string>();
-        if (CreatureRules.ClassLevel(c, 134) > 0 && CreatureRules.HasFeat(w, c, 2361, ignoreUses: true)) list.Add("runescar");
-        if (CreatureRules.ClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
+        if (CreatureRules.EffectiveClassLevel(c, 134) > 0 && CreatureRules.HasFeat(w, c, 2361, ignoreUses: true)) list.Add("runescar");
+        if (CreatureRules.EffectiveClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
         // Incarnum: the engine's soulmeld window (ForkIncarnumPanel) when the game plays it, else PRC8's incarnum, whose only
         // window is the incarnum page of PRC8's spellbook (the client then lets that spellbook through).
         if (ForkIncarnum.Enabled(w)) { if (ForkIncarnum.ClassesOf(w, c).Any()) list.Add("incarnum"); }
@@ -87,7 +97,7 @@ public static class ClassResources
         {
             int cls = t.GetInt(row, "Class", -1);
             if (cls < 0 && t.Get(row, "Label") is { Length: > 0 } label and not "****") cls = classes.Find("Label", label);
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) > 0) return true;
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) > 0) return true;
         }
         return false;
     }

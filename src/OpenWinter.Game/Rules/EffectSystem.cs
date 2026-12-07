@@ -79,6 +79,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // 接口 118: a hostile effect aimed at a creature in a shell lands on the shell: damage goes through Absorb, the rest is lost.
         if (target is Creature wrapped && effect.Creator != wrapped.Id && Combat.ForkEncase.Encased(wrapped) && Combat.ForkEncase.Hostile(_world, effect, wrapped))
             leaves.RemoveAll(l => l.Type != k.Damage);
+        // Request 719: another's death effect or hostile effect doesn't take on one with a singular enemy.
+        if (target is Creature sole && effect.Creator != sole.Id && Combat.ForkSoleFoe.Blocks(_world, sole, effect.Creator))
+            leaves.RemoveAll(l => l.Type == k.Death || l.Type != k.Damage && Combat.ForkEncase.Hostile(_world, effect, sole));
         if (leaves.Count == 0) return;
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
@@ -317,6 +320,7 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] -= less;
             if (e.Ints[1] <= 0) return false;
         }
+        e.Ints[1] = ForkTemplateWards.ConDamage(_world, c, e);   // request 719
         if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
         ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
             .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
@@ -457,7 +461,13 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
-        else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0, e.SpellId);
+        else if (e.Type == k.Death)
+        {
+            bool lived = target is Creature { IsDead: false };
+            HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0, e.SpellId);
+            // request 711: what a death effect killed can't be reincarnated
+            if (lived && target is Creature { IsDead: true } slain) slain.Locals.Ints[ForkReincarnate.DeathLocal] = 1;
+        }
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
@@ -558,6 +568,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         ForkSpellthief.AuraEnded(_world, target, e);
         ForkWaterWalk.Removed(_world, e, target);   // 接口 302: back to shore when it can't swim
+        if (target is Creature faded) _world.System<ForkDetectCone>().Linger(faded, e);   // request 706-6
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -699,6 +710,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void Lock(EffectConstants k, Effect e, GameObject target)
     {
         if (target is not Creature) return;
+        ForkAberrantFeats.Landed(_world, (Creature)target, e);   // request 702
         if (target is Creature stunned && e.Type == k["EFFECT_TYPE_STUNNED"] && Combat.ForkClassRules.Pnp(_world)) DropHeld(stunned);
         if (Is(k, e.Type, ClearOnLand) && target.Actions.Count > 0)
         {
@@ -916,6 +928,12 @@ public sealed partial class EffectSystem : IWorldSystem
         if (durationType == k.Temporary) _tempProperties.Add(item);
         _world.MarkChanged(item);
         LookChanged(item, copy.Type);
+    }
+
+    /// <summary>An item whose list of properties was replaced as a whole (the cheat console): its temporary ones are still to run out.</summary>
+    public void TrackTemporaryProperties(Item item)
+    {
+        if (item.Properties.Any(p => p.DurationType == K.Temporary)) _tempProperties.Add(item);
     }
 
     /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
@@ -1439,9 +1457,9 @@ public sealed partial class EffectSystem : IWorldSystem
         }
     }
 
-    static object VfxData(Effect e, float duration, long id) => new
+    object VfxData(Effect e, float duration, long id) => new
     {
-        vfx = e.Ints[0], creator = e.Creator, miss = e.Ints[1] != 0, scale = e.Floats[0],
+        vfx = e.Ints[0], creator = e.Creator, projModel = ForkSpellThematics.Missile(_world, e.Creator),   // request 688 miss = e.Ints[1] != 0, scale = e.Floats[0],
         translate = Vec(e.Vectors[0]), rotate = Vec(e.Vectors[1]), duration, id,
     };
 

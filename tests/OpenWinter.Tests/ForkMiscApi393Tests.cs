@@ -424,4 +424,327 @@ public class ForkMiscApi393Tests
         Assert.True(ForkHandbook.Use(s.W, s.Pc, 42));
         Assert.False(ForkHandbook.Use(s.W, s.Pc, 8));
     }
+
+    /// <summary>687 G, I: the console's creatures and time, for whoever may cheat.</summary>
+    [Fact]
+    public void CheatConsoleActsOnCreaturesAndTheClock()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        bool Ask(string kind, object data) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, kind, System.Text.Json.JsonSerializer.Serialize(data));
+        Assert.True(Ask("cheat-creature", new { target = foe.Id, action = "kill" }));
+        Assert.False(foe.IsDead);                                   // not allowed to cheat
+        s.Pc.Player!.IsDM = true;
+        Ask("cheat-creature", new { target = foe.Id, action = "kill" });
+        Assert.True(foe.IsDead);
+        Ask("cheat-creature", new { target = foe.Id, action = "heal" });
+        Assert.False(foe.IsDead);
+        Ask("cheat-time", new { hour = 13 });
+        Assert.Equal(13, s.W.Clock.Hour);
+        Assert.True(Ask("cheat-nearby", new { }));
+        var stunned = s.Foe(4, 0);
+        Ask("cheat-effect", new { target = stunned.Id, effect = "stun", rounds = 2 });
+        Assert.Contains(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
+        Ask("cheat-clear", new { target = stunned.Id });
+        Assert.DoesNotContain(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
+        Assert.True(Ask("cheat-effect", new { }));
+        Assert.True(Ask("cheat-unlock", new { }));
+        Ask("cheat-mark", new { scope = "here", name = "OW_RUNNING_WATER", type = "int", value = 1 });
+        Assert.True(ForkTemplateVampire.InRunningWater(s.Pc));
+        Ask("cheat-mark", new { scope = "area", name = "OW_WIND", type = "int", value = 40 });
+        Assert.Equal(1, s.Pc.Area!.Locals.Ints["OW_WEATHER_FIXED"]);
+        Assert.True(Ask("cheat-mark", new { }));
+        Ask("cheat-mark", new { scope = "object", target = s.Pc.Id, name = "ZH_CHAIN", type = "int", value = 1 });
+        Assert.Equal(1, s.Pc.Locals.Ints["ZH_CHAIN"]);
+        Ask("cheat-mark", new { clear = true });
+        Assert.False(ForkTemplateVampire.InRunningWater(s.Pc));
+        Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey("OW_WIND") || s.Pc.Area!.Locals.Ints.ContainsKey("OW_WEATHER_FIXED"));
+        s.W.Destroy(stunned);
+        Ask("cheat-areamark", new { mark = "water", on = true });
+        Assert.Equal(1, s.Pc.Area!.Locals.Ints[ForkVehicles.WaterMark]);
+        Ask("cheat-areamark", new { mark = "water", on = true });
+        Assert.Single(ForkPlaces.List(s.Pc));
+        Ask("cheat-areamark", new { mark = "water", on = false });
+        Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey(ForkVehicles.WaterMark));
+        Assert.True(Ask("cheat-jump", new { area = "no_such_area" }));
+        var area = s.Pc.Area!;
+        int Count() => area.Objects.OfType<Creature>().Count(c => !c.IsDestroyed);
+        int before = Count();
+        Ask("cheat-spawn", new { resref = "nw_fm_bat01", hostile = true, count = 3 });
+        Assert.Equal(before + 3, Count());
+        var made = area.Objects.OfType<Creature>().Last(c => c != foe && c != s.Pc);
+        Assert.Equal(s.W.Factions.StandardFaction(0), made.Faction);   // hostile = STANDARD_FACTION_HOSTILE
+        int level = made.TotalLevel;
+        Ask("cheat-class", new { target = made.Id, @class = 4, levels = 2 });
+        Assert.Equal(level + 2, made.TotalLevel);
+        Assert.True(Ask("cheat-despawn", new { }));
+        Assert.Equal(before, Count());
+        Assert.False(foe.IsDestroyed);                              // only what the console spawned
+        long day = s.W.Clock.DayNumber;
+        Ask("cheat-wait", new { days = 2 });
+        Assert.Equal(day + 2, s.W.Clock.DayNumber);
+        Ask("cheat-time", new { moon = 4 });
+        Assert.Equal(4, ForkMoon.Phase(s.W));
+        Ask("cheat-weather", new { heat = 3, lava = 1 });
+        Assert.Equal((3, 1), (area.Locals.Ints["OW_HEAT"], area.Locals.Ints["OW_LAVA"]));
+        Ask("cheat-weather", new { heat = 0 });
+        Assert.False(area.Locals.Ints.ContainsKey("OW_HEAT"));
+        Ask("cheat-freecraft", new { on = true });
+        var quote = ItemCrafting.ForMaker(s.W, s.Pc, new ItemCrafting.Quote(1000, 500, 40, 2));
+        Assert.Equal((0, 0, 2), (quote.Gold, quote.Xp, quote.Days));
+        Assert.True(Ask("cheat-craft-finish", new { }));
+        Assert.True(Ask("cheat-planes", new { }));
+        Ask("cheat-creature", new { target = foe.Id, action = "destroy" });
+        Assert.True(foe.IsDestroyed);
+    }
+
+    /// <summary>706: kept DC and damage bonuses by race; a natural weapon's damage as one energy; save penalties against a kind.</summary>
+    [Fact]
+    public void KeptBonusesNaturalEnergyAndPenalties()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var other = s.Foe(2, 0);
+        var k = EffectConstants.Of(s.W);
+        foe.Race = 24;
+        other.Race = 6;
+        s.W.System<EffectSystem>().Apply(ForkOnceEffect.BonusOnceVersus(s.W, 5, ForkOnceEffect.Damage, 24), k.Permanent, s.Pc, 0);
+        Assert.Equal(0, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, other, -1));
+        Assert.Equal(5, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, foe, -1));
+        s.F.Server.Tick(.1f);
+        Assert.Equal(0, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, foe, -1));
+
+        var sword = s.Make(1);
+        s.Give(s.Pc, EquipSlot.RightHand, sword);
+        sword.Locals.Ints[NaturalWeapons.AlsoLocal] = 1;
+        s.Pc.Locals.Ints[NaturalWeapons.CreatureEnergyLocal] = k["DAMAGE_TYPE_COLD"];
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var roll = rules.Damage(rules.Context(s.Pc, foe, sword, false, new HighDice()), critical: false);
+        Assert.Equal(k["DAMAGE_TYPE_COLD"], Assert.Single(roll.ByType).Key);
+    }
+
+    /// <summary>702: luck feats give points; a failed save is rolled again for them.</summary>
+    [Fact]
+    public void LuckPointsRollAFailedSaveAgain()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        Table(s, ForkLuckFeats.Table, "   Feat Points Roll Cost Skills PerDay\n0  900 1 save 1 **** ****\n1  901 1 save1 1 **** 1\n");
+        s.Pc.Feats.Add(900);
+        s.Pc.Feats.Add(901);
+        s.Pc.Locals.Ints[ForkLuckFeats.AutoLocal] = 1;
+        Assert.Equal(2, ForkLuckFeats.Left(s.W, s.Pc));
+        var log = s.W.System<ForkRollLog>();
+        log.Saved(s.Pc, foe, 3, 1, 0, 15, false);
+        var entry = log.Recent()[0];
+        Assert.NotEqual(-1, ForkLuckFeats.Reroll(s.W, s.Pc, entry.Id));   // a natural 1 becomes a 20
+        Assert.True(entry.Success);
+        Assert.Equal(20, entry.Roll);
+        Assert.Equal(1, ForkLuckFeats.Left(s.W, s.Pc));
+        Assert.True(ForkLuckFeats.Spend(s.W, s.Pc, "save"));
+        Assert.False(ForkLuckFeats.Spend(s.W, s.Pc, "save"));
+    }
+
+    /// <summary>702: Quick Recovery takes a move action and saves again; Verminfriend turns a vermin away.</summary>
+    [Fact]
+    public void QuickRecoveryAndVerminfriend()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var k = EffectConstants.Of(s.W);
+        Assert.Equal(ForkAberrantFeats.NoEffect, ForkAberrantFeats.QuickRecovery(s.W, s.Pc));
+        s.W.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_STUNNED"], SubType = k.Extraordinary, Creator = foe.Id }, k.Permanent, s.Pc, 0);
+        int answer = ForkAberrantFeats.QuickRecovery(s.W, s.Pc);
+        Assert.Contains(answer, new[] { ForkAberrantFeats.Recovered, ForkAberrantFeats.Failed });
+        if (answer == ForkAberrantFeats.Failed) Assert.Equal(ForkAberrantFeats.NoMove, ForkAberrantFeats.QuickRecovery(s.W, s.Pc));
+
+        foe.Race = 25;
+        s.Pc.Locals.Ints[ForkAberrantFeats.VerminfriendLocal] = 1;
+        var dice = ForkAberrantFeats.Dice;
+        try
+        {
+            ForkAberrantFeats.Dice = _ => 100;
+            Assert.True(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));
+            ForkAberrantFeats.Dice = _ => -100;
+            Assert.True(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));    // still barred
+            Assert.False(ForkAberrantFeats.TurnsAway(s.W, s.Pc, foe));   // striking it ends the feat's good
+            Assert.False(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));
+        }
+        finally { ForkAberrantFeats.Dice = dice; }
+    }
+
+    /// <summary>710: a grapple asked for by script can be held from farther off than 4 m.</summary>
+    [Fact]
+    public void AScriptedGrappleHeldFromAfar()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(8, 0);
+        var grapples = s.W.System<GrappleSystem>();
+        s.Pc.Locals.Ints[GrappleSystem.ReachLocal] = 35;
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.True(grapples.IsHolding(s.Pc));
+        grapples.Release(s.Pc);
+        s.Pc.Locals.Ints.Remove(GrappleSystem.ReachLocal);
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.False(grapples.IsHolding(s.Pc));
+    }
+
+    /// <summary>706 (6, 7, 9, 12, 14): lingering auras, a thing lifted, a lake drained, passers-by with their alignment, a watched round.</summary>
+    [Fact]
+    public void AurasLiftsDrainsPassersAndRounds()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        var k = EffectConstants.Of(s.W);
+        var cone = s.W.System<ForkDetectCone>();
+        var fx = s.W.System<EffectSystem>();
+        var spell = new Effect { Type = k.Icon, SubType = k.Magical, Creator = s.Pc.Id, SpellId = 1, CasterLevel = 3 };
+        fx.Apply(spell, k.Permanent, foe, 0);
+        Assert.Empty(cone.Lingering(foe));
+        fx.RemoveWhere(foe, e => e.SpellId == 1);
+        Assert.Equal(3, Assert.Single(cone.Lingering(foe)).Level);
+
+        var item = s.Make(1);
+        s.W.AddToArea(item, foe.Area!, foe.Position, 0);
+        float ground = item.Position.Z;
+        Assert.Equal(3f, ForkTelekinesis.Move(s.W, item, 0, 0, 3f), 2);
+        Assert.Equal(ground + 3f, item.Position.Z, 2);
+        Assert.True(ForkTelekinesis.Move(s.W, item, 1f, 0) > 0.9f);
+        Assert.Equal(ground + 3f, item.Position.Z, 1);
+
+        var area = s.Pc.Area!;
+        area.Locals.Strings[ForkTerrain.TerrainLocal] = "lake";
+        Assert.Equal(Terrain.Lake, ForkTerrain.Of(s.W, s.Pc));
+        Assert.True(ForkWater.Add(s.W, area, new System.Numerics.Vector2(s.Pc.Position.X, s.Pc.Position.Y), 5f, -ForkWater.MaxFeet) > 0);
+        Assert.Equal(Terrain.Marsh, ForkTerrain.Of(s.W, s.Pc));
+
+        foe.GoodEvil = 10;
+        var passes = s.W.System<ForkTracePasses>();
+        passes.Step(5f);
+        foe.Position += new System.Numerics.Vector3(0, ForkTracePasses.Metres + 1, 0);
+        passes.Step(5f);
+        var seen = ForkTraces.Of(s.W, area, ForkTraceKind.Pass).First(t => t.Actor == foe.Id);
+        Assert.Equal(10, ForkTraces.Parse(ForkTraces.ToText([seen]))[0].GoodEvil);
+
+        int rounds = 0;
+        ForkRoundStart.Fired = c => { if (c == foe) rounds++; };
+        try
+        {
+            foe.Locals.Ints[ForkRoundStart.WatchLocal] = 1;
+            for (int i = 0; i < 140; i++) s.F.Server.Tick(.1f);
+        }
+        finally { ForkRoundStart.Fired = null; }
+        Assert.True(rounds >= 1);
+    }
+
+    /// <summary>708: a simulacrum has half the levels, serves its maker, never grows, and is gone when it falls.</summary>
+    [Fact]
+    public void ASimulacrumIsHalfOfItsOriginal()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        foe.Classes.Clear();
+        foe.Classes.Add(new CreatureClass { Class = 4, Level = 8 });
+        Assert.Equal(4, ForkSimulacrum.HitDice(foe));
+        Assert.Null(ForkSimulacrum.Create(s.W, foe, s.Pc.Location, s.Pc, 3));
+        var copy = ForkSimulacrum.Create(s.W, foe, s.Pc.Location, s.Pc, 15);
+        Assert.NotNull(copy);
+        Assert.Equal(4, copy!.TotalLevel);
+        Assert.Equal(8, foe.TotalLevel);
+        Assert.Equal(s.Pc.Id, copy.Master);
+        Assert.False(copy.IsRaiseable);
+        copy.Experience = 1_000_000;
+        Assert.False(CreatureRules.CanLevelUp(s.W, copy));
+        HitPoints.Die(s.W, copy, s.Pc.Id);
+        for (int i = 0; i < 10; i++) s.F.Server.Tick(.1f);
+        Assert.True(copy.IsDestroyed);
+        Assert.False(foe.IsDestroyed);
+    }
+
+    /// <summary>714: a fire with a difficulty takes a full-round action and a save; one nobody plays tries by itself.</summary>
+    [Fact]
+    public void AlchemicalFireIsPutOutByASave()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        foe.CurrentHitPoints = foe.MaxHitPoints = 100;
+        var fire = s.W.System<ForkBurning>();
+        Assert.True(fire.Ignite(s.Pc, 1, foe, 1, 4, 255));
+        Assert.Contains(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.Contains(fire.Douse(s.Pc), new[] { ForkBurning.Failed, ForkBurning.Done });   // only a natural 20 passes
+        fire.Extinguish(s.Pc);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.True(fire.Ignite(foe, 3, s.Pc));
+        for (int i = 0; i < 80 && fire.IsBurning(foe); i++) s.F.Server.Tick(.1f);
+        Assert.False(fire.IsBurning(foe));   // its move action put it out before the first round burned
+        Assert.Equal(100, foe.CurrentHitPoints);
+    }
+
+    /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
+    [Fact]
+    public void AVoiceHeardCanBeImitated()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var other = s.Foe(2, 0);
+        var voices = s.W.System<ForkVoiceMimicry>();
+        voices.Spoke(s.Pc, 0);
+        Assert.Equal(s.Pc.Id, Assert.Single(voices.Heard(foe)).Id);
+        Assert.False(voices.Wear(foe, s.Pc.Id));   // no power yet
+        foe.Locals.Ints[ForkVoiceMimicry.OwnLocal] = 1;
+        Assert.False(voices.Wear(foe, other.Id));   // never heard
+        Assert.True(voices.Wear(foe, s.Pc.Id));
+        string real = foe.Name.Resolve(s.W.Resources.Talk), borrowed = s.Pc.Name.Resolve(s.W.Resources.Talk);
+        string through = $"{real}（模仿{borrowed}）";
+        Assert.Equal(through, voices.NameFor(foe, other, knows: true));
+        var seen = voices.NameFor(foe, other);
+        Assert.Contains(seen, new[] { through, borrowed });
+        for (int i = 0; i < 5; i++) Assert.Equal(seen, voices.NameFor(foe, other));
+        foe.Locals.Ints[ForkVoiceMimicry.OwnLocal] = 0;
+        Assert.Null(voices.NameFor(foe, other));
+        Assert.Equal(0u, voices.Wearing(foe));
+    }
+
+    /// <summary>689: a kept roll is rolled again; the damage it did is taken back or dealt.</summary>
+    [Fact]
+    public void ARollIsRolledAgainAndItsDamageFollows()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var log = s.W.System<ForkRollLog>();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var sword = s.Make(1);
+        s.Give(s.Pc, EquipSlot.RightHand, sword);
+        CreatureRules.EnsureInit(s.W, foe);
+        foe.HitPointOffset += 500;
+        CreatureRules.SyncHitPoints(s.W, foe);
+        foe.CurrentHitPoints = HitPoints.Maximum(foe);
+        int before = HitPoints.Current(foe);
+        var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
+        a.FixedRoll = 15;
+        var o = ((CombatSystem)s.Combat).Resolve(a);
+        s.F.Server.Tick(.1f);
+        var entry = log.Recent().First(e => e.Kind == ForkRollLog.Attack);
+        log.Dice = _ => 1;
+        log.Again(entry.Id);
+        Assert.False(o.Hit);
+        Assert.Equal(before, HitPoints.Current(foe));
+        log.Dice = _ => 20;
+        Assert.Equal(ForkRollLog.Applied, log.Again(entry.Id));
+        Assert.True(HitPoints.Current(foe) < before);
+
+        // a save for half: the failure that follows a success brings the other half
+        s.Pc.CurrentHitPoints = 100;
+        CreatureRules.RollSave(s.W, foe, NwRules.SaveReflex, -100, 0, s.Pc, random: _ => 18);
+        var save = log.Recent().First(e => e.Kind == ForkRollLog.Save);
+        int hp = HitPoints.Current(foe);
+        HitPoints.Damage(s.W, foe, s.Pc.Id, new Dictionary<int, int> { [CombatK.DamageMagical] = 7 }, 20, ignoreReductions: true);
+        save.Dc = 100;
+        log.Dice = _ => 2;
+        Assert.Equal(ForkRollLog.Applied, log.Again(save.Id));
+        Assert.Equal(hp - 14, HitPoints.Current(foe));
+        Assert.Equal(ForkRollLog.NoSuch, log.Again(9999));
+    }
 }

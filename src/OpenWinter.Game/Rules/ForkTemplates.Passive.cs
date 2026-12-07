@@ -81,6 +81,9 @@ public sealed partial class ForkTemplates
         return -1;
     }
 
+    /// <summary>The OnDeath scripts of the creature's templates (request 719), run on it as it dies.</summary>
+    public static IEnumerable<string> DeathScripts(World w, Creature c) => Rows(w, c).Select(row => Cell(w, row, "OnDeath")).Where(s => s.Length > 0).ToList();
+
     /// <summary>The OnHit scripts of the creature's templates (request 707).</summary>
     public static IEnumerable<string> HitScripts(World w, Creature c) => Rows(w, c).Select(row => Cell(w, row, "OnHit")).Where(s => s.Length > 0).ToList();
 

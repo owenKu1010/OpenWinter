@@ -168,12 +168,17 @@ public static class HitPoints
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (Combat.ForkSoleFoe.Blocks(world, target, damager)) return 0;   // request 719: only its singular enemy harms it
         if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
         // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
         ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
+        // request 706-2: a damage bonus the one dealing it kept for its next damage roll
+        if (damager != target.Id && world.Get(damager) is Creature dealer && byType.FirstOrDefault(x => x.Value > 0) is { Value: > 0 } first
+            && ForkOnceEffect.TakeAimed(world, dealer, ForkOnceEffect.Damage, target, spellId) is > 0 and var kept)
+            byType = new Dictionary<int, int>(byType) { [first.Key] = first.Value + kept };
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -280,6 +285,7 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        if (target is Creature { Actions.Count: > 0 } own && own.Actions[0] is ForkEpicCasting.EpicCastAction epic) epic.TookDamage(world, own, total);
         // So does a spell kept up by concentration (ForkConcentration).
         if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
         if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);
@@ -310,6 +316,7 @@ public static class HitPoints
         // combat_hitdelay kill.damaged.events / skill.damaged.events); OnDeath runs instead.
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
         Damaged?.Invoke(target, damager, dealt, total);
+        world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
 
         CheckDeath(world, target, damager, before, spellId);
         return before - Current(target);
@@ -406,7 +413,7 @@ public static class HitPoints
         }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
-        if (!ignoreReductions)
+        if (!ignoreReductions && !LegacyAbilities.Insight(source, target))
         {
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)
@@ -511,6 +518,7 @@ public static class HitPoints
     {
         if (IsDead(target)) return;
         if (spellId >= 0) target.Locals.Ints[KillSpellLocal] = spellId + 1; else target.Locals.Ints.Remove(KillSpellLocal);
+        target.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         if (target is Creature c)
         {
             c.IsDead = true;
@@ -518,6 +526,7 @@ public static class HitPoints
             c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
             c.Locals.Touch(DiedAt);
             ForkElemBound.Killed(world, c, killer);   // request 582: Keeper's Fang
+            Combat.ForkSoleFoe.Died(world, c, killer);   // request 719
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
@@ -541,6 +550,7 @@ public static class HitPoints
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
+                foreach (var script in ForkTemplates.DeathScripts(world, c)) world.Scripts?.Run(script, c.Id);   // request 719
                 // Stock familiar death scripts still need their master for the
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
@@ -559,6 +569,7 @@ public static class HitPoints
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Combat.ForkDeeds.Died(world, c, killer);
             ForkOwnedMounts.Died(world, c);   // request 705
+            ForkSimulacrum.Died(world, c);   // request 708: snow
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
             Died?.Invoke(c, killer);
@@ -589,7 +600,9 @@ public static class HitPoints
     {
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
+        ForkSoulBind.Restore(c);   // request 706 item 19: raised (a DM's doing, for a destroyed soul), it has its soul again
         c.IsDead = false;
+        c.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));

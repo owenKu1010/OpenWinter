@@ -61,6 +61,13 @@ public static class ForkTerrain
     /// <summary>The kind of land at a place.</summary>
     public static Terrain Of(World w, Area area, Vector3 at)
     {
+        var land = Marked(w, area, at);
+        // Request 706-9: a river or lake whose water has all gone into a fissure (OW_DrainWater) is muddy ground.
+        return land is Terrain.River or Terrain.Lake && ForkWater.Level(area, at.X, at.Y) <= -ForkWater.MaxFeet ? Terrain.Marsh : land;
+    }
+
+    static Terrain Marked(World w, Area area, Vector3 at)
+    {
         if (!w.Pnp(PnpRule.Environment)) return Terrain.None;
         foreach (var t in Triggers(area))
             if (Parse(t.Locals.Strings.GetValueOrDefault(TerrainLocal)) is { } marked && t.Contains(at)) return marked;
@@ -355,7 +362,17 @@ public static class ForkTerrain
     {
         foreach (var t in Triggers(area))
             if (t.Locals.Ints.GetValueOrDefault(ForkClimb.DcLocal) > 0 && t.Contains(at)) return true;
-        return false;
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(area, at, ForkClimb.DcLocal, ref high, ref low);
+        return high > 0;
+    }
+
+    /// <summary>What a local string marks a place with: that of the first trigger there that says, else the area's; "" when neither does.</summary>
+    internal static string MarkedText(Area area, Vector3 at, string local)
+    {
+        foreach (var t in Triggers(area))
+            if (t.Locals.Strings.GetValueOrDefault(local) is { Length: > 0 } here && t.Contains(at)) return here;
+        return WorldObjects.AreaZones.Text(area, at, local) ?? area.Locals.Strings.GetValueOrDefault(local) ?? "";
     }
 
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();

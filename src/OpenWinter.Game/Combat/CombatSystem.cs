@@ -296,6 +296,8 @@ public sealed partial class CombatSystem : IWorldSystem
         // The dead and the absent can't be fought: taking them as a target would end the round at once, every tick.
         if (attacker == target || attacker.IsDead || target.IsDestroyed || HitPoints.IsDead(target) || target.Area != attacker.Area) return;
         if (!_world.PvpAllows(attacker, target)) return; // the server's PvP setting forbids it
+        if (OpenWinter.Game.Rules.ForkAberrantFeats.TurnsAway(_world, attacker, target)) return;   // request 702: Verminfriend
+        if (ForkCannotTarget.Barred(target, attacker)) { ForkManeuvers.Tell(_world, attacker, ForkCannotTarget.Refusal); return; }   // request 721
         var s = State(attacker);
         if (s.Target != target.Id && TargetChange(attacker, s.Target, target, automatic: false) is { } chosen) target = chosen;
         s.Target = target.Id;
@@ -788,6 +790,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c) || ForkPacified.NoPhysical(c))) return false;
         if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
         if (ForkGolems.IsDisassembled(c)) return false;                          // request 440: a rope golem in its heap
+        if (OpenWinter.Game.Rules.ForkShift.State(c) is { Object: true }) return false;   // request 706: changed into a thing
         if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
         if (OpenWinter.Game.Rules.ForkConditions.Has(c, OpenWinter.Game.Rules.ForkConditions.Nauseated)) return false;   // request 647
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
@@ -964,7 +967,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
-        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c)) return;
+        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c) || ForkCannotTarget.Barred(target, c)) return;
         var s = State(c);
         var weapon = planned.Weapon;
         if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)

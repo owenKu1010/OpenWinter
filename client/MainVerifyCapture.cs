@@ -306,6 +306,8 @@ public partial class Main
         if (_args.ContainsKey("verify-hench-window")) await VerifyHenchWindow(dir);
         if (_args.ContainsKey("verify-real-api")) await VerifyRealApi(dir);
         if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
+        if (_args.ContainsKey("verify-cheat2")) await VerifyCheat2(dir);
+        if (_args.ContainsKey("verify-marks")) await VerifyMarks(dir);
         if (_args.ContainsKey("verify-race-pick")) await VerifyRacePick(dir);
         if (_args.ContainsKey("verify-rod-stand")) await VerifyRodStand(dir);
         if (_args.ContainsKey("verify-obj-alpha")) await VerifyObjAlpha(dir);
@@ -322,6 +324,13 @@ public partial class Main
         if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
         if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
         if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
+        if (_args.ContainsKey("verify-native")) await VerifyNativeWindows(dir);
+        if (_args.ContainsKey("verify-choice")) await VerifyChoice(dir);
+        if (_args.ContainsKey("verify-thematic")) await VerifyThematic(dir);
+        if (_args.ContainsKey("verify-mounts")) await VerifyMounts(dir);
+        if (_args.ContainsKey("verify-epicdesign")) await VerifyEpicDesign(dir);
+        if (_args.ContainsKey("verify-mounts-live")) await VerifyMountsLive(dir);
+        if (_args.ContainsKey("verify-epic-live")) await VerifyEpicLive(dir);
         GD.Print("[verify] done");
         return 0;
     }

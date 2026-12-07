@@ -29,6 +29,39 @@ public static partial class OpenWinterPlugin
 public static partial class OpenWinterPlugin
 {
     /// <summary>
+    /// CannotTarget (push the creature barred, the one it can't target, the seconds (0 or less lifts it); pops 1 when done):
+    /// request 721. The wrapper pushes in reverse, so the creature pops first.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "CannotTarget")]
+    static void CannotTarget(NwnxCall n)
+    {
+        var who = n.PopObject<Creature>();
+        var whom = n.PopObject();
+        float seconds = n.PopFloat();
+        n.Push(who != null && whom != null && Combat.ForkCannotTarget.Set(n.World, who, whom, seconds) ? 1 : 0);
+    }
+
+    /// <summary>
+    /// QuickRecovery (push the creature; pops 0 not stunned or dazed, 1 recovered, 2 the save failed, 3 its move action is spent):
+    /// request 702.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "QuickRecovery")]
+    static void QuickRecovery(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAberrantFeats.QuickRecovery(n.World, c) : 0);
+
+    /// <summary>
+    /// MimicVoice (push the creature and the one to imitate; OBJECT_INVALID for its own voice; pops 1 done, 0 no such power or never
+    /// heard): request 695, for monsters' scripts. Players use /mimic.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "MimicVoice")]
+    static void MimicVoice(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var speaker = n.PopObject<Creature>();
+        n.Push(speaker != null && n.World.System<Rules.ForkVoiceMimicry>().Wear(speaker, target?.Id ?? 0) ? 1 : 0);
+    }
+
+    /// <summary>
     /// MessageLink (push the caster, the target, the seconds and the most it may have linked; pops 1 linked, 4 the time started over,
     /// 2 it has that many already, 3 a bad argument, 5 classic rules): the Message spell (request 457). While it lasts a line the
     /// caster whispers goes to those linked and to nobody else, and theirs back to the caster.

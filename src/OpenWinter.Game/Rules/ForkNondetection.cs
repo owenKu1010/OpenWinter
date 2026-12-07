@@ -37,6 +37,7 @@ public static class ForkNondetection
         int best = 0;
         if (c.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level)
             best = (c.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level;
+        if (LegacyAbilities.NondetectionLevel(c) is > 0 and var legacy) best = Math.Max(best, BaseDc + legacy);   // request 718
         var t = w.Resources.TwoDA("fork_nondetect");
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -63,7 +64,8 @@ public static class ForkNondetection
     {
         if (school != Spells.SpellTable.SchoolDivination) return false;
         if (ForkDivinationWard.IsWarded(w, target) && (caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster) != target) return true;   // request 432
-        int dc = target is Creature c ? Difficulty(w, c) : Difficulty(target);
+        if (ForkTemplateWards.Hidden(w, target, caster is AreaOfEffect seeking ? w.Get(seeking.Creator) : caster)) return true;   // request 719
+        int dc = target is Creature c ? Math.Max(Difficulty(w, c), ForkTemplateWards.MindLock(w, c)) : Difficulty(target);
         if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         if (by == target) return false;                         // its own divinations

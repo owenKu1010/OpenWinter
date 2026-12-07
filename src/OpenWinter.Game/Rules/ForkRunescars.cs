@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// choice, from the lowest class level that knows the level up to the class level. Activating a scar is a standard action
 /// (the place's own feat), affects only the scribe or an item the scribe carries, and uses the scar up; the save DC is
 /// 10 + spell level + Wisdom modifier.
-/// Not there yet: low-light vision, air walk and spell immunity of the book's list (the game has no such spells).
+/// Low-light vision, air walk and spell immunity are on the list once the data has their spells (see <see cref="Added"/>).
 /// </summary>
 public static class ForkRunescars
 {
@@ -41,6 +41,20 @@ public static class ForkRunescars
         [88, 126, 152, 3139, 172],
         [2076, RuneDimensionDoor, 79, 130, 168],
     ];
+
+    /// <summary>The spells of the book's list the base data lacks, found by their spells.2da label: (label, spell level).</summary>
+    public static readonly IReadOnlyList<(string Label, int Tier)> Added =
+        [("ZH_LowLightVision", 1), ("ZH_AirWalk", 3), ("ZH_SpellImmunity", 4)];
+
+    /// <summary>The list of one spell level as the loaded data has it: <see cref="SpellList"/> and what is there of <see cref="Added"/>.</summary>
+    public static IEnumerable<int> ListOf(World w, int tier)
+    {
+        if (tier is < 1 or > Tiers) yield break;
+        foreach (int spell in SpellList[tier - 1]) yield return spell;
+        var spells = w.Resources.TwoDA("spells");
+        foreach (var (label, level) in Added)
+            if (level == tier && spells.Find("Label", label) is >= 0 and var row) yield return row;
+    }
 
     /// <summary>Runescars of each spell level (1-5) a class level can scribe between rests.</summary>
     static readonly int[][] PerDay =
@@ -78,10 +92,10 @@ public static class ForkRunescars
     public static bool CanScribe(World w, Creature c) => Level(c) > 0 && CreatureRules.HasFeat(w, c, ScribeFeat, ignoreUses: true);
 
     /// <summary>The spell level a spell has on the runescar list (1-5), or 0.</summary>
-    public static int TierOf(int spell)
+    public static int TierOf(World w, int spell)
     {
-        for (int t = 0; t < Tiers; t++)
-            if (SpellList[t].Contains(spell)) return t + 1;
+        for (int tier = 1; tier <= Tiers; tier++)
+            if (ListOf(w, tier).Contains(spell)) return tier;
         return 0;
     }
 
@@ -113,7 +127,7 @@ public static class ForkRunescars
         if (!CanScribe(w, c) || c.IsDead) return Error.NotScribe;
         if (place is < 1 or > Places) return Error.Place;
         if (Scar(c, place) != null) return Error.Occupied;
-        int tier = TierOf(spell);
+        int tier = TierOf(w, spell);
         if (tier == 0) return Error.Spell;
         if (UsesPerDay(Level(c), tier) == 0) return Error.Tier;
         if (UsesLeft(c, tier) == 0) return Error.NoUses;
@@ -134,13 +148,14 @@ public static class ForkRunescars
     {
         var error = Check(w, c, place, spell, casterLevel);
         if (error != Error.None) return error;
-        int tier = TierOf(spell), gold = GoldCost(tier, casterLevel), xp = XpCost(tier, casterLevel);
-        if (!w.Inventory.ChangeGold(c, -gold)) return Error.Gold;
-        if (xp > 0) CreatureRules.SetXP(w, c, c.Experience - xp);
+        int tier = TierOf(w, spell), gold = GoldCost(tier, casterLevel), xp = XpCost(tier, casterLevel);
+        bool unpaid = ForkCheat.NoCost(c);
+        if (!unpaid && !w.Inventory.ChangeGold(c, -gold)) return Error.Gold;
+        if (!unpaid && xp > 0) CreatureRules.SetXP(w, c, c.Experience - xp);
         if (w.AllObjects.OfType<Creature>().Count(p => p is { IsPC: true, HasPlayer: true }) <= 1) w.Clock.AddHours(1);
         Set(c, ScarLocal + place, spell + 1);
         Set(c, ScarLevelLocal + place, casterLevel);
-        Set(c, UsedLocal + tier, c.Locals.Ints.GetValueOrDefault(UsedLocal + tier) + 1);
+        if (!unpaid) Set(c, UsedLocal + tier, c.Locals.Ints.GetValueOrDefault(UsedLocal + tier) + 1);
         var k = Scripting.EffectConstants.Of(w);
         var pain = new Scripting.Effect { Type = k.Damage, Creator = c.Id };
         var dice = w.System<Combat.CombatSystem>().Dice;
@@ -226,7 +241,7 @@ public static class ForkRunescars
         var error = CheckUse(w, c, place, form, item, out int cast, out var target);
         if (error != Error.None) return error;
         var scar = Scar(c, place)!.Value;
-        int tier = TierOf(scar.Spell);
+        int tier = TierOf(w, scar.Spell);
         int dc = 10 + tier + CreatureRules.AbilityModifier(w, c, NwRules.AbilityWis);
         if (!ForkCastAs.Cast(w, c, cast, target, default, scar.CasterLevel, Class, tier, dc)) return Error.Spell;
         Set(c, ScarLocal + place, 0);

@@ -17,6 +17,13 @@ public sealed class PickGroup
     /// <summary>The picks skip the feats' prerequisites (request 380, fork_variant PickFree).</summary>
     public bool NoPrereq;
 
+    /// <summary>
+    /// Request 699 (fork_variant Repeat): a feat of the group already held may be picked again, each time adding to
+    /// <see cref="ForkPickGroups.Times"/>. 1: any of the picks; 2 (BOOST): of a level's two or more picks exactly one is a repeat.
+    /// </summary>
+    public int Repeat;
+    public int Repeats;
+
     public bool Offers(int feat, int classLevel) => Slots > 0 && Feats.TryGetValue(feat, out int from) && classLevel >= from;
 }
 
@@ -36,6 +43,36 @@ public static class ForkPickGroups
     internal const string OffLocal = "OW_PICK_OFF";
     /// <summary>Level history entry: taken with pick groups.</summary>
     public const string MarkField = "OW_PickGroups";
+
+    /// <summary>Request 699: the creature local (this and the feat) of the times a feat was picked again.</summary>
+    public const string RepeatLocal = "OW_FEATSTACK_";
+    /// <summary>Level history list of the level's repeat picks (feat words).</summary>
+    public const string RepeatField = "OwRepeatList";
+
+    /// <summary>How many times the creature has the feat: 0 without it, 1, and one more for each repeat pick.</summary>
+    public static int Times(Creature c, int feat) =>
+        c.Feats.Contains(feat) ? 1 + Math.Max(0, c.Locals.Ints.GetValueOrDefault(RepeatLocal + feat)) : 0;
+
+    public static void AddRepeat(Creature c, int feat, int times)
+    {
+        string key = RepeatLocal + feat;
+        int now = c.Locals.Ints.GetValueOrDefault(key) + times;
+        if (now > 0) c.Locals.Ints[key] = now;
+        else c.Locals.Ints.Remove(key);
+    }
+
+    /// <summary>fork_variant PickCount: a number, or "number@class level;..." (the last one reached counts; none yet: 0).</summary>
+    public static int CountAt(string text, int level)
+    {
+        if (int.TryParse(text, out int plain)) return plain <= 0 ? 1 : plain;
+        int count = 0, from = 0;
+        foreach (var part in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var p = part.Split('@');
+            if (p.Length == 2 && int.TryParse(p[0], out int n) && int.TryParse(p[1], out int l) && l <= level && l >= from) (count, from) = (n, l);
+        }
+        return Math.Max(0, count);
+    }
 
     static bool On(World w, Creature c) =>
         w.Resources.TwoDA(Table).RowCount > 0 && Rules.ForkRaceGaps.Tabletop(w) && c.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
@@ -73,7 +110,8 @@ public static class ForkPickGroups
     /// <summary>
     /// Request 380: the picks a class variant gives in place of what it replaced. fork_variant columns PickTable (a 2da with FeatIndex and
     /// optionally GrantedOnLevel, like fork_pick's FeatsTable), PickGroup (the group's name or label; the variant's label when empty), PickCount
-    /// (picks each time, 1 when empty; Count too) and PickFree (1: the picks skip the feats' prerequisites). The picks come at the class
+    /// (picks each time, 1 when empty; Count too; or "number@class level;...", request 699), Repeat (1: a feat already held may be picked
+    /// again; BOOST: one of a level's two or more picks is such a repeat and the rest are new) and PickFree (1: the picks skip the feats' prerequisites). The picks come at the class
     /// levels of the slots the variant replaces (a substitution level: its own). Tabletop rules, Variants on; the same group as a
     /// fork_pick row of the class is added to it.
     /// </summary>
@@ -94,8 +132,12 @@ public static class ForkPickGroups
             if (t.GetInt(row, "PickFree", 0) != 0) g.NoPrereq = true;
             var at = slots.Where(s => v.Replaces.Contains(s.Slot, StringComparer.OrdinalIgnoreCase)).SelectMany(s => s.Levels).ToHashSet();
             if (v.IsSubLevel && v.Level > 0) at.Add(v.Level);
-            int count = t.GetInt(row, "PickCount", t.GetInt(row, "Count", 1));
-            if (at.Contains(level)) g.Slots += Math.Max(0, count <= 0 ? 1 : count);
+            string count = t.Get(row, "PickCount").Trim();
+            if (count.Length == 0 || count == "****") count = t.GetInt(row, "Count", 1).ToString();
+            if (at.Contains(level)) g.Slots += CountAt(count, level);
+            string repeat = t.Get(row, "Repeat").Trim();
+            if (repeat.Equals("BOOST", StringComparison.OrdinalIgnoreCase)) g.Repeat = 2;
+            else if (repeat == "1" && g.Repeat == 0) g.Repeat = 1;
             var feats = w.Resources.TwoDA(list.ToLowerInvariant());
             for (int r = 0; r < feats.RowCount; r++)
                 if (feats.GetInt(r, "FeatIndex", -1) is int f and >= 0 && ProgressionRules.FeatExists(w, f))

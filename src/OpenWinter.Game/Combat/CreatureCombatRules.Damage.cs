@@ -15,6 +15,25 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public DamageRoll Damage(AttackContext a, bool critical)
     {
+        var rolled = BlowDamage(a, critical);
+        // request 706-4: a natural weapon whose damage is all one energy
+        if (ForkClassRules.Pnp(_w) && (a.CreatureWeapon || NaturalWeapons.CountsAs(a.Weapon)) && rolled.ByType.Count > 0)
+        {
+            int energy = a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.ItemEnergyLocal) ?? 0;
+            if (energy <= 0) energy = a.Attacker.Locals.Ints.GetValueOrDefault(NaturalWeapons.CreatureEnergyLocal);
+            if (energy > 0)
+            {
+                int all = rolled.ByType.Values.Sum();
+                rolled.ByType.Clear();
+                rolled.Unresisted.Clear();
+                rolled.ByType[energy] = all;
+            }
+        }
+        return rolled;
+    }
+
+    DamageRoll BlowDamage(AttackContext a, bool critical)
+    {
         var c = a.Attacker;
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
@@ -376,7 +395,7 @@ public sealed partial class CreatureCombatRules
     public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
         int ranger = ForkClassRules.Pnp(_w) ? ForkFavoredEnemy.Bonus(_w, attacker, target)
-            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
+            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.EffectiveClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
         // the Ultimate Ranger's own bonus, the same under both rules, where it is the better one
         return ranger > 0 ? Math.Max(ranger, UltimateRangerRules.FoeBonus(_w, attacker)) : 0;
     }
@@ -394,8 +413,8 @@ public sealed partial class CreatureCombatRules
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
         int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
-            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.ClassLevel(c, NwRules.ClassPaladin)
-                : CreatureRules.ClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.ClassLevel(c, ClassChampionBane));
+            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.EffectiveClassLevel(c, NwRules.ClassPaladin)
+                : CreatureRules.EffectiveClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.EffectiveClassLevel(c, ClassChampionBane));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
@@ -564,7 +583,7 @@ public sealed partial class CreatureCombatRules
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
         e = SoulknifeRules.DamagePower(a, SoulbowRules.DamagePower(a, e));
-        if (e < 1 && (a.CreatureWeapon || NaturalWeapons.Is(a.Weapon)) && Rules.ForkTemplates.MagicNatural(_w, a.Attacker)) e = 1;   // request 696
+        if (e < 1 && (a.CreatureWeapon || NaturalWeapons.CountsAs(a.Weapon)) && Rules.ForkTemplates.MagicNatural(_w, a.Attacker)) e = 1;   // request 696
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }
 }

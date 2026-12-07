@@ -52,6 +52,31 @@ public class ForkFallenTests
         Assert.Empty(ForkPsionics.ClassesOf(w, pc));
     }
 
+    /// <summary>Player report 12-07: Practiced Manifester did nothing (psion 6 / ectopic 5 / fighter 1 showed 10, not 12).</summary>
+    [DataFact]
+    public void PracticedManifesterAddsUpToFourLevelsButNeverPastTheHitDice()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        const int psion = PrcPsionics.Psion;
+        var source = new MemorySource("fork practiced");
+        source.Set(ResKey.Of("fork_psionics", ResType.TwoDA), Encoding.ASCII.GetBytes($"2DA V2.0\r\n\r\n  Class Book Powers Ability\r\n0 {psion} f_book f_powers INT\r\n"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = psion, Level = 6 });
+        pc.Classes.Add(new CreatureClass { Class = 0, Level = 6 });
+        int before = ForkPsionics.ManifesterLevel(w, pc, psion);
+        Assert.Equal(6, before);
+        pc.Feats.Add(24250);
+        Assert.Equal(10, ForkPsionics.ManifesterLevel(w, pc, psion));
+        pc.Classes[1].Level = 2;   // 8 Hit Dice: only 2 to make up
+        Assert.Equal(8, ForkPsionics.ManifesterLevel(w, pc, psion));
+        // PRC8's own psionics too
+        pc.Classes[1].Level = 6;
+        Assert.Equal(10, PrcPsionics.ManifesterLevel(w, pc, psion));
+        pc.Feats.Remove(24250);
+        Assert.Equal(6, PrcPsionics.ManifesterLevel(w, pc, psion));
+    }
+
     [DataFact]
     public void AtonementBringsTheClassBack()
     {

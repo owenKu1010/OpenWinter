@@ -24,7 +24,7 @@ public static class ForkFeatLevels
         {
             if (t.GetInt(i, "Feat", -1) != feat || t.GetInt(i, "Level", 0) != 1) continue;
             int cls = t.GetInt(i, "Class", -1);
-            if (cls >= 0 && counted.Add(cls)) total += CreatureRules.ClassLevel(c, cls);
+            if (cls >= 0 && counted.Add(cls)) total += CreatureRules.EffectiveClassLevel(c, cls);
         }
         return total;
     }
@@ -39,7 +39,7 @@ public static class ForkFeatLevels
             if (t.GetInt(i, "Feat", -1) != feat) continue;
             int uses = t.GetInt(i, "Uses", 0), cls = t.GetInt(i, "Class", -1);
             if (uses == 0 || cls < 0) continue;
-            int level = CreatureRules.ClassLevel(c, cls);
+            int level = CreatureRules.EffectiveClassLevel(c, cls);
             if (level > 0 && level >= t.GetInt(i, "MinLevel", 0)) total += uses;
         }
         return total;

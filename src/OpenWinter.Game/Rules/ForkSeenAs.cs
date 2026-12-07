@@ -23,8 +23,8 @@ public static class ForkSeenAs
     }
 
     public const int MinScale = 50, MaxScale = 150;
-    /// <summary>The senses besides sight a creature can be misled in (追加五, 接口 263): what it hears, smells, feels. Only asked for; the engine has nothing of its own to change.</summary>
-    public const int Hearing = 1, Smell = 2, Touch = 3;
+    /// <summary>The senses besides sight a creature can be misled in (追加五, 接口 263): what it hears, smells, feels, tastes. Only asked for; the engine has nothing of its own to change.</summary>
+    public const int Hearing = 1, Smell = 2, Touch = 3, Taste = 4;
 
     static readonly ConditionalWeakTable<World, Dictionary<(uint Observer, uint Thing, int Sense), string>> _senses = new();
 
@@ -39,10 +39,10 @@ public static class ForkSeenAs
         return all;
     });
 
-    /// <summary>Sets what the observer hears, smells or feels the thing to be ("" takes it away). False for a sense other than 1–3, the observer itself, or an object that is not a creature, placeable or door.</summary>
+    /// <summary>Sets what the observer hears, smells or feels the thing to be ("" takes it away). False for a sense other than 1–4, the observer itself, or an object that is not a creature, placeable or door.</summary>
     public static bool SetSense(World w, Creature observer, GameObject thing, int sense, string text)
     {
-        if (sense is < Hearing or > Touch || thing == observer || thing is not (Creature or Placeable or Door)) return false;
+        if (sense is < Hearing or > Taste || thing == observer || thing is not (Creature or Placeable or Door)) return false;
         var all = Senses(w);
         if (text.Length == 0) all.Remove((observer.Id, thing.Id, sense)); else all[(observer.Id, thing.Id, sense)] = text;
         return true;

@@ -266,6 +266,19 @@ public static partial class ForkRods
         w.Output?.SendMessage(t, permanent ? $"Your {ability switch { NwRules.AbilityStr => "Strength", _ => "Constitution" }} is drained: {amount}." : $"{(ability == NwRules.AbilityStr ? "Strength" : "Constitution")} damage: {amount}.");
     }
 
+    /// <summary>The same waiting metamagic for something else that gives it (a legacy ability). "" or why not.</summary>
+    public static string ArmMeta(World w, Creature c, int meta, int max)
+    {
+        if (ForkMetaMagic.Classic(w)) return "That ability needs the tabletop rules.";
+        if (Waiting(w, c)) return "A metamagic is waiting already.";
+        if (meta == 0 || max <= 0) return "Something it needs isn't in the game yet.";
+        c.Locals.Ints[MetaLocal] = meta;
+        c.Locals.Ints[MaxLocal] = max;
+        c.Locals.Ints[UntilLocal] = (int)w.Time + Window;
+        foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal }) c.Locals.Touch(k);
+        return "";
+    }
+
     /// <summary>Whether a metamagic rod has been used and not yet applied (it lapses after <see cref="Window"/> seconds).</summary>
     public static bool Waiting(World w, Creature c)
     {

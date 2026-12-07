@@ -13,14 +13,31 @@ static class EnchantRequests
 {
     /// <summary>The player's items that can be enchanted now (worn or carried, not already under work).</summary>
     [ClientRequest("enchant-pick")]
-    static void Pick(Request r)
+    static void Pick(Request r) => ShowPick(r.World, r.Player);
+
+    /// <summary>The page's first step; under a wish (request 690) with what can be conjured.</summary>
+    internal static void ShowPick(World w, Creature pc)
     {
-        var w = r.World;
-        var items = w.Inventory.AllItems(r.Player)
+        bool wish = ForkWishEnchant.Level(pc) > 0;
+        var blanks = !wish ? [] : ForkWishEnchant.Blanks(w).Select(b => new { baseItem = b.Key, resref = b.Value.ResRef, name = ForkWishEnchant.BaseName(w, b.Key) })
+            .OrderBy(b => b.name, StringComparer.Ordinal).ToArray();
+        var items = w.Inventory.AllItems(pc)
             .Where(i => ItemEnchanting.KindOf(w, i) != null && !ForkItemLock.Locked(i))
             .Select(i => new { id = i.Id, name = ItemName(w, i), kind = ItemEnchanting.KindOf(w, i)!.Value.ToString(), resref = i.ResRef })
             .ToArray();
-        w.Output?.Notify("enchant-pick", r.Player, new { items }, r.Player);
+        w.Output?.Notify("enchant-pick", pc, new { items, wish, blanks }, pc);
+    }
+
+    [ClientRequest("wish-conjure")]
+    static void WishConjure(Request r)
+    {
+        if (ForkWishEnchant.Conjure(r.World, r.Player, r.Int("baseItem", -1)) is { } item) ShowItem(r.World, r.Player, item);
+    }
+
+    [ClientRequest("wish-close")]
+    static void WishClose(Request r)
+    {
+        if (ForkWishEnchant.Level(r.Player) > 0) ForkWishEnchant.End(r.World, r.Player);
     }
 
     /// <summary>One item: what it has, and the kinds of ability it may be given.</summary>
@@ -42,7 +59,8 @@ static class EnchantRequests
         w.Output?.Notify("enchant-item", pc, new
         {
             item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
-            masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
+            masterwork = !ItemEnchanting.NeedsMasterwork(w, item), wish = ForkWishEnchant.Level(pc) > 0,
+            masterworkGold = ForkWishEnchant.Level(pc) == 0 && ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
             have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
             types,
         }, pc);
@@ -54,9 +72,14 @@ static class EnchantRequests
     {
         var w = r.World;
         if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
-        int type = r.Int("type", -1);
+        if (TypePayload(w, item, r.Int("type", -1)) is { } values) w.Output?.Notify("enchant-type", r.Player, values, r.Player);
+    }
+
+    /// <summary>What <c>enchant-type</c> answers (the cheat console asks the same); null when the item can't take the kind.</summary>
+    internal static object? TypePayload(World w, Item item, int type)
+    {
         var c = ItemProperties.Choices(w, item.BaseItem, item).FirstOrDefault(x => x.Type == type);
-        if (c == null) return;
+        if (c == null) return null;
         var def = w.Resources.TwoDA("itempropdef");
         string sub = def.Get(type, "SubTypeResRef");
         var costTables = w.Resources.TwoDA("iprp_costtable");
@@ -64,11 +87,11 @@ static class EnchantRequests
         string cost = c.CostTable > 0 && c.CostTable < costTables.RowCount ? costTables.Get(c.CostTable, "Name") : "";
         string param = c.ParamTable >= 0 && c.ParamTable < paramTables.RowCount ? paramTables.Get(c.ParamTable, "TableResRef") : "";
         object[] Rows(string table, int[] rows) => rows.Length == 1 && rows[0] < 0 ? [] : rows.Select(row => (object)new { row, name = RowName(w, table, row) }).ToArray();
-        w.Output?.Notify("enchant-type", r.Player, new
+        return new
         {
             type, name = TypeName(w, type), costTable = c.CostTable, paramTable = c.ParamTable,
             subs = Rows(sub, c.SubTypes), costs = Rows(cost, c.CostValues), @params = Rows(param, c.ParamValues),
-        }, r.Player);
+        };
     }
 
     /// <summary>What the chosen abilities would cost the player, and what stands in the way.</summary>
@@ -81,7 +104,7 @@ static class EnchantRequests
         w.Output?.Notify("enchant-quote", r.Player, new
         {
             item = item.Id, market = (long)plan.Market, gold = plan.Quote.Gold, xp = plan.Quote.Xp, days = plan.Quote.Days,
-            masterworkGold = plan.MasterworkGold, plus = plan.Plus, casterLevel = plan.CasterLevel,
+            masterworkGold = ForkWishEnchant.Level(r.Player) > 0 ? 0 : plan.MasterworkGold, plus = plan.Plus, casterLevel = plan.CasterLevel,
             spells = plan.Spells.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
             missing = plan.Missing.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
             problems = plan.Problems, made = false,
@@ -364,12 +387,21 @@ static class EnchantRequests
         r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't flare now." : $"Your armour bursts into flame ({left} uses left today).");
     }
 
+    /// <summary>Whirlwind armour's command (interface 691).</summary>
+    [ClientRequest("elem-whirl")]
+    static void ElemWhirl(Request r)
+    {
+        int left = ForkElemBound.Whirl(r.World, r.Player);
+        r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't turn you into a whirlwind now."
+            : OpenWinter.Game.Combat.ForkWhirlwind.Whirling(r.Player) ? $"You become a whirlwind ({left} uses left today)." : "You are no longer a whirlwind.");
+    }
+
     [ClientRequest("bind-open")]
     static void BindOpen(Request r)
     {
         var w = r.World;
         var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
-        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
+        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price, vessel = p.Vessel }).OrderBy(p => p.price).ToArray();
         w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
     }
 
@@ -695,7 +727,7 @@ static class EnchantRequests
 
     static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : "?";
 
-    static string TypeName(World w, int type)
+    internal static string TypeName(World w, int type)
     {
         var def = w.Resources.TwoDA("itempropdef");
         // the full name: GameStrRef is only the head of a description line ("Enhancement bonus vs:"), the same for several kinds

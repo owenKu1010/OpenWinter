@@ -57,7 +57,7 @@ public static class ForkNaturalEnergy
     public static List<(int Type, int Amount)> Hit(World w, Creature c, Item? weapon, bool creatureWeapon, IDice dice)
     {
         var extra = new List<(int, int)>();
-        if (c.Locals.Ints.Count == 0 || !creatureWeapon && !NaturalWeapons.Is(weapon) || !ForkClassRules.Pnp(w)) return extra;
+        if (c.Locals.Ints.Count == 0 || !creatureWeapon && !NaturalWeapons.CountsAs(weapon) || !ForkClassRules.Pnp(w)) return extra;
         foreach (var row in Rows(w))
         {
             if (c.Locals.Ints.GetValueOrDefault(row.Local) == 0) continue;

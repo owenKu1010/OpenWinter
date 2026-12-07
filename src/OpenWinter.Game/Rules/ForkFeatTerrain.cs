@@ -24,6 +24,7 @@ public static class ForkFeatTerrain
     {
         foreach (var t in area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray())
             if (t.Locals.Strings.GetValueOrDefault(GroundKindLocal) is { Length: > 0 } k && t.Contains(at)) return k;
+        if (WorldObjects.AreaZones.Text(area, at, GroundKindLocal) is { } zoned) return zoned;
         return area.Locals.Strings.GetValueOrDefault(GroundKindLocal) is { Length: > 0 } a ? a : ForkTerrain.TilesetGround(w, area).Kind;
     }
 

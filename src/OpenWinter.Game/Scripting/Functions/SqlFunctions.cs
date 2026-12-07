@@ -49,8 +49,12 @@ static class SqlFunctions
 
     // sqlquery SqlPrepareQueryObject(object oObject, string sQuery)
     [NwFunc("SqlPrepareQueryObject")]
-    static object? PrepareObject(Call c) =>
-        Prepared(c, Sys(c).ObjectDb(c.Obj(0)), c.S(1), c.Obj(0) is Module ? "Module()" : $"Player({c.Obj(0)?.Tag})");
+    static object? PrepareObject(Call c)
+    {
+        var q = Prepared(c, Sys(c).ObjectDb(c.Obj(0)), c.S(1), c.Obj(0) is Module ? "Module()" : $"Player({c.Obj(0)?.Tag})");
+        q.Owner = c.Obj(0);
+        return q;
+    }
 
     // void SqlDestroyDatabase(object oObject)
     [NwFunc("SqlDestroyDatabase")]
@@ -101,9 +105,18 @@ static class SqlFunctions
 
     [NwFunc("SqlBindInt")] static object? BindInt(Call c) => Bind(c, (st, i) => st.BindInt(i, c.I(2)));
     [NwFunc("SqlBindFloat")] static object? BindFloat(Call c) => Bind(c, (st, i) => st.BindDouble(i, c.F(2)));
-    [NwFunc("SqlBindString")] static object? BindString(Call c) => Bind(c, (st, i) => st.BindText(i, c.S(2)));
+    [NwFunc("SqlBindString")] static object? BindString(Call c) => Bind(c, (st, i) => st.BindText(i, Bound(c)));
     [NwFunc("SqlBindVector")] static object? BindVector(Call c) => Bind(c, (st, i) => st.BindText(i, VectorText(c.V(2))));
     [NwFunc("SqlBindJson")] static object? BindJson(Call c) => Bind(c, (st, i) => st.BindText(i, JsonFunctions.Dump(c.J(2))));
+
+    /// <summary>The string to bind: PRC8's locals in a character's database name the variable in @varname, then give @value.</summary>
+    static string Bound(Call c)
+    {
+        var q = c.Q(0);
+        string param = c.S(1), value = c.S(2);
+        if (param == "@varname") q.VarName = value;
+        return param == "@value" ? Rules.ForkCheat.CastsLeft(c.World, q.Owner, q.VarName, value) : value;
+    }
 
     // void SqlBindObject(sqlquery sqlQuery, string sParam, object oObject, int bSaveObjectState = FALSE)
     [NwFunc("SqlBindObject")]

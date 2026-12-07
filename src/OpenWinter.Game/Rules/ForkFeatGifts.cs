@@ -105,10 +105,10 @@ public static class ForkFeatGifts
         return total;
     }
 
-    public static int Land(World w, Creature c) => Sum(w, c, "Land");
-    public static int Fly(World w, Creature c) => Sum(w, c, "Fly");
-    public static int Swim(World w, Creature c) => Sum(w, c, "Swim");
-    public static int Climb(World w, Creature c) => Sum(w, c, "Climb");
+    public static int Land(World w, Creature c) => Sum(w, c, "Land") + LegacyAbilities.Speed(c, 0) + 10 * ForkIncarnum.SoulSpeedPoints(c);
+    public static int Fly(World w, Creature c) => Sum(w, c, "Fly") + LegacyAbilities.Speed(c, 2) + 10 * ForkIncarnum.SoulSpeedPoints(c);
+    public static int Swim(World w, Creature c) => Sum(w, c, "Swim") + LegacyAbilities.Speed(c, 1) + 10 * ForkIncarnum.SoulSpeedPoints(c);
+    public static int Climb(World w, Creature c) => Sum(w, c, "Climb") + LegacyAbilities.Speed(c, 3) + 10 * ForkIncarnum.SoulSpeedPoints(c);
     /// <summary>Added to the running multiple, and keeps the Dexterity bonus while running (the Run feat: 1).</summary>
     /// <summary>接口 344: a creature's own local int OW_RUN_FEAT (1: it has Run, as a monster's feat line says) adds to the sum.</summary>
     public const string RunFeatLocal = "OW_RUN_FEAT", RunCheckLocal = "OW_RUN_CHECK";

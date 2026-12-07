@@ -14,9 +14,17 @@ public static class ForkTelekinesis
 {
     const float Step = 0.5f;
 
-    /// <summary>Moves the thing by (dx, dy) metres; how far it went, in metres (0 when it could not move at all).</summary>
-    public static float Move(World w, GameObject target, float dx, float dy)
+    /// <summary>
+    /// Moves the thing by (dx, dy) metres; how far it went, in metres (0 when it could not move at all). <paramref name="up"/>
+    /// (request 706-7) raises or lowers a loose item or unfixed placeable, never under the ground; it keeps its height as it
+    /// moves along. A creature takes no height (flight does that). A move straight up or down answers the change of height.
+    /// </summary>
+    public static float Move(World w, GameObject target, float dx, float dy, float up = 0)
     {
+        if (up != 0 || Height(target) > Aloft)
+        {
+            if (target is Item or Placeable { Static: false } && !target.IsDestroyed && target.Area != null) return MoveAloft(w, target, dx, dy, up);
+        }
         var by = new Vector2(dx, dy);
         float total = by.Length();
         if (total <= 0.001f || target.IsDestroyed || target.Area == null) return 0;
@@ -45,6 +53,32 @@ public static class ForkTelekinesis
                 break;
         }
         return moved;
+    }
+
+    const float Aloft = 0.5f, Reach = 200f;
+
+    static float Height(GameObject o) =>
+        o.Area?.Walkmesh.GroundHeight(o.Position.X, o.Position.Y, o.Position.Z, Reach) is { } z ? o.Position.Z - z : 0;
+
+    static float MoveAloft(World w, GameObject o, float dx, float dy, float up)
+    {
+        var mesh = o.Area!.Walkmesh;
+        float had = Math.Max(0, Height(o)), height = Math.Max(0, had + up), moved = 0;
+        var by = new Vector2(dx, dy);
+        float total = by.Length();
+        var at = o.Position;
+        while (moved < total)
+        {
+            float s = Math.Min(Step, total - moved);
+            var p = at + new Vector3(by / total * s, 0);
+            if (mesh.GroundHeight(p.X, p.Y, p.Z, Reach) == null) break;
+            at = p;
+            moved += s;
+        }
+        if (mesh.GroundHeight(at.X, at.Y, at.Z, Reach) is not { } ground) return 0;
+        o.Position = new Vector3(at.X, at.Y, ground + height);
+        w.MarkChanged(o);
+        return total > 0.001f ? moved : Math.Abs(height - had);
     }
 
     /// <summary>

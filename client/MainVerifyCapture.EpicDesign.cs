@@ -1,0 +1,40 @@
+using Godot;
+
+namespace OpenWinter.Client;
+
+public partial class Main
+{
+    /// <summary>
+    /// --verify-epicdesign: the epic spell window's "My spells" page (A4 zh-epicdesign, not merged here yet) handed what the
+    /// engine's epic-designs and epic-design-result send: the designer with a priced draft, then a spell developed earlier.
+    /// Shots 88_epicdesign_*.
+    /// </summary>
+    async Task VerifyEpicDesign(string dir)
+    {
+        if (FindNode(GetTree().Root, n => n is UI.EpicWindow) is not UI.EpicWindow w) return;
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud hud) HidePopups(hud);
+        if (Spellbook.Visible) Spellbook.Toggle();
+        void Feed(string kind, string json) => w.OnNotify(new OpenWinter.Net.NotifyMessage { Kind = kind, Subject = _session.ControlledId, Json = json });
+        Feed("epic-state", """{"enabled":true,"caster":true,"learning":true,"slotsLeft":3,"slotsMax":4,"spellcraft":52,"gold":2500000,"xpSpare":900000,"radialMax":7,"radialCount":0,"seeds":[],"spells":[]}""");
+        w.Open();
+        Feed("epic-designs", """
+            {"seeds":[{"seed":0,"name":"折磨","dc":14,"known":true},{"seed":3,"name":"护甲","dc":14,"known":false},{"seed":10,"name":"毁灭","dc":29,"known":true},
+                      {"seed":12,"name":"能量","dc":19,"known":true},{"seed":14,"name":"强化","dc":17,"known":true},{"seed":27,"name":"结界","dc":14,"known":false}],
+             "designs":[{"slot":0,"dc":41,"design":{"name":"炎狱爆","parts":[{"seed":12,"choice":"fire","extra":5,"options":[]}],
+                         "factors":{"area":"radius","saveDc":2,"backlash":10,"oneAction":false}}}],
+             "max":20}
+            """);
+        w.Page(3);
+        await Wait(1.0);
+        Feed("epic-design-result", """{"op":"price","code":0,"text":"","slot":-1,"dc":24,"gold":216000,"xp":8640,"days":5}""");
+        await Wait(0.8);
+        await Shot(dir, "88_epicdesign_designer");
+        Feed("epic-design-result", """{"op":"price","code":10,"text":"You don't have the gold to develop it.","slot":-1,"dc":290,"gold":2610000,"xp":104400,"days":53}""");
+        await Wait(0.4);
+        await Shot(dir, "88_epicdesign_toodear");
+        w.Page(3, 0);
+        await Wait(0.8);
+        await Shot(dir, "88_epicdesign_own");
+        w.Visible = false;
+    }
+}

@@ -57,7 +57,7 @@ public static class ForkClassCounts
     public static int Uses(World w, Creature c, int feat, int uses)
     {
         if (!On(w)) return uses;
-        int paladin = CreatureRules.ClassLevel(c, NwRules.ClassPaladin);
+        int paladin = CreatureRules.EffectiveClassLevel(c, NwRules.ClassPaladin);
         if (paladin > 0 && feat == NwRules.FeatSmiteEvil)
             uses = 1 + Math.Min(paladin, TableTop) / 5 + Extend(w, c, NwRules.ClassPaladin, SmiteEffect);
         else if (paladin > 0 && feat == FeatRemoveDisease)
@@ -73,10 +73,10 @@ public static class ForkClassCounts
     public static bool Weekly(World w, Creature c, int feat)
     {
         if (!On(w)) return false;
-        if (feat == FeatRemoveDisease && CreatureRules.ClassLevel(c, NwRules.ClassPaladin) > 0) return true;
+        if (feat == FeatRemoveDisease && CreatureRules.EffectiveClassLevel(c, NwRules.ClassPaladin) > 0) return true;
         var t = w.Resources.TwoDA(UsesTable);
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Feat", -1) == feat && t.GetInt(i, "Week", 0) == 1 && CreatureRules.ClassLevel(c, t.GetInt(i, "Class", -1)) > 0) return true;
+            if (t.GetInt(i, "Feat", -1) == feat && t.GetInt(i, "Week", 0) == 1 && CreatureRules.EffectiveClassLevel(c, t.GetInt(i, "Class", -1)) > 0) return true;
         return false;
     }
 

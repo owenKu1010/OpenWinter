@@ -47,7 +47,7 @@ public static partial class CreatureRules
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
+    public static bool CanLevelUp(World w, Creature c) => !ForkSimulacrum.Is(c) && c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
 
     /// <summary>The experience the next level asks: a dragon's level-adjustment steps (request 671) have each used one up.</summary>
     public static int NextLevelXP(World w, Creature c) => XPForLevel(w, c.TotalLevel + 1 + c.Locals.Ints.GetValueOrDefault(ForkDragons.LaStepsLocal));
@@ -240,6 +240,8 @@ public static partial class CreatureRules
         var skills = entry.GetList("SkillList");
         for (int i = 0; i < skills.Count && i < c.Skills.Length; i++)
             c.Skills[i] = Math.Max(0, c.Skills[i] - (sbyte)skills[i].GetInt("Rank"));
+        foreach (var f in entry.GetList(Progression.ForkPickGroups.RepeatField))
+            Progression.ForkPickGroups.AddRepeat(c, (int)f.GetInt("Feat"), -1);
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
@@ -273,6 +275,7 @@ public static partial class CreatureRules
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
+        ForkClassAdvance.Forget(c);
         Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
         ForkTemplateClass.Sync(w, c);                    // a template class goes back a stage (request 549)
         return true;
@@ -292,6 +295,7 @@ public static partial class CreatureRules
         ForkBonuses.Rested(w, c);
         ForkForms.Rested(w, c);
         ForkRunescars.Rested(c);
+        LegacyAbilities.Rested(w, c);                        // request 694: a legacy item's uses of the day
         ForkMadness.Refresh(w, c);
         SyncHitPoints(w, c);
         // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).

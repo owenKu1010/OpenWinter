@@ -52,6 +52,8 @@ public sealed class LevelChoice
     public int CastAdvance = -1;
     /// <summary>For a class raising an arcane and a divine class (ForkCastAdvance "2"): the divine one; <see cref="CastAdvance"/> is then the arcane one.</summary>
     public int CastAdvanceDivine = -1;
+    /// <summary>The class whose features this level raises (ForkClassAdvance, request 693). -1: the engine picks (the one CastAdvance names, else the highest); <see cref="CastAdvanceOldWay"/>: none.</summary>
+    public int ClassAdvance = -1;
     /// <summary>Extra spells known from a filtered list, one list per <see cref="LevelPlan.ExtraSpellPicks"/> entry (fork_spellpick).</summary>
     public List<List<int>> ExtraSpells = new();
     /// <summary>The casting class that gets the level's extra spell slots (fork_extraslot; -1: the only one, or the one fixed before).</summary>
@@ -107,6 +109,7 @@ public sealed class LevelChoice
         c.MantleSwapSecondary = Int(e, "mantleSwapSecondary", -1);
         c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
         c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
+        c.ClassAdvance = Math.Max(-1, Int(e, "classAdvance", -1));
         c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));
         if (e.TryGetProperty("extraSlots", out var xs) && xs.ValueKind == JsonValueKind.Array)
             foreach (var v in xs.EnumerateArray().Take(40)) if (v.TryGetInt32(out int l)) c.ExtraSlots.Add(l);
@@ -176,7 +179,7 @@ public sealed class LevelChoice
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
-        castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
+        castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine, classAdvance = ClassAdvance,
         extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
         subLevel = SubLevel, variants = Variants,
     };

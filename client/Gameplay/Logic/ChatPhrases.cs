@@ -39,7 +39,7 @@ public static class ChatPhrases
     static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
     // Detection cones (ForkDetectCone): the words inside are looked up as "aura:word".
     static readonly Regex AuraCount = new(@"^(\d+) auras?; the strongest is (\w+)\.$");
-    static readonly Regex AuraAt = new(@"^(?:(\d+) x )?(faint|moderate|strong|overwhelming) (\w+) aura, (\d+) m ([a-z-]+)\.$");
+    static readonly Regex AuraAt = new(@"^(?:(\d+) x )?(dim|faint|moderate|strong|overwhelming) (\w+) aura, (\d+) m ([a-z-]+)\.$");
     const string SaveWord = "Save (saving throw)";
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =

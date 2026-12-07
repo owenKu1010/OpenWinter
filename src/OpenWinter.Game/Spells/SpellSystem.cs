@@ -30,7 +30,7 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); Progression.ForkChoice.Poll(_world); Rules.ForkPsiImmune.Poll(_world); Rules.ForkVeil.Poll(_world); Players.ForkSeveredPart.Poll(_world); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); Rules.ForkFallen.Poll(_world); Progression.ForkChoice.Poll(_world); Rules.ForkPsiImmune.Poll(_world); Rules.ForkVeil.Poll(_world); Players.ForkSeveredPart.Poll(_world); }
     }
     float _contingencyLook;
 
@@ -48,6 +48,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
         Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
+        Rules.ForkFallen.SpellLanded(_world, target, caster, spell);
         if (target is Door) _world.Events.Tried(target, _world.Get(caster), DoorAttempt.Spell, spell);   // 677 C: knock, dispel
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
@@ -118,6 +119,9 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
+        if (Rules.LegacyAbilities.Stores(_world, caster, info, item)) return;   // request 718
+        if (Rules.ForkLivingSpell.Takes(_world, caster, info, item)) return;    // request 719
+        Rules.ForkTemplateWards.Targeted(_world, caster, info);                  // request 719: a guarded mind
         // Request 661: Alter Self and the like under the new change of shape.
         if (caster is Creature changing && impactScript == null
             && Requests.ForkShiftRequests.Spell(_world, changing, info.SpellId, Math.Max(1, info.CasterLevel))) return;
@@ -285,7 +289,7 @@ public sealed partial class SpellSystem : IWorldSystem
         {
             if (c == caster || c.IsDead || c.Actions.Count == 0 || c.Actions[0] is not CounterSpellAction cs || cs.Target != caster.Id) continue;
             if (Rules.ForkRods.CounterFire(_world, c, info, info.TargetLocation.Position != default ? info.TargetLocation.Position : _world.Get(info.Target)?.Position ?? caster.Position)) { cs.Countered = true; Notify("spell-countered", caster, new { spell = info.SpellId, counter = info.SpellId, by = c.Id }); return c; }
-            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level)) continue; // SKILL_SPELLCRAFT
+            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level + Rules.ForkSpellThematics.Dc(_world, caster))) continue; // SKILL_SPELLCRAFT
             var candidates = new List<int> { info.SpellId, SpellTable.Counter1(_world, info.SpellId), SpellTable.Counter2(_world, info.SpellId) };
             for (int i = 0; i < DispelLadder.Length; i++)
                 if (level <= Ruleset.Int(_world, DispelThresholds[i], DispelDefaults[i])) candidates.Add(DispelLadder[i]);

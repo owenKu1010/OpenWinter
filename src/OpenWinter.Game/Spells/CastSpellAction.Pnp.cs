@@ -41,9 +41,9 @@ public sealed partial class CastSpellAction
 
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
     bool FullRoundSpontaneous(World w, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && (IsPower ? owner is Creature m && Rules.ForkPsionics.TakesRound(w, Spell, m, Class)
+        _slot != null && FeatId < 0 && !IsItem && (_slot.Song || (IsPower ? owner is Creature m && Rules.ForkPsionics.TakesRound(w, Spell, m, Class)
             : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
-              && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0);
+              && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0));
 
     /// <summary>
     /// Whether Haste speeds up casting, as in the original (two spells a round). By the book (3.5) it gives an extra attack,

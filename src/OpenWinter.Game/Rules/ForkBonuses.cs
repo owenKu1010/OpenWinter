@@ -231,6 +231,7 @@ public static class ForkBonuses
             if (Types.FirstOrDefault(x => x.Equals(t.Get(r, "Type").Trim(), StringComparison.OrdinalIgnoreCase)) is not { } type) type = "untyped";
             string cond = t.Get(r, "Cond").Trim();
             all ??= own.ToList();
+            amount *= Progression.ForkPickGroups.Times(c, feat);                            // request 699: picked again
             all.Add(new Bonus($"featgrant/{feat}/{r}", item, type, amount, Lasts.Keep, cond is "****" ? "" : cond));
         }
         return all ?? own;
@@ -360,7 +361,7 @@ public static class ForkBonuses
         foreach (var cond in item[(bar + 1)..].Split(','))
         {
             var p = cond.Split(':', 2);
-            bool natural = a != null && (a.CreatureWeapon || Combat.NaturalWeapons.Is(a.Weapon));
+            bool natural = a != null && (a.CreatureWeapon || Combat.NaturalWeapons.CountsAs(a.Weapon));
             bool met = p[0] switch
             {
                 "As" => true,                                                  // the damage type is no condition, only how it is dealt

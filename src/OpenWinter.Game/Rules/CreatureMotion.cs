@@ -25,7 +25,7 @@ public static partial class CreatureRules
         if (IsClinging(c)) return Appearance.MotionClimbing;
         // Scorn Earth's foot over the ground is a stand, not a flight.
         if (FlyHeight(c) > HoverHeight) return Appearance.MotionFlying;
-        if (c.Area != null && IsSwimming(world, c)) return Appearance.MotionSwimming;
+        if (c.Area != null && IsSwimming(world, c) && !ForkWaterWalk.Boated(world, c)) return Appearance.MotionSwimming;
         return Appearance.MotionNone;
     }
 }

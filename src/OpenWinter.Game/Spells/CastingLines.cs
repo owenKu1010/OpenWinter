@@ -112,7 +112,7 @@ public static class CastingLines
         int rank = CreatureRules.SkillRank(w, pc, Skills.SkillIds.Spellcraft);
         if (rank < 0 || !CreatureRules.HasSkill(w, pc, Skills.SkillIds.Spellcraft)) return false;
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
-        return roll + rank + SchoolBonus(w, pc, spell) >= 15 + SpellTable.Innate(w, spell);
+        return roll + rank + SchoolBonus(w, pc, spell) >= 15 + SpellTable.Innate(w, spell) + Rules.ForkSpellThematics.Dc(w, caster);   // request 686
     }
 
     /// <summary>

@@ -167,6 +167,9 @@ public static partial class CreatureRules
     /// <summary>Level in a class (0 if none).</summary>
     public static int ClassLevel(Creature c, int cls) => c.Classes.Where(x => x.Class == cls).Sum(x => x.Level);
 
+    /// <summary>The class level its class features go by: the real one and what <see cref="ForkClassAdvance"/> added (request 693).</summary>
+    public static int EffectiveClassLevel(Creature c, int cls) => ClassLevel(c, cls) is > 0 and var level ? level + ForkClassAdvance.Given(c, cls) : 0;
+
     /// <summary>A class's progression table named by a classes.2da column (AttackBonusTable, SavingThrowTable, ...).</summary>
     public static TwoDA ClassTable(World w, int cls, string column)
     {
@@ -355,7 +358,7 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        score += Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability) + ForkRaceOverlay.Adjustment(w, c, ability);
+        score += (ForkReincarnate.Adjustment(c, ability) ?? Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability)) + ForkRaceOverlay.Adjustment(w, c, ability);
         return ability == NwRules.AbilityInt ? FamiliarStats.Intelligence(w, c, score) : score;
     }
 
@@ -529,7 +532,7 @@ public static partial class CreatureRules
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
         else bab = Math.Max(bab, Math.Min(BabFloor(c), 20)) + Combat.KensaiRules.Instilled(c, 0);
-        int monk = ClassLevel(c, NwRules.ClassMonk);
+        int monk = EffectiveClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
         {
@@ -601,7 +604,7 @@ public static partial class CreatureRules
                 if (Has(NwRules.FeatBullheaded)) b += R("BULLHEADED_WILL_SAVE_BONUS", 1);
             }
             if ((save == NwRules.SaveFort || save == NwRules.SaveWill) && Has(NwRules.FeatStrongSoul)) b += R("STRONG_SOUL_SAVE_BONUS", 1);
-            if (Has(FeatSacredDefense)) b += ClassLevel(c, ClassChampionOfTorm) / 2;   // 接口 350: +1 to every save per 2 levels (feat 904; 905-908 are deleted rows)
+            if (Has(FeatSacredDefense)) b += EffectiveClassLevel(c, ClassChampionOfTorm) / 2;   // 接口 350: +1 to every save per 2 levels (feat 904; 905-908 are deleted rows)
             if (Has(NwRules.FeatLuckOfHeroes)) b += R("LUCKOFHEROES_SAVE_BONUS", 1);
             if (Has(NwRules.FeatLucky)) b += R("LUCKY_SAVE_BONUS", 1);
             if (Has(NwRules.FeatDivineGrace) || Has(NwRules.FeatDarkBlessing))
@@ -718,7 +721,7 @@ public static partial class CreatureRules
         if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save, ForkBonusTypes.HaveFn(typed))
-            + FamiliarTables.MasterBonus(w, c, "sv", save);
+            + FamiliarTables.MasterBonus(w, c, "sv", save) - ForkLegacyCost.Save(c, save);   // 697
     }
 
     public const string TerrainHazardLocal = "OW_TERRAIN_HAZARD";
@@ -964,7 +967,7 @@ public static partial class CreatureRules
         bool Has(int feat) => HasFeat(w, c, feat, ignoreUses: true);
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
-        int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
+        int rdd = EffectiveClassLevel(c, NwRules.ClassDragonDisciple);
         natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c) + ForkMonsterClass.NaturalArmor(w, c) + ForkRaceFeats.NaturalArmor(w, c) + FamiliarStats.NaturalArmor(w, c)
             + Combat.AlagharRules.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
@@ -1062,7 +1065,7 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
-        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
+        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp") - ForkLegacyCost.HitPoints(c));
     }
 
     /// <summary>Current hit points (without temporary ones), once the template's bonus is applied.</summary>
@@ -1254,6 +1257,7 @@ public static partial class CreatureRules
         total += ForkGear.SkillBonus(w, c, skill);         // request 516
         total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
         total += ForkSkillIf.Bonus(w, c, skill);           // request 382
+        total += ForkWallMaterial.SkillBonus(w, c, skill);         // request 706: search among stonework
         total += c.Locals.Ints.Count == 0 ? 0 : c.Locals.Ints.GetValueOrDefault(Progression.ForkChoice.SkillLocal + skill);   // request 654: a chosen skill bonus
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
@@ -1294,7 +1298,7 @@ public static partial class CreatureRules
         int inc = bonuses.Total;
         dec += penalties.Total;
         return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus) + ForkBonuses.ToSkill(w, c, skill, ForkBonusTypes.HaveFn(bonuses.Typed))
-            + FamiliarTables.MasterBonus(w, c, "sk", skill);
+            + FamiliarTables.MasterBonus(w, c, "sk", skill) - ForkLegacyCost.Skill(c);   // 697
     }
 
     // ------------------------------------------------------------------ spell resistance, spell failure
@@ -1314,7 +1318,7 @@ public static partial class CreatureRules
         }
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpSpellResistance) best = Math.Max(best, PropertyValue(w, p));
-        int monk = ClassLevel(c, NwRules.ClassMonk);
+        int monk = EffectiveClassLevel(c, NwRules.ClassMonk);
         int feat = 0;
         if (HasFeat(w, c, NwRules.FeatDiamondSoul, ignoreUses: true)) feat = Ruleset.Int(w, "DIAMOND_SOUL_SPELL_RESISTANCE_BASE", 10) + monk;
         for (int f = NwRules.FeatEpicImprovedSr10; f >= NwRules.FeatEpicImprovedSr1; f--)

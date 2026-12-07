@@ -70,4 +70,26 @@ public class RacialHitDiceRuleTests
         Assert.DoesNotContain(OpenWinter.Game.Progression.ProgressionRules.ClassErrors(w, pc, 0, false), e => e.Message.Contains("Hit Dice"));
         Assert.Null(OpenWinter.Game.Progression.ProgressionRules.RacialHitDiceOwed(w, pc, 4));
     }
+
+    /// <summary>
+    /// Player report 12-07 (Arkamoi, 4 HD of Monstrous): the race's class isn't a player class, so the level after the
+    /// first was refused both ways: every other class by its owed Hit Dice, its own class as not open to players.
+    /// </summary>
+    [DataFact]
+    public void TheRaceClassIsOpenWhileItsHitDiceAreOwedEvenIfNotAPlayerClass()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Arka");
+        var w = f.Server.World; var pc = session.Creature!;
+        const int monstrous = 15;
+        Assert.False(OpenWinter.Game.Progression.ProgressionRules.IsPlayerClass(w, monstrous));
+        var src = new OpenWinter.Game.Persistence.MemorySource("rhd347m");
+        string nl = "\n";
+        string rows = string.Concat(Enumerable.Range(0, pc.Race).Select(i => i + " x 0 **** **** ****" + nl)) + pc.Race + " x 4 x " + monstrous + " 4" + nl;
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("ecl", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes("2DA V2.0" + nl + nl + "  Name LA RaceClassName RaceClass RaceHD" + nl + rows));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        Assert.Empty(OpenWinter.Game.Progression.ProgressionRules.ClassErrors(w, pc, monstrous, true));
+        Assert.Contains(OpenWinter.Game.Progression.ProgressionRules.ClassErrors(w, pc, 4, true), e => e.Message.Contains("Hit Dice come first"));
+    }
 }

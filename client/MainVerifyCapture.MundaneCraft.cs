@@ -106,6 +106,19 @@ public partial class Main
             }
             GD.Print($"[verify] mcraft stand: {names.Count} things, {bare.Count} without a model {string.Join(" ", bare)}");
             await Shot(dir, "mcraft_5b_stand");
+            foreach (var (part, shot) in new[] { ("misc", "mcraft_5c_misc"), ("festerbmb", "mcraft_5d_alchemy"), ("prc_agony", "mcraft_5e_old") })
+                if (All(win).OfType<Button>().FirstOrDefault(b => b.Name.ToString().Contains(part) && !b.IsQueuedForDeletion()) is { } one)
+                {
+                    one.EmitSignal(BaseButton.SignalName.Pressed);   // the list is rebuilt: the button is gone after this
+                    await Wait(1.0);
+                    var now = All(win).OfType<Button>().First(b => b.Name.ToString().Contains(part) && !b.IsQueuedForDeletion());
+                    Node? scroll = now.GetParent();
+                    while (scroll != null && scroll is not ScrollContainer) scroll = scroll.GetParent();
+                    (scroll as ScrollContainer)?.EnsureControlVisible(now);
+                    await Wait(0.5);
+                    await Shot(dir, shot);
+                }
+                else GD.Print($"[verify] mcraft: nothing named {part} in the list");
             win.Visible = false;
             if (world.Inventory.AllItems(maker).FirstOrDefault(i => i.BaseItem == 1) is { } sword)
             {
@@ -114,6 +127,7 @@ public partial class Main
                 GD.Print($"[verify] mcraft prc item: taken {took}");
                 await Shot(dir, "mcraft_6_prc_item");
             }
+            await VerifyCraftInWorld(dir, win, world, maker);
         }
     }
 }

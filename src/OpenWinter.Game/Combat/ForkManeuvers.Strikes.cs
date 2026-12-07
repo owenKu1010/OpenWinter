@@ -170,6 +170,9 @@ public sealed partial class CombatSystem
     /// </summary>
     bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs, Creature? me = null, Creature? them = null)
     {
+        // request 706-2: a bonus kept to be used at once counts on the engine's own opposed checks, and one that turns the loss around is spent on it
+        if (me != null) myModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, me, OpenWinter.Game.Rules.ForkOnceBonus.Check);
+        if (them != null) theirModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, them, OpenWinter.Game.Rules.ForkOnceBonus.Check);
         bool won = Opposed(myModifier, theirModifier, out mine, out theirs);
         // An ability check (trip, bull rush, overrun: the callers that name the two sides): the loser may use a kept reroll (request 564 item 7).
         if ((won ? them : me) is { } loser && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, loser, OpenWinter.Game.Rules.ForkOnceBonus.Check))
@@ -177,6 +180,11 @@ public sealed partial class CombatSystem
             if (won) theirs = Dice.Roll(20) + theirModifier; else mine = Dice.Roll(20) + myModifier;
             if (mine != theirs) won = mine > theirs;
             else if (myModifier != theirModifier) won = myModifier > theirModifier;
+        }
+        if ((won ? them : me) is { } behind && OpenWinter.Game.Rules.ForkOnceEffect.TakeBonus(_world, behind, OpenWinter.Game.Rules.ForkOnceBonus.Check, Math.Abs(mine - theirs) + 1) is > 0 and var more)
+        {
+            if (won) theirs += more; else mine += more;
+            won = !won;
         }
         return won;
     }
@@ -378,7 +386,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public int ForceDisarm(Creature c, Creature target, int bonus, bool seize = false)
     {
-        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
+        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c) || ForkCannotTarget.Barred(target, c)
             || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
         BeginHostility(c, target);
         bool melee = ForkWeapons.IsMelee(_world, item);

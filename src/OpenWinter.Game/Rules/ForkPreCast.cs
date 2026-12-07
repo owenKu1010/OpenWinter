@@ -105,10 +105,12 @@ public static class ForkPreCast
         if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))
         {
             var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
-            if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
+            bool unpaid = ForkCheat.NoCost(c);   // cheat-nocost: nothing is asked that would be used up
+            if (!unpaid && (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel))) return "components";
             if (!sla && !HasFocus(w, c, spell, spellClass)) return "focus";            // a spell-like ability needs no focus or pouch
             if (!sla && !HasPouch(w, c, spell, spellClass)) return "pouch";
-            if (!sla && ForkMaterials.Lacking(w, c, spell, target).Count > 0) return "matitems";            // request 443: the material items of the book rule
+            if (!sla && !unpaid && ForkMaterials.Lacking(w, c, spell, target).Count > 0) return "matitems";            // request 443: the material items of the book rule
+            if (!sla && !unpaid && ForkMaterials.UsesCreated(w, c, spell, target)) return "created";                   // request 706: the spell is lost
         }
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -193,6 +195,7 @@ public static class ForkPreCast
         "verbal" => new() { "你现在的形态发不出声音，无法施展有言语成分的法术。" },
         "somatic" => new() { "你现在的形态做不出施法动作，无法施展有姿势成分的法术。" },
         "material" => new() { "你现在的形态拿不了施法材料，无法施展有材料成分的法术。" },
+        "created" => new() { "造出来的物品不能当施法材料，法术失败了。" },
         _ => new(),
     };
 
@@ -221,11 +224,12 @@ public static class ForkPreCast
         list.AddRange(FormBars(w, c, spell, meta));          // a form that can't speak or gesture bars the spell whoever casts it
         if (list.Count > 0 || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return list;
         var (gold, xp) = Cost(w, spell, spellClass, c, target);
-        if (gold > c.Gold) list.Add($"You lack the gold this spell needs: {gold} gp (you have {c.Gold}).");
-        if (xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
+        bool unpaid = ForkCheat.NoCost(c);
+        if (!unpaid && gold > c.Gold) list.Add($"You lack the gold this spell needs: {gold} gp (you have {c.Gold}).");
+        if (!unpaid && xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
         if (!HasFocus(w, c, spell, spellClass)) list.Add($"You need {ForkFocus.NameOf(w, SpellTable.ComponentFocus(w, spell), spellClass)} to cast this spell.");
         foreach (var name in PouchLacks(w, c, spell, spellClass)) list.Add($"You need {name} to cast this spell.");
-        if (ForkMaterials.Short(w, c, spell, target) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
+        if (!unpaid && ForkMaterials.Short(w, c, spell, target) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
         return list;
     }
 
@@ -271,6 +275,7 @@ public static class ForkPreCast
     public static void Pay(World w, Creature c, int spell, int spellClass = -1, uint target = GameObject.InvalidId, bool sla = false)
     {
         if (!On(w) || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return;
+        if (ForkCheat.NoCost(c)) { c.Locals.Ints.Remove(UnitsLocal); return; }
         var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
         if (!sla) ForkMaterials.Spend(w, c, spell, target);
         if (gold > 0) w.Inventory.ChangeGold(c, -Math.Min(gold, c.Gold));

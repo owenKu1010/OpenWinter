@@ -62,6 +62,30 @@ public static class NaturalWeapons
             list.Add(new() { Weapon = primary, Penalty = SecondaryPenalty });
     }
 
+    /// <summary>
+    /// Creature local int (request 719 item 7, the arachnoid creature's extra limbs): how many more attacks it makes with a
+    /// natural weapon of a limb, at that one's bonus. A weapon item local <see cref="LimbLocal"/> says it is a limb (1) or isn't (-1);
+    /// else any is that isn't in the bite slot and isn't a piercing creature weapon. Tabletop rules.
+    /// </summary>
+    public const string ExtraLimbsLocal = "OW_EXTRA_LIMBS", LimbLocal = "OW_LIMB";
+    const int PiercingCreatureWeapon = 70;
+
+    static bool IsLimb(Creature c, Item i) => i.Locals.Ints.GetValueOrDefault(LimbLocal) is not 0 and var said
+        ? said > 0
+        : i.BaseItem != PiercingCreatureWeapon && c.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) != i;
+
+    /// <summary>Adds the extra limbs' attacks, after the first limb's, to a round of natural attacks.</summary>
+    public static void Limbs(World w, Creature c, List<PlannedAttack> list)
+    {
+        int more = Math.Min(c.Locals.Ints.GetValueOrDefault(ExtraLimbsLocal), 8);
+        if (more <= 0 || !ForkClassRules.Pnp(w)) return;
+        int at = list.FindIndex(p => p.Weapon != null && IsLimb(c, p.Weapon));
+        if (at < 0) return;
+        var limb = list[at];
+        int after = list.FindLastIndex(p => p.Weapon == limb.Weapon) + 1;
+        list.InsertRange(after, Enumerable.Range(0, more).Select(_ => new PlannedAttack { Weapon = limb.Weapon, Penalty = limb.Penalty }));
+    }
+
     /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
     public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
 
@@ -129,7 +153,11 @@ public static class NaturalWeapons
                 list.Add(new() { Weapon = item, Penalty = IsSecondary(item) ? secondary : 0 });
         if (list.Count == 0) return null;
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }
@@ -153,8 +181,8 @@ public static class NaturalWeapons
             if (!tabletop && t.GetInt(r, "Classic", 0) == 0) continue;
             if (race >= 0 && race != Rules.ForkRaceOverlay.TraitRace(c)) continue;   // a race laid over takes its own away
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
-            if (cls >= 0 && t.ColumnIndex("MaxLevel") >= 0 && !t.IsEmpty(r, "MaxLevel") && CreatureRules.ClassLevel(c, cls) > t.GetInt(r, "MaxLevel", int.MaxValue)) continue;   // request 560: MinLevel to MaxLevel is a range
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
+            if (cls >= 0 && t.ColumnIndex("MaxLevel") >= 0 && !t.IsEmpty(r, "MaxLevel") && CreatureRules.EffectiveClassLevel(c, cls) > t.GetInt(r, "MaxLevel", int.MaxValue)) continue;   // request 560: MinLevel to MaxLevel is a range
             kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, Steps(w, t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         }
         // Request 651: a relic's claws, the rows whose Relic column names a code the creature has.
@@ -191,7 +219,7 @@ public static class NaturalWeapons
 
     /// <summary>The fists are weapons: the creature strikes with them and with its natural weapons after.</summary>
     static bool TrainedFists(World w, Creature c) =>
-        CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || CreatureRules.HasFeat(w, c, CombatK.FeatImprovedUnarmedStrike, ignoreUses: true);
+        CreatureRules.EffectiveClassLevel(c, NwRules.ClassMonk) > 0 || CreatureRules.HasFeat(w, c, CombatK.FeatImprovedUnarmedStrike, ignoreUses: true);
 
     /// <summary>The attacks that replace the bare fists, the extra ones (haste and the like) last; null when they don't.</summary>
     public static List<PlannedAttack>? Round(World w, CreatureCombatRules rules, Creature c, int extra, bool single)
@@ -210,7 +238,11 @@ public static class NaturalWeapons
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }
@@ -247,6 +279,16 @@ public static class NaturalWeapons
         rules.Weapons(c).Main ?? Round(w, rules, c, 0, single: true)?[0].Weapon ?? Fist(w, rules, c);
 
     public static bool Is(Item? weapon) => weapon != null && weapon.Locals.Ints.ContainsKey(StrengthLocal);
+
+    /// <summary>Request 706-3: a weapon marked OW_ALSO_NATURAL (item int) is handled as a weapon but counts as a natural one for what rides on natural attacks.</summary>
+    public const string AlsoLocal = "OW_ALSO_NATURAL";
+    public static bool CountsAs(Item? weapon) => Is(weapon) || weapon != null && weapon.Locals.Ints.GetValueOrDefault(AlsoLocal) != 0;
+
+    /// <summary>
+    /// Request 706-4: all of a natural weapon's damage is one energy: DAMAGE_TYPE_* in the creature int local OW_NATURAL_ENERGY, or in the
+    /// weapon's OW_DAMAGE_AS (fork_natural column AllEnergy writes it).
+    /// </summary>
+    public const string CreatureEnergyLocal = "OW_NATURAL_ENERGY", ItemEnergyLocal = "OW_DAMAGE_AS";
 
     /// <summary>A natural weapon's Strength part of its damage, from the creature's modifier; null for other weapons.</summary>
     public static int? Strength(Item? weapon, int modifier)
@@ -362,6 +404,8 @@ public static class NaturalWeapons
         if (t.ColumnIndex("Enh") >= 0 && t.GetInt(row, "Enh", 0) is > 0 and var enhance) item.Properties.Add(new ItemProperty { Type = CombatK.IpEnhancement, CostTable = 2, CostTableValue = enhance });
         if (t.ColumnIndex("Keen") >= 0 && t.GetInt(row, "Keen", 0) == 1) item.Properties.Add(new ItemProperty { Type = CombatK.IpKeen });
         if (t.ColumnIndex("Bypass") >= 0 && t.Get(row, "Bypass") is { Length: > 0 } counts && counts != "****") item.Locals.Strings[ForkReduction.CountsAsLocal] = counts.Trim();
+        if (t.ColumnIndex("AllEnergy") >= 0 && Rules.ForkBonuses.DamageTypes.FirstOrDefault(d => d.Name.Equals(t.Get(row, "AllEnergy").Trim(), StringComparison.OrdinalIgnoreCase)).Type is > 0 and var energy)
+            item.Locals.Ints[ItemEnergyLocal] = energy;   // request 706-4
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
         if (Array.IndexOf(t.Columns, "Relic") >= 0 && t.Get(row, "Relic") is { Length: > 0 } relic && relic != "****") item.Locals.Ints[Rules.ForkRelicEffects.ClawLocal] = 1;

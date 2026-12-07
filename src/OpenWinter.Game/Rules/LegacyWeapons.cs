@@ -18,7 +18,7 @@ public static class LegacyWeapons
     public const int FeatLeast = 5300, FeatLesser = 5301, FeatGreater = 5302, LastRow = 60;
     const int OpTake = 1, OpRitual = 2;
 
-    public sealed record Weapon(int Row, string Name, string Text, int Cost, string Test);
+    public sealed record Weapon(int Row, string Name, string Text, int Cost, string Test, string ResRef = "");
 
     /// <summary>The next ritual of the character's own item: tier 1 least, 2 lesser, 3 greater.</summary>
     public sealed record Ritual(int Tier, int Cost, List<string> Problems);
@@ -36,7 +36,7 @@ public static class LegacyWeapons
                 string test = Cell(t, row, "TestScript");
                 if (test.Length == 0) continue;
                 var name = ProgressionRules.Tlk(w, Table, row, "Name");
-                list.Add(new Weapon(row, name.Length > 0 ? name : Cell(t, row, "Label"), ProgressionRules.Tlk(w, Table, row, "Description"), t.GetInt(row, "Cost", 0), test));
+                list.Add(new Weapon(row, name.Length > 0 ? name : Cell(t, row, "Label"), ProgressionRules.Tlk(w, Table, row, "Description"), t.GetInt(row, "Cost", 0), test, Cell(t, row, "ResRef")));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -52,7 +52,7 @@ public static class LegacyWeapons
     {
         var why = new List<string>();
         if (!Enabled(w)) why.Add("Legacy weapons can't be gained in this game.");
-        if (Owned(w, pc) != 0) why.Add("You already have a legacy item.");
+        if (LegacyDiscovery.Has(w, pc)) why.Add("You already have a legacy item.");
         if (w.Scripts?.Has(weapon.Test) != true || w.Scripts.Run(weapon.Test, pc.Id) != 0 || w.Scripts.LastRunFailed) why.Add("You don't meet this weapon's requirements.");
         if (pc.Gold < weapon.Cost) why.Add($"You need {weapon.Cost} gold.");
         return why;
@@ -78,6 +78,9 @@ public static class LegacyWeapons
         try { cost = w.Resources.TwoDA(Table).GetInt(row, tier == 3 ? "Greater" : tier == 2 ? "Lesser" : "Least", 0); }
         catch (Exception) { return null; }
         if (cost <= 999) return null;   // PRC: a ritual always costs at least 1000; less means the item has none
+        // The legacy champion pays no gold for the lesser and greater rituals (Weapons of Legacy; request 694).
+        if (tier == 2 && CreatureRules.HasFeat(w, pc, LegacyAbilities.FeatFreeLesser, ignoreUses: true)
+            || tier == 3 && CreatureRules.HasFeat(w, pc, LegacyAbilities.FeatFreeGreater, ignoreUses: true)) cost = 0;
         var why = new List<string>();
         if (pc.Gold < cost) why.Add($"You need {cost} gold.");
         return new Ritual(tier, cost, why);
@@ -90,6 +93,7 @@ public static class LegacyWeapons
         if (next.Problems.Count > 0) { w.Output?.SendMessage(pc, next.Problems[0]); return false; }
         w.Inventory.ChangeGold(pc, -next.Cost);
         Call(w, pc, OpRitual, Owned(w, pc));
+        LegacyAbilities.ApplyLater(w, pc);
         return true;
     }
 

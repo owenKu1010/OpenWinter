@@ -31,7 +31,7 @@ public static class ForkEpicSpellPanel
             enabled,
             caster = enabled && ForkEpicSpells.Caster(w, c),
             learning = ForkEpicSpells.LearningAllowed(w),
-            slotsLeft = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal),
+            slotsLeft = ClassResources.EpicSlotsLeft(w, c),
             slotsMax = ClassResources.EpicSlotLimit(w, c),
             spellcraft = enabled ? CreatureRules.SkillRank(w, c, spellcraft) : 0,
             gold = c.Gold,
@@ -94,4 +94,72 @@ public static class ForkEpicSpellPanel
 
     [ClientRequest("epic-release")]
     static void OnRelease(Request r) => Answer(r, "release", ForkEpicSpells.ReleaseContingentRez(r.World, r.Player), -1);
+
+    // -------------------------------------------------------- spells of the caster's own
+
+    static void SendDesigns(World w, Creature pc) => w.Output?.Notify("epic-designs", pc, new
+    {
+        seeds = ForkEpicSpells.Seeds(w).Where(s => ForkEpicDesign.Seed(s.Row) > 0)
+            .Select(s => new { seed = s.Row, name = FeatName(w, s.Feat), dc = ForkEpicDesign.Seed(s.Row), known = ForkEpicSpells.KnowsSeed(w, pc, s.Row) }).ToArray(),
+        designs = ForkEpicDesign.All(pc).Select(d => new { slot = d.Slot, design = d.Design, dc = ForkEpicDesign.Dc(d.Design) }).ToArray(),
+        books = ForkEpicBookSpells.All.Select(b => new
+        {
+            book = b.Id, name = b.Name, dc = b.Dc, xp = b.Xp, personal = b.Personal,
+            known = b.Seeds.All(s => ForkEpicSpells.KnowsSeed(w, pc, s)),
+        }).ToArray(),
+        max = ForkEpicDesign.MaxDesigns,
+    }, pc);
+
+    static ForkEpicDesign.Design? Asked(Request r) =>
+        r.Data.ValueKind == System.Text.Json.JsonValueKind.Object && r.Data.TryGetProperty("design", out var v) ? ForkEpicDesign.Parse(v.GetRawText()) : null;
+
+    static void AnswerDesign(Request r, string op, ForkEpicDesign.Design? design, ForkEpicDesign.Error error, int slot)
+    {
+        int dc = design == null ? -1 : ForkEpicDesign.Dc(design, r.Player.Classes.Sum(k => k.Level));
+        r.World.Output?.Notify("epic-design-result", r.Player, new
+        {
+            op, code = (int)error, text = ForkEpicDesign.Text(error), slot, dc,
+            gold = dc < 0 ? 0 : ForkEpicDesign.GoldCost(r.World, dc),
+            xp = dc < 0 ? 0 : ForkEpicDesign.XpCost(r.World, dc),
+            days = dc < 0 ? 0 : ForkEpicDesign.Days(r.World, dc),
+        }, r.Player);
+    }
+
+    [ClientRequest("epic-designs")]
+    static void OnDesigns(Request r) => SendDesigns(r.World, r.Player);
+
+    [ClientRequest("epic-design-price")]
+    static void OnPrice(Request r)
+    {
+        var d = Asked(r);
+        AnswerDesign(r, "price", d, ForkEpicDesign.Check(r.World, r.Player, d), -1);
+    }
+
+    [ClientRequest("epic-design-develop")]
+    static void OnDesignDevelop(Request r)
+    {
+        var d = Asked(r);
+        var (error, slot) = ForkEpicDesign.Develop(r.World, r.Player, d);
+        AnswerDesign(r, "develop", d, error, slot);
+        SendDesigns(r.World, r.Player);
+    }
+
+    /// <summary>"epic-cast" {slot, target: object id}; no target for a personal spell. Answered with "epic-design-result" (op cast).</summary>
+    [ClientRequest("epic-cast")]
+    static void OnCast(Request r)
+    {
+        int slot = r.Int("slot", -1);
+        var target = r.Data.ValueKind == System.Text.Json.JsonValueKind.Object && r.Data.TryGetProperty("target", out var v) && v.TryGetUInt32(out var id)
+            ? r.World.Get(id) : r.Player;
+        var error = ForkEpicCasting.Cast(r.World, r.Player, slot, target);
+        r.World.Output?.Notify("epic-design-result", r.Player, new { op = "cast", code = (int)error, text = ForkEpicCasting.Text(error), slot }, r.Player);
+    }
+
+    [ClientRequest("epic-design-forget")]
+    static void OnForget(Request r)
+    {
+        int slot = r.Int("slot", -1);
+        AnswerDesign(r, "forget", null, ForkEpicDesign.Forget(r.World, r.Player, slot), slot);
+        SendDesigns(r.World, r.Player);
+    }
 }

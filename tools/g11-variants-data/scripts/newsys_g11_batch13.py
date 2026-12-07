@@ -111,13 +111,35 @@ wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level', 'ToSchool', 'ToDescrip
 print('manual13 完成')
 # ---- 607 狂战士之力（PHB2；J3 5defb86f 的 HPBelow）：现有生命低于 5×野蛮人等级时力量 +4、豁免 +2、AC -2；11、20 级力量再 +2、豁免再 +1。减免 2/- 与狂暴期间的行动限制没做 ----
 _HP = 'HPBelow:0:5'
-wr('fork_feat_grant', ['Feat', 'Item', 'Type', 'Amount', 'Cond'], [
+FEAT_GRANT = [
     # 606 剑刃之盾（PHB2；J3 603e0179）：两手各持轻型武器时 AC 盾牌加值 +2，之后每 5 级 +1（同类型只取最高）；原书要先用两把攻击过，这里持着就算
     (29029, 'AC', 'shield', 2, 'TwoLight'), (29029, 'AC', 'shield', 3, 'TwoLight;Class:60:10'),
     (29029, 'AC', 'shield', 4, 'TwoLight;Class:60:15'), (29029, 'AC', 'shield', 5, 'TwoLight;Class:60:20'),
     (28519, 'Str', '', 4, _HP), (28519, 'AllSaves', '', 2, _HP), (28519, 'AC', '', -2, _HP),
     (28519, 'Str', '', 2, _HP + ';Class:0:11'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:11'),
     (28519, 'Str', '', 2, _HP + ';Class:0:20'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:20'),
-])
+]
 # 614（J3）：图腾显现·狼（CC）生存检定 +2（技能行 39）
-wr('fork_feat_skill', ['Feat', 'Skill', 'Amount'], [(29058, 39, 2)])
+# 额外已知法术（S 线同名表，A 併表）：精灵通才魔法每级多一个、战法师学无定式 3 级一个（视为高一环）
+wr('fork_spellpick', ['Class', 'Level', 'Feat', 'Count', 'Lists', 'LevelAdd'], [(10, '', 28496, 1, 'OWN', ''), (62, 3, 29027, 1, 'Wiz_Sorc', 1)])
+
+# 复仇者德鲁伊的狂暴次数（Feat Class Level MinLevel Uses；德鲁伊＝职业行 3）
+wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1)])
+
+# ---- UA 偏好自然环境（巡林客）：每种环境一个标记专长，站在该地形时 躲藏5 聆听6 潜行8 侦察17 生存39 与知识自然51（地下用知识地城52）+2 ----
+# 引擎地形没有森林／沙漠的亚种之分：寒带沙漠（冻原）用 Frozen，温带与热带沙漠用 Desert，森林合成一个。Terrain 条件要 zh-api-combat。
+ENV = [(28866, 'Aquatic', '水生'), (28867, 'Frozen', '寒带沙漠(冻原)'), (28868, 'Desert', '温带与热带沙漠'), (28869, 'Forest', '森林'),
+       (28870, 'Hills', '丘陵'), (28871, 'Marsh', '湿地'), (28872, 'Mountain', '山地'), (28873, 'Plains', '平原'), (28874, 'Underground', '地下')]
+wr('fork_feat_skill', ['Feat', 'Skill', 'Amount', 'Cond'], [(29058, 39, 2, '')])
+# 加值放 fork_feat_grant：需求 699 只有这张表按「同一专长挑了几次」相乘（接在上面 fork_feat_grant 的行后面）
+ENV_GRANT = [(f, 'Skill:%d' % sk, '', 2, 'Terrain:' + t) for f, t, _ in ENV for sk in (5, 6, 8, 17, 39, 52 if t == 'Underground' else 51)]
+wr('fork_feat_grant', ['Feat', 'Item', 'Type', 'Amount', 'Cond'], FEAT_GRANT + ENV_GRANT)
+wr('ow_pick_ran_env', ['FeatIndex'], [(f,) for f, _, _ in ENV])
+# 巡林客的宿敌是 1／5／10／15／20 级的职业奖励专长名额：另开 BONUSFEAT 槽收走，名额改给环境自选
+wr('fork_vslot', ['Class', 'Slot', 'Name', 'Kind', 'Feats', 'Levels'], [(7, 'FE_BONUS', 'FE_BONUS', 'BONUSFEAT', '', '1;5;10;15;20')])
+_fp = os.path.join(OUT, 'feats.tsv')
+_ft = open(_fp, encoding='utf-8').read().splitlines()
+for f, t, zh in ENV:
+    if not any(l.split(chr(9))[0] == str(f) for l in _ft):
+        _ft.append(chr(9).join([str(f), 'Favored Environment ' + t, '偏好环境：' + zh, '偏好自然环境巡林客：身处%s时躲藏、聆听、潜行、侦察、生存与知识(%s)检定+2' % (zh, '地城' if t == 'Underground' else '自然'), 'MARKER', '', '']))
+open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))

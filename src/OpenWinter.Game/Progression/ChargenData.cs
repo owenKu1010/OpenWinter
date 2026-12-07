@@ -356,7 +356,7 @@ public static class ChargenData
             abilityIncrease = p.AbilityIncrease,
             skillPoints = new { available = p.SkillPointsAvailable, carried = p.SkillPointsCarried, gained = p.SkillPointsGained, spent = p.SkillPointsSpent, left = p.SkillPointsLeft },
             skills = p.Skills.Select(s => new { id = s.Skill, cost = s.Cost, max = s.MaxRanks, current = s.Current, classSkill = s.ClassSkill }).ToArray(),
-            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, groups = p.PickGroups.Where(g => g.Slots > 0).Select(g => new { key = g.Key, name = g.Name, slots = g.Slots, choices = g.Choices }), bonusChoices = p.BonusFeatChoices, lockedChoices = p.LockedFeatChoices.Select(l => new { feat = l.Feat, bonus = l.Bonus, why = l.Why }) },
+            feats = new { general = p.GeneralFeatSlots, bonus = p.BonusFeatSlots, granted = p.GrantedFeats, generalChoices = p.GeneralFeatChoices, groups = p.PickGroups.Where(g => g.Slots > 0).Select(g => new { key = g.Key, name = g.Name, slots = g.Slots, choices = g.Choices, repeat = g.Repeat }), bonusChoices = p.BonusFeatChoices, lockedChoices = p.LockedFeatChoices.Select(l => new { feat = l.Feat, bonus = l.Bonus, why = l.Why }) },
             spells = p.Spells.Select(s => new
             {
                 @class = s.Class,
@@ -378,6 +378,8 @@ public static class ChargenData
                 restore = v.Restore,   // request 417: FULL / PART / NONE, "" when the table doesn't say
                 source = v.Source,     // the book, as fork_variant's Source code ("" when blank)
             }).ToArray(),
+            // Request 693: the class whose features this level raises: send classAdvance.
+            classAdvance = p.ClassAdvanceChoices.Count > 0 ? new { choices = p.ClassAdvanceChoices, chosen = p.ClassAdvance } : null,
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,

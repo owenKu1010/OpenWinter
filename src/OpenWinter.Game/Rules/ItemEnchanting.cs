@@ -45,7 +45,7 @@ public static class ItemEnchanting
         PsionicLabel(kind) is { } label && w.Resources.TwoDA("feat").Find("LABEL", label) is >= 0 and var row && CreatureRules.HasFeat(w, maker, row);
 
     public static bool HasMakingFeat(World w, Creature maker, CraftKind kind) =>
-        CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind);
+        CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind) || ForkCraftToken.Near(w, maker);
 
     /// <summary>The best manifester level, 0 without psionic classes.</summary>
     public static int MakerManifesterLevel(World w, Creature maker) =>
@@ -107,6 +107,7 @@ public static class ItemEnchanting
         if (w.Inventory.Owner(item) != maker) why.Add("The item has to be yours.");
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
         if (item.Locals.Strings.GetValueOrDefault(RelicMaking.RelicLocal) is { Length: > 0 }) why.Add("A relic can't be improved for now.");
+        if (item.Locals.Ints.GetValueOrDefault(LegacyAbilities.CountLocal) > 0) why.Add("A legacy item can't be enchanted.");
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) why.Add("A ruined item can't be enchanted.");
         if (added.Count == 0) { why.Add("Choose at least one ability to add."); return new Plan(kind, 0, 0, default, 0, 0, none, none, why); }
 
@@ -117,6 +118,9 @@ public static class ItemEnchanting
         int mw = NeedsMasterwork(w, item) ? MasterworkGold(w, item) : 0;
         var q = ItemCrafting.Cost(market, s);
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
+        // Request 690: a wish takes experience only, twice the work's and 5,000 more, and no time.
+        int wish = ForkWishEnchant.Level(maker);
+        if (wish > 0) q = q with { Gold = 0, Days = 0, Xp = q.Xp * 2 + ForkWishEnchant.Experience };
         if (after.NeedsEnhancement && !before.NeedsEnhancement) why.Add("These abilities need an enhancement bonus on the item first.");
         if (after.OverLimit && !before.OverLimit) why.Add("The abilities add up to more than +10.");
         if (after.Unpriced.Count > before.Unpriced.Count) why.Add("Some of these abilities have no price in the book and can't be made.");
@@ -125,11 +129,12 @@ public static class ItemEnchanting
         // a psionic crafter's manifester level counts as caster level for what her psionic feat makes (XPH: psionics and magic are transparent)
         if (HasPsionicFeat(w, maker, kind)) makerCl = Math.Max(makerCl, MakerManifesterLevel(w, maker));
         int needCl = Math.Max(ItemCrafting.FeatCasterLevel(kind), after.CasterLevel);
-        if (s.NeedFeat && !HasMakingFeat(w, maker, kind)) why.Add("You don't have the feat to make this.");
-        if (s.NeedCasterLevel && makerCl < needCl) why.Add($"This needs caster level {needCl}.");
+        if (wish == 0 && s.NeedFeat && !HasMakingFeat(w, maker, kind)) why.Add("You don't have the feat to make this.");
+        if (wish == 0 && s.NeedCasterLevel && makerCl < needCl) why.Add($"This needs caster level {needCl}.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
 
+        if (wish > 0) return new Plan(kind, market, mw, q, after.Plus, after.CasterLevel, none, none, why);
         // prerequisite spells: those the new abilities add (not what the item already needed); each day one of each group
         var jobs = w.System<ItemCreationJobs>();
         var have = before.Spells.Select(g => string.Join(',', g.OrderBy(x => x))).ToHashSet();
@@ -149,7 +154,8 @@ public static class ItemEnchanting
         var jobs = w.System<ItemCreationJobs>();
         var groups = string.Join(';', plan.Spells.Select(g => string.Join(',', g)));
         // the first day's casts (the work wants its spells once even when it takes no time)
-        if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell the new abilities need isn't at hand."); return false; }
+        int wish = ForkWishEnchant.Level(maker), level = wish > 0 ? wish : MakerCasterLevel(w, maker);
+        if (wish == 0 && !jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell the new abilities need isn't at hand."); return false; }
         var props = string.Join(';', added.Select(Wire));
         int mwRow = plan.MasterworkGold > 0 ? MasterworkRow(w) : -1;
         if (plan.Quote.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Quote.Gold);
@@ -166,7 +172,8 @@ public static class ItemEnchanting
         }
         else
         {
-            Apply(w, item, added, mwRow, MakerCasterLevel(w, maker));
+            Apply(w, item, added, mwRow, level);
+            if (wish > 0) ForkWishEnchant.End(w, maker, item);
             w.Output?.SendMessage(maker, $"Item created: {plan.Quote.Gold} gold, {plan.Quote.Xp} experience.");
             w.Output?.Notify("craft-done", maker, new { spell = -1, kind = (int)plan.Kind }, maker);
         }

@@ -4,13 +4,33 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  # UA 偏好自然环境：收走宿敌的奖励专长名额（FE_BONUS），1／5／10／15／20 级各自选一种环境
+  ('RangerFavoredEnvironment', 'Replaces'): 'FAVORED_ENEMY;FE_BONUS',
+  ('RangerFavoredEnvironment', 'Excludes'): 'GnomeFoe;ElfFoe;KoboldFoe;ArcaneHunter;WastelandHunter',
+  ('RangerFavoredEnvironment', 'PickTable'): 'ow_pick_ran_env', ('RangerFavoredEnvironment', 'PickGroup'): '偏好自然环境', ('RangerFavoredEnvironment', 'PickCount'): '1@1;2@5', ('RangerFavoredEnvironment', 'Repeat'): 'BOOST', ('RangerFavoredEnvironment', 'PickFree'): '1',
+  ('RangerFavoredEnvironment', 'Desc'): '取代宿敌：1级选一种自然环境(水生、寒带沙漠、温带与热带沙漠、森林、丘陵、湿地、山地、平原、地下)；5/10/15/20级各再选一种新环境，并把一种偏好环境(可以是刚选的)的加值再提高2。身处所选环境时，躲藏、聆听、潜行、侦察、生存与知识(自然)检定获得该环境的加值，起始+2(地下改为知识(地城))。',
+  # UA 复仇者德鲁伊：不给 293（PRC 的 BarbarianRage() 会按野蛮人等级盖掉次数）。标记专长 28936 本身做成狂暴专长（feat_cols：SPELLID 307），每天 1 次，fork_featlevel 6/11/16 级各加 1
+  ('DruidAvenger', 'Gives'): '28936@1;28937@1;28938@17;28939@1',
+  ('DruidAvenger', 'Desc'): '德鲁伊变体：获得狂暴(同野蛮人，每天1次，6/11/16级各多1次；没有高等狂暴)与健步如飞，失去动物伙伴与法术转换(自发召唤)，威吓取代交涉为本职技能，野性认同 -4。（尚未实作，待接口 607：17级不疲狂暴、野性认同 -4 的惩罚）',
+  # 巧指（Dungeonscape）：原书按解除 DC 是移动动作至 1d4 轮，引擎只有单一秒数，取移动动作 3 秒（原本 4.5 秒）
+  ('NimbleFingers', 'DisarmSeconds'): '3',
+  ('NimbleFingers', 'Desc'): '游荡者变体：解除装置每次只需3秒(原本4.5秒)。原书代价是陷阱感知改为6级起每四级+1。（尚未实作：陷阱感知的延后，目前仍照原本进度）',
   ('SpiritTotemWolf', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：狼图腾夹击时命中再 +2（失去快速移动还没做，需求 607）
   ('PoolOfHealing', 'SlotLoss'): '4:1@7',   # 需求 617：牧师 7 级永久失去一个 4 环法术位（格式 环:个@级）
   ('RebukeDragonsCleric', 'Replaces'): '****', ('RebukeDragonsPaladin', 'Replaces'): '****',   # J6 490：保留 Turn Undead 专长 294，不取代；fork_turnkind 已有 28808 对龙（Only 1）
   ('StalwartSorcerer', 'KnownLoss'): 'H:1@1',   # 需求 604（J2 966a3649）：H＝该等级最高环，每升到新环自动跟着动
   ('DrowRoguePoisonUse', 'SetLocal'): 'int:OW_POISON_USE=1', ('DrowBardDeadlyKnowledge', 'SetLocal'): 'int:OW_POISON_USE=1',   # 需求 617（J6 4ebd3f2c）：用毒不毒自己
   ('SwiftAndDeadly', 'SetLocal'): 'int:OW_SWIFT_DEADLY=1',   # 需求 617（J3 zh-api-combat 593c7de6）：主副手命中同目标得一次迅捷 5 尺步
-  ('SubRilkanRogueL1', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：夹击加值 +2→+4（其他鳞族盟友也算夹击没做）
+  # 需求 604 第二批（J2，zh-rel 文件行 348）
+  ('FocusedSpecialist', 'SpecialistSlots'): '2', ('FocusedSpecialist', 'ExtraOpposed'): '1', ('FocusedSpecialist', 'SlotLoss'): '0:1@1;1:1@1;2:1@1;3:1@1;4:1@1;5:1@1;6:1@1;7:1@1;8:1@1;9:1@1',
+  ('FocusedSpecialist', 'Desc'): '专攻专精法师：只对学派专精法师有用。每个法术环失去一个法术位，并多选一门对立学派；每环每天可多准备两个专精学派法术(与专精法师本来的一个额外法术叠加)。',
+  ('DrowWizardSpecialization', 'SpecialtyDescriptor'): '0x314', ('DrowWizardSpecialization', 'SpecialtySubschool'): '0x4', ('DrowWizardSpecialization', 'ExtraOpposed'): '1', ('DrowWizardSpecialization', 'NoSpecialist'): '1',
+  ('DrowWizardSpecialization', 'Desc'): '卓尔专精：卓尔法师1级不能做学派专精法师，须选一个禁止学派；被视为专精法师，专精的不是某一学派，而是带混乱、黑暗、邪恶、恐惧描述符或属于胁迫子学派的法术。',
+  ('SubElfWizardL1', 'TopSlots'): '1', ('SubElfWizardL1', 'NoSpecialist'): '1',
+  ('SubElfWizardL1', 'Desc'): '通才魔法：不能做学派专精法师。法术书多一个1级法术，之后每升一级多一个法术；每天可在最高环多准备一个任意学派的法术。',
+  ('TransmuterSpellVersatility', 'Desc'): '5级起每5级选一个能施放的法术(可来自禁学学派)，之后永远视为变化系法术；失去法师奖励专长。',
+  ('EclecticLearning', 'Desc'): '战法师变体：3级时可将一个术士／法师法术(视为高一环)加入已知法术。原书代价是放弃该级的进阶学习。（尚未实作：进阶学习的取消）',
+  ('SubRilkanRogueL1', 'SetLocal'): 'int:OW_FLANK_EXTRA=2;int:OW_FLANK_ALLY_EXTRA=2',
   ('CityDwellerBarbarian', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
   ('CityDwellerBarbarian', 'SkillDrop'): '27;0;51;39',
   ('CityDwellerDruid', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
@@ -235,7 +255,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds', 'SpecialistSlots', 'ExtraOpposed', 'TopSlots', 'SpecialtyDescriptor', 'SpecialtySubschool', 'NoSpecialist', 'Repeat'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
