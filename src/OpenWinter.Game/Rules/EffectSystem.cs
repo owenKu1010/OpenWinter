@@ -79,6 +79,9 @@ public sealed partial class EffectSystem : IWorldSystem
         // 接口 118: a hostile effect aimed at a creature in a shell lands on the shell: damage goes through Absorb, the rest is lost.
         if (target is Creature wrapped && effect.Creator != wrapped.Id && Combat.ForkEncase.Encased(wrapped) && Combat.ForkEncase.Hostile(_world, effect, wrapped))
             leaves.RemoveAll(l => l.Type != k.Damage);
+        // Request 719: another's death effect or hostile effect doesn't take on one with a singular enemy.
+        if (target is Creature sole && effect.Creator != sole.Id && Combat.ForkSoleFoe.Blocks(_world, sole, effect.Creator))
+            leaves.RemoveAll(l => l.Type == k.Death || l.Type != k.Damage && Combat.ForkEncase.Hostile(_world, effect, sole));
         if (leaves.Count == 0) return;
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).

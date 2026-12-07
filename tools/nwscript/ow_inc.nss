@@ -4956,6 +4956,16 @@ effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace)
     return NWNXPopEffect();
 }
 
+// Request 721: for fSeconds oWho can't attack, cast at or use anything on oWhom (0 or less lifts it). 1 when done.
+int OW_CannotTarget(object oWho, object oWhom, float fSeconds)
+{
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oWhom);
+    NWNXPushObject(oWho);
+    NWNXCall("NWNX_OpenWinter", "CannotTarget");
+    return NWNXPopInt();
+}
+
 int OW_QuickRecovery(object oCreature)
 {
     NWNXPushObject(oCreature);

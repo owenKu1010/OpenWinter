@@ -96,9 +96,9 @@ public static class LegacyDiscovery
 
     /// <summary>
     /// Whether something carries the ability out. A SCRIPT row only fires <see cref="LegacyAbilities.Event"/>, which nothing answers yet,
-    /// except the codes the engine does itself: those stay listed and can't be chosen.
+    /// except the codes the engine does itself (<see cref="LegacyAbilities.Handles"/>): the rest stay listed and can't be chosen.
     /// </summary>
-    public static bool Works(string kind, string param) => kind != "SCRIPT" || param == "speed";
+    public static bool Works(string kind, string param) => kind != "SCRIPT" || param == "speed" || LegacyAbilities.Handles(param);
 
     public static List<Ability> Abilities(World w)
     {
@@ -305,6 +305,7 @@ public static class LegacyDiscovery
         if (item != null) Strip(w, c, item);
         ForkLegacyCost.Abandon(w, c);
         DropRituals(c);
+        LegacyAbilities.Apply(w, c);                     // with no legacy item left, takes off what it hung on the character
         double seconds = AbandonHours * (double)w.Clock.HourMs / 1000.0;
         w.SkipTime(seconds);
         w.Clock.Advance(seconds);

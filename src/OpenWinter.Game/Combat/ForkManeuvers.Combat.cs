@@ -43,6 +43,7 @@ public sealed partial class CombatSystem
         if (target == null || target == c || target.Area == null || target.Area != c.Area || target.IsDestroyed || HitPoints.IsDead(target)
             || Creature is not { } r) return BadTarget;
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
+        if (ForkCannotTarget.Barred(target, c)) return ForkCannotTarget.Refusal;
         var main = r.Weapons(c).Main;
         if (kind is ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam)
         {

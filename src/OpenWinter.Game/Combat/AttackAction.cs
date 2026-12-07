@@ -34,6 +34,7 @@ public sealed class AttackAction : GameAction
         // total cover: nobody can attack what is under the ground, but something else down there
         if (t is Creature below && OpenWinter.Game.Rules.CreatureRules.IsBurrowing(below) && !OpenWinter.Game.Rules.ForkBurrow.EngageBelow(world, c, below)) { world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         if (Rules.ForkTimeStop.HeldFrom(t, c)) { ForkManeuvers.Tell(world, c, Rules.ForkTimeStop.Refusal); world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }
+        if (ForkCannotTarget.Barred(t, c)) { ForkManeuvers.Tell(world, c, ForkCannotTarget.Refusal); world.System<CombatSystem>().Stop(c, leaveCombat: false); return ActionStatus.Failed; }   // request 721
         // A broken door closed again is knocked open rather than fought (a deliberate difference from the original,
         // where nothing happens: docs/INTER_AREA_MOVEMENT.md, "Killed doors").
         if (t is Door { Broken: true, IsOpen: false } || _knock != null)

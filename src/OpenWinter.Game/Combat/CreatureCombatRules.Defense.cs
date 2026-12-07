@@ -115,7 +115,7 @@ public sealed partial class CreatureCombatRules
         if (a.Target is Creature misty && ForkClassRules.Pnp(_w))
             best = Math.Max(best, misty.Locals.Ints.GetValueOrDefault(a.Distance > AdjacentMetres ? ConcealFarLocal : ConcealNearLocal));
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
-        if (a.Target is Creature shy) best = Math.Max(best, ForkFeatConceal.Of(_w, shy));   // request 609: a feat's concealment in poor light
+        if (a.Target is Creature shy) best = Math.Max(best, Math.Max(ForkFeatConceal.Of(_w, shy), LegacyAbilities.Concealment(shy)));   // request 609: a feat's concealment in poor light
         if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)
         if (a.Target is Creature dusty) best = Math.Max(best, _w.System<ForkWhirlwind>().Dust(dusty));   // a whirlwind's cloud of dust (request 424)
         if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)

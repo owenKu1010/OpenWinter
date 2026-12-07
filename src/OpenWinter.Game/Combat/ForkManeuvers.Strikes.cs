@@ -386,7 +386,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public int ForceDisarm(Creature c, Creature target, int bonus, bool seize = false)
     {
-        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
+        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c) || ForkCannotTarget.Barred(target, c)
             || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
         BeginHostility(c, target);
         bool melee = ForkWeapons.IsMelee(_world, item);

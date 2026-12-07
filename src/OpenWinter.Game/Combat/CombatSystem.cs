@@ -297,6 +297,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (attacker == target || attacker.IsDead || target.IsDestroyed || HitPoints.IsDead(target) || target.Area != attacker.Area) return;
         if (!_world.PvpAllows(attacker, target)) return; // the server's PvP setting forbids it
         if (OpenWinter.Game.Rules.ForkAberrantFeats.TurnsAway(_world, attacker, target)) return;   // request 702: Verminfriend
+        if (ForkCannotTarget.Barred(target, attacker)) { ForkManeuvers.Tell(_world, attacker, ForkCannotTarget.Refusal); return; }   // request 721
         var s = State(attacker);
         if (s.Target != target.Id && TargetChange(attacker, s.Target, target, automatic: false) is { } chosen) target = chosen;
         s.Target = target.Id;
@@ -966,7 +967,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
-        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c)) return;
+        if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c) || ForkCannotTarget.Barred(target, c)) return;
         var s = State(c);
         var weapon = planned.Weapon;
         if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)

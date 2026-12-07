@@ -37,6 +37,7 @@ public static class ForkNondetection
         int best = 0;
         if (c.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level)
             best = (c.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level;
+        if (LegacyAbilities.NondetectionLevel(c) is > 0 and var legacy) best = Math.Max(best, BaseDc + legacy);   // request 718
         var t = w.Resources.TwoDA("fork_nondetect");
         for (int r = 0; r < t.RowCount; r++)
         {

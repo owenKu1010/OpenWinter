@@ -454,6 +454,8 @@ public class ForkMiscApi393Tests
         Ask("cheat-mark", new { scope = "area", name = "OW_WIND", type = "int", value = 40 });
         Assert.Equal(1, s.Pc.Area!.Locals.Ints["OW_WEATHER_FIXED"]);
         Assert.True(Ask("cheat-mark", new { }));
+        Ask("cheat-mark", new { scope = "object", target = s.Pc.Id, name = "ZH_CHAIN", type = "int", value = 1 });
+        Assert.Equal(1, s.Pc.Locals.Ints["ZH_CHAIN"]);
         Ask("cheat-mark", new { clear = true });
         Assert.False(ForkTemplateVampire.InRunningWater(s.Pc));
         Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey("OW_WIND") || s.Pc.Area!.Locals.Ints.ContainsKey("OW_WEATHER_FIXED"));
