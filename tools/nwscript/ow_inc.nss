@@ -236,6 +236,8 @@ object OW_RollObject(int nId, int nWhich);
 int OW_RollAgain(int nId);
 // Request 695: speak in the voice of one heard (OBJECT_INVALID: its own again). The creature needs OW_VOICE_MIMICRY > 0.
 int OW_MimicVoice(object oCreature, object oTarget);
+// Request 702: Quick Recovery. 0 not stunned or dazed, 1 recovered, 2 failed, 3 the move action is spent.
+int OW_QuickRecovery(object oCreature);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4875,6 +4877,13 @@ int OW_RollAgain(int nId)
 {
     NWNXPushInt(nId);
     NWNXCall("NWNX_OpenWinter", "RollAgain");
+    return NWNXPopInt();
+}
+
+int OW_QuickRecovery(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "QuickRecovery");
     return NWNXPopInt();
 }
 

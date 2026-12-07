@@ -487,6 +487,34 @@ public class ForkMiscApi393Tests
         Assert.True(foe.IsDestroyed);
     }
 
+    /// <summary>702: Quick Recovery takes a move action and saves again; Verminfriend turns a vermin away.</summary>
+    [Fact]
+    public void QuickRecoveryAndVerminfriend()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var k = EffectConstants.Of(s.W);
+        Assert.Equal(ForkAberrantFeats.NoEffect, ForkAberrantFeats.QuickRecovery(s.W, s.Pc));
+        s.W.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_STUNNED"], SubType = k.Extraordinary, Creator = foe.Id }, k.Permanent, s.Pc, 0);
+        int answer = ForkAberrantFeats.QuickRecovery(s.W, s.Pc);
+        Assert.Contains(answer, new[] { ForkAberrantFeats.Recovered, ForkAberrantFeats.Failed });
+        if (answer == ForkAberrantFeats.Failed) Assert.Equal(ForkAberrantFeats.NoMove, ForkAberrantFeats.QuickRecovery(s.W, s.Pc));
+
+        foe.Race = 25;
+        s.Pc.Locals.Ints[ForkAberrantFeats.VerminfriendLocal] = 1;
+        var dice = ForkAberrantFeats.Dice;
+        try
+        {
+            ForkAberrantFeats.Dice = _ => 100;
+            Assert.True(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));
+            ForkAberrantFeats.Dice = _ => -100;
+            Assert.True(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));    // still barred
+            Assert.False(ForkAberrantFeats.TurnsAway(s.W, s.Pc, foe));   // striking it ends the feat's good
+            Assert.False(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));
+        }
+        finally { ForkAberrantFeats.Dice = dice; }
+    }
+
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
     [Fact]
     public void AVoiceHeardCanBeImitated()
