@@ -307,6 +307,7 @@ public static class ForkPsionics
     /// <summary>Power points a day: each manifesting class's table, plus half its ability modifier per manifester level.</summary>
     public static int MaxPoints(World w, Creature c)
     {
+        if (ForkTemplates.NoPsiPool(c)) return 0;   // request 780
         int total = 0;
         foreach (int cls in ClassesOf(w, c))
         {

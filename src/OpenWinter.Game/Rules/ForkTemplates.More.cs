@@ -56,6 +56,66 @@ public sealed partial class ForkTemplates
 
     public const string FlyMaxLocal = "OW_TEMPLATE_FLYMAX", GrabBonusLocal = "OW_TEMPLATE_GRABBONUS";
 
+    public const string NoOldNaturalLocal = "OW_TEMPLATE_NOOLDNAT", NoSwimLocal = "OW_NO_SWIM", DrSwapLocal = "OW_TEMPLATE_DRSWAP",
+        NoPsiPoolLocal = "OW_TEMPLATE_NOPSIPOOL", SkillPoolLocal = "OW_TEMPLATE_SKILLPOOL";
+
+    static bool Flag(Creature c, string local) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(local) != 0;
+
+    /// <summary>NoOldNatural: the natural weapons of its blueprint and race are gone (a template's own, by feat, stay).</summary>
+    public static bool NoOldNatural(Creature c) => Flag(c, NoOldNaturalLocal);
+
+    /// <summary>NoPsiPool: no power points of its own; only what it takes from elsewhere.</summary>
+    public static bool NoPsiPool(Creature c) => Flag(c, NoPsiPoolLocal);
+
+    /// <summary>DRSwap good:evil: a reduction that good overcomes is overcome by evil instead.</summary>
+    public static ReductionBlow SwapReduction(GameObject target, ReductionBlow blow) =>
+        blow.Tabletop && target is Creature c && Flag(c, DrSwapLocal)
+            ? blow with { Traits = (blow.Traits & ~BlowTraits.Good) | ((blow.Traits & BlowTraits.Evil) != 0 ? BlowTraits.Good : BlowTraits.None) }
+            : blow;
+
+    /// <summary>
+    /// SkillPool (skill labels, with NoSkills): the class skill points are gone and (2 + Int modifier) x 4 points replace them, shared out evenly:
+    /// each listed skill counts that many ranks.
+    /// </summary>
+    static void SyncSkillPool(World w, Creature c, List<string> skills)
+    {
+        string text = string.Join(";", skills.Select(s => SkillRow(w, s)).Where(r => r >= 0).Distinct());
+        if (text.Length == 0) { if (c.Locals.Strings.ContainsKey(SkillPoolLocal)) Forget(c, SkillPoolLocal); return; }
+        string value = Math.Max(1, 2 + CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt)) + ":" + text;
+        if (c.Locals.Strings.GetValueOrDefault(SkillPoolLocal) != value) { c.Locals.Strings[SkillPoolLocal] = value; c.Locals.Touch(SkillPoolLocal); }
+    }
+
+    /// <summary>The ranks a SkillPool gives the creature in a skill.</summary>
+    public static int PoolRanks(Creature c, int skill)
+    {
+        if (c.Locals.Strings.Count == 0 || c.Locals.Strings.GetValueOrDefault(SkillPoolLocal) is not { } value) return 0;
+        var parts = value.Split(':', 2);
+        return parts.Length == 2 && parts[1].Split(';').Contains(skill.ToString()) && int.TryParse(parts[0], out int ranks) ? ranks : 0;
+    }
+
+    /// <summary>FeatBan (feat rows or ranges, ";"): feats a creature of the template can't take.</summary>
+    public static bool FeatBanned(World w, Creature c, int feat)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal)) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row)
+                foreach (var part in List(Cell(w, row, "FeatBan")))
+                {
+                    var ends = part.Split('-', 2);
+                    if (int.TryParse(ends[0], out int from) && feat >= from && feat <= (ends.Length == 2 && int.TryParse(ends[1], out int to) ? to : from)) return true;
+                }
+        return false;
+    }
+
+    /// <summary>ItemBan "psionic": a creature of the template can't use psionic items (ForkPsionicItem).</summary>
+    public static bool ItemBanned(World w, Creature c, Item item)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || ForkPsionicItem.Level(w, item) <= 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && List(Cell(w, row, "ItemBan")).Any(s => s.Equals("psionic", StringComparison.OrdinalIgnoreCase))) return true;
+        return false;
+    }
+
     static bool AbilityNeedMet(World w, Creature c, int row, int ability)
     {
         // request 780, 4: AbilityNeed "Int:3", that ability's modifier only for a creature whose own score is that much
@@ -114,6 +174,8 @@ public sealed partial class ForkTemplates
         var speeds = new Dictionary<string, int>();
         var take10 = new List<string>();
         int grapple = 0, tremor = 0, flyStep = 0, flyMax = 0, grabBonus = 0;
+        int noNatural = 0, noSwim = 0, swap = 0, noPool = 0;      // request 780, 5
+        var skillPool = new List<string>();
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
@@ -132,6 +194,11 @@ public sealed partial class ForkTemplates
             grapple += Int(w, row, "Grapple");                       // request 649
             flyStep += Int(w, row, "FlyManeuverStep");               // request 663
             grabBonus += Int(w, row, "GrabBonus");                   // request 780, 4
+            if (Int(w, row, "NoOldNatural") == 1) noNatural = 1;     // request 780, 5
+            if (string.Equals(Cell(w, row, "SwimSpeed"), "none", StringComparison.OrdinalIgnoreCase)) noSwim = 1;
+            if (string.Equals(Cell(w, row, "DRSwap"), "good:evil", StringComparison.OrdinalIgnoreCase)) swap = 1;
+            if (Int(w, row, "NoPsiPool") == 1) noPool = 1;
+            skillPool.AddRange(List(Cell(w, row, "SkillPool")));
             if (Int(w, row, "FlyMax") is > 0 and var cap) flyMax = flyMax == 0 ? cap : Math.Min(flyMax, cap);
             tremor = Math.Max(tremor, Int(w, row, "Tremor"));
             hp += Int(w, row, "HPBonus") + Int(w, row, "HPPerHD") * hd + BySize(Cell(w, row, "HPBySize"), c.Size);
@@ -167,6 +234,11 @@ public sealed partial class ForkTemplates
         changed |= Put(c, FlyMulLocal, flyMul);
         Put(c, FlyMaxLocal, flyMax);
         Put(c, GrabBonusLocal, grabBonus);
+        Put(c, NoOldNaturalLocal, noNatural);
+        Put(c, NoSwimLocal, noSwim);
+        Put(c, DrSwapLocal, swap);
+        Put(c, NoPsiPoolLocal, noPool);
+        SyncSkillPool(w, c, skillPool);
         for (int a = 0; a < 6; a++) changed |= Put(c, AbilityMinPrefix + a, floor[a]) | Put(c, AbilityMaxPrefix + a, ceiling[a]);
         SyncLocals(c, locals);
         SyncMasters(w, c);

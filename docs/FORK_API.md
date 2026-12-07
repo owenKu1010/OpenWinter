@@ -171,6 +171,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 597 | Request 780 (5), tabletop rules: fork_template columns `SkillPool` (skills sharing (2+Int)x4 points, with `NoSkills`), `NoOldNatural` (blueprint and race natural weapons gone), `SwimSpeed` `none`, `DRSwap` `good:evil`, `NoPsiPool`, `FeatBan` (feat rows or `a-b`), `ItemBan` `psionic`. |
 | 596 | Request 780 (4), tabletop rules: fork_template columns `FlyMax` (feet), `SRPerCR`, `GrabBonus` (grapple bonus only in a grab the creature began), `CommandStep` (percent a word over `CommandLimit`), `AbilityNeed` (`Int:3`: that modifier only with that own score), `AbilityEnh` (`Con:10;Str:4`, enhancement bonus), `SpeedAddOne` (SpeedAdd to one way of moving; `OW_SPEEDADD_MODE` 1 land 2 flight); fork_template_cond Kind `check` (ability checks). |
 | 595 | 776 (2): feat.2da `ForkNotSubtype` bars subtypes from a feat (PnP). 779: past severe taint with both tracks, a humanoid takes TaintedServant (rises a round after dying) or TaintedRaver; ForkReq terms `corruption:N`, `depravity:N` |
 | 594 | 766 (1, 2): a wind wall with `OW_WIND_ZONE_BLOCKS` stops Tiny or smaller flyers and gaseous creatures (PnP), `OpenWinter.WindWallBetween`; a ward's script and `OW_ON_WARD_INSIDE` are told `OW_WARD_OWNER_MOVED` / OWNER_MOVED |
@@ -3608,6 +3609,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_FLYMAX` | int, creature | kept by the templates: cap on FlySpeedMul |
 | `OW_TEMPLATE_GRABBONUS` | int, creature | kept by the templates: GrabBonus |
 | `OW_TCOND_CHECK` | int, creature | kept by fork_template_cond: added to ability checks |
+| `OW_TEMPLATE_NOOLDNAT` | int, creature | kept by the templates: NoOldNatural |
+| `OW_NO_SWIM` | int, creature | 1: no swim speed of its own or its race |
+| `OW_TEMPLATE_DRSWAP` | int, creature | kept by the templates: reductions good overcomes are overcome by evil |
+| `OW_TEMPLATE_NOPSIPOOL` | int, creature | kept by the templates: no power points of its own |
+| `OW_TEMPLATE_SKILLPOOL` | string, creature | kept by the templates: SkillPool ranks |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

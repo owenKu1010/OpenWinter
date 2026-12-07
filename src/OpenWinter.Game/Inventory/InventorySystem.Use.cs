@@ -48,6 +48,11 @@ public sealed partial class InventorySystem
     public bool UseItemProperty(GameObject user, Item item, ItemProperty prop, uint target, Location loc, bool decrement)
     {
         if (ForkItemLock.Locked(item)) return false; // being worked on (request 360)
+        if (user is Creature barred && OpenWinter.Game.Rules.ForkTemplates.ItemBanned(_world, barred, item))   // request 780
+        {
+            if (barred.IsPC) _world.Output?.SendMessage(barred, "你无法使用灵能物品。");
+            return false;
+        }
         // Healer's kits, thieves' tools and trap kits are skill uses.
         if (prop.Type != ItemRules.PropCastSpell) return _world.System<Skills.SkillSystem>().UseSkillItem(user, item, prop, target, loc);
         if (user is Creature wearer && OpenWinter.Game.Rules.ForkPsiPool.IsCrownPower(_world, item, SpellOf(prop)))   // request 650
