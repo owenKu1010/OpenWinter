@@ -3286,6 +3286,9 @@ object OW_AstralMember(object oLeader, int nIndex);
 // Request 669: oCreature uses the rune circle it stands in: "gnomecharm" (oTarget), "goliathword" (oTarget in another circle
 // of words, sMessage) or "reply" (sMessage, back to whoever sent the last word). "" done, else why not.
 string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJECT_INVALID, string sMessage = "");
+// Request 690: opens oPC's enchanting page for one wish (no feat, spells, gold or days; twice the experience and 5000 more).
+// nCasterLevel 0: the running spell's. Don't charge the spell's experience yourself. TRUE when it opened.
+int OW_WishEnchant(object oPC, int nCasterLevel = 0);
 // Request 657: changing shape by a fork_shiftprofile row ("wild", "changeshape" ...) into a creature blueprint, for fSeconds
 // (0: until changed back). nKeepGear chooses for a profile whose gear is chosen. 0 done, 1 not the new system or classic,
 // 2 no such blueprint, 3 no such profile, 4 refused, 5 an OW_ON_SHIFT_BEFORE script skipped it.
@@ -8457,6 +8460,14 @@ string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJE
     NWNXPushString(sMessage);
     NWNXCall("NWNX_OpenWinter", "RuneCircleUse");
     return NWNXPopString();
+}
+
+int OW_WishEnchant(object oPC, int nCasterLevel = 0)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "WishEnchant");
+    return NWNXPopInt();
 }
 
 int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds = 0.0, int nKeepGear = FALSE)

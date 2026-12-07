@@ -13,14 +13,31 @@ static class EnchantRequests
 {
     /// <summary>The player's items that can be enchanted now (worn or carried, not already under work).</summary>
     [ClientRequest("enchant-pick")]
-    static void Pick(Request r)
+    static void Pick(Request r) => ShowPick(r.World, r.Player);
+
+    /// <summary>The page's first step; under a wish (request 690) with what can be conjured.</summary>
+    internal static void ShowPick(World w, Creature pc)
     {
-        var w = r.World;
-        var items = w.Inventory.AllItems(r.Player)
+        bool wish = ForkWishEnchant.Level(pc) > 0;
+        var blanks = !wish ? [] : ForkWishEnchant.Blanks(w).Select(b => new { baseItem = b.Key, resref = b.Value.ResRef, name = ForkWishEnchant.BaseName(w, b.Key) })
+            .OrderBy(b => b.name, StringComparer.Ordinal).ToArray();
+        var items = w.Inventory.AllItems(pc)
             .Where(i => ItemEnchanting.KindOf(w, i) != null && !ForkItemLock.Locked(i))
             .Select(i => new { id = i.Id, name = ItemName(w, i), kind = ItemEnchanting.KindOf(w, i)!.Value.ToString(), resref = i.ResRef })
             .ToArray();
-        w.Output?.Notify("enchant-pick", r.Player, new { items }, r.Player);
+        w.Output?.Notify("enchant-pick", pc, new { items, wish, blanks }, pc);
+    }
+
+    [ClientRequest("wish-conjure")]
+    static void WishConjure(Request r)
+    {
+        if (ForkWishEnchant.Conjure(r.World, r.Player, r.Int("baseItem", -1)) is { } item) ShowItem(r.World, r.Player, item);
+    }
+
+    [ClientRequest("wish-close")]
+    static void WishClose(Request r)
+    {
+        if (ForkWishEnchant.Level(r.Player) > 0) ForkWishEnchant.End(r.World, r.Player);
     }
 
     /// <summary>One item: what it has, and the kinds of ability it may be given.</summary>
@@ -42,7 +59,8 @@ static class EnchantRequests
         w.Output?.Notify("enchant-item", pc, new
         {
             item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
-            masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
+            masterwork = !ItemEnchanting.NeedsMasterwork(w, item), wish = ForkWishEnchant.Level(pc) > 0,
+            masterworkGold = ForkWishEnchant.Level(pc) == 0 && ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
             have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
             types,
         }, pc);
@@ -86,7 +104,7 @@ static class EnchantRequests
         w.Output?.Notify("enchant-quote", r.Player, new
         {
             item = item.Id, market = (long)plan.Market, gold = plan.Quote.Gold, xp = plan.Quote.Xp, days = plan.Quote.Days,
-            masterworkGold = plan.MasterworkGold, plus = plan.Plus, casterLevel = plan.CasterLevel,
+            masterworkGold = ForkWishEnchant.Level(r.Player) > 0 ? 0 : plan.MasterworkGold, plus = plan.Plus, casterLevel = plan.CasterLevel,
             spells = plan.Spells.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
             missing = plan.Missing.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
             problems = plan.Problems, made = false,

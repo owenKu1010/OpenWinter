@@ -45,6 +45,8 @@ public partial class EnchantWindow : Control
     readonly List<(int Spell, string Name, int Level, bool Half)> _picks = new();
     List<(int Spell, string Name, int Level)> _spells = new();
 
+    bool _wish;   // request 690: the page is a wish's
+
     public override void _Ready()
     {
         Visible = false;
@@ -59,6 +61,8 @@ public partial class EnchantWindow : Control
         _panel.AddThemeStyleboxOverride("panel", CraftArt.Window());
         AddChild(_panel);
         Session.NotifyReceived += OnNotify;
+        // Request 690: putting the page away gives up the wish.
+        VisibilityChanged += () => { if (!Visible && _wish) { _wish = false; Session.Request("wish-close"); } };
     }
 
     public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
@@ -264,6 +268,8 @@ public partial class EnchantWindow : Control
     {
         _item = 0; _chosen.Clear(); _quote = null; _type = -1;
         _mode = "item";
+        _wish = d.TryGetProperty("wish", out var wished) && wished.GetBoolean();
+        if (_wish) { ShowWish(d); return; }
         Frame(UiLanguage.T("Choose what to make"));
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Recipes")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a potion, scroll or wand"), UiLanguage.T("Spends a spell you have ready"), () => Session.Request("charm-open")));
@@ -295,6 +301,35 @@ public partial class EnchantWindow : Control
         var trap = CraftArt.Recipe("trap", UiLanguage.T("Craft a trap"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; TrapCraftWindow.Show(GetParent(), Session); });
         trap.Name = "CraftTrapHub";
         _left.AddChild(trap);
+        CarriedItems(d);
+        ClearSlip();
+        SlipHead("");
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a recipe on the left, or an item to give more abilities. The cost is written here before any work begins.")));
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("A weapon, armor or shield must be masterwork first; if it isn't, the work makes it so and you pay for that too."), CraftArt.InkMuted, 13));
+    }
+
+    /// <summary>Request 690: a wish's first step, a plain item out of nothing or one carried.</summary>
+    void ShowWish(JsonElement d)
+    {
+        Frame(UiLanguage.T("A wish: make or improve a magic item"), "aura");
+        Visible = true;
+        _left.AddChild(CraftArt.Heading(UiLanguage.T("Conjure a new item")));
+        foreach (var b in d.GetProperty("blanks").EnumerateArray())
+        {
+            int baseItem = b.GetProperty("baseItem").GetInt32();
+            string resref = Str(b, "resref");
+            var line = CraftArt.Line(Str(b, "name"), () => Session.Request("wish-conjure", new { baseItem }));
+            line.MouseEntered += () => ShowModel("item", resref);
+            _left.AddChild(line);
+        }
+        CarriedItems(d);
+        ClearSlip();
+        SlipHead("");
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick an item to give it abilities. It takes no feat, spells, gold or time; it takes twice the usual experience and 5,000 more. Closing the page gives up the wish.")));
+    }
+
+    void CarriedItems(JsonElement d)
+    {
         _middle.AddChild(CraftArt.Heading(UiLanguage.T("Enchant what you carry")));
         var items = d.GetProperty("items").EnumerateArray().ToList();
         if (items.Count == 0)
@@ -310,10 +345,6 @@ public partial class EnchantWindow : Control
             _middle.AddChild(line);
         }
         if (items.Count > 0) ShowModel("item", Str(items[0], "resref"));
-        ClearSlip();
-        SlipHead("");
-        _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a recipe on the left, or an item to give more abilities. The cost is written here before any work begins.")));
-        _right.AddChild(CraftArt.InkText(UiLanguage.T("A weapon, armor or shield must be masterwork first; if it isn't, the work makes it so and you pay for that too."), CraftArt.InkMuted, 13));
     }
 
     // ------------------------------------------------------------------ step 2: the abilities
