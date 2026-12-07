@@ -47,7 +47,7 @@ public static class ForkCastTimes
             if (feat >= 0 && t.GetInt(i, "Feat", -1) == feat) return Row(t, i, caster);
             if (bySpell < 0 && spell >= 0 && t.GetInt(i, "Spell", -1) == spell && t.GetInt(i, "Feat", -1) < 0) bySpell = i;
         }
-        return bySpell >= 0 ? Row(t, bySpell, caster) : default;
+        return bySpell >= 0 ? Row(t, bySpell, caster) : ForkEpicSpells.BookCastTime(w, spell);
     }
 
     static (float, bool) Row(OpenWinter.Aurora.Formats.TwoDA t, int row, GameObject? caster)

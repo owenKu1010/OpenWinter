@@ -208,8 +208,16 @@ public sealed class NwnPresentation(INwnBridgeData data, NwnWorldMirror world, A
                     // A creature that arrives sitting, kneeling or lying plays that once it is shown.
                     if (add.Anim is not (NwnAnimations.Pause or NwnAnimations.Ready))
                         Animate(add.ObjectId, new AnimTypeData { AnimType = add.Anim }, 1);
+                    Transform(add.ObjectId, add.Vt);
                     break;
                 }
+                // What an object already had when it came into view arrives with it, not as an update.
+                case GameObjUpdateAddMessages.GameObjUpdateObjListAddPlaceable add:
+                    Transform(add.ObjectId, add.Vt);
+                    break;
+                case GameObjUpdateAddMessages.GameObjUpdateObjListAddDoor add:
+                    Transform(add.ObjectId, add.Vt);
+                    break;
                 case GameObjUpdateObjListAppearanceCreature a:
                 {
                     var c = Of(a.ObjectId);
@@ -517,7 +525,16 @@ public sealed class NwnPresentation(INwnBridgeData data, NwnWorldMirror world, A
                 if (cleared.Count > 0) Notify("visual-transform-clear", id, new JsonObject { ["scope"] = u.Scope });
                 continue;
             }
-            Channel(id, shown, u.Scope, 10, u.Scale?.X, 1);
+            // The object's scale arrives as X alone (Y and Z left at 1) or as one factor on all three; otherwise each axis has its own (11 to 13).
+            if (u.Scale is { } s)
+            {
+                bool uniform = s.Y.ValueTo == s.Z.ValueTo && (s.Y.ValueTo == 1 || s.Y.ValueTo == s.X.ValueTo);
+                var one = new NetTypesMessages.LerpFloat { ValueTo = 1 };
+                Channel(id, shown, u.Scope, 10, uniform ? s.X : one, 1);
+                Channel(id, shown, u.Scope, 11, uniform ? one : s.X, 1);
+                Channel(id, shown, u.Scope, 12, uniform ? one : s.Y, 1);
+                Channel(id, shown, u.Scope, 13, uniform ? one : s.Z, 1);
+            }
             Channel(id, shown, u.Scope, 21, u.Rotate?.X, 0);
             Channel(id, shown, u.Scope, 22, u.Rotate?.Y, 0);
             Channel(id, shown, u.Scope, 23, u.Rotate?.Z, 0);

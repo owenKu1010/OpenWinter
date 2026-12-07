@@ -363,6 +363,28 @@ public class NwnBridgePresentationTests
     }
 
     [Fact]
+    public void AnObjectComesIntoViewWithTheTransformsItHas()
+    {
+        static NetTypesMessages.LerpVector V(float x, float y, float z) => new()
+        {
+            X = new() { ValueTo = x }, Y = new() { ValueTo = y }, Z = new() { ValueTo = z },
+        };
+        static NetTypesMessages.VisualTransformData Data(NetTypesMessages.LerpVector scale, NetTypesMessages.LerpVector translate) => new()
+        {
+            TotalUpdates = [new() { Scale = scale, Rotate = V(0, 0, 0), Translate = translate, AnimationSpeed = new() { ValueTo = 1 } }],
+        };
+        var bridge = new Bridge();
+        var sent = Send(bridge,
+            new GameObjUpdateAddMessages.GameObjUpdateObjListAddPlaceable { ObjectId = 50, Vt = Data(V(1.4f, 1.4f, 1.4f), V(0, 0, 2)) },
+            new GameObjUpdateAddMessages.GameObjUpdateObjListAddDoor { ObjectId = 51, Vt = Data(V(1, -1, 1), V(0, 0, 0)) })
+            .Where(r => r.Type == MessageType.Notify).Select(NotifyMessage.Read).Where(n => n.Kind == "visual-transform")
+            .Select(n => (n.Subject, Json: JsonDocument.Parse(n.Json).RootElement))
+            .Select(n => (n.Subject, n.Json.GetProperty("transform").GetInt32(), n.Json.GetProperty("value").GetSingle()))
+            .ToList();
+        Assert.Equal([(50u, 10, 1.4f), (50u, 33, 2f), (51u, 12, -1f)], sent);   // defaults say nothing; a flipped axis is its own
+    }
+
+    [Fact]
     public void ADeletedObjectGetsItsHighlightAgainWhenItReturns()
     {
         var bridge = new Bridge();

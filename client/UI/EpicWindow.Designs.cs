@@ -138,7 +138,9 @@ public partial class EpicWindow
             _message.AddThemeColorOverride("font_color", code == 0 ? Palette.Success : Palette.Danger);
             if (code == 0 && op == "develop") { _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; _session.Request("epic-state", new { }); }   // gold and XP spent
             if (code == 0 && op == "forget") _ownSel = -1;
-            if (code == 0 && op == "cast") _session.Request("epic-state", new { });   // a slot used, XP burnt
+            // the slot is spent and XP burnt when the casting ends: ask again then (ForkEpicCasting.CastingSeconds)
+            if (code == 0 && op == "cast" && _own.FirstOrDefault(o => o.Slot == PI(r, "slot")) is { } cast)
+                GetTree().CreateTimer(CastingSeconds(cast.Design) + 1.5).Timeout += () => { if (IsInstanceValid(this)) _session.Request("epic-state", new { }); };
         }
         return true;
     }
@@ -236,6 +238,17 @@ public partial class EpicWindow
         row.AddChild(forget);
         _detail.AddChild(row);
         _detail.AddChild(Ui.Text(UiLanguage.T("Casting takes a minute unless a factor changes it; taking damage meanwhile needs Concentration. It uses an epic spell slot."), Ui.TextStyle.Caption, Palette.TextMuted));
+    }
+
+    /// <summary>How long the casting takes (ForkEpicCasting.CastingSeconds): a minute, a round for an affliction, less or more by factors.</summary>
+    static double CastingSeconds(JsonElement d)
+    {
+        var f = Prop(d, "factors") ?? default;
+        if (PB(f, "quickened")) return 0.5;
+        if (PB(f, "oneAction")) return 3;
+        int seed = Prop(d, "parts") is { ValueKind: JsonValueKind.Array } parts && parts.GetArrayLength() > 0 ? PI(parts[0], "seed") : -1;
+        int rounds = seed == 0 ? 1 : 10;
+        return 6.0 * Math.Max(1, rounds - PI(f, "fasterRounds") + 10 * PI(f, "slowerMinutes"));
     }
 
     void Cast(int slot, bool personal)

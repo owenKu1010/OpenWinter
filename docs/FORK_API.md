@@ -85,6 +85,7 @@
 | 505 | 需求 624 简化处照原书补齐（Complete Mage 魔焰信徒、魔焰术师）：不洁之焰与意志之力改成只用一次（目标下一次意志豁免／自己下一次对心灵影响〔含恐惧〕的豁免，不论成败都用掉；效果第四个字符串 `OW_ONCE_FX|next|加值|豁免种类`）；守护灵光改成游戏本身的防护邪恶法阵范围效果（周围盟友也受益、挡心灵控制）；神之眷顾看角色所信神祇在 `fork_deity` 的阵营，查不到才用自己的；狂野之怒的 +2 只算近战武器与魔焰（魔焰伤害也加）；魔焰织法用能量类异变时把该目标受到的法术能量伤害改成那种能量；法术之焰、远射之焰只接施法时间不超过标准动作的法术（超魔化的自发施法与 `fork_casttime` 超过 6 秒的不接）；远射之焰传到的接触法术不再掷接触检定。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 621 | Request 717: classes.2da `ForkKnownDomain` 1, a spontaneous caster picks one domain at its first level, gets its granted feat and knows its spell of each level as it comes to cast it, over the table's number. And a player's level-up now gives the sect spells and asks the preferred element (requests 554, 716): only the non-player planner did. |
 | 620 | Request 716 (fork_sect, shugenja): a sect spell is on the class's list at the sect's level, off the class list or not; the preferred-element requirement never asks for more than can still be learnt; a spell of the preferred element has +1 save DC. |
 | 467 | Request 713: `fork_spellcomp` optional columns `CraftGold` and `CraftXP`, read only when a scroll, potion or wand is made (in place of `Gold` and `XP`; casting never reads them). `CraftXP` -1: the spell can't be put into such an item, and the cast at a blank is stopped before the slot is spent. A wand now pays the XP component fifty times, as it already did the gold. |
 | 466 | Request 709: a race's own crafts in the Craft window (`fork_boats`), and `OW_BOAT`: upright at the surface over deep water. |
@@ -176,6 +177,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 577 | 718 become_mount: item int OW_LEG_MOUNTED; OW_MOUNTS records may be Legacy |
+| 576 | 720: OpenWinter.MakeSpellVessel, item locals OW_VESSEL_CAPACITY, OW_VESSEL_MAKER |
 | 575 | 719 (9): fork_template ClassSkills, LanguagePicks; OpenWinter.TurnOne; effect tag OW_BRAND_EVIL; fork_form SkillMod |
 | 574 | 719 (8, 12, 15): fork_template_class; fork_template TrickCap, TrainDC, TrainWeeks, Tricks, TrackBonus and fork_mountshop Template; fork_race_choice Req for template options; ForkReq race:, type:, align:, living, arcane:, divine:, ability terms |
 | 573 | 719 (1, 4, 10): fork_template_spread (several spreading rules for a template); OW_ATTACKED_MORALE; fork_template Kin, KinBonus and OW_SPECIES |
@@ -1193,6 +1196,7 @@
 | `OpenWinter.MountCount` | 角色 | 拥有几匹。包装 `OW_GetMountCount` |
 | `OpenWinter.MountIdAt` | 角色、序号（从 0） | 那一匹的编号，超出回 0。包装 `OW_GetMountId` |
 | `OpenWinter.TurnOne` | creature, target, bonus (int); returns int | one turn undead use against that one alone (`OW_TurnOne`) |
+| `OpenWinter.MakeSpellVessel` | item, maker, capacity (int); returns int | the item takes in the maker's spells as uses a day (`OW_MakeSpellVessel`) |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3560,6 +3564,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_CLASS_` | creature strings, prefix | what fork_template_class changed, to put back |
 | `OW_TEMPLATE_LANG_` | creature ints, prefix | languages a template added to choose |
 | `OW_BRAND_EVIL` | effect tag (a script) | good creatures take the bearer one attitude step worse |
+| `OW_VESSEL_CAPACITY` | item int (`OW_MakeSpellVessel`) | the value of spells it can still take |
+| `OW_VESSEL_MAKER` | item string | UUID of the only one whose spells it takes |
+| `OW_LEG_MOUNTED` | item int | the mount the legacy item is now; it can't be put on |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

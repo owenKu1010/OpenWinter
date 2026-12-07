@@ -56,9 +56,27 @@ static class SpontaneousPlanner
             // One whose whole list was lost (an earlier version emptied it when the spellbook opened, and the save kept it empty) learns what the table gave up to the level before as well.
             int given = ProgressionRules.KnownCount(w, target, casterBefore, lvl, s);
             int need = now - (listLost ? Math.Min(given, into.KnownSpells[lvl].Count) : given);
+            // Request 717: the known domain's spell of a level the class has come to, over the table's number.
+            if (now > 0 && ForkSpellLists.KnownDomainSpell(w, s, target, lvl) is >= 0 and var domainSpell && !into.KnownSpells[lvl].Contains(domainSpell))
+                pick.Granted[lvl] = new() { domainSpell };
+            // Requests 554 and 716: the sect's spell is learnt without a choice and takes one of the known places.
+            if (need > 0 && Spells.ForkElementCaster.SectSpell(w, s, target, lvl) is >= 0 and var sectSpell && !into.KnownSpells[lvl].Contains(sectSpell)
+                && !(pick.Granted.GetValueOrDefault(lvl)?.Contains(sectSpell) ?? false))
+            {
+                if (!pick.Granted.TryGetValue(lvl, out var gl)) pick.Granted[lvl] = gl = new();
+                gl.Add(sectSpell);
+                need--;
+            }
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, s, target, lvl)
-                .Where(sp => !into.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, target, sp)).Distinct().ToList();
+                .Where(sp => !into.KnownSpells[lvl].Contains(sp) && !(pick.Granted.GetValueOrDefault(lvl)?.Contains(sp) ?? false) && ForkSchools.MayLearn(w, s, target, sp)).Distinct().ToList();
+            // Once the picks left are only the ones the preferred element still asks for, nothing else is offered (while the list has that many).
+            if (Spells.ForkElementCaster.Shortfall(w, s, target, casterAfter, lvl, into.KnownSpells[lvl]) is > 0 and var lack && lack >= need)
+            {
+                string pref = Spells.ForkElementCaster.Preferred(s, target);
+                var ofElement = options.Where(sp => Spells.ForkElementCaster.ElementOf(w, sp) == pref).ToList();
+                if (ofElement.Count >= need) options = ofElement;
+            }
             if (options.Count == 0) continue;
             pick.PerLevel[lvl] = Math.Min(need, options.Count);
             pick.Choices[lvl] = options;
@@ -120,6 +138,16 @@ static class SpontaneousPlanner
         {
             int got = ch.Spells.GetValueOrDefault(lvl)?.Count ?? 0;
             if (got < n) plan.Errors.Add(new("spells", $"Choose {n - got} more level {lvl} spell(s)."));
+        }
+        // The preferred element (request 554), asked only where a pick of this level could have been one of it.
+        foreach (var (lvl, n) in pick.PerLevel)
+        {
+            string pref = Spells.ForkElementCaster.Preferred(s, target);
+            if (Spells.ForkElementCaster.Shortfall(w, s, target, casterAfter, lvl, into.KnownSpells[lvl]) is > 0 and var short_
+                && Math.Min(short_, Math.Min(
+                    (ch.Spells.GetValueOrDefault(lvl) ?? []).Count(sp => Spells.ForkElementCaster.ElementOf(w, sp) != pref),
+                    (pick.Choices.GetValueOrDefault(lvl) ?? []).Count(sp => !into.KnownSpells[lvl].Contains(sp) && Spells.ForkElementCaster.ElementOf(w, sp) == pref))) is > 0 and var lack)
+                plan.Errors.Add(new("spells", $"Level {lvl} spells: {lack} more of your preferred element are needed."));
         }
         if (pick.AnyLevel > 0 && anyPicked != pick.AnyLevel)
             plan.Errors.Add(new("spells", anyPicked < pick.AnyLevel ? $"Choose {pick.AnyLevel - anyPicked} more Advanced Learning spell(s)." : $"Only {pick.AnyLevel} Advanced Learning spell(s) can be learnt."));

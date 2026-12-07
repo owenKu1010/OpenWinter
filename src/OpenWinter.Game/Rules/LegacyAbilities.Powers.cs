@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// concealment, regeneration_ring, feather_fall, nondetection.
 ///
 /// Activated (<see cref="LegacyAbilities.Use"/>): shock_charge, moment_prescience, the metamagic and metapsionic ones, and without a
-/// number of uses (at will, <see cref="Commanded"/>): gust, spell_storing, creature_insight.
+/// number of uses (at will, <see cref="Commanded"/>): gust, spell_storing, creature_insight, become_mount.
 /// </summary>
 public static partial class LegacyAbilities
 {
@@ -32,10 +32,10 @@ public static partial class LegacyAbilities
     const int StoredMost = 8;
     const float InsightRange = 18.3f;   // 60 feet
 
-    static readonly string[] AtWill = ["gust", "spell_storing", "creature_insight"];
+    static readonly string[] AtWill = ["gust", "spell_storing", "creature_insight", "become_mount"];
     static readonly string[] Activations =
     [
-        "gust", "spell_storing", "creature_insight", "shock_charge", "moment_prescience",
+        "gust", "spell_storing", "creature_insight", "shock_charge", "moment_prescience", "become_mount",
         "metamagic", "metamagic_empower", "metamagic_maximize", "metamagic_quicken",
         "metapsionic", "metapsionic_empower", "metapsionic_maximize", "metapsionic_quicken",
     ];
@@ -127,6 +127,7 @@ public static partial class LegacyAbilities
                 spend();
                 return "";
             }
+            case "become_mount": return BecomeMount(w, c, item, spend);
             case "shock_charge":
             {
                 var dice = a.Param2.Split('d');

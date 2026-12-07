@@ -133,7 +133,7 @@ public static partial class LegacyAbilities
             // PRC8's own ability is counted on its feat
             if (ability.Kind == "PRC" && int.TryParse(ability.Param1, out int feat) && max > 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
                 left = Math.Min(max, CreatureRules.RemainingFeatUses(w, c, feat));
-            list.Add(new Entry(i, ability, level, IsOpen(w, c, level) && ForkLegacyCost.Allows(w, c, item, level), max, left, swapped > 0, extra));
+            list.Add(new Entry(i, ability, level, IsOpen(w, c, level) && ForkLegacyCost.Allows(w, c, item, level) && (!IsMounted(item) || ability.Param1 == MountCode), max, left, swapped > 0, extra));
         }
         return list;
     }
@@ -282,7 +282,7 @@ public static partial class LegacyAbilities
         }
         else if (ItemOf(w, c) is { } own) (item, e) = (own, List(w, c, own).FirstOrDefault(x => x.Index == index));
         if (item == null || e == null) return "You have no such legacy ability.";
-        if (!lent && !c.Equipment.ContainsValue(item)) return "You must be wearing your legacy item.";
+        if (!lent && !c.Equipment.ContainsValue(item) && !(IsMounted(item) && e.Ability.Param1 == MountCode)) return "You must be wearing your legacy item.";
         if (!e.Open) return "That ability has not woken yet.";
         if (!lent && Dominates(w, item)) return Refused;                // request 718: a sentient item's will
         if (e.Ability.Kind is not ("SPELL" or "SCRIPT") || e.Max == Permanent) return "That ability is not activated.";

@@ -722,6 +722,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (slot < 0 || slot > 21 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm is { GearLocked: true }) return false;
+        if (!force && Game.Rules.LegacyAbilities.IsMounted(item)) return false;   // request 718: the item is a horse just now
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
         if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
         if (slot == 21 && TakesBothHands(c, item)) slot = 20;   // 553: the same for the second pair of hands
