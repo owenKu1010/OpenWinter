@@ -28,6 +28,18 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void AnAuraCanGoWithACreatureIntegerAMeldSets()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Local Radius Target Effect Param Period\n0 Bluesteel OW_MELD_BLUESTEEL 30 ally ac 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 1;
+        Assert.True(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 0;
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+    }
+
+    [DataFact]
     public void ALevelAdjustmentCanDependOnAScoreWhenTheTemplateIsLaidOn()
     {
         var (f, w, pc) = Setup("  Label LA Kind LAIf\n0 Mirage 3 2 Cha>18:+1;Str<5:+2\n\n");
