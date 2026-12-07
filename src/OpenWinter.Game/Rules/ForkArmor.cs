@@ -123,6 +123,9 @@ public static class ForkArmor
     /// </summary>
     public static bool Exotic(World w, Item item) => Flag(w, Row(w, item), "Exotic");
 
+    /// <summary>The feat an exotic armour asks for besides its weight class's (optional column <c>ExoticFeat</c>, a feat number), or <see cref="Unknown"/> (request 586 item 1).</summary>
+    public static int ExoticFeat(World w, Item item) => Exotic(w, item) ? Cell(w, Row(w, item), "ExoticFeat") : Unknown;
+
     /// <summary>light, medium or heavy; empty when the table does not say.</summary>
     public static string Kind(World w, Item item)
     {

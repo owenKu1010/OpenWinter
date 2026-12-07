@@ -40,7 +40,7 @@ public static partial class CreatureRules
     /// <summary>Armour's and a shield's check penalty a second time (the Swim skill's own modifier has them once; tabletop doubles them).</summary>
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
-        if (c.PolymorphForm != null) return 0;
+        if (c.PolymorphForm != null || ForkGear.SwimOnce(world, c)) return 0;   // 586-5: a buoyancy aid keeps the armour's penalty to once
         int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ArmourCheck(world, a) : 0;
         int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ShieldCheck(world, sh) : 0;
         return armour + shield;
