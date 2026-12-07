@@ -793,6 +793,7 @@
 | `OpenWinter.HiddenBladeDC` | 生物 | 它身上藏刃的搜索 DC（`fork_gear` 选填列 `HiddenDC`；需求 586），没有回 0。包装 `OW_HiddenBladeDC`；搜身脚本自己掷搜索检定 |
 | `OpenWinter.AbolethGlyphCreate` | 制作者、位置、法术行、施法者等级 | 底栖魔鱼普通符印（需求 653；LoM p.22）：非底栖魔鱼的敌人进入 5 尺就挨储存的法术，1 分钟后重置；回置放物。包装 `OW_AbolethGlyphCreate` |
 | `OpenWinter.AbolethGlyphMaster` | 制作者、位置、`fork_abolethglyph` 的 Label | 大师符印；回置放物。包装 `OW_AbolethGlyphMaster`。表列：Label Name Radius CL Price MakeSpells Effect（DROWN／ENFEEBLE／LAW／GLORY／SLIME／EXTEND）、选填 DC、Appearance |
+| `OpenWinter.PsiSealPlace` | 制作者、门或箱子、法术／异能行、显能者等级 | 灵印刻在门或箱子上（需求 676；LoM 制造灵印）：看得见的魔法陷阱，触发者挨封存的异能，之后消失；解除装置 DC 25＋等级。回 1／0。包装 `OW_PsiSealPlace` |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -2689,6 +2690,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MOVE` | 效果标签 `OW_MOVE:…`（需求 677）：`OW_MOVE:fly=60,man=4,climb=20,swim=30,glide=40,burrow=10`（尺；man＝机动性 1–5）。效果在身上时给这些移动方式，到期或被解除就收回。PnP |
 | `OW_NOFLY` | 效果标签（需求 677）：带着它不能飞，在空中的会掉下来（照坠落规则）；时间用效果的持续时间控制 |
 | `OW_LOWERDR` | 效果标签 `OW_LOWERDR:n`（需求 677）：目标的每一种伤害减免都少 n；不叠加取最大。C# `ForkLowerReduction.Apply` 会顶掉旧的重新计时 |
+| `OW_SEAL_SPELL` | 门／箱子整数：灵印封存的法术行＋1 |
+| `OW_SEAL_ML` | 门／箱子整数：灵印的显能者等级 |
+| `OW_SEAL_DC` | 门／箱子整数：灵印异能的豁免 DC |
+| `OW_SPECIAL` | 物品字串：特殊奇物代号；`greaterice`（高级冰心）持有者每轮受 1d4+1 寒冷伤害，黄昏自动降下寒冬（需求 676；Frostburn） |
+| `OW_FIMBUL_DAY` | 高级冰心整数：今天已用过芬布尔之冬的日号（引擎记 `DayNumber`＋1） |
 | `OW_SQUEEZE` | 生物整数或效果标签（需求 564-10；XPH 星质形态，PnP）：能穿过关着的门和铁栅，不被别的生物占位挡住 |
 | `OW_AIRTIGHT` | 门或阻挡物的整数：≠0＝密封，`OW_SQUEEZE` 也过不去 |
 | `OW_BARS` | 置放物等的整数：≠0＝栅栏、铁闸，`OW_SQUEEZE` 能穿过 |
