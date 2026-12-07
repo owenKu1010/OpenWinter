@@ -321,7 +321,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
-            pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            pending.Add(spread + "@" + (w.GameTime + hours * w.Clock.HourMs / 1000.0).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             target.Locals.Strings[PendingLocal] = string.Join(";", pending); target.Locals.Touch(PendingLocal);
             if (ForkLycanCure.IsLycanthropy(spread)) ForkLycanCure.Bitten(w, target);
             given.Add(spread);

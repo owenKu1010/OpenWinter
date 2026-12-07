@@ -64,7 +64,7 @@ public sealed partial class ForkTemplates
             if (unit == 'r' || amount <= 0) { w.After((float)(amount * Combat.CombatSystem.RoundSeconds + 0.1), () => Rise(w, spread, from, area, at, by)); return; }
             var waiting = (w.Module.Locals.Strings.GetValueOrDefault(RiseLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             var inv = CultureInfo.InvariantCulture;
-            waiting.Add(string.Join("|", (w.GameTime + amount * (unit == 'd' ? 24 : 1) * 3600).ToString("R", inv), spread, from, area.ResRef,
+            waiting.Add(string.Join("|", (w.GameTime + amount * (unit == 'd' ? 24 : 1) * w.Clock.HourMs / 1000.0).ToString("R", inv), spread, from, area.ResRef,
                 at.X.ToString("R", inv), at.Y.ToString("R", inv), at.Z.ToString("R", inv), by.ToString(inv)));
             w.Module.Locals.Strings[RiseLocal] = string.Join(";", waiting);
             return;
