@@ -33,7 +33,7 @@ public static partial class ForkSpeech
 
     /// <summary>Whether the listener gets the words: it understands the language, or minds touch.</summary>
     public static bool Hears(World w, GameObject speaker, Creature listener, int language) =>
-        language < 0 || speaker == listener || ForkLanguages.Understands(w, listener, language)
+        language < 0 || speaker == listener || (speaker is Creature talker ? ForkLanguages.Hears(w, listener, talker, language) : ForkLanguages.Understands(w, listener, language))
         || speaker is Creature c && ForkLanguages.Telepathy(w, c, listener);
 
     /// <summary>The words as one who understands them sees them.</summary>

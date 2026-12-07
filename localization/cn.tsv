@@ -10673,3 +10673,8 @@ Choose to quicken	指定用于瞬发
 Choose the saving throw the cost falls on.	选择代价落在哪项豁免上。
 You can't pay your legacy's next price: it wakes no further until you can.	你付不出传古的下一项个人代价：付清之前它不会再苏醒更多力量。
 Your legacy item is destroyed: what you paid for it comes back to you.	你的传古物品被毁了：为它付出的个人代价都还给了你。
+Song of Deneir	丹尼尔之歌
+Sing	颂唱
+Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache.	不用准备直接施放，需整轮动作。超过每日法术量时要过体质检定，否则头痛。
+Constitution check against the headache: {0} against DC {1}.	抵抗头痛的体质检定：{0} 对 DC {1}。
+A splitting headache: you are dazed.	剧烈头痛：你陷入晕眩。
