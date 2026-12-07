@@ -1052,6 +1052,7 @@ public sealed partial class CastSpellAction : GameAction
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
             if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
             shared?.Invoke();
+            Rules.ForkTemplates.MagicUndoes(world, caster, Spell, cast.Target, cast.CasterLevel);   // request 767
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
         }

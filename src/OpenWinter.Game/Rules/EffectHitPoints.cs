@@ -468,6 +468,8 @@ public static class HitPoints
         if (target is Creature fierce && hp > DeathThreshold(world, fierce) && ForkFerocity.Fights(world, fierce)) return;
         // Request 485: a living construct at 0 is disabled and at -1 to -9 inert (a creature of the world falls paralysed, a player is held stable below), and does not die until its threshold.
         if (target is Creature { IsPC: false } inert && hp > DeathThreshold(world, inert) && ForkConstruct.Inert(world, inert)) { ForkConstruct.Down(world, inert, hp < 0); return; }
+        // Request 767: a curst falls and does not die of its wounds.
+        if (target is Creature { IsImmortal: false, Plot: false } fallen && ForkTemplates.Fall(world, fallen, spellId)) return;
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);

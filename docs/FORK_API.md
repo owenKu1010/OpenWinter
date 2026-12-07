@@ -205,6 +205,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 590 | 767 (3): remove curse takes a template off by its RemoveDC (OpenWinter.TemplateRemoveByMagic, `OW_TemplateRemoveByMagic`); fork_template `RemoveKills`, `DownCheck` (curst: falls instead of dying, level check after 1 hour then every 24) |
 | 589 | Request 734 items 6, 8: `NWNX_Creature_GetFlatFooted` (`OW_IsFlatFooted`) answers as the attack roll does; a saving throw effect tagged `OW_SAVE_VS_CREATOR` counts only against whoever made it; creature int `OW_NO_HEAL` (simulacrum: no healing, no hit points from rest) and `OW_Repair`. |
 | 588 | 734 (1): the Message link carries no whisper past medium range, out of or into silence, or where there is no open way |
 | 587 | 748 (3): OpenWinter.SizeChange reaches gargantuan (6) and colossal (7), with their size modifiers (-4, -8) |
@@ -1251,6 +1252,7 @@
 | `OpenWinter.MountIdAt` | 角色、序号（从 0） | 那一匹的编号，超出回 0。包装 `OW_GetMountId` |
 | `OpenWinter.TurnOne` | creature, target, bonus (int); returns int | one turn undead use against that one alone (`OW_TurnOne`) |
 | `OpenWinter.MakeSpellVessel` | item, maker, capacity (int); returns int | the item takes in the maker's spells as uses a day (`OW_MakeSpellVessel`) |
+| `OpenWinter.TemplateRemoveByMagic` | creature, label, caster level | 767: 1 removed (RemoveKills also kills), 0 check failed, -1 no such template, -2 magic can't. |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3682,6 +3684,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PROTO_BREATH_WAS` | 生物整数 | 原始龙巫妖前的 `OW_NO_BREATH`（引擎写） |
 | `OW_POSSESS_FAILED` | 生物字符串 | 龙巫妖检定失败过、永远不能占的尸体（引擎写） |
 | `OW_REPTILE` | 生物整数 | 1＝这是爬虫类（龙巫妖可占，DC 20）；爬虫类人形不用写（需求 731-3，蓝图写） |
+| `OW_TEMPLATE_DOWN` | effect tag | | 767: the paralysis of a creature that fell instead of dying (fork_template DownCheck). |
+| `OW_TEMPLATE_DOWN_NEXT` | creature | string | 767: while down, the game time of its next level check (engine). |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

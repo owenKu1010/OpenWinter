@@ -9172,3 +9172,14 @@ void OW_Repair(object oCreature, int nHitPoints)
     ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectHeal(nHitPoints), oCreature);
     if (nWas) SetLocalInt(oCreature, "OW_NO_HEAL", nWas);
 }
+
+// Request 767: magic that takes template sLabel off oCreature (fork_template RemoveDC) with a caster level check; a RemoveKills row
+// also kills it. 1 taken off, 0 check failed, -1 it hasn't the template, -2 magic can't. Remove curse spells do this by themselves.
+int OW_TemplateRemoveByMagic(object oCreature, string sLabel, int nCasterLevel)
+{
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sLabel);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TemplateRemoveByMagic");
+    return NWNXPopInt();
+}
