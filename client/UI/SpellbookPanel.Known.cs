@@ -15,6 +15,9 @@ public partial class SpellbookPanel
     /// <summary>The spells the card already shows (shapes and essences): left out of the level lists below it.</summary>
     readonly HashSet<int> _inCard = new();
 
+    /// <summary>Request 628: the spell-like ability metamagic feat armed on the blast card (0: none); the next shape clicked is thrown with it.</summary>
+    int _armedMeta;
+
     /// <summary>A system's colours: the main hue, the deep ground of its card and the ember that marks what is in force.</summary>
     readonly record struct KnownTheme(Color Main, Color Deep, Color Ember);
 
@@ -141,19 +144,46 @@ public partial class SpellbookPanel
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(right);
         right.AddChild(Ui.Text(UiLanguage.T("Blast shape"), Ui.TextStyle.Caption, theme.Main.Lightened(0.25f)));
+        var metas = blast.TryGetProperty("meta", out var mm) && mm.ValueKind == JsonValueKind.Array ? mm.EnumerateArray().ToList() : new List<JsonElement>();
+        if (!metas.Any(m => I(m, "feat") == _armedMeta && I(m, "left") > 0)) _armedMeta = 0;
         var shapes = Flow();
         foreach (var a in blast.GetProperty("attacks").EnumerateArray())
         {
             int spell = I(a, "spell"), feat = I(a, "feat"), cast = I(a, "cast");
             bool hellfire = B(a, "hellfire");
+            // armed with a metamagic feat: the shape (hellfire aside, PRC8's) is thrown with it
+            Action? armed = _armedMeta > 0 && !hellfire ? () => MetaThrow(_armedMeta, spell) : null;
             Control tile = feat > 0
-                ? SpellTile(spell, classId, 0, true, hellfire ? UiLanguage.T("Hellfire") : "", castable: true, onClick: () => { if (!_buffPage) Casting.CastByFeat(feat, 0, spell); })
-                : SpellTile(cast > 0 ? cast : spell, classId, 0, true, "", castable: true);
+                ? SpellTile(spell, classId, 0, true, hellfire ? UiLanguage.T("Hellfire") : "", castable: true, onClick: armed ?? (() => { if (!_buffPage) Casting.CastByFeat(feat, 0, spell); }))
+                : SpellTile(cast > 0 ? cast : spell, classId, 0, true, "", castable: true, onClick: armed);
             if (feat > 0) ((SpellTileControl)tile).Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["feat"] = feat, ["id"] = feat, ["sub"] = 0 };
             _inCard.Add(cast > 0 ? cast : spell);
             shapes.AddChild(tile);
         }
         right.AddChild(shapes);
+
+        if (metas.Count > 0)
+        {
+            right.AddChild(Ui.Text(UiLanguage.T(_armedMeta > 0 ? "Metamagic armed: click a shape to throw it, or the feat again to put it away"
+                : "Spell-like ability metamagic: click one, then a shape"), Ui.TextStyle.Caption, Palette.TextSecondary));
+            var row = Flow();
+            foreach (var m in metas)
+            {
+                int feat = I(m, "feat"), left = I(m, "left"), perDay = I(m, "perDay");
+                bool ok = B(m, "ok"), quick = B(m, "quick"), on = feat == _armedMeta;
+                string name = NwnText.Strip(S(m, "name"));
+                string tip = UiLanguage.F("{0}: {1} of {2} uses left today (the feat's own, not the blast's).", name, left, perDay)
+                    + (quick ? "\n" + UiLanguage.T("Quickened: a swift action, one a round.") : "")
+                    + (ok ? "" : "\n" + UiLanguage.T("The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken)."));
+                var b = Switch(row, UiLanguage.F("{0} ({1}/{2})", name, left, perDay), on, () =>
+                {
+                    _armedMeta = on ? 0 : feat;
+                    Render();
+                }, tip, GameIcon(S(m, "icon")), enabled: left > 0);
+                Tint(b, theme, on);
+            }
+            right.AddChild(row);
+        }
 
         if (essences.Count > 0)
         {
@@ -174,6 +204,29 @@ public partial class SpellbookPanel
             }
             right.AddChild(flow);
         }
+    }
+
+    /// <summary>
+    /// Request 628: throws the blast or a shape (its real spell) with the armed metamagic feat; picks the target the way the spell
+    /// does (a ray or a chain a creature, a cone or line a creature or the ground). The server answers with the book.
+    /// </summary>
+    void MetaThrow(int feat, int spell)
+    {
+        if (_buffPage) return;
+        _armedMeta = 0;
+        Casting.Info.TryGetValue(spell, out var info);
+        if (info is { TargetType: 0 or 1 })
+        {
+            Session.Request("prc-known", new { action = "slameta", feat, spell });
+            return;
+        }
+        if (Casting.ShowsAoeCursor(spell)) Casting.ShowAoeFor(spell);
+        Casting.Interaction.Targeting = (target, ground) =>
+        {
+            Casting.Interaction.Targeting = null;
+            if (target != null) Session.Request("prc-known", new { action = "slameta", feat, spell, target = (long)target.ObjectId });
+            else if (ground is { } g) Session.Request("prc-known", new { action = "slameta", feat, spell, pos = new[] { g.X, g.Y, g.Z } });
+        };
     }
 
     /// <summary>A socket of the blast: a round setting holding the essence (or empty), its name below; the next one used is lit.</summary>
