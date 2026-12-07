@@ -79,6 +79,12 @@ public static class ForkArmor
     /// <summary>Rounds to put the armour on (optional column <c>DonRounds</c>), or <see cref="Unknown"/> (request 579).</summary>
     public static int DonRounds(World w, Item item) => Cell(w, Row(w, item), "DonRounds");
 
+    /// <summary>Rounds to take the armour off (optional column <c>DoffRounds</c>), or <see cref="Unknown"/> (request 579).</summary>
+    public static int DoffRounds(World w, Item item) => Cell(w, Row(w, item), "DoffRounds");
+
+    /// <summary>Whether it cannot be put on carefully without help (optional column <c>NeedsHelp</c>: 1 yes, 0 no), or <see cref="Unknown"/> when not said.</summary>
+    public static int NeedsHelp(World w, Item item) => Cell(w, Row(w, item), "NeedsHelp");
+
     /// <summary>Rounds to put the armour on in a hurry (optional column <c>HastyRounds</c>), or <see cref="Unknown"/> (request 579).</summary>
     public static int HastyRounds(World w, Item item) => Cell(w, Row(w, item), "HastyRounds");
 
