@@ -136,14 +136,29 @@ public partial class EpicWindow
             }
             _message.Text = text.Length > 0 ? UiLanguage.T(text) : UiLanguage.T(code == 0 ? (op == "cast" ? "The spell is cast." : "Done.") : "That can't be done now.");
             _message.AddThemeColorOverride("font_color", code == 0 ? Palette.Success : Palette.Danger);
-            if (code == 0 && op == "develop") { _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; }
+            if (code == 0 && op == "develop") { _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; _session.Request("epic-state", new { }); }   // gold and XP spent
             if (code == 0 && op == "forget") _ownSel = -1;
+            if (code == 0 && op == "cast") _session.Request("epic-state", new { });   // a slot used, XP burnt
         }
         return true;
     }
 
     /// <summary>Verify: turn to a page (3 = spells of one's own) and pick one of them (-1 the designer).</summary>
     internal void Page(int page, int own = -1) { _ownSel = own; _tabs.Select(page); }
+
+    /// <summary>Verify: a one-seed draft, priced; then developed or cast as a player would with the buttons.</summary>
+    internal void VerifyDraft(string name, int seed, string choice)
+    {
+        _ownSel = -1;
+        _draftName = name;
+        _draft = [new DraftPart { Seed = seed, Choice = choice }];
+        _counts.Clear(); _flags.Clear(); _area = ""; _price = null;
+        Fill();
+        AskPrice();
+    }
+    internal void VerifyDevelop() => _session.Request("epic-design-develop", new { design = DraftJson() });
+    internal int VerifyFirstOwn => _own.Count > 0 ? _own[0].Slot : -1;
+    internal void VerifyCast(int slot) => Cast(slot, personal: true);
 
     void FillDesigns(State st)
     {

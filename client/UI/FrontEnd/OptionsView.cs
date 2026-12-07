@@ -703,6 +703,7 @@ public partial class OptionsView : VBoxContainer
         // PnpRule.PartyLeadership (61) lives on zh-api until it is merged; the cast reads the same bit.
         (Game.PnpRule.PartyLeadership, "Leadership companions", "On: a player with the Leadership feat may bring one cohort and followers, as many and of the level the book's Leadership table gives for character level plus Charisma modifier (at most six in all unless the module says otherwise). Followers fight but gain no experience. Off: the module's own limit on companions."),
         (Game.PnpRule.TempleRelicIdentify, "Temples identify relics", "On: a temple servant the module marks identifies a relic for 110 gold (the project's own price, not from the books). Your own Lore check still works."),
+        (Game.PnpRule.PlayerQuickRebirth, "Players rise again sooner", "On: a player raised by a soul jar, a coffin and the like waits one game day (the coffin one hour). Off: the days the book gives."),   // J2 request 701
         (Game.PnpRule.KoboldRiteFast, "Kobold rites keep their full fast", "On: the fast of a kobold's Dragon Rite or Greater Dragon Rite takes the book's nine days (three in great heat). Off: one game hour. The 24-hour trance is the same either way."),
         (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
@@ -761,7 +762,7 @@ public partial class OptionsView : VBoxContainer
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),
         ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime, Game.PnpRule.CraftTools]),
-        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.TempleRelicIdentify]),   // not book rules; PartyXpFull joins when it has a switch
+        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.TempleRelicIdentify, Game.PnpRule.PlayerQuickRebirth]),   // not book rules; PartyXpFull joins when it has a switch
     ];
 
     // The PnP sub-rules page (F8 2026-12-06, the user: too much to scroll once the finer rules joined it): one heading at a
