@@ -9636,7 +9636,7 @@ Your runescars	你的符纹
 {0} (caster level {1})	{0}（施法者等级 {1}）
 No runescar	没有符纹
 Set: {0} (caster level {1})	组合：{0}（施法者等级 {1}）
-A standard action. It goes into the weapon in your main hand.	标准动作，注入你主手的武器。
+A standard action. It goes into the weapon chosen (the main hand if none).	标准动作，注入所选的武器（没选就是主手）。
 A standard action, as from the radial menu.	标准动作，与放射菜单相同。
 Scribe here	刻在这里
 Saved set	已存组合
@@ -9706,3 +9706,6 @@ Arcane Wrath is ready on your next strike.	奥术之怒已就绪，作用于你�
 Burn a prepared spell or spell slot	燃烧一个已准备法术或法术位
 Circle {0} ×{1}	{0}环 ×{1}
 You have no arcane spell or slot left to burn.	你没有可燃烧的奥术法术或法术位了。
+The runescar is released and fades from your skin.	符纹释放，从你的皮肤上消失。
+{0} (wielded)	{0}（手持）
+The weapon the runescar goes into.	符纹要注入的武器。
