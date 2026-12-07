@@ -516,6 +516,10 @@ public static partial class ProgressionRules
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
             Fail($"requires the creature type {types.Replace(";", " or ")}.");
+        // Request 576, tabletop rules only: ForkAlign, the alignments that may take the feat (";" between, any of them; ForkDeity.AlignmentAllowed).
+        // Checked when it is taken; a creature whose alignment changes later keeps it.
+        if (t.Get(feat, "ForkAlign") is { Length: > 0 } aligns && Combat.ForkClassRules.Pnp(w) && !Rules.ForkDeity.AlignmentAllowed(after, aligns))
+            Fail($"requires an alignment of {aligns.Replace(";", " or ")}.");
         return errors;
     }
 
