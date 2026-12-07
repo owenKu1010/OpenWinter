@@ -115,7 +115,7 @@ CityDwellerPaladin	ALT	6	FULL
 CityDwellerRanger	ALT	7	FULL	
 TrapSpecialist	ALT	7	FULL	
 UrbanTracker	ALT	7	NONE	28555(城市追踪)
-ChargingSmite	ALT	6	NONE	29019(冲锋痛击)
+ChargingSmite	ALT	6	PART	
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
 SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
 Shapeshift	ALT	3	NONE	29022(自然化身)
@@ -223,7 +223,7 @@ GoToGroundDruid	ALT	3	NONE	29103(低调立场)
 GoToGroundScout	ALT	63	NONE	29103(低调立场)
 HiddenStalkerRanger	ALT	7	PART	
 HiddenStalkerScout	ALT	63	PART	
-Riposte	ALT	63	NONE	29105(反击（斥候）)
+Riposte	ALT	63	PART	
 RivalOrganization	ALT	7	NONE	29106(敌对组织)
 RoofDweller	ALT	0	NONE	29107(顶上居民)
 StandFast	ALT	6	NONE	29108(坚守)
@@ -260,7 +260,7 @@ BoarTotemRage	ALT	0	NONE	28517(野猪图腾狂暴)
 DurableMonk	ALT	5	NONE	28518(耐打武僧)
 BerserkerStrength	ALT	0	NONE	28519(狂战士之力)
 AlignedStrike	ALT	4	NONE	28520(阵营之击)
-HolyStrike	ALT	5	NONE	28521(神圣打击)
+HolyStrike	ALT	5	PART	
 ArcaneEarthbond	ALT	9	NONE	28522(奥术大地连结)
 RockSkin	ALT	0	NONE	28523(岩石皮肤)
 EarthCompanion	ALT	3	FULL	

@@ -73,4 +73,12 @@ wr('fork_auraeffect', H, [
 wr('fork_rage', ['Feat', 'Str', 'Con', 'Will', 'AC', 'Fatigue', 'Duration', 'Trigger', 'Ref', 'AttackPenalty', 'ExtraAttack', 'Evasion'], [
     (28501, 2, 0, 0, -1, 0, 0, '', 0, -1, 0, 0),   # 歌利亚野蛮人 1 级：狂暴时变大型：力量额外 +2、AC 与命中 −1（体型本身没变）
 ])
+# ---- 606 第一批（J3 bcdccb10）----
+wr('fork_precision', ['Feat', 'Dice', 'Cond', 'Energy'], [
+    (29105, '1d6', 'VsAttacker', ''),        # 还击：对上一轮打过自己的敌人 +1d6（每四级 +1d6 与 AC 加值没做）
+    (28521, '1d6', 'Unarmed,Align:Evil', ''),  # 神圣打击：徒手对邪恶 +1d6（算善良破 DR 没做）
+])
+wr('fork_charge', ['Feat', 'Need', 'LevelClass', 'EachLevelFlat'], [
+    (29019, 5, 6, 2),                         # 冲锋破邪斩：带着破邪斩冲锋，圣武士每级 +2 伤害（未命中保留破邪斩没做）
+])
 print('manual13 完成')
