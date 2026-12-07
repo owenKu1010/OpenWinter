@@ -28,7 +28,7 @@ public partial class Main
         w.Open(1);
         // what J2's engine (zh-api-race 829ff8b1) sends: trick and task rows, hp -1 while stabled, fee in gp, result codes
         Feed("mount-owned", """
-            {"stableFee":"5 银币/天","mounts":[{"id":1,"row":3,"name":"轻型战马","hp":22,"max":22,"creature":77,"tricks":[0,1,2],"task":3,"stabled":false,"following":true,"fee":0,"young":false,"bags":true,"training":null},
+            {"stableFee":"5 银币/天","mounts":[{"id":1,"row":3,"name":"轻型战马","hp":22,"max":22,"creature":77,"tricks":[0,1,2],"trickNames":["攻击","跟随","待命"],"task":3,"taskName":"战斗","stabled":false,"following":true,"fee":0,"young":false,"bags":true,"training":null},
                                      {"id":2,"row":5,"name":"马驹","hp":-1,"max":-1,"creature":2130706432,"tricks":[],"task":-1,"stabled":true,"following":false,"fee":3,"young":true,"bags":false,"training":{"kind":"raise","row":-1,"daysLeft":300}}]}
             """);
         Feed("mount-training", """
@@ -46,7 +46,7 @@ public partial class Main
                         {"kind":"bridle","row":0,"name":"马辔与缰绳","price":2,"canBuy":true,"reason":""},
                         {"kind":"barding","row":5,"name":"链甲马铠","price":600,"canBuy":false,"reason":"money"}]}
             """);
-        Feed("mount-state", """{"action":"retrieve","id":2,"result":-3,"gold":0,"mounts":[{"id":1,"row":3,"name":"轻型战马","hp":22,"max":22,"creature":77,"tricks":[0,1,2],"task":3,"stabled":false,"following":true,"fee":0,"young":false,"bags":true,"training":null},{"id":2,"row":5,"name":"马驹","hp":-1,"max":-1,"creature":2130706432,"tricks":[],"task":-1,"stabled":true,"following":false,"fee":3,"young":true,"bags":false,"training":{"kind":"raise","row":-1,"daysLeft":300}}]}""");
+        Feed("mount-state", """{"action":"retrieve","id":2,"result":-3,"gold":0,"mounts":[{"id":1,"row":3,"name":"轻型战马","hp":22,"max":22,"creature":77,"tricks":[0,1,2],"trickNames":["攻击","跟随","待命"],"task":3,"taskName":"战斗","stabled":false,"following":true,"fee":0,"young":false,"bags":true,"training":null},{"id":2,"row":5,"name":"马驹","hp":-1,"max":-1,"creature":2130706432,"tricks":[],"task":-1,"stabled":true,"following":false,"fee":3,"young":true,"bags":false,"training":{"kind":"raise","row":-1,"daysLeft":300}}]}""");
         await Wait(1);
         if (FindNode(w, n => n is ScrollContainer sc && sc.GetParent() is VBoxContainer) is ScrollContainer detail) detail.ScrollVertical = 100000;
         await Wait(0.4);
