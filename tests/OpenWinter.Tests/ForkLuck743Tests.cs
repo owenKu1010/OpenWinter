@@ -8,7 +8,7 @@ namespace OpenWinter.Tests;
 public class ForkLuck743Tests
 {
     [Fact]
-    public void NothingHappensToOneWhoIsNotDyingAndItemSavesAreOffByDefault()
+    public void NothingHappensToOneWhoIsNotDyingOrHasNoSaveBehindTheDamage()
     {
         using var s = new Scene();
         s.W.System<EffectSystem>().StabilizeRoll(s.Pc);

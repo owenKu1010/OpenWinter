@@ -3,7 +3,7 @@
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Request 743-2 (PHB p.177, items surviving after a saving throw; tabletop rules, only with the module int OW_ITEM_SAVES = 1): a
+/// Request 743-2 (PHB p.177, items surviving after a saving throw; tabletop rules; on unless the module int OW_ITEM_SAVES is -1, request 745): a
 /// creature that rolls a natural 1 on its save against a damaging spell exposes one item it wears or holds; the item saves (its
 /// bearer's bonus or its own, the higher; +5 luck with luck points for the luck feat that guards items) or takes half the damage.
 /// </summary>
@@ -18,7 +18,7 @@ public static class ForkItemSaves
 
     public static void Struck(World w, Creature c, int spell, int damage)
     {
-        if (spell < 0 || damage <= 1 || w.Module.Locals.Ints.GetValueOrDefault(Switch) != 1 || !Combat.ForkClassRules.Pnp(w)) return;
+        if (spell < 0 || damage <= 1 || w.Module.Locals.Ints.GetValueOrDefault(Switch) == -1 || !Combat.ForkClassRules.Pnp(w)) return;
         var save = w.System<ForkRollLog>().Recent().FirstOrDefault(e => e.Kind == ForkRollLog.Save && e.Roller == c.Id && e.Spell == spell && e.Roll == 1 && w.GameTime - e.Time <= 1);
         if (save == null || Used.TryGetValue(save, out _)) return;
         Used.Add(save, Used);
