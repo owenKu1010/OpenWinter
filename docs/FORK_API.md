@@ -176,7 +176,7 @@
 | 331 | 需求 628（类法术能力超魔与奥术掌握，只 PnP）：新表 `fork_slameta`（Feat Meta PerDay LevelCut）：类法术能力强效／极效／瞬发／增强专长，每拿一次选一个类法术能力（`OW_SlaMetaChoose(生物, 专长, 法术)`），`OW_SlaMetaCast(生物, 专长, 目标, 施法者等级, 法术环数)` 用超魔形式施放，用掉的是专长自己的每日次数（PerDay，书上 3 次，每个游戏日重置，`OW_SlaMetaLeft` 查剩余），不扣能力原本的次数；法术环数不得超过施法者等级÷2 减 LevelCut（强效、极效、增强 2，瞬发 4）；Meta 写 `Empower`、`Maximize`、`Quicken`、`Heighten:2` 或超魔数字；瞬发立即完成、每轮最多一次；增强把难度的环数加上去；超魔位交给脚本或原生处理器（`NativeSpell.Meta`）。奥术掌握：`fork_feat_grant` 的 Item 填 `CasterLevelTake10`，拿这个专长的施法者在突破法术抗力和解除魔法的施法者等级检定里骰子固定取 10。 |
 | 330 | 需求 603 剩余（坐骑名单、部属、灵体／黑暗夥伴、龙魔宠吐息，只 PnP）：新表 `fork_mount`（Label BASERESREF Class MinLevel Variant）与脚本 `OW_MountCall(主人, 行)`：主人在该职业（classes.2da 行 Class）有 MinLevel 级、拿了变体就召出坐骑；`fork_companion_mod` 的 Assoc 可填 `Mount`、`Cohort`，并加选填列 `Class`、`MinLevel`（主人在该职业的级数够才套这一行：圣武士坐骑随等级的 HD、天防、力量、智力、闪避、法术共享各一行），Variant 可空。新表 `fork_cohort`（Label BASERESREF Level LevelAdj Feat Variant）与 `OW_CohortCall(主人, 行)`、`OW_CohortLimit(主人)`：领导力得分＝等级＋魅力调整值＋生物整数 `OW_LEADER_MOD`（声誉等），按 DMG 领导力表得最高部属等级，且不超过自己等级−2。`fork_companion_mod` 的 Stat 再加 `Conceal`（隐蔽百分比，黑暗夥伴）、`Store`（灵体夥伴可存的法术环数，`OW_SpiritKeep`／`OW_SpiritSpend`）、`Breath`（龙魔宠吐息：Value 个 d6，Param 能量，`OW_BreathBlow(生物, 目标)` 吹 9 米锥，反射减半，间隔 1d4 轮）。 |
 | 329 | 需求 610 剩余（歌曲持续表演、共享优雅、共享闪避，只 PnP）：新表 `fork_song`（Label Feat Skill Rank Rounds）：要有该专长、该技能够等级才能唱；靠专注维持（受伤要检定），Rounds 到了或专注断了就停。`OW_SongBegin(生物, 标签)`／`OW_SongEnd(生物)`。`fork_auraeffect` 加选填列 `Song`：施法者正在唱该歌时才有这个光环（效果沿用 588：ac、save、attack、skill、fear…，如法术破除歌、激发敬畏、治疗圣歌）；Effect 加 `feat:专长行号`：光环里的盟友在范围内得到该专长（共享闪避：Radius 5、Target ally、Effect feat:闪避；共享优雅同理）。 |
-| 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面，或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
+| 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面（飞行、漂浮的生物不受地面标记影响），或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
 | 327 | 需求 597 第 10 项（超能共鸣，只 PnP）：`ForkResonance` 与脚本 `OW_ResonanceJoin(领袖, 成员)`、`OW_ResonanceLeave(生物)`（成员随时可主动离开，领袖离开则整组散）、`OW_ResonanceLeader(生物)`、`OW_ResonanceAssign(领袖, 从, 到, 属性, 点数)`（领袖把一个成员受的属性伤害分给另一个）。组内每人速度降到 10 尺（速度下降效果，标签 `RESONANCE_SPEED`），组内任一人得到的经验平均分给全体（`CreatureRules.GiveXP` 里）。 |
 | 326 | 需求 597 第 14–16 项（侦测锥框架，只 PnP）：`ForkDetectCone`（C#）＋脚本 `OW_DetectConeBegin(施法者, 种类, 法术, 回合数, 距离米, 锥角度, 旗标)`／`OW_DetectConeTurn`／`OW_DetectConeEnd`。靠专注维持（受伤要检定）；第 1 轮只知有无，第 2 轮知数量与最强，第 3 轮起每个灵光的方位、强弱，通过奥术知识（DC 15＋等级）才知种类；转向重新从第 1 轮算；压倒性灵光（强度 4）要意志豁免否则晕眩一轮；旗标 1 只列重要事件、2 同类合并。种类内置 Magic、Psionic、Hostile、Life，别的法术用 `ForkDetectCone.Register(种类, 提供者)` 登记。侦测魔法、灵光视域、侦测灵能、侦测敌意、解析咒文、心灵占卜都从这里挂。 |
 | 325 | 需求 613 剩余（只 PnP）：`fork_feat_move` 的 Kind 再加 `WaterWalk`（水上行走，设 `OW_WATERWALK`，Feet 填 1）、`Leap`／`Rise`／`WallRun`（立定跳远、屋顶跳跃的可上升高度、飞檐走壁一轮可跑的尺数；写进 `OW_LEAP_FEET`、`OW_LEAP_RISE_FEET`、`OW_WALLRUN_FEET`）、`Glide`（滑翔速度，写 `OW_GLIDE`）；Cond 加 `load:medium`（中载以内，encumbrance.2da 的 Heavy）。新脚本函数 `OW_Leap(生物, 东, 北, 种类)`：种类 0 跳跃、1 沿墙跑；返回实际走的米数。穿林、拥挤、碎片地形：沿用 `fork_feat_terrain`（Ignore，Terrain 填 `Rubble` 或 `Crowd` 等地面种类）。 |
@@ -2730,7 +2730,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BREATH_NEXT` | 生物（整数）：下次可吐的世界秒 |
 | `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
 | `OW_SONG_START` | 生物（整数）：这首歌开始的世界秒（需求 610） |
-| `OW_LAVA` | 触发区／圈／区域（整数）：1 接触熔岩、2 浸入熔岩（需求 597 第 12 项） |
+| `OW_LAVA` | 触发区／圈／区域（整数）：熔岩（DMG p.304，PnP，归「环境」）：1 接触每轮 2d6 火焰、2 浸入每轮 20d6 且没有空气（需求 597 第 12 项）；飞行、漂浮的生物不受地面标记影响；需求 642 的危险点搜索也认它 |
 | `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
 | `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
 | `OW_ENV_HALF` | 生物（整数）：大于 0 时环境伤害（熔岩）减半（身体适应） |
@@ -3521,7 +3521,6 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_SMOKE` | 区域或触发区：烟雾（DMG p.304，PnP，归尘暴那一项）：每轮强韧 DC 15 起每次 +1，失败那轮呛咳（昏眩一轮），连续两轮起每轮 1d6 非致命伤；触发区 −1＝没有 |
 | `OW_QUICKSAND` | 区域或触发区：流沙（DMG p.88，PnP，归困难地形）：每轮游泳 DC 10，差 5 以上被拖到沙下（没有空气，走游泳窒息检定）；飞行、掘地、游泳、漂浮不受影响 |
-| `OW_LAVA` | 区域或触发区：熔岩（DMG p.304，PnP，归寒冷与炎热）：1 碰到每轮 2d6 火焰，2 泡在里面每轮 20d6；飞行、漂浮不受影响；需求 642 的危险点搜索也认它 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
 | `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
