@@ -39,7 +39,7 @@ static class MundaneCraftRequests
     }
 
     static string SkillName(World w, int skill) => skill == MundaneCraft.SkillArmor ? "Craft Armor" : skill == MundaneCraft.SkillWeapon ? "Craft Weapon"
-        : skill >= 0 && w.Resources.TwoDA("skills").Get(skill, "Label").Equals("CraftPoison", StringComparison.OrdinalIgnoreCase) ? "Craft (poison)" : "Craft (alchemy)";
+        : (skill >= 0 ? w.Resources.TwoDA("skills").Get(skill, "Label").ToLowerInvariant() : "") switch { "craftpoison" => "Craft (poison)", "craftgeneral" => "Craft (general)", _ => "Craft (alchemy)" };
 
     [ClientRequest("mcraft-open")]
     static void Open(Request r) => Send(r);
@@ -47,7 +47,7 @@ static class MundaneCraftRequests
     /// <summary>The blueprint the display stand shows for an option (a plain one of its base item; the poison's own flask); empty when none.</summary>
     static string ModelOf(World w, MundaneCraft.Option o)
     {
-        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon) return o.Resref;
+        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon or MundaneCraft.Part.Misc) return o.Resref;
         if (o.Part == MundaneCraft.Part.Poison)
         {
             var t = w.Resources.TwoDA("prc_craft_poison");

@@ -9395,7 +9395,7 @@ You carry no magic item that can be copied.	你身上没有可以复制的魔法
 This item can't be copied in this module.	这个模组里复制不了这件物品。
 Days	天数
 Abilities copied	复制的能力
-Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week	普通武器、护甲、弹药、炼金物品与毒药：亲手做，每周检定一次
+Plain weapons, armor, accessories, ammunition, alchemy and poisons: made by hand, one check a week	普通武器、护甲、饰品、弹药、炼金物品与毒药：亲手做，每周检定一次
 Make a minor schema	制作次级法纹
 A spell of up to 6th circle, let off once a day by whoever reads it	至多 6 环的法术，读得懂的人每天可以放一次
 Minor schema	次级法纹
@@ -10293,3 +10293,45 @@ The seal couldn't be cut there; you keep it as a carried seal.	灵印没能刻�
 Where it goes	刻在哪里
 Keep it on you	随身带着
 Stand by a door or a chest to cut the seal on it.	站在门或箱子旁，才能把灵印刻上去。
+Accessories	饰品
+Plain helmet	素面头盔
+Plain amulet	素面护符
+Plain belt	素面腰带
+Plain boots	素面靴子
+Plain gloves	素面手套
+Plain ring	素面戒指
+Plain bracers	素面护腕
+Plain cloak	素面斗篷
+Craft (general)	制作（通用）
+This module has no general Craft skill.	这个模组里没有通用的「制作」技能。
+Acidic fire	酸性火焰
+Alchemical sleep gas	催眠毒气
+Alchemist's frost	炼金霜
+Alchemist's spark	电击瓶
+Baccaran (drug)	巴卡兰（毒品）
+Bile droppings	胆汁粪便
+Blend cream	迷彩冷霜
+Brittlebone paste	脆骨膏
+Crackle powder	霹雳粉
+Devilweed (drug)	魔鬼草（毒品）
+Embalming fire	防腐火油
+Fareye oil	明目油
+Festering bomb	溃疡炸弹
+Flash pellet	闪光弹
+Healer's balm	医疗软膏
+Keenear powder	锐耳粉
+Lockslip grease	润锁油
+Luhix (drug)	乐喜丝（毒品）
+Mushroom powder (drug)	蓝蘑粉（毒品）
+Nature's draught	自然药剂
+Nerv	勇气液
+Sannish (drug)	萨尼斯（毒品）
+Screaming flask	尖叫瓶
+Shedden	蛇蜕
+Shedden +2	蛇蜕 +2
+Shedden +3	蛇蜕 +3
+Shedden +4	蛇蜕 +4
+Shedden +5	蛇蜕 +5
+Softfoot powder	无音粉
+Vodare (drug)	沃达尔（毒品）
+Weeping stone	嚎哭石

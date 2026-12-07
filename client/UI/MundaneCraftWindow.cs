@@ -98,7 +98,7 @@ public partial class MundaneCraftWindow : Control
         var root = Ui.VBox(Palette.Space3);
         _panel.AddChild(root);
         var head = Ui.HBox(Palette.Space3);
-        head.AddChild(CraftArt.Plate("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week")));
+        head.AddChild(CraftArt.Plate("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Plain weapons, armor, accessories, ammunition, alchemy and poisons: made by hand, one check a week")));
         head.AddChild(Ui.Spacer());
         var close = Ui.Ghost(UiLanguage.T("Close"), () => Visible = false);
         close.Name = "CraftClose";
@@ -176,7 +176,7 @@ public partial class MundaneCraftWindow : Control
 
     void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind });
 
-    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), _ => UiLanguage.T("Weapons") };
+    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), _ => UiLanguage.T("Weapons") };
 
     void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
     {
@@ -226,7 +226,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var it in group)
             {
                 string key = Str(it, "key");
-                var b = CraftArt.Line(Str(it, "name"), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
+                var b = CraftArt.Line(UiLanguage.T(Str(it, "name")), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
                 b.Name = $"McraftItem{key}";
                 b.TooltipText = UiLanguage.F("DC {0} · {1}: {2}", Int(it, "dc"), UiLanguage.T(Str(it, "skillName")), Int(it, "rank"));
                 _list.AddChild(b);
@@ -284,7 +284,7 @@ public partial class MundaneCraftWindow : Control
             string name = Str(picked, "name");
             ShowModel(picked);
             _mid.AddChild(CraftArt.Heading(name));
-            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:");
+            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:") || _key.StartsWith("misc:");
             var mw = new CheckBox { Name = "McraftMasterwork", Text = UiLanguage.T("Masterwork"), ButtonPressed = _masterwork, FocusMode = FocusModeEnum.None };
             mw.Toggled += on => { _masterwork = on; _hasQuote = false; AskQuote(); };
             if (!plain) _mid.AddChild(mw);
