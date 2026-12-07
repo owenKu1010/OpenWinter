@@ -555,7 +555,7 @@ public sealed partial class CombatSystem
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
         ForkFreeMove.Has(_world, foe) && !ForkFreeMove.Has(_world, c) ? Lost(out mine, out theirs) :   // 563-15: freedom of movement wins every check against a grapple
-        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
+        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs, c, foe);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
     Item? GrappleWeapon(Creature c)
@@ -631,6 +631,7 @@ public sealed partial class CombatSystem
         if (roll.ByType.Count == 0) return dealt;
         dealt += HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
         if (!grabbing && dealt > 0) ForkDissolve.Armour(_world, c, foe, held: true);     // request 514: an ooze's acid on the one it holds
+        if (dealt > 0) GrappleEvent("OW_ON_GRAPPLE_DAMAGE", c, foe)?.Add("AMOUNT", dealt).Fire();   // request 706-4
         return dealt;
     }
 

@@ -15,6 +15,25 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public DamageRoll Damage(AttackContext a, bool critical)
     {
+        var rolled = BlowDamage(a, critical);
+        // request 706-4: a natural weapon whose damage is all one energy
+        if (ForkClassRules.Pnp(_w) && (a.CreatureWeapon || NaturalWeapons.CountsAs(a.Weapon)) && rolled.ByType.Count > 0)
+        {
+            int energy = a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.ItemEnergyLocal) ?? 0;
+            if (energy <= 0) energy = a.Attacker.Locals.Ints.GetValueOrDefault(NaturalWeapons.CreatureEnergyLocal);
+            if (energy > 0)
+            {
+                int all = rolled.ByType.Values.Sum();
+                rolled.ByType.Clear();
+                rolled.Unresisted.Clear();
+                rolled.ByType[energy] = all;
+            }
+        }
+        return rolled;
+    }
+
+    DamageRoll BlowDamage(AttackContext a, bool critical)
+    {
         var c = a.Attacker;
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var d = new DamageRoll();
@@ -564,7 +583,7 @@ public sealed partial class CreatureCombatRules
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
         e = SoulknifeRules.DamagePower(a, SoulbowRules.DamagePower(a, e));
-        if (e < 1 && (a.CreatureWeapon || NaturalWeapons.Is(a.Weapon)) && Rules.ForkTemplates.MagicNatural(_w, a.Attacker)) e = 1;   // request 696
+        if (e < 1 && (a.CreatureWeapon || NaturalWeapons.CountsAs(a.Weapon)) && Rules.ForkTemplates.MagicNatural(_w, a.Attacker)) e = 1;   // request 696
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }
 }

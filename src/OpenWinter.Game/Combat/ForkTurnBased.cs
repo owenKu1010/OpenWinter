@@ -135,6 +135,18 @@ public sealed partial class ForkTurnBased : IWorldSystem
         return true;
     }
 
+    /// <summary>Request 706-13: <see cref="ActNow"/> answers.</summary>
+    public const int Cannot = 0, Now = 1, NextRound = 2;
+
+    /// <summary>The creature takes this round's turn at once if it still has it, else acts first next round (<see cref="ActNext"/>).</summary>
+    public static int ActNow(World w, Creature c)
+    {
+        if (c.IsDestroyed) return Cannot;
+        var turns = w.System<ForkTurnBased>();
+        if (turns._order?.Interrupt(c.Id) is { } e && turns.Open(e) != null) return Now;
+        return ActNext(w, c) ? NextRound : Cannot;
+    }
+
     bool TakeActNext(uint id) =>
         _world.Get<Creature>(id) is { } c && c.Locals.Ints.Remove(ActNextLocal, out int v) && v != 0;
 
@@ -182,6 +194,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
     {
         if (e == null || _world.Get<Creature>(e.Id) is not { } c) return null;
         e.Budget.Begin(FlagsOf(c), oneAction: _order!.SurpriseRound);
+        _world.System<Rules.ForkTimeRewind>().TurnBegan(c);   // request 706-13
         Raise(TurnBeginScript, c.Id);
         Poke();
         return c;
