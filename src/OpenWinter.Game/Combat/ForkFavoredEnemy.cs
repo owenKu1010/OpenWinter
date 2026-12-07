@@ -18,7 +18,7 @@ public enum FoeKind { None = 0, Air = 1, Earth = 2, Fire = 4, Water = 8, Good = 
 /// </summary>
 public static class ForkFavoredEnemy
 {
-    /// <summary>On a creature: the feat chosen at each fifth ranger level, in order; the subtype of the feat for all outsiders.</summary>
+    /// <summary>On a creature: the feat chosen at each fifth ranger level (and each rise of fork_favored_rise), in order; the subtype of the feat for all outsiders.</summary>
     public const string StepsLocal = "OW_FAVORED", KindLocal = "OW_FAVORED_KIND";
     public const string WindowId = "ow_favored";
     const string Table = "fork_favored_enemy";
@@ -160,8 +160,28 @@ public static class ForkFavoredEnemy
         return boosted.Count > 0 && Foes(w).Any(f => f.Feat == feat && f.Race >= 0 && boosted.Contains(f.Race)) ? step : Step;
     }
 
-    /// <summary>How many rises the ranger levels give.</summary>
-    public static int Steps(World w, Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / Every(w, c);
+    /// <summary>How many rises the ranger levels and those of other classes (<see cref="RiseTable"/>) give.</summary>
+    public static int Steps(World w, Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / Every(w, c) + OtherRises(w, c);
+
+    /// <summary>
+    /// fork_favored_rise.2da (request 723; Class, Level, Rises (1 when empty); tabletop rules): a class that gives favoured
+    /// enemies of its own gives, from that level of it, so many more rises (PH p.46: with each further enemy one gets 2 more).
+    /// </summary>
+    public const string RiseTable = "fork_favored_rise";
+
+    static int OtherRises(World w, Creature c, int cls = -1, int exactly = -1)
+    {
+        if (!ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA(RiseTable);
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int of = t.GetInt(i, "Class", -1), level = t.GetInt(i, "Level", -1);
+            if (of < 0 || level < 0 || cls >= 0 && (of != cls || level != exactly) || CreatureRules.ClassLevel(c, of) < level) continue;
+            sum += t.ColumnIndex("Rises") >= 0 ? Math.Max(0, t.GetInt(i, "Rises", 1)) : 1;
+        }
+        return sum;
+    }
 
     /// <summary>Ranger levels between rises: 5, or the smallest FoeEvery of the creature's variants (request 393).</summary>
     public static int Every(World w, Creature c) => ForkClassRules.Pnp(w) && ForkVariantEffects.FoeEvery(w, c) is > 0 and var n ? n : LevelsPerStep;
@@ -206,8 +226,10 @@ public static class ForkFavoredEnemy
     /// <summary>A level was taken: a level lost and taken again is chosen again, and the player is asked.</summary>
     public static void LevelTaken(World w, Creature c, int cls)
     {
-        if (cls == NwRules.ClassRanger && CreatureRules.ClassLevel(c, cls) % Every(w, c) == 0 && Stored(c) is var list && list.Count >= Steps(w, c))
-            Store(c, list.Take(Steps(w, c) - 1));
+        int gained = (cls == NwRules.ClassRanger && CreatureRules.ClassLevel(c, cls) % Every(w, c) == 0 ? 1 : 0)
+            + OtherRises(w, c, cls, CreatureRules.ClassLevel(c, cls));
+        if (gained > 0 && Stored(c) is var list && list.Count >= Steps(w, c))
+            Store(c, list.Take(Math.Max(0, Steps(w, c) - gained)));
         Offer(w, c);
     }
 
