@@ -30,6 +30,8 @@ public partial class DialogPanel : Control
     public Action? OpenRules;
     /// <summary>Whether this game is hosted here (OpenRules applies only then).</summary>
     public Func<bool>? HostsRules;
+    /// <summary>Opens the spellbook (the handbook's card 12 under P's reset, request 682).</summary>
+    public Action? OpenSpellbook;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>

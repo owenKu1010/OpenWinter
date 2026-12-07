@@ -9787,3 +9787,39 @@ You hold no pact.	你没有任何契约。
 Suppress my signs (a poor pact's sign still shows)	压制我的表征（有害契约的表征仍会显示）
 Vestige abilities	契灵能力
 ({0} rounds)	（{0} 轮）
+Reset spellbook	重设法术书
+Choose spells	补选法术
+Clear this class's spells and choose them again (out of combat).	清掉这个职业的法术重新选择（非战斗中）。
+Choose the spells still owed after a reset.	补选重设后还没选的法术。
+This clears the spells prepared for this class. Spells copied or learned stay, and so do today's uses.	这会清掉这个职业已准备的法术。抄写或学到的法术保留，今天剩余次数也不变。
+This clears the spells this class knows; you then choose them again (now, or later from this button or at your next level). Today's uses stay.	这会清掉这个职业的已知法术，之后重新选择（现在选，或之后从这个按钮、下次升级再选）。今天剩余次数不变。
+Reset {0}'s spellbook?	重设{0}的法术书？
+Reset for good?	确定重设？
+This cannot be undone.	这无法复原。
+The spellbook was reset.	法术书已重设。
+Not during a fight.	战斗中不能这样做。
+This class has no spellbook to reset.	这个职业没有可重设的法术书。
+Busy: try again in a moment.	忙碌中，请稍后再试。
+Learn these	学习这些
+{0}: choose the spells you know again. What you leave now stays owed: this window, the spellbook's button or your next level offers it again.	{0}：重新选择已知法术。现在没选的会保留：这个窗口、法术书的按钮或下次升级都能再选。
+Advanced learning	高阶学习
+{0}: {1}/{2}	{0}：{1}/{2}
+Reset a spellbook	重设法术书
+Clear one class's spells and choose them again: the spellbook's Reset button.	清掉一个职业的法术重新选择：法术书里的“重设法术书”按钮。
+Buy off level adjustment?	买断等级调整？
+Buy off 1 for {0} XP now.	现在可花 {0} 经验买断 1 级。
+Needs {0} class levels (you have {1}; racial hit dice don't count).	需要 {0} 个职业等级（你有 {1}；种族生命骰不算）。
+It costs {0} XP: more than you can spare.	需要 {0} 经验，你的经验不够。
+Nothing to buy off.	没有可买断的等级调整。
+Pay experience to lower your level adjustment, as Unearthed Arcana allows. Yours now: {0}; bought off {1} so far.	照《破译奥秘》花经验降低等级调整。你现在：{0}；已买断 {1} 次。
+Your level adjustment drops by 1 and {0} XP is taken.	等级调整减 1，扣除 {0} 经验。
+Your level does not drop, but you have to earn that experience again before your next level.	等级不会掉，但要把这些经验重新赚回来才能升下一级。
+Class levels: {0} (needed {1}; racial hit dice don't count).	职业等级：{0}（需要 {1}；种族生命骰不算）。
+Buy off	买断
+At will.	随意使用。
+Uses left today: {0} of {1}.	今日剩余：{0}/{1} 次。
+Used as an arcane spell (with somatic components).	以奥术法术方式使用（有姿势成分）。
+Used as a spell-like ability.	以类法术能力方式使用。
+Used as a supernatural ability.	以超自然能力方式使用。
+DC+{0}	DC+{0}
+Law of Resistance: spoken successfully {0} times today, so its DC is {1} higher (until you rest).	抵抗法则：今天已成功念诵 {0} 次，DC 提高 {1}（休息后重置）。

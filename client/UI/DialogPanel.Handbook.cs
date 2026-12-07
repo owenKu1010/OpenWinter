@@ -142,6 +142,22 @@ public partial class DialogPanel
                         UiLanguage.T("Every rule of this game in one place: the tabletop parts, the 3.5 behaviours and the finer rules, each explained."), null, false, "cog", OpenRules));
                     continue;
                 }
+                if (info != null && info.HandbookCards.Contains(e.Value) && Session != null)
+                {
+                    // Request 679: the server runs this card's own script (fork_handbook.2da: 5 shadowlords, 8 natural weapon,
+                    // 42 encounter areas, 52 wielding), which asks with its own prompt-choice; PRC8's page is not opened.
+                    int card = e.Value;
+                    grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, side.Line, side.Tag, false, null, () => { if (RiteSettled) Session.Request("handbook-card", new { card }); }));
+                    continue;
+                }
+                if (e.Value == 41 && info?.LaBuyoff != null) continue;   // the engine's buy-off card below
+                if (e.Value == 12 && OpenSpellbook != null && SpellbookPanel.ResetNative)
+                {
+                    // P's card 12 (request 682): the spellbook's own reset, class by class, with a preview and choosing again.
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Reset a spellbook"), theme,
+                        UiLanguage.T("Clear one class's spells and choose them again: the spellbook's Reset button."), null, false, "burnt", OpenSpellbook));
+                    continue;
+                }
                 if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
                 {
                     // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.
@@ -157,6 +173,8 @@ public partial class DialogPanel
                 grid.AddChild(OptionCard(e.Index, e.Value, e.Text, theme, side.Line, side.Tag, side.Inert));
             }
             foreach (var sys in systems) grid.AddChild(SystemCard(sys, info!, theme));
+            // K3's buy-off (system LABUYOFF): shown whenever there is a level adjustment, whether or not PRC8 listed its option.
+            if (chapter == "Your character" && info?.LaBuyoff is { La: > 0 } buy) grid.AddChild(LaBuyoffCard(buy, info, theme));
             // The rebirth has no PRC8 entry: the tabletop rules' own rite (request 425), opened here or by its feat.
             if (chapter == "Your character" && info is { Classic: false } && OpenDragonRite != null)
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Dragonblood rebirth"), theme,
@@ -223,6 +241,31 @@ public partial class DialogPanel
             card.QueueFree();
         });
         card.TooltipText = UiLanguage.T("In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.");
+        return card;
+    }
+
+    /// <summary>
+    /// The level-adjustment buy-off done by the engine (K3, Unearthed Arcana): what may be bought off, the class levels it
+    /// asks and the experience it costs; a press asks to be sure, then sends la-buyoff {la} (the server answers with a
+    /// message and a fresh rules-info). Experience paid is not a level lost, but it has to be earned again (K's words).
+    /// </summary>
+    Control LaBuyoffCard(RulesInfo.Buyoff b, RulesInfo info, RiteTheme theme)
+    {
+        string state = b.Why switch
+        {
+            "" => UiLanguage.F("Buy off 1 for {0} XP now.", b.Cost),
+            "levels" => UiLanguage.F("Needs {0} class levels (you have {1}; racial hit dice don't count).", b.Needed, b.ClassLevels),
+            "xp" => UiLanguage.F("It costs {0} XP: more than you can spare.", b.Cost),
+            _ => UiLanguage.T("Nothing to buy off."),
+        };
+        string line = UiLanguage.F("Pay experience to lower your level adjustment, as Unearthed Arcana allows. Yours now: {0}; bought off {1} so far.", info.La, b.Bought) + "\n" + state;
+        var card = OptionCard(-1, 41, UiLanguage.T("Buy off level adjustment"), theme, line, "New", b.Why.Length > 0, "scales", () =>
+            Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Buy off level adjustment?"),
+                UiLanguage.F("Your level adjustment drops by 1 and {0} XP is taken.", b.Cost) + "\n\n"
+                + UiLanguage.T("Your level does not drop, but you have to earn that experience again before your next level.")
+                + "\n" + UiLanguage.F("Class levels: {0} (needed {1}; racial hit dice don't count).", b.ClassLevels, b.Needed),
+                UiLanguage.T("Buy off"), () => Session?.Request("la-buyoff", new { la = b.La })));
+        card.Name = "LaBuyoff";
         return card;
     }
 
