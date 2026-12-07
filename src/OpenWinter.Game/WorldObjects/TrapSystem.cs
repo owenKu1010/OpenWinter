@@ -236,7 +236,8 @@ public sealed class TrapSystem : IWorldSystem
 
     /// <summary>What a victim adds to its armour class against a trap's attack: trap sense (a rogue's, a barbarian's, a delver's) and trap guard.</summary>
     public static int AttackArmour(World world, Creature victim) =>
-        Combat.ForkRogueClassRules.TrapSave(world, victim) + Rules.ForkClassCounts.TrapSense(world, victim) + Progression.ForkVariantEffects.TrapGuard(world, victim);
+        Combat.ForkRogueClassRules.TrapSave(world, victim) + Rules.ForkClassCounts.TrapSense(world, victim) + Progression.ForkVariantEffects.TrapGuard(world, victim)
+        + (Combat.ForkClassRules.Pnp(world) ? Rules.ForkDeadFeats.TrapSense(world, victim) : 0);   // DMG trap sense: the same bonus to armour class
 
     /// <summary>The original's chat line when a player sets off a trap (not in dialog.tlk).</summary>
     public const string TriggeredMessage = "You triggered a Trap!";

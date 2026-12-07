@@ -374,10 +374,19 @@ public static partial class SpellbookRequests
     public static IReadOnlyList<int> Preparable(World w, Creature c, int classIndex, int level, bool domainSlot = false)
     {
         var cc = c.Classes[classIndex];
-        if (domainSlot) return DomainSpells(w, c, cc, level).ToList();
+        if (domainSlot) return DomainSpells(w, c, cc, level).Concat(HealingForDomainSlot(w, c, cc, level)).Distinct().ToList();
         IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School);
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
+
+    /// <summary>The spells the class's domains give at that level.</summary>
+    public static IEnumerable<int> DomainSpellsOf(World w, Creature c, CreatureClass cc, int level) => DomainSpells(w, c, cc, level);
+
+    /// <summary>Request 768 (5): who casts domain spells spontaneously may prepare a cure (or inflict) spell in the domain slot.</summary>
+    static IEnumerable<int> HealingForDomainSlot(World w, Creature c, CreatureClass cc, int level) =>
+        level >= 1 && ForkSpont.SwapsDomain(w, c, cc)
+            ? CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School).Where(s => SpellTable.Exists(w, s) && SpellSlots.IsHealingConversion(w, c, s))
+            : [];
 
     static IEnumerable<int> DomainSpells(World w, Creature c, CreatureClass cc, int level)
     {

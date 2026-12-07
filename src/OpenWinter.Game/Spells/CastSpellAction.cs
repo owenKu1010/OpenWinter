@@ -393,7 +393,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "You cannot do that while pacified.");
         // An immediate action isn't the time to walk up to the target.
-        if (Immediate && Target != owner.Id && Vector3.Distance(owner.Position, AimPoint(world)) > SpellTable.Range(world, Spell) + 1.5f)
+        if (Immediate && Target != owner.Id && Vector3.Distance(owner.Position, AimPoint(world)) > SpellTable.Range(world, Spell) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f) + 1.5f)
             return Feedback(world, owner, "That is too far away.");
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
@@ -454,6 +454,14 @@ public sealed partial class CastSpellAction : GameAction
         w.After(0.1, () => RunAtOnce(w, c, action, tries + 1), persist: false);
     }
 
+    /// <summary>An Enlarge Spell waiting on the item about to be used: a wand's or staff's trigger, or a hellfire infusion.</summary>
+    bool ItemEnlarged(World world, GameObject owner)
+    {
+        if (!IsItem || owner is not Creature c || world.Get<Item>(ItemId) is not { } item || ItemRules.SpellStyle(item.BaseItem) != ItemRules.SpellItemStyle.Ordinary) return false;
+        int trigger = ItemProperty is { } p && Inventory.InventorySystem.ChargesPerUse(p) is > 0 and var charges ? Rules.ForkIncantatrix.PendingTrigger(world, c, item, Spell, charges).Meta : 0;
+        return ((trigger | Rules.ForkHellfire.PendingInfusion(c)) & Rules.ForkMetaMagic.Enlarge) != 0;
+    }
+
     ActionStatus Approach(World world, GameObject owner, float dt)
     {
         if (owner is not Creature) return ActionStatus.Done;
@@ -468,7 +476,7 @@ public sealed partial class CastSpellAction : GameAction
             return ActionStatus.Done;
         }
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : (_slot?.CasterLevel ?? 0) + (_slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature rc ? Rules.ForkSpellCl.Amount(world, rc, Spell) : 0)) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
+        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : (_slot?.CasterLevel ?? 0) + (_slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature rc ? Rules.ForkSpellCl.Amount(world, rc, Spell) : 0)) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) || ItemEnlarged(world, owner) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
@@ -655,7 +663,6 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
             Rules.ForkMetaMagic.SpendQuick(world, quickMeta, _slot.Meta);   // request 456, 8
-        if (IsItem && owner is Creature infused) meta |= Rules.ForkHellfire.TakeInfusion(infused);   // request 624 item 5: hellfire infusion
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
@@ -708,6 +715,8 @@ public sealed partial class CastSpellAction : GameAction
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
             ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
         };
+        if (!Fake && !IsItem && !IsPower && _slot != null && FeatId < 0 && owner is Creature overcomer)
+            _info.IgnoreResist = Rules.ForkMetaMagic.TakeIgnoreResist(world, overcomer);   // request 768 (1)
 
         // Item creation that can't be made: told before anything is spent (the slot stays)
         if (!Fake && !IsItem && !IsPower && owner is Creature previewer && previewer.IsPC && target is Item blankTarget && Rules.ItemCreation.Preview(world, previewer, _info, blankTarget)) return false;

@@ -102,7 +102,7 @@ public static class ForkClassRules
             {
                 int feat = t.GetInt(i, "FeatIndex", -1), at = t.GetInt(i, "GrantedOnLevel", -1);
                 if (!ProgressionRules.RowApplies(w, t, i)) continue;
-                if (at < 1 || at > level || !(feat == CombatK.FeatUncannyDodge1 || feat is >= CombatK.FeatUncannyDodge2 and <= CombatK.FeatUncannyDodge6)) continue;
+                if (at < 1 || at > level || !(feat is CombatK.FeatUncannyDodge1 or ForkDeadFeats.FeatDefensiveAwareness1 || feat is >= CombatK.FeatUncannyDodge2 and <= CombatK.FeatUncannyDodge6)) continue;
                 count++;
                 levels += level;
                 break;

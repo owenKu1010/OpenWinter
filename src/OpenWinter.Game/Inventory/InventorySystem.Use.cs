@@ -12,7 +12,7 @@ public sealed partial class InventorySystem
     public static int MaxUsesPerDay(int costTable, int costValue) => costTable == 3 && costValue is >= 8 and <= 12 ? costValue - 7 : -1;
 
     /// <summary>Charges a cast-spell property spends per use (iprp_chargecost rows 2..6 = 5..1 charges), 0 otherwise.</summary>
-    static int ChargesPerUse(ItemProperty p) => p.CostTable == 3 && p.CostTableValue is >= 2 and <= 6 ? 7 - p.CostTableValue : 0;
+    internal static int ChargesPerUse(ItemProperty p) => p.CostTable == 3 && p.CostTableValue is >= 2 and <= 6 ? 7 - p.CostTableValue : 0;
 
     /// <summary>
     /// SetItemCharges as the original does it: at most 250; 0 or less leaves the charges alone and destroys
@@ -120,6 +120,12 @@ public sealed partial class InventorySystem
         else if (impact.Length > 0)
         {
             // The spell system runs the impact script with the item's caster level and spell context.
+            // request 624 item 5: a hellfire infusion waits for the next wand, staff or the like, not a potion or a scroll
+            if (user is Creature infused && ItemRules.SpellStyle(item.BaseItem) == ItemRules.SpellItemStyle.Ordinary)
+            {
+                int infusion = OpenWinter.Game.Rules.ForkHellfire.TakeInfusion(infused);
+                if ((OpenWinter.Game.Rules.ForkMetaMagic.Base(triggerMeta) & OpenWinter.Game.Rules.ForkMetaMagic.Base(infusion)) == 0) triggerMeta |= infusion;   // not twice: their numbers would mix
+            }
             _world.System<Spells.SpellSystem>().CastFromItem(user, item, prop.SubType, targetObj, targetLoc, triggerMeta);
         }
 

@@ -89,6 +89,7 @@ public static class CombatVision
     {
         if (c.Locals.Ints.GetValueOrDefault(UncannyLocal) >= 1) return true;
         if (CreatureRules.HasFeat(w, c, CombatK.FeatUncannyDodge1, ignoreUses: true)) return true;
+        if (CreatureRules.HasFeat(w, c, ForkDeadFeats.FeatDefensiveAwareness1, ignoreUses: true)) return true;   // the dwarven defender's
         for (int f = CombatK.FeatUncannyDodge2; f <= CombatK.FeatUncannyDodge6; f++)
             if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
         return false;
@@ -98,6 +99,7 @@ public static class CombatVision
     public static bool ImprovedUncannyDodge(World w, Creature c)
     {
         if (c.Locals.Ints.GetValueOrDefault(UncannyLocal) >= 2) return true;
+        if (CreatureRules.HasFeat(w, c, ForkDeadFeats.FeatDefensiveAwareness2, ignoreUses: true)) return true;
         for (int f = CombatK.FeatUncannyDodge2; f <= CombatK.FeatUncannyDodge6; f++)
             if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
         // Tabletop rules: Uncanny Dodge from a second class turns it into the improved one.

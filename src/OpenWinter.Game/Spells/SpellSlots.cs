@@ -22,6 +22,9 @@ public sealed class SpellSlot
     public int SpellLevel;
     public int Meta;
     public bool Spontaneous, Domain;
+    /// <summary>Request 768 (4): the other prepared spells given up with this one (level, index), and the spell they pay for.</summary>
+    public List<(int Level, int Index)>? Also;
+    public int SummedSpell = -1;
     /// <summary>Cast without preparing it (<see cref="Rules.ForkSongCast"/>, request 696 G).</summary>
     public bool Song;
     /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
@@ -216,6 +219,7 @@ public static partial class SpellSlots
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             if (!MayQuickenSpontaneously(w, m)) return null;
+            if (ForkSpont.Total(w, c, cc, spell) is > 0 and var total) return m == NwRules.MetaNone ? FindSummed(w, c, ci, spell, level, total) : null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel, from))
                 return new SpellSlot
@@ -333,6 +337,7 @@ public static partial class SpellSlots
                     if (slot.SlotIndex >= 0 && slot.SlotIndex < list.Count)
                         list[slot.SlotIndex] = (list[slot.SlotIndex].Spell, list[slot.SlotIndex].Meta, false);
                 }
+                SetAlso(w, c, slot, ready: false);
                 Rules.ForkSongCast.Spent(w, c, slot);
                 break;
             case SlotKind.Known:
@@ -349,6 +354,24 @@ public static partial class SpellSlots
         }
     }
 
+    /// <summary>The rest of a payment by a sum of levels, used up or given back with the first.</summary>
+    static void SetAlso(World w, Creature c, SpellSlot slot, bool ready)
+    {
+        if (slot.SummedSpell >= 0 && !ready && c.Locals.Strings.Remove(PickLocal + slot.SummedSpell)) c.Locals.Touch(PickLocal + slot.SummedSpell);
+        if (slot.Also == null) return;
+        foreach (var (level, index) in slot.Also)
+        {
+            if (slot.FiveE)
+            {
+                int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, level);
+                c.SpellSlotsLeft[(slot.ClassIndex, level)] = Math.Max(0, left + (ready ? 1 : -1));
+                continue;
+            }
+            var list = c.Classes[slot.ClassIndex].Memorized[level];
+            if (index >= 0 && index < list.Count) list[index] = (list[index].Spell, list[index].Meta, ready);
+        }
+    }
+
     /// <summary>Gives back a slot <see cref="Spend"/> used (a spell interrupted by damage keeps its preparation).</summary>
     public static void Restore(World w, Creature c, SpellSlot slot)
     {
@@ -361,6 +384,7 @@ public static partial class SpellSlots
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
                 if (slot.Song) { Rules.ForkSongCast.Restored(c, slot); break; }
+                SetAlso(w, c, slot, ready: true);
                 if (slot.FiveE)
                 {
                     int fiveLeft = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
