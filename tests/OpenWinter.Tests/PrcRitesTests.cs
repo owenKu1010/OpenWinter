@@ -89,6 +89,22 @@ public class PrcRitesTests
         finally { OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = before; }
     }
 
+    [Fact]
+    public void PrcsResourceWindowIsReadOffItsBinds()
+    {
+        // What prc_nui_res_inc writes: a class's casts left, power points and epic spells.
+        Assert.Equal([(0, 5, 5), (1, 2, 3), (5, 0, 1)], OpenWinter.Client.UI.Nui.Model.PrcResourceText.Slots("L0 5/5   L1 2/3\nL5 0/1"));
+        Assert.Equal((12, 20), OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("PP 12 / 20"));
+        Assert.Equal((2, 3), OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("Epic Spells 2 / 3"));
+        Assert.Null(OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("Focused"));
+        // A class row: the class's name beside the label bound to its slots.
+        var window = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"col","children":[{"type":"row","children":[
+              {"type":"image","value":"ir_sorcerer"},{"type":"text","value":"术士"},{"type":"label","value":{"bind":"resourceSlots_9"}}]}]}}
+            """)!.AsObject();
+        Assert.Equal([("术士", "resourceSlots_9")], OpenWinter.Client.UI.Nui.Model.PrcResourceText.SlotClasses(window));
+    }
+
     [DataFact]
     public void ARitesChoicesAreOfferedAllAtOnceAndAPickReachesPrcsChoice()
     {

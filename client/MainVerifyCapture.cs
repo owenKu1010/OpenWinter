@@ -9,6 +9,7 @@ public partial class Main
 {
     /// <summary>The first node under <paramref name="n"/> (itself included) that <paramref name="what"/> picks.</summary>
     static Node? FindNode(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => FindNode(c, what)).FirstOrDefault(x => x != null);
+    static List<Node> FindNodes(Node n, Func<Node, bool> what) => [.. (what(n) ? [n] : Array.Empty<Node>()), .. n.GetChildren().SelectMany(c => FindNodes(c, what))];
 
     /// <summary>
     /// --capture-verify dir [--verify-race N] [--verify-class N] [--verify-xp N]: makes a character of that race (default
@@ -419,6 +420,20 @@ public partial class Main
             await Shot(dir, "40_known_learnt");
         }
         if (Spellbook.Visible) Spellbook.Toggle();
+        // --verify-prcwin a,b,...: each PRC8 window script run (/script) and shot as 45_<script>.png; ours stand in for
+        // prc_nui_dsc_view, prc_playerinfo and prc_nui_res_view (PrcNativeWindows).
+        if (_args.TryGetValue("verify-prcwin", out var prcWindows))
+            foreach (var win in prcWindows.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                _session.Send(new ChatSendMessage { Text = "/script " + win }.Write());
+                await Wait(4);
+                if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+                await Wait(0.5f);
+                await Shot(dir, "45_" + win);
+                foreach (var w in FindNodes(GetTree().Root, n => n is UI.PrcNativeWindows.SpellCard or UI.PrcNativeWindows.ResourceWindow)) ((UI.UiTheme.Window)w).Close();
+                if (Character.Visible) Character.Toggle();
+                await Wait(1);
+            }
         if (_args.TryGetValue("verify-rite", out var script))
         {
             _session.Send(new ChatSendMessage { Text = "/script " + script }.Write());

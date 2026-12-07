@@ -1465,8 +1465,8 @@ Disease	疾病
 Fear	恐惧
 Paralysis	麻痹
 {0} : {1} : *immune*	{0}：{1} 免疫
-{0} : {1} : *success* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 成功（{2}+{3}={4}，DC {5}）
-{0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
+{0} : {1} : *success* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 成功（{2}+{3}={4}，DC {5}）
+{0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
 This module has no model for it.	这个模组没有对应的模型。
 Saving Throw	豁免检定
 Save (saving throw)	豁免
@@ -1575,7 +1575,7 @@ Placeable	可放置物
 Trigger	触发区
 Spell {0}	法术 {0}
 You must improve your Lore skill before you can try again.	你必须在传闻技能上有所长进，才能再试一次。
-Lore check failed (DC {0}); you cannot learn this spell yet.	知识检定失败（DC {0}），这个法术暂时学不会。
+Lore check failed (DC {0}); you cannot learn this spell yet.	知识检定失败（DC {0}），这个法术暂时学不会。
 {0} has been scribed into the {1} spellbook.	{0} 已抄录进{1}的法术书。
 You cannot learn anything from this item.	你无法从这件物品上学到任何东西。
 This spell is not on your class spell list.	这个法术不在你的职业法术表里。
@@ -2265,9 +2265,9 @@ Aid another: +2 AC	协助他人：AC +2
 You can't repair anything in combat.	战斗中不能修理。
 That isn't damaged.	那件东西没有损坏。
 The repair costs {0} gold.	修理需要 {0} 金币。
-Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
-The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
-The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
+Repaired ({0} vs. DC {1}) for {2} gold.	修好了（{0} 对 DC {1}），花费 {2} 金币。
+The repair makes no progress ({0} vs. DC {1}).	修理没有进展（{0} 对 DC {1}）。
+The repair fails and ruins {0} gold of materials ({1} vs. DC {2}).	修理失败，损失 {0} 金币的材料（{1} 对 DC {2}）。
 Illumian words do nothing under the classic rules.	经典规则下符文之语不起作用。
 Spell slot level for Illumian words: {0}.	符文之语使用的环位：{0} 环。
 A level {0} spell slot will be left empty at your next rest (you need a slot with nothing prepared in it).	下次休息时留空一个 {0} 环法术位（要有没准备法术的空位）。
@@ -4425,7 +4425,7 @@ Signature weapon: natural weapon 3	独门兵器：天生武器 3
 Your oath is broken.	你的誓约已破。
 Power Surge (+8 Strength) ends in	劲力澎湃（力量 +8）结束于
 Power Surge check	劲力澎湃检定
-Concentration check DC {0} (15, +5 for each success in the day after the first)	专注检定 DC {0}（15，首次成功后一天内每成功一次 +5）
+Concentration check DC {0} (15, +5 for each success in the day after the first)	专注检定 DC {0}（15，首次成功后一天内每成功一次 +5）
 Power Surge	劲力澎湃
 Instilled	灌输中
 Base attack {0}, Fortitude {1}, Reflex {2}, Will {3}	基本攻击 {0}，强韧 {1}，反射 {2}，意志 {3}
@@ -4587,8 +4587,8 @@ New incarnum	新魂能系统
 This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
 The new incarnum has no effect under the classic rules.	经典规则下新魂能系统无效。
 Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
-Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
-Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
+Aid another: +2 to the skill check ({0} vs. DC 10).	协助他人：技能检定 +2（{0} 对 DC 10）。
+Aid another: no help with the skill check ({0} vs. DC 10).	协助他人：没帮上技能检定（{0} 对 DC 10）。
 
 # ---- 模组转换（主菜单） ----
 Convert modules	模组转换
@@ -4766,8 +4766,8 @@ Lend metamagic to {0}	把超魔借给{0}
 Summons to snatch	可夺取的召唤物
 None within 30 feet	30 尺内没有
 Snatch {0} from {1}: d20+{2} against d20+{3}	从{1}手里夺取{0}：d20+{2} 对 d20+{3}
-Lengthen {0} on {1}: Spellcraft DC {2}	延长{1}身上的{0}：法术辨识 DC {2}
-Lengthen the {0} area: Spellcraft DC {1}	延长{0}的区域：法术辨识 DC {1}
+Lengthen {0} on {1}: Spellcraft DC {2}	延长{1}身上的{0}：法术辨识 DC {2}
+Lengthen the {0} area: Spellcraft DC {1}	延长{0}的区域：法术辨识 DC {1}
 Lasting spells next to you	身边的持续法术
 
 # ---- 职业面板：灵刃、魂弓、亡者猎人、龙裔升华者、叠加等级 ----
@@ -4791,7 +4791,7 @@ Choose arrow abilities	选择箭矢能力
 Choose blade abilities (8 hours)	选择心灵之刃能力（8 小时）
 Companion familiar	伙伴兼魔宠
 Defending	防御
-Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
+Dislocates its target (Will DC {0})	放逐目标（意志 DC {0}）
 Dislocator arrows today	今天的放逐箭
 Dragon Ascendant	封神之龙
 Energy drain and ability loss	能量吸取与属性流失
@@ -5621,7 +5621,7 @@ Essentia: {0} free of {1}. Soulmelds: {2} of {3}.	魂能点：空闲 {0} / {1}�
 Dead magic: nothing works.	死魔法区：全部失效。
 Nothing shaped. Pick a soulmeld on the right.	还没有塑造。在右边选一个灵魂融合。
 Nothing shaped. Rest to shape soulmelds.	还没有塑造。休息后才能塑造灵魂融合。
-DC {0}	DC {0}
+DC {0}	DC {0}
 Link {0}	链接{0}
 Essentia {0} of {1}	魂能点 {0} / {1}
 Linked: {0}	已链接：{0}
@@ -5703,8 +5703,8 @@ Animal form	动物形
 Moon	月相
 Control Shape	兽化控制
 You change at will.	随意变身，不需要检定。
-To hybrid 15, to animal 20, back to human 20	变混合形 DC 15，变动物形 DC 20，变回人形 DC 20
-To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 DC 15，变回人形 DC 25
+To hybrid 15, to animal 20, back to human 20	变混合形 DC 15，变动物形 DC 20，变回人形 DC 20
+To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 DC 15，变回人形 DC 25
 You are already in that form.	你已经是这个形态。
 Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
 You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
@@ -6031,6 +6031,13 @@ Weapon Augmentation	强化武器
 Choose the option to cast	选择要施放的分项
 Arcane magic	奥术
 Choose one	择一
+Class resources	职业资源
+Psionically focused	已灵能专注
+Gain psionic focus	进入灵能专注
+You are psionically focused.	你已处于灵能专注。
+Attempt to gain Psionic Focus	尝试进入灵能专注
+You have no power points to gain focus with.	你没有灵能点，无法进入专注。
+You have no power points, spontaneous spell slots or epic spell slots to show.	你目前没有可显示的灵能点、自发施法位或传奇法术位。
 Left Arm	左臂
 Right Arm	右臂
 Left Chest	左胸
@@ -6049,7 +6056,7 @@ Wand of templates	模板魔杖
 The crater's cleft	陨坑裂隙
 The maze	迷宫
 As you stand on the rim of the basin, you notice a strange feature in the edge of the crater. It appears that the wide crack in the wall of the crater opens into a sand-lined cleft, and perhaps even a far deeper cave or tunnel.	你站在盆地边缘，注意到陨坑壁上有处古怪的地方：那道宽裂缝似乎通向一条铺满沙子的裂隙，也许还连着更深的洞穴或隧道。
-Climb Down (Climb DC 10)	爬下去（攀爬 DC 10）
+Climb Down (Climb DC 10)	爬下去（攀爬 DC 10）
 Please make a selection.	请选择。
 Forge Item	锻造物品
 Boost Crafting Skills For 24 Hours	24 小时内提升制作技能
@@ -6411,7 +6418,7 @@ Choose at least one spell to put in the staff.	至少选一个要放进法杖的
 A spell can go in a staff only once.	同一个法术只能放进法杖一次。
 You can't cast one of these spells.	其中有你施展不了的法术。
 The staff would need caster level {0}.	这支法杖需要施法者等级 {0}。
-Putting the body together needs a skill check of {0} (taking ten counts).	组装身体要通过 DC {0} 的技能检定（可以取 10）。
+Putting the body together needs a skill check of {0} (taking ten counts).	组装身体要通过 DC {0} 的技能检定（可以取 10）。
 A spell the staff needs isn't at hand.	法杖需要的法术手头没有。
 A spell the construct needs isn't at hand.	构装生物需要的法术手头没有。
 The construct is ready, but you have to be in an area to wake it.	构装生物做好了，但你得在场景里才能唤醒它。
@@ -7052,7 +7059,7 @@ Begin meditating	开始冥想
 Perform	表演
 It begins by itself once the conditions are met.	条件满足后会自动开始。
 Choose the feat this place gives.	选择这个地点赐予的专长。
-Check: {0} DC {1}	检定：{0} DC {1}
+Check: {0} DC {1}	检定：{0} DC {1}
 (cannot take 10)	（不能取 10）
 Stay in the place for the whole time.	必须整段时间都待在此地。
 Meditate in the place, then a check ends it.	在此冥想，结束时做一次检定。
@@ -7082,7 +7089,7 @@ Describe your trouble aloud at the haunt for at least 10 minutes; you must be ab
 Anyone may use it, and several at once; each use must settle the ghosts bound here.	任何人都可以用，也可以多人同时；每次都要安抚这里的灵魂。
 The curse is lifted as by break enchantment, but a dark taint then gives -1 on attacks, saves and checks for 7 days and bars rerolls.	诅咒被解除（如同破除结界），但沾上阴暗烙印，7 天内攻击、豁免、检定 −1，且不能重掷。
 Champion's Crown	冠军之冠
-You won a great victory in the arena before the whole crowd, and climbed to the top platform (Climb DC 12).	你在竞技场取得伟大的胜利，赢得全场欢呼，并爬上最高的平台（攀爬 DC 12）。
+You won a great victory in the arena before the whole crowd, and climbed to the top platform (Climb DC 12).	你在竞技场取得伟大的胜利，赢得全场欢呼，并爬上最高的平台（攀爬 DC 12）。
 Soak in the crowd's praise for 1 minute.	沉浸在人群的崇拜中 1 分钟。
 About three in a city at a time; win again after a year to take it anew.	一座城里同时约三人；一年后再次获胜可重新获得。
 +2 on Diplomacy, gather information and Intimidate in that city, and its people are friendly toward you. Lasts one year.	在该城的交涉、收集信息、恐吓检定 +2，居民对你的态度变友好。持续一年。
@@ -7093,17 +7100,17 @@ Anyone may while its place is secret; once the place is common knowledge its pow
 A luck feat (its normal requirements apply). While you carry the trinket, your Charisma bonus counts double for attracting followers as a rogue or bard, and you may double the contracts you can take.	得到一个幸运专长（须满足其先决条件）。带着小饰品时，以游荡者或吟游诗人等级吸引追随者，魅力调整值加倍，能接的地下合约也加倍。
 The Frog God's Fane	蛙神寺
 You found the fane and reached its inner court.	你发现了蛙神寺并到达深处的内庭。
-Meditate on its secrets for at least 10 minutes, then make an Intelligence check (DC 15).	冥想至少 10 分钟，之后做一个智力检定（DC 15）。
+Meditate on its secrets for at least 10 minutes, then make an Intelligence check (DC 15).	冥想至少 10 分钟，之后做一个智力检定（DC 15）。
 Any number may; one who fails must raise Intelligence permanently before trying again.	人数不限；检定失败者必须先永久提高智力才能再试。
 Skill Focus in a Knowledge skill of your choice, and you may use that skill as if trained. Permanent.	得到所选知识技能的技能专攻，且即使没有等级也能像受训一样使用。永久。
 Heward's Hall	海沃德大厅
-At least 10 ranks in a Perform skill, and a Perform check of DC 30 (no taking 10) in a public show at the hall.	至少一项表演技能 10 级，并在大厅公开演出中通过 DC 30 的表演检定（不能取 10）。
+At least 10 ranks in a Perform skill, and a Perform check of DC 30 (no taking 10) in a public show at the hall.	至少一项表演技能 10 级，并在大厅公开演出中通过 DC 30 的表演检定（不能取 10）。
 The place grants its gift as the show ends.	演出结束时，地点立刻赐予好处。
 Only one person each night.	每晚只有一人。
 Skill Focus in the Perform skill you used (or a bardic feat if you already have it), and +2 on Craft checks with matching artist's tools for one year.	得到你所用表演技能的技能专攻（已有则可改选一个吟唱专长），并在相应艺术工具的工艺检定中 +2，持续一年。
 The Highest Spire	最高的尖塔
 On the city's holiday, climb from the foundation to the top without magic.	在城市假日，不借助魔法，从地基一路爬到塔尖。
-The first to finish gains the power at once (Climb DC 15 for the spiral way, DC 25 to stay on top).	第一个完成的人立刻获得力量（螺旋爬 DC 15，停在塔顶 DC 25）。
+The first to finish gains the power at once (Climb DC 15 for the spiral way, DC 25 to stay on top).	第一个完成的人立刻获得力量（螺旋爬 DC 15，停在塔顶 DC 25）。
 Once a champion is named, nobody else may gain it for a year.	一旦选出冠军，一年内其他人都不能再获得。
 Skill Focus (Climb) or Agile Athlete. The champion also gets +2 on Diplomacy in that city and a 10% discount on trade for a year.	技能专攻（攀爬）或灵活竞技。冠军另得：该城交涉 +2，一年内买卖 9 折。
 Iron Wyrm Vault	铁龙之墓
@@ -7290,7 +7297,7 @@ Ending a contingency early gives back the epic spell slot it holds.	提前解除
 No contingency is waiting on you.	你身上没有等待触发的预设法术。
 End every contingent resurrection	解除所有预设复活
 The resurrections waiting for your death end now; their slots come back.	等待你死亡时触发的复活立即结束，法术位归还。
-Spellcraft DC {0}	法术辨识 DC {0}
+Spellcraft DC {0}	法术辨识 DC {0}
 Weapons of Legacy	传古武器
 Weapons with a history: you pay to bind one, then perform its rituals as you rise, and it wakes a little more each time. You can hold only one legacy.	有来历的武器：先付钱与它结缘，之后随等级成长举行它的仪式，每次都会唤醒更多力量。你只能拥有一件传古武器。
 Take up a legacy	结缘传古武器
@@ -7951,7 +7958,7 @@ Wait	等待
 豁免	豁免
 有容器	有容器
 可使用	可使用
-上鎖（開鎖 DC {0}）	上锁（开锁 DC {0}）
+上鎖（開鎖 DC {0}）	上锁（开锁 DC {0}）
 有陷阱	有陷阱
 劇情物	剧情物
 靜態	静态
@@ -8971,7 +8978,7 @@ Critical failure: the {0} went off in your hands.	严重失败：{0}在你手里
 Failed to make the {0}; the materials are spent.	没做成{0}，材料用掉了。
 You don't have the Craft Trap skill.	你没有制作陷阱技能。
 Missing: {0}	缺少：{0}
-DC {0} · success {1}%	DC {0} · 成功率 {1}%
+DC {0} · success {1}%	DC {0} · 成功率 {1}%
 {0}: {1} ranks, modifier {2}	{0}：{1} 级，修正值 {2}
 You don't have the {0} skill.	你没有{0}技能。
 This trap is missing from the game.	缺少此陷阱。
