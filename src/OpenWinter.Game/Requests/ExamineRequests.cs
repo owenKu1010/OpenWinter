@@ -30,6 +30,8 @@ public static class Examine
         // NWNX_ON_EXAMINE_OBJECT; a skip shows nothing.
         var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_EXAMINE_OBJECT", r.Player)?.Add("EXAMINEE_OBJECT_ID", o);
         if (ev?.Before() == true) { ev.After(); return; }
+        Rules.ForkVeil.Interact(r.World, r.Player, o);   // request 677: looking closely at a veiled thing
+        if (r.Player.IsDead) { ev?.After(); return; }
         Send(r.World, r.Player, o);
         ev?.After();
     }
@@ -53,7 +55,7 @@ public static class Examine
     }
 
     public static void Send(World w, Creature pc, GameObject o) =>
-        w.Output?.Notify("examine", o, Describe(w, o, pc, ForkExamineHook.Note(w, pc, o)), pc);   // request 641
+        w.Output?.Notify("examine", o, Describe(w, o, pc, ForkVeil.Note(pc, o) + ForkExamineHook.Note(w, pc, o)), pc);   // requests 641, 677
 
     /// <summary>The examine window contents for any object.</summary>
     public static object Describe(World w, GameObject o, Creature? viewer = null, string note = "")

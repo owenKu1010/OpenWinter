@@ -3295,6 +3295,14 @@ int OW_PsiPoolCharge(object oCreature, object oItem, int nPoints);
 int OW_ChoiceOpen(object oCreature);
 // Request 665: dispel psionics as a burst around oSource (powers only, d20+nBonus, one on each creature); how many ended.
 int OW_DispelPsionics(object oSource, float fRadius, int nBonus);
+// Veils a placeable, door or item (request 677; PHB Veil on objects, tabletop rules): a placeable takes placeables.2da appearance nAppearance (-1 keeps its own), sName is its name ("" keeps it). One who examines
+// or uses it gets one Will save (nDC) to see through, and then takes nDice d6 unless spell resistance holds against nCasterLevel. fSeconds 0: until OW_Unveil or a dispel. Returns 1 when veiled.
+int OW_Veil(object oTarget, object oCaster, int nAppearance, string sName, int nDC, int nCasterLevel, int nDice, float fSeconds, int nSpell = -1);
+int OW_Unveil(object oTarget);
+int OW_SawThrough(object oViewer, object oTarget);
+// Sends out an eye (nKind 0) or a hand (nKind 1) of oOwner's as a small creature the player may control (request 677; CM Crawling Eye, Disembodied Hand; tabletop rules). nAppearance -1: the owner's look, made small.
+// Returns the part, or OBJECT_INVALID (one is out or growing back already, or the owner has no player).
+object OW_SeverPart(object oOwner, int nKind, int nCasterLevel, int nAppearance = -1);
 // What was picked for a fork_choice row, as "v,v" (empty: nothing).
 string OW_ChoicePicked(object oCreature, string sLabel);
 
@@ -8345,6 +8353,46 @@ int OW_DispelPsionics(object oSource, float fRadius, int nBonus)
     NWNXPushInt(nBonus);
     NWNXCall("NWNX_OpenWinter", "DispelPsionics");
     return NWNXPopInt();
+}
+
+int OW_Veil(object oTarget, object oCaster, int nAppearance, string sName, int nDC, int nCasterLevel, int nDice, float fSeconds, int nSpell = -1)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nAppearance);
+    NWNXPushString(sName);
+    NWNXPushInt(nDC);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nDice);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "Veil");
+    return NWNXPopInt();
+}
+
+int OW_Unveil(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "Unveil");
+    return NWNXPopInt();
+}
+
+int OW_SawThrough(object oViewer, object oTarget)
+{
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "SawThrough");
+    return NWNXPopInt();
+}
+
+object OW_SeverPart(object oOwner, int nKind, int nCasterLevel, int nAppearance = -1)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nAppearance);
+    NWNXCall("NWNX_OpenWinter", "SeverPart");
+    return NWNXPopObject();
 }
 
 string OW_ChoicePicked(object oCreature, string sLabel)

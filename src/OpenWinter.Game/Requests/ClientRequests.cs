@@ -79,7 +79,7 @@ public static class ClientRequests
         "container-take", "container-take-all", "container-unequip", "counterspell", "craft", "trap-craft", "drop", "drop-gold", "equip", "equip-ground",
         "equip-pair", "expertise", "eye-ray", "graft-begin", "graft-commission", "graft-shop-open", "graft-remove", "graft-shop-cancel", "graft-shop-remove", "graft-shop-resume", "graft-shop-wait", "incarnum-act", "incarnum-activate", "incarnum-invest", "incarnum-rapid", "incarnum-rebind", "incarnum-shape", "ground-item-carry", "henchman-manual", "item-move", "item-split", "item-use", "levelup-apply",
         "hench-do", "hench-feat", "hench-mode", "hench-state", "home-furniture-adjust", "lock-object", "party-control", "party-control-release", "party-control-standin", "party-control-turns", "party-invite", "party-kick", "party-leader", "pickup", "possess-familiar", "power-attack", "psi-augment", "prc-psi",
-        "possession-leave", "ready-maneuvers", "recover-maneuver", "rest", "scribe-scroll", "spell-memorize", "status-act", "store-buy", "store-identify",
+        "part-control", "part-rejoin", "possession-leave", "ready-maneuvers", "recover-maneuver", "rest", "scribe-scroll", "spell-memorize", "status-act", "store-buy", "store-identify",
         "store-sell", "tile-action", "unequip", "unpossess-familiar", "use-feat", "use-item", "use-skill", "voice-chat",
     };
 

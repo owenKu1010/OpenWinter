@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 512 | 需求 677 D（CM 蠕行之眼、无形之手，只 PnP）：`OW_SeverPart`：眼或手离体成一个小生物（施法者的复制体，AC 20、生命 2／5、躲藏与潜行＝施法者等级），玩家像操控同伴一样切过去（视角跟着走，本体站着不动）；轮盘「分离部位」里操控／接回（要在 2 米内，移动动作）。离体期间本体最大生命 −2／−5；被毁要 1d4 小时长回（眼：期间目眩）。手带走主手武器、接回时还。C#：`ForkSeveredPart`；客户端请求 `part-control`、`part-rejoin` `{kind}`。 |
+| 511 | 需求 677 H（邪术「危险谜罩」，PHB 迷罩用在物件上，只 PnP）：`OW_Veil`／`OW_Unveil`／`OW_SawThrough`：可置放物换外观（placeables.2da 行）、任何物件换名；检视或使用它的生物掷一次意志豁免看穿，看穿者受 Nd6（法术抗力只挡伤害）。外观对所有人都一样，看穿的人另在检视卡上看到真名。C#：`ForkVeil.Apply／Remove`。 |
 | 510 | 需求 675（A14 契灵）：`OW_Grant` 新项目 `HP`（最大生命值加减，随来源收回）、`SlipperyMind`（>0 即有，PHB p.51：附魔系法术豁免失败后下一轮同 DC 再掷一次，成功就结束该施法者该法术的效果；只 PnP）；攻击条件 `LowerHD`（目标生命骰比攻击者少）。`fork_auraeffect` 的 ac／save／attack／skill 填负数＝减值（配 Target enemy 与 Local 开关做减值灵光）。`OW_NEXT_ATTACK` 条件加 `ONLY:阵营`、`RACE:racialtypes 行`、`TYPE:生物类型`；能量骰直接用 `EffectDamageIncrease` 的伤害类型。需求 654 补充（C）：`choice-data` 的 options 多 `desc`（说明）、`icon`（图标 resref，可空）、`why`（空＝可选；已选过、已经会、先决条件不满足的也列出来并写原因，anyfeat 除外）；`table:` 来源可另给 Desc、Icon 栏。需求 674：创角／升级／职业规划器的职业列表加「模板职业」筛选按钮与卡片标签（职业数据多一栏 `templateClass`；客户端与服务器都要新版）。 |
 | 509 | 需求 654（通用「选一项」）：新表 `fork_choice.2da`（见下方表说明）：职业或专长要求的一次性选择，该选时玩家端自动弹窗（现代与经典界面都有），结果记在角色身上。客户端请求 `choice-open`、`choice-pick`，通知 `choice-data`；脚本 `OW_ChoiceOpen`、`OW_ChoicePicked`。需求 666：脚本问话窗（PromptWindow）过场模式中也看得到。需求 667、670：`fork_choice` 多了异能清单与学会异能、神祇偏好武器（`fork_deity` 选填列 `Weapon`，多把用 `|`）、休息重选、人物等级里程碑、已有专长时另选。需求 665 第 4 项（XPH 心灵术士杀手，只 PnP）：`OW_POWER_IMMUNE` 灵能免疫；`OW_DISPEL_PSIONICS`／`OW_DispelPsionics` 解除灵能爆发。 |
 | 508 | 需求 631 更正（O3）：`fork_gunfx` 加 `Weapon` 栏（fork_weapons 行号），枪是借弩的基底物品做的，按 baseitems 分不出来。客户端从装备外观拿到行号（`ItemVisual` 护甲部件后多一格，协议不变）；客户端与服务器都要新版。 |
@@ -653,6 +655,10 @@
 | `OpenWinter.DispelPsionics` | 来源物件、半径（米）、检定加值 | 解除灵能爆发：只解除异能，d20＋加值对 11＋显能者等级，每个生物最多一个（最高的先试），异能的常驻区域各试一次；回解除个数（需求 665，只 PnP 有意义）。包装 `OW_DispelPsionics` |
 | `OpenWinter.ChoiceOpen` | 生物 | 给该玩家弹出待选（或可重选）的 `fork_choice` 窗口；没有则回 0（需求 654）。包装 `OW_ChoiceOpen` |
 | `OpenWinter.ChoicePicked` | 生物、Label | 该项已选的值，`"v,v"`，没选回空串（需求 654）。包装 `OW_ChoicePicked` |
+| `OpenWinter.Veil` | 物件、施法者、placeables.2da 外观（-1 不换）、名字（空不换）、意志 DC、施法者等级、伤害骰数、秒数（0＝直到解除）、法术号 | 幻象伪装一个可置放物、门或物品，回 1 成功（需求 677，只 PnP）。包装 `OW_Veil` |
+| `OpenWinter.Unveil` | 物件 | 解除伪装，回 1 表示本来有。包装 `OW_Unveil` |
+| `OpenWinter.SawThrough` | 生物、物件 | 该生物是否已看穿，回 1／0。包装 `OW_SawThrough` |
+| `OpenWinter.SeverPart` | 生物、0 眼／1 手、施法者等级、appearance.2da 外观（-1＝本人缩小） | 回分离出的部位生物，或 OBJECT_INVALID（需求 677）。包装 `OW_SeverPart` |
 | `OpenWinter.PsiPoolCharge` | 生物、物品、点数 | 存点进物品点池，回实际存入数（需求 650）。包装 `OW_PsiPoolCharge` |
 | `OpenWinter.EldritchArm` | 施法者、方式 0–3 | 让下一个合适的法术接魔焰，成功回 1（需求 624）。包装 `OW_EldritchArm` |
 | `OpenWinter.TerrainOf` | 对象 | 它所在地方的地形名（`Forest` `Marsh` `Hills` `Mountain` `Desert` `Frozen` `Plains` `Beach` `Rock` `Underground` `Aquatic` `City`）；没有、经典规则、不是对象＝空字符串。给区域就答区域本身（不看触发器）。跟引擎自己用的是同一个答案（需求 124）。包装 `OW_GetTerrain`。 |
@@ -3044,6 +3050,22 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CHOICE_DONE_` | 前缀：生物字符串，`fork_choice` 里按 `@触发` 已经处理过的专长（引擎写） |
 | `OW_CHOICE_OWED_` | 前缀：生物整数，因为专长已有而欠着要另选的个数（引擎写） |
 | `OW_PSI_TALENT` | 生物字符串 `"法术:环级,..."`：不靠职业等级会的异能（潜藏天赋）。有灵能职业的用最高的那个显现；没有的当 1 级显能者、以魅力显现（需求 667） |
+| `OW_VEIL` | 被伪装物件的整数：本次伪装的序号（需求 677，引擎写；0／没有＝没伪装）。效果标签同名 |
+| `OW_VEIL_T_` | 前缀：生物整数，后接序号：1 没看穿、2 看穿了（引擎写） |
+| `OW_VEIL_DC` | 被伪装物件：意志 DC（引擎写） |
+| `OW_VEIL_CL` | 被伪装物件：施法者等级（引擎写） |
+| `OW_VEIL_DICE` | 被伪装物件：看穿时受的 d6 个数（引擎写） |
+| `OW_VEIL_CASTER` | 被伪装物件：施法者（引擎写） |
+| `OW_VEIL_LOOK` | 被伪装物件：原外观＋1（引擎写） |
+| `OW_VEIL_REAL` | 被伪装物件：真名（引擎写） |
+| `OW_VEIL_NAME` | 被伪装物件：原来的自定名（引擎写） |
+| `OW_VEIL_RENAMED` | 被伪装物件：名字换过的记号（引擎写） |
+| `OW_SEVERED_` | 前缀：本体生物物件，后接 EYE／HAND：分离出去的部位（需求 677，引擎写） |
+| `OW_SEVERED_MISSING_` | 前缀：本体整数，后接 EYE／HAND：还没回来（引擎写） |
+| `OW_SEVERED_OWNER` | 部位生物：它的本体（引擎写） |
+| `OW_SEVERED_KIND` | 部位生物整数：1 眼、2 手（引擎写） |
+| `OW_SEVERED_WEAPON` | 部位生物：它带走的武器（引擎写） |
+| `OW_REGROW_` | 效果标签前缀，后接 EYE／HAND：部位被毁、正在长回（引擎挂） |
 | `OW_CHOICE_LABEL` | 生物字符串：`fork_choice` 的 Script 跑时的 Label |
 | `OW_CHOICE_PICKED` | 生物字符串：`fork_choice` 的 Script 跑时刚选的值 `"v,v"` |
 | `OW_PSI_AUGMENT2_USED` | 引擎写给灵能脚本：第二种强化实际用的点数 |
