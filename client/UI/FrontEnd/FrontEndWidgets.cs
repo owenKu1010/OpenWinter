@@ -22,7 +22,7 @@ public partial class MenuEntry : Button
         var idle = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 20, 8);
         // Hover / keyboard focus: a faint wash; the open entry (pressed): a brass bar too.
         var hot = Styles.Box(new Color(1f, 0.92f, 0.75f, 0.06f), Palette.RadiusSmall, null, 0, 20, 8);
-        var open = Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.13f), Palette.RadiusSmall, null, 0, 20, 8);
+        var open = Styles.Box(Palette.Accent with { A = 0.13f }, Palette.RadiusSmall, null, 0, 20, 8);
         open.BorderColor = Palette.Accent;
         if (align == HorizontalAlignment.Right) open.BorderWidthRight = 3; else open.BorderWidthLeft = 3;
         foreach (var state in new[] { "normal", "disabled" }) b.AddThemeStyleboxOverride(state, idle);
