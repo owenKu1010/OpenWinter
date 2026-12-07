@@ -86,6 +86,11 @@ public static partial class CreatureRules
         if (!familiar && (type < 0 || type == 255 || !ForkCompanionTables.Valid(w, type))) type = ForkCompanionTables.Default(w);
         var baseRef = w.Resources.TwoDA(table).Get(type, "BASERESREF");
         if (baseRef.Length == 0) return null;
+        if (familiar && !ForkTemplateVampire.FamiliarAllowed(w, master, baseRef))   // request 780: a vampire's familiar
+        {
+            if (master.IsPC) w.Output?.SendMessage(master, "你的魔宠不再愿意接近你。");
+            return null;
+        }
 
         // A familiar: the engine's tabletop level (or the classic one), and the classes fork_familiar.2da adds to it.
         int adj = familiar ? 0 : ForkCompanionTables.LevelAdj(w, type);

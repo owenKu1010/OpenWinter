@@ -137,6 +137,11 @@ public sealed class TransitionService : IWorldSystem
         // player's spot).
         var destination = c.HasPlayer ? Destination(_world, target) : NpcDestination(_world, target);
         if (destination.Area == GameObject.InvalidId) return;
+        if (_world.Get(destination.Area) is Area into && Rules.ForkTemplateVampire.Uninvited(_world, c, into))   // request 780
+        {
+            if (c.IsPC) _world.Output?.SendMessage(c, "未经邀请，你无法进入别人的家。");
+            return;
+        }
         ActionQueues.Clear(_world, c);
         c.MoveDirection = Vector3.Zero;
         var from = c.Area;
