@@ -2527,6 +2527,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_OOT_UNTIL` `OW_OOT_PREV` `OW_WEIGHT_LB` | 物件整数（需求 577 第 2 项）：`OW_OOT_UNTIL`＝回来的那一秒、`OW_OOT_PREV`＝离开前的平面层（引擎写，脚本别动）；`OW_WEIGHT_LB`＝放置物的重量（磅，脚本设，`OW_OutOfTime` 的重量检查用） |
 | `OW_WILD_ZONE` | 区域效果整数（需求 565 第 3 项）：非 0＝狂乱魔法区，站在里面的生物施法照狂乱魔法特性（`ForkPlaneMagic`）；由脚本设，见版本表 480 |
 | `OW_INC_UNTIL` `OW_INC_PREV` | 生物整数（需求 626，引擎写，脚本别动）：`OW_IncorporealFor` 的结束秒数、以及之前 `OW_INCORPOREAL` 的值＋2（到时还原） |
+| `OW_SAVE_KIND` | 效果标签前缀（需求 596，`OW_EffectSaveVersus`）：标签 `OW_SAVE_KIND|` 加以 ";" 隔开的法术种类；这个效果的加值只算在对这些种类的法术的豁免上 |
 | `OW_MARCH_CHECKS` | 玩家生物整数（引擎写，G1 强行军）：已做过的强行军体质检定次数（走满 8 小时后每多走一小时一次，DC 10 起每次加 1，失败受 1d6 非致命伤害）；休息清掉走路秒数后重算 |
 | `OW_WALKED_SECONDS` `OW_UNTIL_REST_WALKED` | 玩家生物整数（需求 629，引擎写）：自上次休息起在陆地上走的游戏秒数；后者是休息时被清掉的标记（清掉就把前者归零） |
 | `OW_VOLUME_CUFT` | 物件整数（需求 564 第 13 项）：这个物件的体积（立方尺），盖过 `fork_volume` 表；`OW_ObjectVolume` 读 |
