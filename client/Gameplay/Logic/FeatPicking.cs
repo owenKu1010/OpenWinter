@@ -10,7 +10,7 @@ public static class FeatPicking
     [
         ("all", "All"), ("combat", "Combat"), ("weapon", "Weapons"), ("armor", "Armor and shields"), ("defense", "Defensive"),
         ("resist", "Resistances"), ("skill", "Skills"), ("cast", "Casting"), ("meta", "Metamagic"), ("divine", "Divine"),
-        ("incarnum", "Incarnum"), ("psionic", "Psionic"), ("spell", "Spell-like abilities"), ("shape", "Shapechange"),
+        ("incarnum", "Incarnum"), ("psionic", "Psionic"), ("spell", "Spell-like abilities"), ("breath", "Breath weapons"), ("shape", "Shapechange"),
         ("craft", "Item creation"), ("enemy", "Favored enemy"), ("epic", "Epic feats"), ("class", "Class and racial"),
         ("tool", "Tools"), ("other", "Other"),
     ];

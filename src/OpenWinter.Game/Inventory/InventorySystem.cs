@@ -988,6 +988,12 @@ public sealed partial class InventorySystem : IWorldSystem
                 slot = EquipSlot.Index(kv.Key), id = kv.Value.Id, name = kv.Value.Name.Resolve(tlk), baseItem = kv.Value.BaseItem,
                 stack = kv.Value.StackSize, icon = Icon(kv.Value, target), identified = kv.Value.Identified, info = ItemInfo(kv.Value, target),
             }).ToArray(),
+            // The natural weapons of the race, feats or class (fork_natural.2da): no slot holds them, so the natural items window gets them here.
+            natural = Combat.NaturalWeapons.Items(_world, target).Select(n => new
+            {
+                id = 0u, name = n.Item.Name.Resolve(tlk), baseItem = n.Item.BaseItem, icon = Icon(n.Item, target), info = ItemInfo(n.Item, target),
+                count = n.Count, secondary = n.Secondary,
+            }).ToArray(),
             items = Items(target).Select(i => new
             {
                 id = i.Id, name = i.Name.Resolve(tlk), baseItem = i.BaseItem, stack = i.StackSize, container = Holder(i)?.Id ?? target.Id,

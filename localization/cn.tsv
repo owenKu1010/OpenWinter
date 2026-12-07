@@ -8339,6 +8339,7 @@ Shapechange	变形
 Favored enemy	宿敌
 Tools	工具
 Spell-like abilities	类法术能力
+Breath weapons	喷吐武器
 Epic feats	传奇专长
 All given	全部给予
 Choose at least {0} first.	请先至少选 {0} 项。
@@ -9078,6 +9079,8 @@ Left claw	左爪
 Right claw	右爪
 Bite	啃咬
 A natural weapon.	天生武器。
+Primary natural weapon	主要天生武器
+Secondary natural weapon	次要天生武器
 Natural armor and the abilities of your body.	天生护甲与身体本身的能力。
 What your race, class or shape gives your body: natural armor and natural weapons. They can't be taken off.	你的种族、职业或变身给身体的东西：天生护甲与天生武器。它们不能卸下。
 Nothing: your body carries no natural armor or natural weapons right now.	没有：你的身体现在没有天生护甲或天生武器。

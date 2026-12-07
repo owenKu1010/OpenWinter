@@ -59,6 +59,7 @@ public class FeatPickingTests
     [InlineData("狂暴", "5", "class:12", "class")]
     [InlineData("传奇健壮", "3", "epic", "epic")]
     [InlineData("魂能专攻", "6", "incarnum", "incarnum")]
+    [InlineData("喷吐升阶", "6", "breath", "breath")]
     [InlineData("Dodge", "3", "", "defense")]
     [InlineData("Dodge", "3", "whatever", "defense")]
     public void TheServersKindDecidesTheTab(string name, string category, string kind, string expected) =>
@@ -87,6 +88,11 @@ public class FeatPickingTests
         ("SoulmeldCore", "魂能核心", "6", -1, "incarnum"),
         ("PsiFist", "灵能拳", "1", -1, "psionic"),
         ("Plain5", "无名职业能力", "5", -1, "class"),
+        ("Heighten_Breath", "喷吐升阶", "6", 2972, "breath"),           // metabreath: its own tab, not the metamagic one (user 12-07)
+        ("Entangling_Exhalation", "纠缠吐息", "6", 2990, "breath"),
+        ("ZH_DragonBreath", "吐息", "2", 19930, "breath"),
+        ("Extra_Exhalation_2", "额外吐息 II", "6", -1, "breath"),
+        ("Breathless", "无需呼吸", "6", -1, "other"),                    // not a breath weapon feat
     };
 
     [Fact]
