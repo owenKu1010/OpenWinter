@@ -710,9 +710,18 @@ public static class ActionQueues
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
             if (!current.TurnNoted && current.TurnCost != 0 && o is Creature noted)
             {
-                current.TurnNoted = true;
                 // 接口 282: a power riding the bonus action notes nothing; the economy itself is only kept for players.
                 bool free = current is Spells.CastSpellAction cast && cast.StartsManifest(world, noted, current.TurnCost);
+                // Request 761: whoever keeps the turn's budget may refuse the action as it starts; it goes as if never queued.
+                if (!free && world.ActionCostGate?.Invoke(noted, current, current.TurnCost) is { } refused)
+                {
+                    current.Cancel(world, o);
+                    queue.Remove(current);
+                    if (noted.HasPlayer) world.Output?.SendMessage(noted, refused);
+                    dt = 0;
+                    continue;
+                }
+                current.TurnNoted = true;
                 if (!free && noted.HasPlayer) Combat.TurnEconomy.Note(world, noted, current.TurnCost);
             }
             var status = current.Step(world, o, dt);

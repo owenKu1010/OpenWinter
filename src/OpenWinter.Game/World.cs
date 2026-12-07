@@ -215,6 +215,11 @@ public sealed partial class World
 
     public readonly GameClock Clock = new();
     public readonly FactionTable Factions = new();
+    /// <summary>
+    /// Request 761: asked once as an action with a turn cost (<see cref="GameAction.TurnCost"/>) starts. Null: it may go; a text (an English
+    /// key): it is refused, cancelled and taken off the queue, and its player is told. Not set (the usual): nothing changes. Not saved.
+    /// </summary>
+    public Func<Creature, GameAction, int, string?>? ActionCostGate;
 
     public Area? FindArea(string resrefOrTag) =>
         Areas.FirstOrDefault(a => a.ResRef.Equals(resrefOrTag, StringComparison.OrdinalIgnoreCase))

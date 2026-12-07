@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 627 | Request 761: `World.ActionCostGate` may refuse an action with a turn cost as it starts (turn-based budget for casting, items, skills, feats). |
 | 38 | 需求 167 第 4 项（区域连结，两套规则）：函数 `AreaLink`、`AreaUnlink`。 |
 | 37 | 需求 432 的复活生命值（只 PnP）：函数 `RaisedHitPoints`。 |
 | 36 | 需求 437（只 PnP）：表 `fork_age_scale`（依专长放大年龄表的年数）。 |
