@@ -64,7 +64,8 @@ public static class ForkSenses
     public static int BlindsightFeet(World w, Creature c) => w.Pnp(PnpRule.Vision) ? Math.Max(Math.Max(0, Named(c, BlindsightName)), Combat.ForkCombatFocus.Blindsight(w, c)) : 0;
 
     /// <summary>Feet within which the creature knows where another is without seeing or hearing it: its blindsense, or its blindsight by name.</summary>
-    public static int PinpointFeet(World w, Creature c) => Math.Max(Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c)), Stage(w, c).Blind);
+    public static int PinpointFeet(World w, Creature c) =>
+        Math.Max(Math.Max(Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c)), Stage(w, c).Blind), ForkDeadFeats.Blindsense(w, c));
 
     /// <summary>
     /// Request 456, 14: whether a fork_darkvision row that fits the creature names <paramref name="feat"/> in its optional Replaces column
