@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 292 | 需求 549、554 客户端：升级窗口的职业卡（levelup-data 的 classes）多一个 choice：没有该职业等级、也还没选的模板职业（Variants 的种类，kind＝template，options）和元素职业（教团与元素，kind＝element，sects），选好前不出现的就是 null。请求 class-choice-pick {class, kind, option 或 sect＋element} 做选定，服务端回一份新的 levelup-data。客户端点职业卡时弹出选色／选教团元素的小窗。没有新脚本函数，不影响存档。需求 549、554 |
 | 291 | 需求 552 客户端：法术书（法术列表数据 spellbook）里有拟似领域的职业多一块 pseudoDomain：每环剩下的领域位、每个领域各环的法术（点一下施放，已知不已知都行）、玩家可选的领域；请求 pseudodomain-choose {class, domains} 写回生物字符串 OW_PSDOM_<职业行号>（只收这职业给得起的领域、不超过 fork_pseudodomain 的 Pick 栏，默认 2，自带的与变体给的不算选）。客户端是法术书里的「领域法术」卡。没有新脚本函数，不影响存档。需求 552 |
 | 290 | 需求 546（A4 寻路到别的区域、说出该做的动作，PHB 第 225 页、CAd 第 43 页）：`OpenWinter.PathAction`（下一步是走路、开门、解锁还是攀爬，-1 无路）、`OpenWinter.PathActionObject`（那一步所在的门或触发器）；`OpenWinter.DestinationPanel`（打开「去哪里」清单：角色所在区域与去过的区域里的出口与有地图注记的地标，最近的出口标出来；选了或取消了，对玩家跑指定脚本）、`OpenWinter.DestinationPicked`（选中的位置，取消＝无效位置）、`OpenWinter.NearestExit`（本区域最近的出口，不开清单也能用）。去过的区域沿用 ServerEvents 记在角色身上的那份，不另存。客户端请求 `destination-pick`、通知 `destination-panel` 见 NOTIFY。不影响存档。 |
 | 281 | 需求 542（龙卷风漏斗，只 PnP）：`ForkRandomWeather` 的龙卷风（天气本身，或雷暴带来的那一阵）持续期间，区域里有一个标签 `OW_TORNADO` 的置放物（漏斗）：随机位置，顺着风向（`OW_WIND_DIR`）以约 30 英里／时（13.4 米／秒）直线前进，出了区域边界从另一边进来，龙卷风结束就拿掉；吸力、卷入范围、速度、外观由新表 `fork_tornado` 第一行定。吸人、卷人是 `ForkWindSystem` 的事（G3）。 |
