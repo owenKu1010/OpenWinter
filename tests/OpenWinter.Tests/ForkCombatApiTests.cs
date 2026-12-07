@@ -1494,6 +1494,25 @@ public class ForkCombatApiTests
         Assert.Equal(fighter, s.W.Module.Locals.Ints["fl"]);
     }
 
+    [DataFact]
+    public void ANextAttackTaggedTouchStrikesAsATouchAttackForThatTargetOnly()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var other = s.Foe(-1.2f, 0);
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|TOUCH" });
+        Assert.True(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(s.Combat.Rules.Context(s.Pc, foe, null, false, s.Combat.Dice).Touch);
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + ":" + other.Id.ToString("x") + "|TOUCH" });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(ForkNextAttack.Touches(s.Pc, other));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+    }
+
     // ------------------------------------------------------------------ 86: feint
 
     [DataFact]
