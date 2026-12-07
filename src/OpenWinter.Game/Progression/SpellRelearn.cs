@@ -43,7 +43,8 @@ public static class SpellRelearn
 
     /// <summary>The level the known-spells table is read at: the class level, but a pure dragon's racial row counts Hit Dice, so it uses its age's caster level.</summary>
     static int KnownAt(World w, Creature c, CreatureClass cc) =>
-        cc.Class == ForkExtraCasterLevels.DragonRow ? CreatureRules.CasterLevel(w, c, cc.Class) : cc.Level;
+        cc.Class == ForkExtraCasterLevels.DragonRow ? CreatureRules.CasterLevel(w, c, cc.Class)
+        : ForkRaceCast.Levels(w, c, cc.Class) > 0 ? CreatureRules.KnownSpellLevel(w, c, cc.Class) : cc.Level;
 
     /// <summary>The first class of the character that is owed spells (-1: none).</summary>
     public static int OwedClass(World w, Creature c) =>
