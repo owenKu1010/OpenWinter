@@ -27,6 +27,20 @@ public class ForkGunFxTests
     }
 
     [Fact]
+    public void ARowNamingAForkWeaponIsForThatWeaponOnlyWhateverItsBaseItem()
+    {
+        var table = Parse("   Weapon BaseItem Ready Shot\r\n0  3 **** 1hreadyr 1hstab\r\n1  **** 6 xbowrdy 2hstab\r\n");
+        Assert.Equal("1hstab", ForkGunFx.Find(table, 6, 3)!.Shot);     // the gun made on a crossbow
+        Assert.Equal("2hstab", ForkGunFx.Find(table, 6, 4)!.Shot);     // another one: the base item's row
+        Assert.Equal("2hstab", ForkGunFx.Find(table, 6)!.Shot);
+        Assert.Null(ForkGunFx.Find(table, 217));
+        var visual = new OpenWinter.Net.ItemVisual { ArmorParts = new ushort[21] };
+        Assert.Equal(-1, visual.WeaponRow);
+        visual.ArmorParts[OpenWinter.Net.ItemVisual.WeaponRowAt] = 4;
+        Assert.Equal(3, visual.WeaponRow);
+    }
+
+    [Fact]
     public void AFirearmStandsAndShootsByItsRowAndOtherWeaponsAreAsBefore()
     {
         var items = Parse("   WeaponType WeaponWield WeaponSize BaseAC\r\n" +
