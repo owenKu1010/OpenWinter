@@ -107,6 +107,7 @@ public static class ForkSpellLikeTable
         if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) return false;
         if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) return false;
         if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
+        if (race >= 0 && feat < 0 && templates.Length == 0 && variant.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) return false;   // request 592: StripKind
         if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
         string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
         cl = clText == "AGE" ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))

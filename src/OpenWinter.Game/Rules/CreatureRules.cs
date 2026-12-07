@@ -247,8 +247,12 @@ public static partial class CreatureRules
             Typed = ForkBonusTypes.NewPool(w, penalty, _rules != null);
         }
 
+        /// <summary>Pacified: morale bonuses don't count (request 578 item 7).</summary>
+        public bool Calm;
+
         public void Add(Effect e, int value)
         {
+            if (Calm && ForkBonusTypes.OfEffect(_w, e, _stat) == ForkBonusTypes.Morale) return;
             if (Typed != null && ForkBonusTypes.OfEffect(_w, e, _stat) is { } type) { Typed.Add(type, ForkBonusTypes.SourceOf(e), value); return; }
             if (_entries != null) { _entries.Add((e.SpellId, e.Creator, value)); return; }
             if (e.SpellId < 0) { _loose += value; return; }
@@ -298,6 +302,7 @@ public static partial class CreatureRules
         int dec = 0;
         bool formAdds = effects && ability is NwRules.AbilityStr or NwRules.AbilityCon && AddingForm(w, c);
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
+        bonuses.Calm = Combat.ForkPacified.Is(c);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: true);
         foreach (var e in effects ? Effects(c) : Enumerable.Empty<Effect>())
         {
@@ -420,6 +425,7 @@ public static partial class CreatureRules
         foreach (var e in c.Effects)
         {
             if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;
+            if (e.Type == NwRules.EffectMovementSpeedIncrease && ForkBonusTypes.Calmed(w, c, e, ForkBonusTypes.Speed)) continue;
             if (e.Type == NwRules.EffectMovementSpeedIncrease && typedSpeed != null && ForkBonusTypes.OfEffect(w, e, ForkBonusTypes.Speed) is { } speedType)
                 typedSpeed.Add(speedType, ForkBonusTypes.SourceOf(e), MovementIncreasePercent(e.Ints[0]) - 100);
             else if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
@@ -643,6 +649,7 @@ public static partial class CreatureRules
     {
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
+        bonuses.Calm = Combat.ForkPacified.Is(c);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: true);
         bool frightened = false, grace = HasUnearthlyGrace(w, c), pacified = Combat.ForkPacified.Is(c);
         bool Applies(int effSave, int effType) =>
@@ -907,6 +914,7 @@ public static partial class CreatureRules
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectAcIncrease && e.Tag is InsightArmorTag or NextInsightTag) continue;   // counted by the attack (InsightArmor)
+            if (e.Type == NwRules.EffectAcIncrease && ForkBonusTypes.Calmed(w, c, e, ForkBonusTypes.ArmorClass)) continue;
             if (typedAc != null && e.Type == NwRules.EffectAcIncrease && ForkBonusTypes.OfEffect(w, e, ForkBonusTypes.ArmorClass) is { } acType && !ForkBonusTypes.NativeAc(acType))
             { typedAc.Add(acType, ForkBonusTypes.SourceOf(e), e.Ints[0]); continue; }
             int type = Math.Clamp(e.Ints[1], 0, 4);
@@ -1241,6 +1249,7 @@ public static partial class CreatureRules
 
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
+        bonuses.Calm = Combat.ForkPacified.Is(c);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Skill, penalty: true);
         bool blind = false;
         foreach (var e in Effects(c))

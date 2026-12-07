@@ -214,6 +214,7 @@ public sealed partial class CreatureCombatRules
             switch (e.Type)
             {
                 case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target):
+                    if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Attack)) break;
                     if (typed != null && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Attack) is { } btype) typed.Add(btype, ForkBonusTypes.SourceOf(e), e.Ints[0]);
                     else if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];
                     break;

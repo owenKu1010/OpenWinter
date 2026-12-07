@@ -1,3 +1,4 @@
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Requests;
@@ -375,6 +376,40 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row && Int(w, row, "NoMagicItems") == 1) return true;
         return false;
+    }
+
+    /// <summary>
+    /// Request 592 StripKind: fork_template's StripKind ("SU;SP", or "NATURAL" for EX, SU and SP) takes away the creature's feats of those kinds, by
+    /// fork_featkind.2da (Feat, Kind), while it has the template; the feats the template itself gives (Feats) stay. Tabletop rules.
+    /// </summary>
+    public static bool Strips(World w, Creature c, int feat)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        TwoDA? kinds = null;
+        foreach (var label in Of(c))
+        {
+            if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
+            if (List(Cell(w, row, "Feats")).Any(s => int.TryParse(s, out int own) && own == feat)) return false;
+            kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
+            for (int r = 0; r < kinds.RowCount; r++)
+                if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether one of the creature's templates strips this kind (EX, SU or SP).</summary>
+    public static bool StripsKind(World w, Creature c, string kind)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Covers(Cell(w, row, "StripKind"), kind)) return true;
+        return false;
+    }
+
+    static bool Covers(string strip, string kind)
+    {
+        kind = kind.Trim().ToUpperInvariant();
+        return kind is "EX" or "SU" or "SP" && List(strip).Any(s => s.Equals(kind, StringComparison.OrdinalIgnoreCase) || s.Equals("NATURAL", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
