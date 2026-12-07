@@ -914,6 +914,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
     void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
+        OpenWinter.Game.Rules.ForkDragonCraft.EnsureUse(_world, item);   // request 636: a blood elixir can be drunk
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
         if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.

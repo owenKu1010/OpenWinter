@@ -88,6 +88,8 @@ public sealed partial class CreatureCombatRules
             d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
         foreach (var extra in OpenWinter.Game.Rules.ForkElemBound.DmgAdd(_w, source, baseType))   // request 582: the flaming of a burning weapon
             d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
+        // Request 636: a dragonfang weapon's point of its dragon's energy, unless the weapon already deals that energy.
+        if (OpenWinter.Game.Rules.ForkDragonCraft.FangEnergy(_w, source) is > 0 and var fang && !d.ByType.ContainsKey(fang)) d.Add(fang, 1);
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))

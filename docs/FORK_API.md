@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 432 | 需求 636（Dra p.116 龙类手工艺品，特异非魔法，只 PnP；物品字符串 `OW_DRAGONCRAFT`＋`OW_DRAGON_ENERGY`／`OW_DRAGON_KIND`）：`dragoncraftarmor*`、`dragoncraftshield`、`dragonhidemantle` 给该能量抗性 5（取高不叠）；`dragonfangweapon` 命中多 1 点该能量（武器本来就有同能量则不加）；斗篷对龙威吓 +2；`bloodelixir` 取得时引擎给它一个单次使用能力，喝下 10 分钟：彩色龙力量 +2、金属龙魅力 +2，黑龙加黑暗视觉、青铜龙加水中呼吸，其他种类的额外效果由脚本 `zh_elix_<颜色>`（有就跑）。轻一级与检定减值用 `fork_material` 的 `Lighter`、`CheckCut`；引擎没有射程增量，龙骨弓那 +20 尺没做。 |
 | 431 | 需求 644（Savage Progressions 兽化人模板职业，只 PnP）：面板与变身脚本 `zh_lyc_shift` 也认阶段模板 `ClWere<Wolf|Bear|Boar|Rat|Tiger><Nat|Acq><1|2>`：第 1 级只有动物形，第 2 级起加混合形；形态 DR 照阶段行的 `FormDR`（引擎本来就读）。阶段行要在 `Feats` 给变身专长 28470–28472 才有按钮（资料侧）。C#：`ClassPanels.LycanKind`。 |
 | 430 | 需求 645（只 PnP）：`OW_HarvestDragon` 也认带字符串 `OW_DRAGON_KIND` 的死怪物龙；年龄段取整数 `OW_DRAGON_AGE`（0–11），没有就按 MM 各色真龙的生命骰推（雏龙生命骰起，每段 +3），推不出当 0。只判能不能采、采几件，不套任何年龄能力。 |
 | 429 | 需求 582 其余（ECS p.265–267，只 PnP）：`fork_elembound` 选填栏 `DmgAdd`（如 `fire:1d6`，燃烧武器的炽焰）、`Finesse`＝1（持此武器视同武器娴熟）、`Dex`（敏捷增强加值）、`WaterAtk`／`WaterDmg`（穿刺武器，双方都在水里）、`KeepSoul`＝1（监守獠牙：被持用者杀死的生物整数 `OW_SOUL_KEPT`＝1，不能复活，脚本清掉即可救回）、`Dr`（护甲伤害减免 n/-）、`WaterBreath`、`SwimNoPenalty`、`FlareDc`／`FlareDice`／`FlareRounds`／`FlareUses`（燃烧护甲：`OpenWinter.ElemFlare`／`OW_ElemFlare(穿戴者)` 回今天剩余次数，-1 不能用）。融身入石、灭火术、飞行、旋风用普通的「施放法术、每日次数」物品属性；魅力对抗与载具由脚本做。 |
@@ -2826,6 +2827,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_DRAGONCRAFT` | 物品字符串：龙类手工艺品种类（fork_dragoncraft 的 Label，需求 636） |
+| `OW_DRAGON_ELIXIR` `OW_ELIXIR_WATER` | 龙血药剂效果的 Tag 与水中呼吸记号（引擎自己写） |
 | `OW_DRAGON_AGE` | 生物整数 0–11：怪物龙的年龄段（采集用，需求 645） |
 | `OW_SOUL_KEPT` | 生物整数 1：灵魂被监守獠牙武器扣住，不能复活（需求 582） |
 | `OW_ELEMFLARE_UNTIL` `OW_ELEMFLARE_DAY` `OW_ELEMFLARE_USED` | 护甲上的变量：燃烧护甲喷焰到何时、哪一天、用了几次（引擎自己写） |
