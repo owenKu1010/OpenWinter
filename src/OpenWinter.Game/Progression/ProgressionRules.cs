@@ -531,6 +531,10 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 686, both rule sets: ForkMinArcaneCasterLevel, the same for the arcane casting classes only.
+        if (t.GetInt(feat, "ForkMinArcaneCasterLevel") is > 0 and var arcaneMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && ForkVariantEffects.IsArcane(w, after, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= arcaneMin))
+            Fail($"requires arcane caster level {arcaneMin}.");
         // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
         if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
             Fail($"requires a spell-like ability of caster level {slaMin}.");

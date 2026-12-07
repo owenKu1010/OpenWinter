@@ -598,6 +598,7 @@ public sealed partial class CastSpellAction : GameAction
             && !CreatureRules.HasFeat(world, featUser, FeatId)) return false;
         if (FeatId >= 0 && !IsItem && owner is Creature singer && !Rules.ForkSongs.Performs(world, singer, Spell)) return false;   // request 456 item 26
         BroadcastEvent(world, owner);
+        if (!IsItem && !IsPower && FeatId < 0 && owner is Creature themed) Rules.ForkSpellThematics.Casting(world, themed);   // request 686
         // Casting a spell ends stealth as the casting starts, and GetDetectMode reads 2 from then on
         // (nwserver, stealth_modes; an item's spell ends it when used, in StartCast).
         if (!IsItem && owner is Creature stealthy)
@@ -659,8 +660,12 @@ public sealed partial class CastSpellAction : GameAction
         bool cheat = _slot == null && Cheat && !Copy && FeatId < 0 && !IsItem && owner is Creature;
         int casterLevel = CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel
             ?? (cheat ? CheatCasterLevel : SpellSlots.CheatCasterLevel(world, owner, Spell));
+        int thematic = 0;
         if (CasterLevel < 0 && _slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature clCaster)
-            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell));   // request 402: fork_spellcl
+        {
+            if (_slot.Kind != SlotKind.Ability) thematic = Rules.ForkSpellThematics.Bonus(world, clCaster, Spell);   // request 686
+            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell) + thematic);   // request 402: fork_spellcl
+        }
         // request 408: a spell-like ability (an ability entry, or a feat's innate cast no class slot pays for) at its own caster level
         bool spellLike = owner is Creature && !IsItem && !IsPower && !Copy && (_slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0 && cls == NwRules.ClassInvalid);
         if (spellLike && CasterLevel < 0 && Rules.ForkSpellLikeAbility.CasterLevel(world, (Creature)owner) is >= 0 and var slaLevel) casterLevel = slaLevel;
@@ -670,6 +675,7 @@ public sealed partial class CastSpellAction : GameAction
             SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
+            ThematicAdded = thematic != 0,
             MetaMagic = slotMeta,
             SaveDC = SaveDc > 0 ? SaveDc : FormAbility && owner is Creature fc && Rules.ForkFormAbility.Dc(world, fc) is > 0 and var formDc ? formDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,

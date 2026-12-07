@@ -285,7 +285,7 @@ public sealed partial class SpellSystem : IWorldSystem
         {
             if (c == caster || c.IsDead || c.Actions.Count == 0 || c.Actions[0] is not CounterSpellAction cs || cs.Target != caster.Id) continue;
             if (Rules.ForkRods.CounterFire(_world, c, info, info.TargetLocation.Position != default ? info.TargetLocation.Position : _world.Get(info.Target)?.Position ?? caster.Position)) { cs.Countered = true; Notify("spell-countered", caster, new { spell = info.SpellId, counter = info.SpellId, by = c.Id }); return c; }
-            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level)) continue; // SKILL_SPELLCRAFT
+            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level + Rules.ForkSpellThematics.Dc(_world, caster))) continue; // SKILL_SPELLCRAFT
             var candidates = new List<int> { info.SpellId, SpellTable.Counter1(_world, info.SpellId), SpellTable.Counter2(_world, info.SpellId) };
             for (int i = 0; i < DispelLadder.Length; i++)
                 if (level <= Ruleset.Int(_world, DispelThresholds[i], DispelDefaults[i])) candidates.Add(DispelLadder[i]);
