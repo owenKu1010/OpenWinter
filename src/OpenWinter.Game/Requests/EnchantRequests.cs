@@ -133,6 +133,341 @@ static class EnchantRequests
         if (StaffMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ scepters
+
+    [ClientRequest("scepter-open")]
+    static void ScepterOpen(Request r)
+    {
+        var w = r.World;
+        var spells = ScepterMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("scepter-open", r.Player, new { spells }, r.Player);
+    }
+
+    [ClientRequest("scepter-quote")]
+    static void ScepterQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ScepterMaking.Evaluate(w, r.Player, Picks(r));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("scepter-start")]
+    static void ScepterStart(Request r)
+    {
+        if (ScepterMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ psionic items (power stone, dorje, tattoo)
+
+    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, _ => PsionicItemMaking.Kind.Stone };
+
+    [ClientRequest("psi-open")]
+    static void PsiOpen(Request r)
+    {
+        var w = r.World;
+        var powers = PsionicItemMaking.Known(w, r.Player)
+            .Select(p => new { spell = p.Spell, name = SpellName(w, p.Spell), level = p.Level })
+            .OrderBy(p => p.level).ThenBy(p => p.name).ToArray();
+        w.Output?.Notify("psi-open", r.Player, new { powers, kind = r.Int("kind", 0) }, r.Player);
+    }
+
+    [ClientRequest("psi-quote")]
+    static void PsiQuote(Request r)
+    {
+        var w = r.World;
+        var plan = PsionicItemMaking.Evaluate(w, r.Player, PsiKind(r), r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.ManifesterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("psi-start")]
+    static void PsiStart(Request r)
+    {
+        if (PsionicItemMaking.Begin(r.World, r.Player, PsiKind(r), r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ minor schemas
+
+    [ClientRequest("schema-open")]
+    static void SchemaOpen(Request r)
+    {
+        var w = r.World;
+        var spells = MinorSchemaMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("schema-open", r.Player, new { spells }, r.Player);
+    }
+
+    [ClientRequest("schema-quote")]
+    static void SchemaQuote(Request r)
+    {
+        var w = r.World;
+        var plan = MinorSchemaMaking.Evaluate(w, r.Player, r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("schema-start")]
+    static void SchemaStart(Request r)
+    {
+        if (MinorSchemaMaking.Begin(r.World, r.Player, r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ relics (Sanctify Relic)
+
+    [ClientRequest("relic-open")]
+    static void RelicOpen(Request r)
+    {
+        var w = r.World;
+        var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code) }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
+    }
+
+    [ClientRequest("relic-quote")]
+    static void RelicQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RelicMaking.Evaluate(w, r.Player, r.Str("relic"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = 20, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("relic-start")]
+    static void RelicStart(Request r)
+    {
+        if (RelicMaking.Begin(r.World, r.Player, r.Str("relic"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ free design of a relic
+
+    [ClientRequest("relicdesign-open")]
+    static void RelicDesignOpen(Request r)
+    {
+        var w = r.World;
+        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var abilities = Enumerable.Range(RelicDesign.MinSlot, RelicDesign.MaxSlot - RelicDesign.MinSlot + 1)
+            .SelectMany(slot => RelicDesign.For(w, r.Player, slot).Select(a => new { slot, code = a.Code, name = a.Name, kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
+        w.Output?.Notify("relicdesign-open", r.Player, new { items, spells, abilities }, r.Player);
+    }
+
+    [ClientRequest("relicdesign-quote")]
+    static void RelicDesignQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RelicDesign.Evaluate(w, r.Player, (uint)r.Int("item", 0), RelicDesign.FromWire(r.Str("tiers")));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = RelicDesign.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("relicdesign-start")]
+    static void RelicDesignStart(Request r)
+    {
+        if (RelicDesign.Begin(r.World, r.Player, (uint)r.Int("item", 0), RelicDesign.FromWire(r.Str("tiers")))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ rune circles
+
+    [ClientRequest("rune-open")]
+    static void RuneOpen(Request r)
+    {
+        var w = r.World;
+        var rings = RuneCircleMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("rune-open", r.Player, new { rings }, r.Player);
+    }
+
+    [ClientRequest("rune-quote")]
+    static void RuneQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RuneCircleMaking.Evaluate(w, r.Player, r.Str("ring"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("rune-start")]
+    static void RuneStart(Request r)
+    {
+        if (RuneCircleMaking.Begin(r.World, r.Player, r.Str("ring"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ bind elemental
+
+    [ClientRequest("bind-open")]
+    static void BindOpen(Request r)
+    {
+        var w = r.World;
+        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
+        w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
+    }
+
+    [ClientRequest("bind-quote")]
+    static void BindQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ElementBindMaking.Evaluate(w, r.Player, (uint)r.Int("item", 0), r.Str("prop"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = plan.MasterworkGold, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("bind-start")]
+    static void BindStart(Request r)
+    {
+        if (ElementBindMaking.Begin(r.World, r.Player, (uint)r.Int("item", 0), r.Str("prop"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ contingent spells
+
+    /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
+    [ClientRequest("contingent-open")]
+    static void ContingentOpen(Request r)
+    {
+        var w = r.World;
+        var spells = StaffMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var carriers = ContingentMaking.Carriers(w, r.Player).Select(c => new { id = c.Id, name = c == r.Player ? "" : c.Name.Resolve(w.Resources.Talk), carrying = ContingentMaking.Carrying(c), dice = c.TotalLevel }).ToArray();
+        var conditions = ContingentMaking.Conditions.Select(c => new { condition = c.Condition, name = c.Name }).ToArray();
+        w.Output?.Notify("contingent-open", r.Player, new { spells, carriers, conditions }, r.Player);
+    }
+
+    [ClientRequest("contingent-quote")]
+    static void ContingentQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ContingentMaking.Evaluate(w, r.Player, r.Int("spell", -1), (r.Obj<Creature>("carrier")?.Id ?? 0u), r.Int("condition", 0), r.Int("value", 0));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("contingent-start")]
+    static void ContingentStart(Request r)
+    {
+        if (ContingentMaking.Begin(r.World, r.Player, r.Int("spell", -1), (r.Obj<Creature>("carrier")?.Id ?? 0u), r.Int("condition", 0), r.Int("value", 0)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ special items by name (iceheart, azure sigil...)
+
+    [ClientRequest("special-open")]
+    static void SpecialOpen(Request r)
+    {
+        var w = r.World;
+        var items = SpecialItemMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
+    }
+
+    [ClientRequest("special-quote")]
+    static void SpecialQuote(Request r)
+    {
+        var w = r.World;
+        var plan = SpecialItemMaking.Evaluate(w, r.Player, r.Str("item"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("special-start")]
+    static void SpecialStart(Request r)
+    {
+        if (SpecialItemMaking.Begin(r.World, r.Player, r.Str("item"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ lich's phylactery
+
+    [ClientRequest("phylactery-open")]
+    static void PhylacteryOpen(Request r) => r.World.Output?.Notify("phylactery-open", r.Player, new { }, r.Player);
+
+    [ClientRequest("phylactery-quote")]
+    static void PhylacteryQuote(Request r)
+    {
+        var plan = PhylacteryMaking.Evaluate(r.World, r.Player);
+        r.World.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("phylactery-start")]
+    static void PhylacteryStart(Request r)
+    {
+        if (PhylacteryMaking.Begin(r.World, r.Player)) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ skull talismans
+
+    [ClientRequest("skull-open")]
+    static void SkullOpen(Request r)
+    {
+        var w = r.World;
+        var spells = SkullTalismanMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var skulls = SkullTalismanMaking.Skulls.Select(k => new { size = k.Size, name = k.Name, maxLevel = k.MaxLevel }).ToArray();
+        w.Output?.Notify("skull-open", r.Player, new { spells, skulls }, r.Player);
+    }
+
+    [ClientRequest("skull-quote")]
+    static void SkullQuote(Request r)
+    {
+        var w = r.World;
+        var plan = SkullTalismanMaking.Evaluate(w, r.Player, r.Int("spell", -1), r.Int("size", 0));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("skull-start")]
+    static void SkullStart(Request r)
+    {
+        if (SkullTalismanMaking.Begin(r.World, r.Player, r.Int("spell", -1), r.Int("size", 0)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ potions, scrolls and wands
 
     static CraftKind? CharmKind(Request r) => r.Str("kind") switch { "Potion" => CraftKind.Potion, "Scroll" => CraftKind.Scroll, "Wand" => CraftKind.Wand, _ => null };
@@ -172,7 +507,7 @@ static class EnchantRequests
     // ------------------------------------------------------------------ mithral
 
     /// <summary>Which special material the page is on ("material": mithral, adamantine, coldiron, silver; mithral when missing).</summary>
-    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
+    static string Material(Request r) => ItemMaterials.Known(r.World, r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
 
     /// <summary>The player's armor, shields and weapons, with the price of making each of the material or why it can't be.</summary>
     [ClientRequest("mithral-open")]
@@ -180,17 +515,37 @@ static class EnchantRequests
     {
         var w = r.World;
         string material = Material(r);
+        if (r.Bool("fresh"))
+        {
+            var fresh = new List<(string Name, object Row)>();
+            foreach (var (baseItem, _) in ItemMaterials.PlainBlueprints(w))
+            {
+                if (ItemMaterials.PlainItem(w, baseItem) is not { } plain) continue;
+                string why = ItemMaterials.Reason(w, plain, material) ?? "";
+                int total = ItemMaterials.NewGold(w, plain, material);
+                if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
+                fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
+            }
+            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
+            return;
+        }
         var items = w.Inventory.AllItems(r.Player)
             .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
             .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]
     static void MithralMake(Request r)
     {
+        if (r.Bool("fresh"))
+        {
+            ItemMaterials.MakeNew(r.World, r.Player, r.Int("baseItem", -1), Material(r));
+            MithralOpen(r);
+            return;
+        }
         if (r.Obj<Item>("item") is not { } item) return;
         ItemMaterials.Make(r.World, r.Player, item, Material(r));
         MithralOpen(r);

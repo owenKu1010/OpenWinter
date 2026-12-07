@@ -47,8 +47,16 @@ public sealed class SwimmingSystem : IWorldSystem
     public void Round(Creature c, int swimRoll, int breathRoll)
     {
         var ints = c.Locals.Ints;
-        int outcome = CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c));
+        int outcome = ForkFreeMove.Has(_world, c) ? 0 : CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c), ForkWind.WaterDc(_world, c));   // 563-15: freedom of movement swims as if on land
         ints[CreatureRules.LocalSwimPass] = outcome == 0 ? 1 : 0;
+        if (ForkGround.Active(_world, c))
+        {
+            // Held at the surface (request 563 item 11): swims on, doesn't go under, and the held breath starts over.
+            ints[CreatureRules.LocalUnderwater] = 0;
+            ints[CreatureRules.LocalBreath] = 0;
+            ints[CreatureRules.LocalDrowning] = 0;
+            return;
+        }
         bool breathes = CreatureRules.BreathesWater(_world, c) || !CreatureRules.NeedsBreath(_world, c);
         if (outcome == 0)
         {
@@ -76,7 +84,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int over = breath - CreatureRules.BreathRounds(_world, c);
         if (over <= 0) return;
         // The check's DC is 10, and 1 more each round: the first round past the breath is 10.
-        if (breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) + CreatureRules.EnduranceBonus(_world, c) >= 9 + over) return;
+        if (ForkOnceEffect.CheckPasses(_world, c, breathRoll, CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) + CreatureRules.EnduranceBonus(_world, c), 9 + over, out _)) return;
         Drown(c);
     }
 
@@ -187,7 +195,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int count = c.Locals.Ints[LocalAirCount] = c.Locals.Ints.GetValueOrDefault(LocalAirCount) + 1;
         int over = count - CreatureRules.BreathRounds(_world, c);
         if (count == 1) _world.Output?.SendMessage(c, "There is no air here: you hold your breath.");
-        if (over <= 0 || breathRoll + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true) >= 9 + over) return;
+        if (over <= 0 || ForkOnceEffect.CheckPasses(_world, c, breathRoll, CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityCon)) + Combat.ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityCon, rolled: true), 9 + over, out _)) return;
         Drown(c, "You are suffocating!");
     }
 

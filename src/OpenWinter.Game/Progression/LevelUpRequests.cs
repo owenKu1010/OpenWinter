@@ -18,6 +18,7 @@ public static class LevelUpRequests
     {
         var w = r.World;
         if (Target(r) is not { } c) return;
+        if (r.Element("choice") is null) ForkDraconicRepair.Repair(w, c);   // F8-81: before the window opens, so its feat count has them
         if (c != Me(r) && r.Element("choice") is null) HenchmanChoice.RefreshPrerequisites(w, c);
         if (r.Element("choice") is { ValueKind: JsonValueKind.Object } json)
         {
@@ -129,6 +130,7 @@ public static class LevelUpRequests
                     level = CreatureRules.ClassLevel(c, cls),
                     available = errors.Count == 0,
                     reasons = errors.Select(e => e.Message).ToArray(),
+                    choice = ClassChoice.Of(w, c, cls),
                 };
             }).ToArray();
         return new
@@ -177,10 +179,12 @@ public static class LevelUpRequests
         // (parity suite fx_poly_abilities: level.bear).
         if (c.PolymorphForm != null)
             return new List<RuleError> { new("polymorph", w.Resources.TlkString(112227) is { Length: > 0 } t ? t : "You cannot level up while polymorphed.") };
+        ForkDraconicRepair.Repair(w, c);
         HenchmanChoice.RefreshPrerequisites(w, c);
         var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
         HenchmanChoice.PrcFeatErrors(w, c, ch, plan);
         if (!plan.Ok) return plan.Errors;
+        ForkDraconicRepair.Paid(c);
         // The roll a summary showed for this level (none: rolled now).
         int? die = Pending.TryGetValue(c, out var roll) && roll.Class == ch.Class && roll.Level == plan.NewCharacterLevel ? roll.Die : null;
         Pending.Remove(c);

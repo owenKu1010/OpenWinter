@@ -848,9 +848,18 @@ public static class ForkHomes
         return true;
     }
 
+    /// <summary>
+    /// What of the home is saved: the whole area but the associates standing in it. A henchman, companion, familiar or
+    /// summon that walked in with its master belongs to the master, not to the room; saved here it would wait in the
+    /// home next time beside the one that still follows (a group report: "two more followers at home"). One told to
+    /// <see cref="Stay"/> has left its master's party and is kept.
+    /// </summary>
+    public static Aurora.Formats.GffStruct Snapshot(World w, Area area) =>
+        ObjectSerializer.AreaCaf(w, area, o => o is not Creature { Master: not GameObject.InvalidId });
+
     static void Store(World w, string playerId, Area area)
     {
-        if (ObjectSerializer.Serialize(w, area) is not { } caf) return;
+        var caf = Snapshot(w, area);
         byte[] packed = CompressedBuffer.Wrap("CPDB", Encoding.UTF8.GetBytes(GffJson.ToJson(caf, "CAF ").ToJsonString()));
         CampaignDatabase.Write(w, Campaign, ColumnOf(area), playerId, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
     }
@@ -871,14 +880,44 @@ public static class ForkHomes
         Movement.Stop(c);
         if (back is { } dest) w.Jump(c, dest);
         bool owner = Owns(w, c, home);
-        w.After(0, () =>
+        int tries = 0;
+        void Close()
         {
             if (home.IsDestroyed || home.Objects.Any(o => o is Creature { IsPC: true })) return;
+            // The companions go back with their master; while it is still loading the place it went to, the house waits.
+            if (SendFollowersOut(w, home, last: ++tries > FollowerWaitTries, fallback: back)) { w.After(FollowerWait, Close); return; }
             // A guest going last closes a house whose owner may be gone: write it out first, or what is in it is lost.
             if (!owner) SaveClosed(w, home);
             AreaInstancing.Destroy(w, home);
-        });
+        }
+        w.After(0, Close);
         return true;
+    }
+
+    /// <summary>How often, and how many times, a closing home looks again for a master still loading its new area.</summary>
+    const double FollowerWait = 0.5;
+    const int FollowerWaitTries = 240;
+
+    /// <summary>
+    /// Sends the associates still standing in a home after their master (henchmen, companions, familiars, summons) to
+    /// where the master is now, so they come back with it to the place it came home from instead of being closed in with
+    /// the house (a player leaves before its associates follow: they jump once its client has loaded the area). True
+    /// while one's master is between areas, and the house must wait; with <paramref name="last"/> they are sent to
+    /// <paramref name="fallback"/> instead. One that stays home (<see cref="Stay"/>) has no master and is left.
+    /// </summary>
+    public static bool SendFollowersOut(World w, Area home, bool last = false, Location? fallback = null)
+    {
+        bool waiting = false;
+        foreach (var a in home.Objects.OfType<Creature>().Where(o => !o.IsPC && !o.IsDestroyed && o.Master != GameObject.InvalidId).ToList())
+        {
+            if (w.Get(a.Master) is not Creature { IsDestroyed: false } master || master.Area == home) continue;
+            Location? to = master.Area != null ? master.Location : last ? fallback : null;
+            if (to is not { } dest) { waiting = true; continue; }
+            ActionQueues.Clear(w, a);
+            Movement.Stop(a);
+            w.Jump(a, dest, teleport: false);
+        }
+        return waiting;
     }
 
     /// <summary>
@@ -899,6 +938,7 @@ public static class ForkHomes
                 continue;
             }
             // The owner is elsewhere but still here: save what changed and close the copy until it comes back.
+            if (SendFollowersOut(w, home)) continue;   // a master still loading the area it went to: close it next time
             if (Saves(w).ByUuid(Owner(home)) is Creature { IsDestroyed: false } owner && owner.Player != null)
             {
                 Save(w, owner, home);
@@ -1203,11 +1243,35 @@ public static class ForkHomes
         {
             if (JsonNode.Parse(json) is not { } node) return null;
             var caf = GffJson.FromJson(node, out string type);
-            return ObjectSerializer.Deserialize(w, caf, type, Location.Invalid, null, loadObjectState: true) as Area;
+            var area = ObjectSerializer.Deserialize(w, caf, type, Location.Invalid, null, loadObjectState: true) as Area;
+            if (area != null) DropStrayCopies(w, area);
+            return area;
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidCastException or InvalidDataException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Homes saved before followers were left out of the save (F8-76) hold copies of the companions that walked in with
+    /// their master: creatures that never stayed (<see cref="StayLocal"/>) and that the home's own area does not place.
+    /// They are taken away when the home comes back; the module's own creatures and those told to stay are kept.
+    /// </summary>
+    public static void DropStrayCopies(World w, Area home)
+    {
+        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (w.Resources.ReadGff(home.ResRef, ResType.Git) is { } git)
+            foreach (var s in git.GetList("Creature List"))
+            {
+                placed.Add(s.GetString("Tag"));
+                placed.Add(s.GetString("TemplateResRef"));
+            }
+        foreach (var o in home.Objects.OfType<Creature>().Where(o => !o.IsPC && !o.IsDestroyed).ToList())
+        {
+            if ((o.Locals.Strings.GetValueOrDefault(StayLocal) ?? "").Length > 0) continue;
+            if (placed.Contains(o.Tag) || o.ResRef.Length > 0 && placed.Contains(o.ResRef)) continue;
+            w.Destroy(o);
         }
     }
 

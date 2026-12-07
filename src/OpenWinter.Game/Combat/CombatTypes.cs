@@ -126,6 +126,13 @@ public sealed class AttackContext
     public bool ExtraAttack;
     /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
     public bool ViciousStrike;
+    /// <summary>A weapon set against a charge meets the charger: double damage (<see cref="CombatSystem.MeetCharge"/>).</summary>
+    public bool SetAgainstCharge;
+    /// <summary>
+    /// What a mounted charge's blow adds to the damage multiplier (<see cref="CombatSystem.ChargeAttack"/>): 1 with a lance
+    /// (PHB p.157 "Mounted Combat"); Spirited Charge 1 with a melee weapon, 2 with a lance (PHB p.100).
+    /// </summary>
+    public int MountedCharge;
     /// <summary>The natural attack roll to use instead of rolling (a Manyshot's arrows share one roll), 0 to roll.</summary>
     public int FixedRoll;
     /// <summary>No precision damage (sneak and death attacks) and no critical hit: a Manyshot's arrows after the first.</summary>
@@ -172,6 +179,8 @@ public sealed class DamageRoll
     public bool Bleed;
     /// <summary>The sneak attack gave up dice for a Spellthief's steal (ForkSpellthief.Mode*); it happens when the blow lands.</summary>
     public int Steal;
+    /// <summary>What the weapon's own dice rolled, without Strength, enhancement and the extras (request 563 item 5: a vampiric weapon heals by it).</summary>
+    public int WeaponRoll;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

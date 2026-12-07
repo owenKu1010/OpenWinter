@@ -73,6 +73,7 @@ public static class CharacterRequests
             gender = c.Gender == 1 ? "Female" : "Male",
             deity = c.Deity,
             age = c.Age,
+            ageStage = Rules.ForkAging.Applies(w, c) ? Rules.ForkAging.Stage(w, c) : -1,   // 0 adult, 1 middle age, 2 old, 3 venerable; -1 where age counts for nothing
             description = c.Description,
             alignment = Alignment(c),
             lawChaos = c.LawfulChaotic,

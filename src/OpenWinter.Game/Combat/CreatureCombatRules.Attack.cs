@@ -23,6 +23,7 @@ public sealed partial class CreatureCombatRules
         {
             ab += SizeAttackModifier(c.Size); // touch attacks don't get it in the original
             ab += WeaponAttackBonus(a);
+            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
             ab += FeatAttackBonus(a, s);
             ab += ModeAttackModifier(a, s);
             ab += TwoWeaponModifier(a);
@@ -123,7 +124,10 @@ public sealed partial class CreatureCombatRules
                 b += RI("OFFENSIVE_TRAINING_MODIFIER", 1);
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
-        if (!s.Unarmed && !s.Creature && s.ProficiencyFeats.Length > 0 && !s.ProficiencyFeats.Any(f => Has(c, f)) && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)) b -= 4;
+        if (!s.Unarmed && !s.Creature && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)
+            && (ForkWeaponProf.Feats(_w, a.Weapon) is { Length: > 0 } listed ? listed : s.ProficiencyFeats) is { Length: > 0 } needed && !needed.Any(f => Has(c, f))) b -= 4;   // request 509: the tabletop categories, over the base item's ReqFeat
+        if (a.Ranged && !a.Thrown && ForkWeapons.CompositeRating(_w, a.Weapon) is > 0 and var rated) b -= 2 * Math.Max(0, rated - Mod(c, NwRules.AbilityStr));   // request 522: too weak for the bow's rating, -2 a point
+        if (a.Weapon?.Locals.Ints.GetValueOrDefault(ForkHiddenBlade.PenaltyLocal) is > 0 and var hidden) b -= hidden;   // request 516: a hidden blade, -2 unless its row says
         // 猴爪：副手拿着东西、单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus
         // 在 OpenWinter 没有实现，所以由规则层出这一条）。
         if (!a.Ranged && TwoHandedWeapons.UsesMonkeyGrip(_w, c)
@@ -165,13 +169,19 @@ public sealed partial class CreatureCombatRules
     {
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
+        // Request 553: three or more weapons (a four-armed creature): Multiweapon Fighting makes every attack -2, else the off-hand penalties of the first extra weapon.
+        if (Extras(c) is { Count: > 0 } extra && !a.CreatureWeapon && !a.Ranged)
+        {
+            if (ForkArms.Multiweapon(_w, c)) return -2;
+            off ??= extra[0];
+        }
         // Mind blades shaped as two and thrown with Multiple Throw: two weapons, the off hand's a short sword.
         bool pairedThrow = SoulknifeRules.PairedThrow(_w, c, main);
         if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         if (pairedThrow) off = main;
         if (off == null) return 0;
-        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
-            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
+        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkArmorSpikes.Is(_w, off) || ForkShieldBash.Light(_w, off.BaseItem)
+            : ForkWeaponRange.LightShooter(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
@@ -231,10 +241,12 @@ public sealed partial class CreatureCombatRules
         int m = 0;
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
-        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
+        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2) + (ForkClassRules.Pnp(_w) ? Math.Max(0, a.Attacker.Locals.Ints.GetValueOrDefault(FlankExtraLocal)) : 0)
+            + (a.Target is Creature flanked ? AllyFlankExtra(a.Attacker, flanked) : 0);   // 617: improved flanking
         m += Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToAttack(_w, a.Attacker, a, ForkBonusTypes.HaveFn(a.TypedAttack)) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
             + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a) + ForkWeapons.LethalAsNonlethalPenalty(_w, a)
-            + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a);
+            + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a)
+            + (a.Ranged ? ForkWind.RangedModifier(_w, a.Attacker) : 0);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown) && !(!a.Ranged && ForkProne.NoPenalty(_w, t)))
@@ -242,7 +254,8 @@ public sealed partial class CreatureCombatRules
             if (HasEffect(t, CombatK.EffectBlindness) && !a.AttackerUnseen) m += RI("BLIND_TARGET_BONUS", 2);
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
         }
-        m += ForkProne.AttackerPenalty(_w, a);
+        m += ForkProne.AttackerPenalty(_w, a) + ForkProne.DefenderBonus(_w, a);
+        m += ForkMountSystem.HigherGround(_w, a) + ForkMountSystem.ShotFromSaddle(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }

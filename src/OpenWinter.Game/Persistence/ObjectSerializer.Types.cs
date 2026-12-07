@@ -217,12 +217,12 @@ public static partial class ObjectSerializer
     /// An area in the combined area format: <c>{ARE, GIT}</c>, the ARE with its current tiles, name and scripts and
     /// the GIT with every object but the players in its state form (no object ids) and the area's variables.
     /// </summary>
-    public static GffStruct AreaCaf(World world, Area area)
+    public static GffStruct AreaCaf(World world, Area area, Func<GameObject, bool>? include = null)
     {
         var are = AuroraSaveResources.Are(area);
         are.Remove("VarTable");
         are.StructType = 0;
-        var git = AuroraSaveResources.Git(world, area, _ => { }, objectIds: false);
+        var git = AuroraSaveResources.Git(world, area, _ => { }, objectIds: false, include: include);
         WriteLocals(git, area.Locals);
         if (!git.Has("VarTable")) git.SetList("VarTable", new List<GffStruct>());
         git.StructType = 0;

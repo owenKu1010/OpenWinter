@@ -25,7 +25,7 @@ public static class ForkDeeds
         return true;
     }
 
-    static void Done(Creature c, string deed)
+    internal static void Done(Creature c, string deed)
     {
         c.Locals.Ints[deed] = 1;
         if (HunterOfTheDeadRules.Skin(c) is { } skin) skin.Locals.Ints[deed] = 1;
@@ -46,6 +46,7 @@ public static class ForkDeeds
     public static void Hurt(World w, GameObject target, uint damager, bool combat)
     {
         if (target is not Creature victim) return;
+        ForkDeedTable.Fought(w, victim, w.Get(damager));
         if (Fights.TryGetValue(victim, out var f) && victim.CurrentHitPoints >= victim.MaxHitPoints) { Fights.Remove(victim); f = null; }
         bool fair = combat && _blow is { } a && a.Target == victim && a.Attacker.Id == damager && a.Attacker.IsPC && ForkClassRules.IsBlade(w, a.Weapon);
         if (f == null)
@@ -70,11 +71,13 @@ public static class ForkDeeds
 
     public static void Died(World w, Creature victim, uint killer)
     {
+        ForkDeedTable.PlayerDied(w, victim);   // request 623
         Fights.TryGetValue(victim, out var f);
         Fights.Remove(victim);
         if (AssociateService.PlayerMaster(w, w.Get<Creature>(killer)) is not { } pc || pc == victim) return;
         if (f is { Spoiled: false } && f.By == pc.Id && killer == pc.Id
             && (victim.IsPC ? victim.TotalLevel : victim.ChallengeRating) >= pc.TotalLevel && SingleCombat(w, pc, victim)) Done(pc, Duel);
+        ForkDeedTable.Killed(w, victim, pc);
         if (!IsIllithid(victim)) return;
         var party = PartyService.Of(w).PartyOf(pc);
         if (party.Sum(m => 1 + AssociateService.AllAssociates(w, m).Count(x => !x.IsDead)) > LargestParty) return;

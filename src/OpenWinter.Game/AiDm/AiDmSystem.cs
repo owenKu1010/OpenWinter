@@ -45,6 +45,8 @@ public sealed class AiDmSystem : IWorldSystem
         public float ConsentAge;
         /// <summary>The host's pause, for a world without a server (tests); with one it is kept in <see cref="Setup"/>.</summary>
         public bool Paused;
+        /// <summary>Why the host's attempt to switch the DM on failed; empty when it did not.</summary>
+        public string StartProblem = "";
     }
 
     /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
@@ -97,6 +99,7 @@ public sealed class AiDmSystem : IWorldSystem
     {
         Director?.Stop();
         Director = null;
+        H.StartProblem = "";
         _settings = settings;
         _system = null;
         _waiting = null;
@@ -339,6 +342,16 @@ public sealed class AiDmSystem : IWorldSystem
         }
     }
 
+    /// <summary>The host switched the DM on and it could not start (no key, a provider that cannot be made): kept for the panel.</summary>
+    public void StartFailed(string why)
+    {
+        Director?.Stop();
+        Director = null;
+        // Not kept as the server's switch: a start that failed must not be tried again on every step, nor after a load.
+        if (_world.Output is GameServer server) Setups.Remove(server);
+        H.StartProblem = why.Length > 200 ? why[..200] : why;
+    }
+
     /// <summary>Who may pause the DM: the host of a single-player game, or a dungeon master.</summary>
     public bool MayPause(Creature pc) => pc.Player?.IsDM == true || pc.IsDMAvatar || _world.Output is not GameServer server || server.Options.SaveGames;
 
@@ -370,6 +383,8 @@ public sealed class AiDmSystem : IWorldSystem
             budget = Director != null ? _settings.DailyTokenBudget : 0,
             calls = budget?.CallsSession ?? 0,
             problem,
+            // The host's own machine said this; other players are told only that the DM is not there.
+            startProblem = MayPause(pc) ? H.StartProblem : "",
             consent = H.Consent is { } c ? new { text = c.Text } : null,
             history = _world.AiCapabilities.History.Select(h => new { id = h.Id, tool = h.Tool, canUndo = h.CanUndo, undone = h.Undone, at = new DateTimeOffset(h.At, TimeSpan.Zero).ToUnixTimeSeconds() }).ToList(),
             pact = new { done = pact.Done, style = pact.Style, tone = pact.Tone, difficulty = pact.Difficulty, background = pact.Background, avoid = pact.Avoid.ToList() },
@@ -465,7 +480,8 @@ public sealed class AiDmSystem : IWorldSystem
             // The world of a loaded game: the host's switch for this server carries over.
             if (H.TookOver || _world.Output is not GameServer server || !Setups.TryGetValue(server, out var setup)) return;
             H.TookOver = true;
-            Configure(setup.Settings, setup.Provider, setup.LogFolder, setup.Clock);
+            try { Configure(setup.Settings, setup.Provider, setup.LogFolder, setup.Clock); }
+            catch (Exception e) { StartFailed(e.Message); }   // a provider that cannot be made must not stop the loaded game
             if (Director == null) return;
         }
         Director.Pump();

@@ -74,13 +74,14 @@ public partial class IncarnumWindow : Control
     static readonly string[] InvestText =
     [
         "", "The engine's incarnum is off.", "No essentia moves in a dead magic zone.", "No swift action left.", "More soulmelds than are shaped.",
-        "More essentia than a soulmeld holds.", "More essentia than your pool.", "That container has no name.", "An incarnum feat takes essentia once a day.",
+        "More essentia than a soulmeld holds.", "More essentia than your pool.", "That container has no name.", "That incarnum feat already took its essentia today.",
     ];
     // ForkIncarnum.ActError: None Off NoSuchAct NotShaped NoEssentia DeadMagic Cooling NoAction NoTarget TooFar Missed WrongTarget.
     static readonly string[] ActText =
     [
-        "", "The engine's incarnum is off.", "No such ability.", "That soulmeld is not shaped.", "It needs essentia invested in it.",
-        "No soulmeld works in a dead magic zone.", "Not ready again yet.", "No action left.", "Pick a target.", "Too far away.", "Missed.", "Not a valid target.",
+        "", "The engine's incarnum is off.", "No such soulmeld ability.", "That soulmeld is not shaped or not linked.", "It needs essentia invested.",
+        "No soulmeld works in a dead magic zone.", "Still recharging.", "No action left.", "Choose a creature.", "Too far away.", "Missed.",
+        "That ability does not work on this creature.",
     ];
 
     /// <summary>A chakra's name for the player (the translations are keyed by the upper-case flag name).</summary>

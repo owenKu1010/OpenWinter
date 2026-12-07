@@ -47,6 +47,28 @@ public class ForkBazaarTests
     }
 
     [DataFact]
+    public void ARodRowMakesTheTablesRodsPricedByTheTable()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar rod");
+        const string eol = "\r\n";
+        source.Set(ResKey.Of(RodMaking.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0" + eol + eol + "   Key Name Price CasterLevel Spells Props Feats Align" + eol +
+            "0  alpha Alpha 3000 5 **** **** **** ****" + eol +
+            "1  beta Beta 9000 7 **** **** **** ****" + eol));
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0" + eol + eol + "   ResRef Shelf Price Source Rules MinLevel" + eol +
+            "0  @rod:BETA MATERIAL **** Test **** ****" + eol +
+            "1  @rod:alpha MATERIAL 1 Test **** ****" + eol));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        var items = View(s).GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal(9000, items.First(i => i.GetProperty("name").GetString() == "Beta").GetProperty("price").GetInt32());     // the row's own price
+        Assert.Equal(1, items.First(i => i.GetProperty("name").GetString() == "Alpha").GetProperty("price").GetInt32());        // the bazaar's Price wins
+        Assert.Contains(ForkBazaar.Of(s.W)!.Inventory, i => i.Locals.Ints.GetValueOrDefault(RodMaking.Local) == 2);
+    }
+
+    [DataFact]
     public void AScrollOfTheBazaarNamesItsSpellAndWhereTheSpellComesFrom()
     {
         using var s = new ForkManeuversTests.Scene();

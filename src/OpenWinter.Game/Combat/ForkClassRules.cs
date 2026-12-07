@@ -466,6 +466,7 @@ public static class ForkClassRules
     {
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else if (feat == ForkCombatFocus.FeatStrike && ForkCombatFocus.Strike(w, c)) { }   // PHB2 Combat Strike, the new version
         else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
         else return ForkManeuvers.Use(w, c, feat, target);
         return true;

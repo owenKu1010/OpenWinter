@@ -58,7 +58,7 @@ public partial class RulesNotice : Control
         "Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.",
         "Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.",
         "What to do: choose Common on the language page of character creation, or in the \"Learn a Language\" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.",
-        "To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.",
+        "To play without languages: Options, Gameplay, Rules, Languages.",
     };
 
     const float ScreenMargin = 24, TextWidth = 690, BulletWidth = 20;

@@ -26,6 +26,15 @@ public static class FiveFootStep
     /// <summary>Owes the creature a 5-foot step as a swift action for the rest of this round: it counts neither as the round's step nor as moving.</summary>
     public static void GrantSwift(World w, Creature c) { c.Locals.Ints[SwiftLocal] = (int)Math.Ceiling(w.Time + Round); c.Locals.Touch(SwiftLocal); }
 
+    /// <summary>GrantSwiftStep (push the creature; request 563 item 4, haste of the mind: one more move this round that costs no attack of opportunity): <see cref="GrantSwift"/>. Pops 1, or 0 for no creature.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "GrantSwiftStep")]
+    static void GrantSwiftCall(Nwnx.NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        if (c != null) GrantSwift(n.World, c);
+        n.Push(c != null ? 1 : 0);
+    }
+
     static bool SwiftOwed(World w, Creature c) => c.Locals.Ints.GetValueOrDefault(SwiftLocal) > w.Time;
 
     /// <summary>Whether the step holds the creature where it is for the rest of this round.</summary>

@@ -118,7 +118,7 @@ public static partial class CreatureRules
     public static int CasterLevel(World w, Creature c, int cls)
     {
         if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return 0;
-        int lvl = ForkExtraCasterLevels.OwnLevels(c, cls);
+        int lvl = ForkExtraCasterLevels.OwnLevels(w, c, cls);
         var classes = w.Resources.TwoDA("classes");
         // A prestige class that made the player pick which class it advances (PRC's ..._SPELLCASTING_... feats)
         // advances that one; without such a feat its levels go to the first spellcasting class of the matching kind.
@@ -248,7 +248,7 @@ public static partial class CreatureRules
     /// gave it by choice (those learn spells as they are taken; levels added the old way never did).
     /// </summary>
     public static int KnownSpellLevel(World w, Creature c, int cls) =>
-        ForkExtraCasterLevels.OwnLevels(c, cls) + (ClassLevel(c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
+        ForkExtraCasterLevels.OwnLevels(w, c, cls) + (ClassLevel(c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
 
     /// <summary>
     /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
@@ -257,7 +257,7 @@ public static partial class CreatureRules
     public static List<(string Source, int Levels)> CasterLevelSources(World w, Creature c, int cls)
     {
         var list = new List<(string, int)>();
-        int own = ForkExtraCasterLevels.OwnLevels(c, cls);
+        int own = ForkExtraCasterLevels.OwnLevels(w, c, cls);
         if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return list;
         if (own > 0) list.Add((Progression.ProgressionRules.ClassName(w, cls), own));
         var classes = w.Resources.TwoDA("classes");
@@ -421,9 +421,9 @@ public static partial class CreatureRules
     }
 
     /// <summary>一个环位的法术位从哪儿来，求和就是 <see cref="SpellSlots"/>。</summary>
-    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0, int Feats = 0)
+    public readonly record struct SlotBreakdown(int Table, int Ability, int Specialist, int Items, int Script, int Chosen = 0, int Feats = 0, int Reserved = 0)
     {
-        public int Total => Table + Ability + Specialist + Items + Script + Chosen + Feats;
+        public int Total => Math.Max(0, Table + Ability + Specialist + Items + Script + Chosen + Feats - Reserved);
     }
 
     /// <summary>
@@ -461,7 +461,8 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0));
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
+            ForkRelic.Reserved(c, ClassIndex(c, cls), level));
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
@@ -633,7 +634,7 @@ public static partial class CreatureRules
             }
         }
         var ability = c.SpellAbilities.FirstOrDefault(a => a.Spell == spell && a.Ready);
-        if (ability != null && !ability.AtWill) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+        if (ability != null && !ability.AtWill) { ability.Ready = false; ForkSpellLikeTable.Spent(w, c, ability); Combat.ForkCompanion.BreathSpent(w, c); }
     }
 
     /// <summary>ReadySpellLevel: 255 readies everything, 0 clears, positive readies that many more, negative un-readies.</summary>
@@ -675,9 +676,11 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
+        ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);
+        Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
-        foreach (var a in c.SpellAbilities) a.Ready = true;
+        ForkSpellLikeTable.Rested(w, c);
     }
 }

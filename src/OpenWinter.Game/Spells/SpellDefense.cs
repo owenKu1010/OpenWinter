@@ -165,7 +165,7 @@ public static class SpellDefense
             ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
               + Rules.ForkPsionics.PenetrationBonus(w, cc) + Rules.ForkBonuses.ToPenetration(w, cc, target) : 0);   // request 396: OW_Grant "Penetration"
         if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
-        int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+        int roll = Rules.ForkBonuses.CasterLevelTake10(w, by) ? 10 : (random ?? (n => Random.Shared.Next(n)))(20) + 1;   // request 628: Arcane Mastery takes 10
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
         // no line for spell resistance that fails, so none is printed (not measured).
@@ -178,7 +178,7 @@ public static class SpellDefense
 
     /// <summary>
     /// GetReflexAdjustedDamage: a reflex save halves the damage; Evasion makes a successful save take none,
-    /// Improved Evasion also halves it on a failed save. Immunity to the save type takes no damage.
+    /// Improved Evasion (or improved cover) also halves it on a failed save. Immunity to the save type takes no damage.
     /// </summary>
     public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1, SpellCastInfo? cast = null)
     {
@@ -191,7 +191,8 @@ public static class SpellDefense
             if (saved && Progression.ForkVariantEffects.LeavesOnSave(w, c))
                 Nwnx.NwnxEvent.Begin(w, Progression.ForkVariantEffects.LeaveEvent, c)?.Add("SPELL", cast?.SpellId ?? spell).Add("CASTER", versus).After();
             int raging = Rules.ForkRage.EvasionWhileRaging(w, c);   // request 416 (1): fork_rage Evasion
-            if (raging >= 2 || CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
+            if (raging >= 2 || CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)
+                || Combat.ForkShooting.CoverSave(w, c, versus, cast) >= 4) return saved ? 0 : damage / 2;   // improved cover (PHB p.151)
             if (raging == 1 || CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
         }
         return saved ? damage / 2 : damage;

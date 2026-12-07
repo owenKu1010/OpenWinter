@@ -16,7 +16,7 @@ public class ForkLookTests
         var armor = w.Items.FromBlueprint("nw_aarcl004")!;
         w.Register(armor);
         Assert.NotNull(w.Inventory.MoveTo(armor, pc));
-        if (!w.Inventory.Equip(pc, armor, 1)) { pc.Equipment[1] = armor; armor.Possessor = pc.Id; }
+        if (!w.Inventory.Equip(pc, armor, 1, force: true)) { pc.Equipment[EquipSlot.Chest] = armor; armor.Possessor = pc.Id; }   // force: no armour-donning time in a fixture
         return (f, w, pc, armor);
     }
 
@@ -35,7 +35,7 @@ public class ForkLookTests
         Assert.Equal(5, after.Colors[0]);
         Assert.Equal(before.Colors[1], after.Colors[1]);
         Assert.Equal(id, armor.Id);
-        Assert.Same(armor, pc.Equipment[1]);
+        Assert.Same(armor, pc.Equipment[EquipSlot.Chest]);
         Assert.Equal(chest, ForkLook.Original(w, armor).Parts[7]);   // the first look is kept for "back to original"
         Assert.Equal("", ForkLook.ApplyItem(w, pc, pc, armor, ForkLook.Original(w, armor).Parts, ForkLook.Original(w, armor).Colors, null));
         Assert.Equal(chest, ForkLook.Snapshot(w, armor).Parts[7]);

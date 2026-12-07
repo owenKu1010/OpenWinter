@@ -26,6 +26,7 @@ public static class ForkBodyMods
     public static bool Fits(World w, TwoDA t, int i, Creature c)
     {
         bool any = false;
+        if (t.ColumnIndex("ForkSystemOnly") >= 0 && !ForkSystems.Allows(w, t.Get(i, "ForkSystemOnly"))) return false;   // request 535: a row of one version of a system only
         if (t.GetInt(i, "Feat", -1) is >= 0 and var feat) { any = true; if (!CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false; }
         if (t.GetInt(i, "Race", -1) is >= 0 and var race) { any = true; if (c.Race != race) return false; }
         if (t.GetInt(i, "Class", -1) is >= 0 and var cls) { any = true; if (CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "Level", 1))) return false; }
@@ -51,6 +52,7 @@ public static class ForkBodyMods
             if (t.GetInt(i, "Ability", -1) is >= 0 and <= 5 and var ability) sum += CreatureRules.AbilityModifier(w, c, ability);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each) sum += t.GetInt(i, "Each", 1) * c.Locals.Ints.GetValueOrDefault(each);
         }
+        if (resisting) sum += ForkCombatFocus.Stability(w, c);   // PHB2 Combat Stability
         return sum + ForkBonuses.ToManeuver(w, c, move);   // request 396: what OW_Grant gave (Grapple, Trip, Bullrush, Disarm)
     }
 
@@ -96,6 +98,7 @@ public static class ForkBodyMods
             charge.Attack += t.GetInt(i, "Attack", 0);
             charge.Armor += t.GetInt(i, "AC", 0);
             charge.Flat += t.GetInt(i, "Flat", 0);
+            if (t.GetInt(i, "StrHalves", 0) is > 0 and var halves) charge.Flat += CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr) * halves / 2;   // request 572: 3 = one and a half times the Strength modifier
             if (t.GetInt(i, "LevelClass", -1) is >= 0 and var levelClass) charge.Flat += t.GetInt(i, "EachLevelFlat", 0) * CreatureRules.ClassLevel(c, levelClass);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each && c.Locals.Ints.GetValueOrDefault(each) is var points and not 0)
             {

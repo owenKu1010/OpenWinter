@@ -183,7 +183,7 @@ public sealed partial class CombatSystem
         }
         if (a.SpecialFeat == CombatK.FeatQuiveringPalm)
         {
-            int monk = CreatureRules.ClassLevel(att, NwRules.ClassMonk);
+            int monk = OpenWinter.Game.Rules.ForkRelicEffects.AbilityLevel(_world, att, NwRules.ClassMonk);   // request 598
             if (Rules.IsCriticalImmune(a) || t.TotalLevel >= Math.Max(1, monk)) { o.Feedback.Add("Quivering Palm: no effect"); return; }
             if (SavingThrow(t, NwRules.SaveFort, MonkDC(att, RI("QUIVERING_PALM_BASE_DC", 10)), NwRules.SaveTypeAll, att) != 0) { o.Feedback.Add("Fortitude: resisted"); return; }
             ApplyEffect(MakeEffect("DEATH", att, 1, 1), t, 0);
@@ -194,7 +194,7 @@ public sealed partial class CombatSystem
     /// <summary>Base DC + half the monk level (half the hit dice for others) + Wisdom.</summary>
     int MonkDC(Creature c, int baseDc)
     {
-        int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+        int monk = OpenWinter.Game.Rules.ForkRelicEffects.AbilityLevel(_world, c, NwRules.ClassMonk);   // request 598
         return baseDc + (monk > 0 ? monk : c.TotalLevel) / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis);
     }
 

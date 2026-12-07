@@ -39,6 +39,7 @@ public partial class SpellFx : Node
             case "spell-projectile":
             case "spell-interrupted":
             case "spell-countered":
+            case "attack":
                 break;
             default:
                 return;
@@ -48,6 +49,7 @@ public partial class SpellFx : Node
         switch (m.Kind)
         {
             case "vfx": Mirv(m.Subject, d); break;
+            case "attack": GunShot(d); break;
             case "spell-conjure": Conjure(m.Subject, d); break;
             case "spell-conjure-timing": RetimeConjure(m.Subject, d); break;
             case "spell-conjure-lifetime": RetimeConjureLifetime(m.Subject, d); break;

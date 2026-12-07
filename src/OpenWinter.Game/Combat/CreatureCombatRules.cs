@@ -108,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem));
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkArmorSpikes.Is(_w, weapon) ? ForkArmorSpikes.Stats() : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
 
     public WeaponStats Stats(int baseItem)
     {
@@ -157,6 +157,17 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>A held item that attacks: a ranged weapon or anything with a weapon type (shields and torches have type 0).</summary>
     public bool IsWeapon(Item? item) => item != null && (Stats(item).Ranged || BaseItems.GetInt(item.BaseItem, "WeaponType", 0) > 0);
 
+    /// <summary>Request 553: the weapons a four-armed creature holds in its second pair of hands that it can strike with (a shooter only when one hand holds it).</summary>
+    List<Item> ExtraHeld(Creature c) =>
+        ForkArms.Held(_w, c).Where(i => IsWeapon(i) && (!Stats(i).Ranged || ForkWeaponRange.OneHanded(_w, i.BaseItem))).ToList();
+
+    /// <summary>Request 553: the second pair's weapons besides the one the creature fights with in its main hand: each strikes once a round, as an off-hand attack.</summary>
+    public List<Item> Extras(Creature c)
+    {
+        var (main, off, _) = Weapons(c);
+        return ExtraHeld(c).Where(i => i != main && i != off).ToList();
+    }
+
     /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, a double weapon's other end, or a shield that bashes), creature weapons.</summary>
     public (Item? Main, Item? Off, List<Item> CreatureWeapons) Weapons(Creature c)
     {
@@ -174,6 +185,11 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
+        // Request 632: armour spikes take the off hand's attack when nothing else has it (a melee weapon or a bare right hand in front).
+        if (off == null && (main != null ? !Stats(main).Ranged : right == null) && ForkArmorSpikes.OffHand(_w, c) is { } spikes) off = spikes;
+        // Request 553: a four-armed creature with nothing in its first pair of hands fights with the second pair's first weapon.
+        if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
+        if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
         var creature = new List<Item>();
         if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0)   // request 446: a form without its own claws and bite
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
@@ -289,6 +305,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
             for (int i = 0; i < offCount; i++)
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }
+        if (!dirty && !oneThrow)
+            foreach (var more in Extras(c))   // request 553: each weapon of the second pair of hands strikes once
+                list.Add(new PlannedAttack { Weapon = more, OffHand = true });
         if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
     }
@@ -351,6 +370,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var att = a.Attacker;
         // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
         if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
+        if (ForkNextAttack.Touches(att, a.Target)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }
@@ -360,7 +380,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
-            || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
+            || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkBalance.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w) && _w.Pnp(PnpRule.Positioning)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
@@ -405,6 +425,25 @@ public sealed partial class CreatureCombatRules : ICombatRules
             || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
+    /// <summary>Request 617 (MoI Rilkan Rogue's Improved Flanking: "other scale-kin who flank the same target with the rogue also get +4 instead of +2"): creature local int, how much more the flank
+    /// bonus is for an ally of the same race that flanks with this creature (the number the creature's own <see cref="FlankExtraLocal"/> gives itself; 2 = +4). Tabletop rules, flanking by position only.</summary>
+    public const string FlankAllyExtraLocal = "OW_FLANK_ALLY_EXTRA";
+
+    /// <summary>The extra flank bonus the attacker gets from a same-race creature that flanks the target with it and has <see cref="FlankAllyExtraLocal"/> (the largest; 0: none).</summary>
+    public int AllyFlankExtra(Creature att, Creature t)
+    {
+        if (t.Area == null || !ForkClassRules.Pnp(_w) || !_w.Pnp(PnpRule.Positioning)) return 0;
+        var combat = _w.System<CombatSystem>();
+        int race = ForkRaceOverlay.TraitRace(att), best = 0;
+        foreach (var o in t.Area.Objects.OfType<Creature>())
+        {
+            if (o == t || o == att || o.IsDead || ForkRaceOverlay.TraitRace(o) != race || !combat.Threatens(o, t)) continue;
+            int extra = o.Locals.Ints.GetValueOrDefault(FlankAllyExtraLocal);
+            if (extra > best && ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), [new ForkFlanking.Flanker(Flat(o.Position), 1, true)])) best = extra;
+        }
+        return best;
+    }
+
     /// <summary>
     /// The target loses its Dexterity bonus to AC: it can't see the attacker, or it's flat-footed (not attacking
     /// anyone, even while being attacked). Uncanny Dodge keeps it. Being paralysed, stunned or asleep doesn't matter
@@ -424,6 +463,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     /// <summary>Creature local int: 1 = can't be flanked (no flanking bonus, no sneak attack for flanking).</summary>
     public const string NoFlankLocal = "OW_NO_FLANK";
+
+    /// <summary>Request 617 (improved flanking): creature local int, points added to the flanking bonus it gets when it attacks a flanked foe (+2 more makes the +4). Tabletop rules only.</summary>
+    public const string FlankExtraLocal = "OW_FLANK_EXTRA";
 
     public bool IsFlanked(AttackContext a)
     {

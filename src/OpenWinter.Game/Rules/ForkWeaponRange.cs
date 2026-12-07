@@ -6,7 +6,9 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// How far a shooter's weapon carries and what it takes to hold it. fork_weaponrange.2da: BaseItem, Feet (the range
-/// increment), Increments (how many of them it reaches), OneHand (1: shot from one hand, and light in either), SizeWeight
+/// increment), Increments (how many of them it reaches), OneHand (1: shot from one hand, and light in either), OneHandPenalty (a crossbow: shot from one
+/// hand at this penalty, loaded only with the other hand free; request 504), OneHandLight (1: it counts as a light weapon
+/// when held in one hand), SizeWeight
 /// (1: baseitems has a Medium creature's, half for a Small one and double for a Large one). Holding is the same under
 /// both rule sets; the rest is tabletop only (OW_RULES_CLASSIC off). Weapons the table doesn't name are as they were.
 /// </summary>
@@ -69,11 +71,36 @@ public static class ForkWeaponRange
         if (!a.Ranged || a.Weapon is not { } weapon) return 0;
         int wind = ForkPlaneHazards.RangedPenalty(w, a.Attacker);   // Pandemonium's winds (DMG p.159)
         float increment = Increment(w, a.Attacker, weapon) * ForkShooting.RangeMultiplier(w, a) * (KensaiRules.Distant(a) ? 2 : 1);
-        return wind + (increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment));
+        return wind - (a.Thrown ? 0 : OneHandPenalty(w, a.Attacker, weapon)) + (increment <= 0 ? 0 : -PenaltyPerIncrement * (int)(a.Distance / increment));
     }
 
     /// <summary>Shot from one hand: the other may hold a weapon, a shield or another of these, which count as light weapons.</summary>
-    public static bool OneHanded(World w, int baseItem) => OneHanded(w.Resources.TwoDA(Table), baseItem);
+    public static bool OneHanded(World w, int baseItem) =>
+        OneHanded(w.Resources.TwoDA(Table), baseItem) || PnpValue(w, baseItem, "OneHandPenalty") > 0;
+
+    /// <summary>Counts as a light weapon in one hand: the hand crossbow's OneHand 1, or a OneHandLight 1 (tabletop rules for the latter).</summary>
+    public static bool LightShooter(World w, int baseItem) => OneHanded(w.Resources.TwoDA(Table), baseItem) || PnpValue(w, baseItem, "OneHandLight") == 1;
+
+    /// <summary>The hand that doesn't hold <paramref name="weapon"/> holds something (a shield, a weapon, another crossbow).</summary>
+    static bool OtherHandFull(Creature c, Item weapon)
+    {
+        int other = c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == weapon ? EquipSlot.LeftHand : EquipSlot.RightHand;
+        return c.Equipment.GetValueOrDefault(other) != null;
+    }
+
+    /// <summary>
+    /// The penalty for shooting a crossbow with one hand (PHB p.117: -2 light, -4 heavy), 0 when the other hand is free
+    /// (both hands on it) or the weapon has no OneHandPenalty. Tabletop rules only; it adds to two-weapon penalties.
+    /// </summary>
+    public static int OneHandPenalty(World w, Creature c, Item weapon) =>
+        PnpValue(w, weapon.BaseItem, "OneHandPenalty") is > 0 and var penalty && OtherHandFull(c, weapon) ? penalty : 0;
+
+    /// <summary>
+    /// A one-handed crossbow can be loaded only with the other hand free (both hands pull the string); so can any weapon whose
+    /// row says LoadHands 2 (the sling, PHB p.118), which is shot one-handed with no penalty.
+    /// </summary>
+    public static bool CanLoad(World w, Creature c, Item weapon) =>
+        PnpValue(w, weapon.BaseItem, "OneHandPenalty") <= 0 && PnpValue(w, weapon.BaseItem, "LoadHands") < 2 || !OtherHandFull(c, weapon);
 
     public static bool OneHanded(TwoDA table, int baseItem) => Value(table, baseItem, "OneHand") == 1;
 

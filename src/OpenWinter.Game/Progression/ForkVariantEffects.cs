@@ -662,12 +662,49 @@ public static class ForkVariantEffects
     public static HashSet<int> VariantOnlyCompanions(World w)
     {
         var rows = new HashSet<int>();
+        // Request 507: a row that names the variant it needs (fork_companion NeedVariant) is never offered without it.
+        if (Rules.ForkCompanionTables.Active(w))
+        {
+            var companions = w.Resources.TwoDA(Rules.ForkCompanionTables.Table);
+            for (int r = 0; r < companions.RowCount; r++)
+                if (Labels(companions.Get(r, NeedVariantColumn)).Count > 0) rows.Add(r);
+        }
         if (!ForkVariants.Active(w)) return rows;
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         for (int r = 0; r < t.RowCount; r++)
         {
             rows.UnionWith(Numbers(t.Get(r, "CompanionList")));
+            rows.UnionWith(Numbers(t.Get(r, "CompanionAdd")));
             if (t.GetInt(r, "CompanionRow", -1) is >= 0 and var row) rows.Add(row);
+        }
+        return rows;
+    }
+
+    /// <summary>fork_companion column: the variant label (";" for several, any will do) a companion row needs; empty: anyone's.</summary>
+    public const string NeedVariantColumn = "NeedVariant";
+
+    static List<string> Labels(string text) =>
+        text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(s => s != "****").ToList();
+
+    /// <summary>
+    /// Request 507: the animal companion rows a taken variant adds to the usual choices (an elf ranger substitution level's
+    /// elf hound; the standard companions stay): fork_variant CompanionAdd (";" rows) of the variants taken, and the
+    /// fork_companion rows whose NeedVariant is one of them. They come on top of the limits of CompanionList, not in place
+    /// of them. Empty with the variants off.
+    /// </summary>
+    public static HashSet<int> CompanionsAdded(World w, Creature c)
+    {
+        var rows = new HashSet<int>();
+        var taken = TakenRows(w, c);
+        if (taken.Count == 0) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var labels = new HashSet<string>(taken.Select(r => t.Get(r, "Label").Trim()), StringComparer.OrdinalIgnoreCase);
+        foreach (int r in taken) rows.UnionWith(Numbers(t.Get(r, "CompanionAdd")));
+        if (Rules.ForkCompanionTables.Active(w))
+        {
+            var companions = w.Resources.TwoDA(Rules.ForkCompanionTables.Table);
+            for (int r = 0; r < companions.RowCount; r++)
+                if (Labels(companions.Get(r, NeedVariantColumn)).Any(labels.Contains)) rows.Add(r);
         }
         return rows;
     }

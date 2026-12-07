@@ -118,6 +118,13 @@ public static partial class CreatureRules
     {
         if (multiclassPenalty) amount = (int)decimal.Truncate(amount * MulticlassXPFactor(w, c));
         if (amount <= 0) return;
+        if (ForkResonance.Split(w, c, amount)) return;   // request 597 item 10: a group in psionic resonance shares it
+        AddXP(w, c, amount);
+    }
+
+    internal static void AddXP(World w, Creature c, int amount)
+    {
+        if (amount <= 0) return;
         long total = (long)c.Experience + amount;
         SetXP(w, c, (int)Math.Min(int.MaxValue, total));
     }
@@ -264,6 +271,7 @@ public static partial class CreatureRules
         ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
         Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
+        ForkTemplateClass.Sync(w, c);                    // a template class goes back a stage (request 549)
         return true;
     }
 
@@ -295,6 +303,7 @@ public static partial class CreatureRules
         RestoreFeatUses(w, c);
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
         ForkRestTime.Mark(w, c);
+        ForkFatigue.SleptInArmour(w, c);
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);

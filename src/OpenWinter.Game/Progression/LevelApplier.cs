@@ -219,6 +219,7 @@ public static class LevelApplier
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         ForkVariants.Levelled(w, c, cls, entry);
         ForkVariantEffects.SetLocals(w, c);              // fork_variant SetLocal (request 418)
+        Rules.ForkTemplateClass.Sync(w, c);              // a template class lays its stage (request 549)
         Rules.ForkSpellLists.GrantKnown(w, c);          // fork_spelllist Known 1 (request 380: E43)
         if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
             ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)
@@ -246,6 +247,7 @@ public static class LevelApplier
         var packages = w.Resources.TwoDA("packages");
         int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
         var variantOnly = ForkVariantEffects.VariantOnlyCompanions(w);      // F8-74: not a variant's own companion
+        variantOnly.ExceptWith(ForkVariantEffects.CompanionsAdded(w, c));    // request 507: unless this master took that variant
         return PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0 && !variantOnly.Contains(a)
             && Rules.ForkCompanionTables.Allowed(w, a, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion))
             ? a : Rules.ForkCompanionTables.Default(w, r => !variantOnly.Contains(r));

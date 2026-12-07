@@ -246,7 +246,7 @@ public static partial class ClassPlanner
     static readonly HashSet<string> Counted = new()
         { "SKILL", "BAB", "SAVE", "ARCSPELL", "SPELL", "DIVSPELL", "SPELLDESC", "SCHOOLSPELLS", "PSILEVEL", "POWER", "ABILITY", "DR", "LANGPICK" };
 
-    static readonly HashSet<string> PlayersOnly = new() { "LANG", "LANGPICK", "UNLIFESCAR", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND" };
+    static readonly HashSet<string> PlayersOnly = new() { "LANG", "LANGPICK", "UNLIFESCAR", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND", "DEED", "DEITY_NEAR" };
 
     /// <summary>
     /// A VAR row on a copy, where no script runs. PRC's spell-level variables are worked out from the copy; its power and

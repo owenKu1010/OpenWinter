@@ -9,21 +9,21 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// 接口 262: an area of effect that is darker or brighter inside (XPH control light). Its light is a percent of
-/// the usual: 0 pitch dark, 100 unchanged, 200 twice as bright (the power moves it in steps of 5). The mark rides
+/// the usual: 0 pitch dark, 100 unchanged, 300 three times as bright (the power moves it in steps of 5; above 200 it holds one round, the script's). The mark rides
 /// on the effect's fourth string as "OW_LIGHT:percent"; a script may change it on the live object too. What it does
 /// to a creature standing in it: at 50% or darker those who need light see it only at that share of their sight
 /// range, and at 0% not at all (low-light vision doesn't help; darkvision sees as far as it reaches; blindsight and
 /// hearing are untouched); Hide gets +1 for each 25% taken away, up to +4; at 150% or brighter it is seen that much
-/// farther, up to twice the usual range. Where zones overlap the darkest wins, else the brightest. Both rule sets alike.
+/// farther, up to three times the usual range at 300. Where zones overlap the darkest wins, else the brightest. Both rule sets alike.
 /// </summary>
 public static class ForkAreaLight
 {
     public const string Mark = "OW_LIGHT:";
-    public const int Max = 200;
+    public const int Max = 300;
 
     static readonly ConditionalWeakTable<World, HashSet<AreaOfEffect>> _zones = new();
 
-    /// <summary>Marks the area-of-effect parts of <paramref name="e"/> with a light level; null when out of 0–200.</summary>
+    /// <summary>Marks the area-of-effect parts of <paramref name="e"/> with a light level; null when out of 0–300.</summary>
     public static Effect? Light(Effect e, int percent)
     {
         if (percent is < 0 or > Max) return null;
@@ -98,4 +98,29 @@ public static class ForkAreaLight
         && Vector3.Distance(observer.Position, target.Position) is var apart
         && !(CreatureRules.NightSightOf(w, observer) == NightSight.Dark && apart <= CreatureRules.DarkvisionFeetOf(w, observer) * (double)CreatureRules.FeetToMeters)
         && CreatureRules.BlindsightFeet(w, observer) * (double)CreatureRules.FeetToMeters < apart;
+}
+
+/// <summary>
+/// Request 508: how well lit the place a creature stands is: 0 dark, 1 dim (shadowy: night outdoors, or a zone at half light or
+/// less), 2 normal or bright. The place says it by the area's integer local <see cref="AreaLocal"/> (0, 1 or 2; an interior a
+/// script keeps dark or dim) or, unset, by the clock (outdoors at night is dim, <see cref="ForkDimSight.Dim"/>); a creature that
+/// carries a light or glows (<see cref="ForkLight"/>) stands in normal light of its own; a light-changing area of effect
+/// (<see cref="ForkAreaLight"/>) at 0% makes it dark and at 50% or less dim, whatever else. Both rule sets alike.
+/// </summary>
+public static class ForkLightLevel
+{
+    public const string AreaLocal = "OW_LIGHT_LEVEL";
+    public const int Dark = 0, Dim = 1, Bright = 2;
+
+    public static int Of(World w, GameObject o)
+    {
+        int level = o.Area is { } area && area.Locals.Ints.TryGetValue(AreaLocal, out int said) ? Math.Clamp(said, Dark, Bright)
+            : ForkDimSight.Dim(w, o.Area) ? Dim : Bright;
+        if (level < Bright && o is Creature c && (ForkLight.Feet(c) > 0 || ForkDimSight.CarriesLight(w, c))) level = Bright;
+        int zone = ForkAreaLight.At(w, o);
+        return Math.Min(level, zone <= 0 ? Dark : zone <= 50 ? Dim : Bright);
+    }
+
+    /// <summary>Whether the place is dim or dark.</summary>
+    public static bool Dimly(World w, GameObject o) => Of(w, o) <= Dim;
 }

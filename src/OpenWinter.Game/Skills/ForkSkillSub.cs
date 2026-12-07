@@ -11,6 +11,9 @@ namespace OpenWinter.Game.Skills;
 /// of UseSkill in its place; Level: the ranks are the creature's Class level divided by Div, in place of the ranks it has),
 /// UseSkill, Class (classes.2da row; blank = all its levels), Div (blank = 1). It only ever helps: the better of what the
 /// creature has and what the row says counts, and of several rows the best.
+/// Request 605, optional: Adjust (a number added to what the row gives: -5 for Trap Killer's Survival in place of Search, 0 without it);
+/// in Level mode a skill that can't be used untrained (skills.2da Untrained 0) is only helped when the creature has a rank in it of its own
+/// (the half-level ranks of Bardic Knack are no training), and Trained 1 asks that of any skill.
 /// </summary>
 public static class ForkSkillSub
 {
@@ -25,13 +28,14 @@ public static class ForkSkillSub
         for (int i = 0; i < t.RowCount; i++)
         {
             if (t.GetInt(i, "Skill", skill) != skill || !CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
-            int gain;
+            int gain, adjust = t.GetInt(i, "Adjust", 0);
             if (t.Get(i, "Mode").Trim().Equals("Level", StringComparison.OrdinalIgnoreCase))
             {
+                if (SkillSystem.Ranks(c, skill) <= 0 && (t.GetInt(i, "Trained", 0) != 0 || w.Resources.TwoDA("skills").GetInt(skill, "Untrained", 1) == 0)) continue;
                 int cls = t.GetInt(i, "Class", -1), level = cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel;
-                gain = level / Math.Max(1, t.GetInt(i, "Div", 1)) - SkillSystem.Ranks(c, skill);
+                gain = level / Math.Max(1, t.GetInt(i, "Div", 1)) - SkillSystem.Ranks(c, skill) + adjust;
             }
-            else if (t.GetInt(i, "UseSkill", -1) is >= 0 and var use && use != skill) gain = skills.Bonus(c, use) - skills.Bonus(c, skill);
+            else if (t.GetInt(i, "UseSkill", -1) is >= 0 and var use && use != skill) gain = skills.Bonus(c, use) - skills.Bonus(c, skill) + adjust;
             else continue;
             best = Math.Max(best, gain);
         }

@@ -477,6 +477,16 @@ public class ForkSurroundingsTests
         var elemental = new Creature { Race = 16 };
         var outsider = new Creature { Race = 20 };
         Assert.False(weather.NeedsFood(elemental) || weather.NeedsFood(outsider) || weather.NeedsWater(elemental) || weather.NeedsWater(outsider));
+        var sprite = new Creature { Race = 0 };                                     // a race that is no stock row, but of a type that needn't eat
+        sprite.Locals.Strings["OW_TYPE"] = "Elemental";
+        var statue = new Creature { Race = 0 };
+        statue.Locals.Strings["OW_TYPE"] = "Construct";
+        var ghoul = new Creature { Race = 0 };
+        ghoul.Locals.Strings["OW_TYPE"] = "Undead";
+        Assert.False(weather.NeedsFood(sprite) || weather.NeedsWater(statue) || weather.NeedsFood(ghoul));
+        var giant = new Creature { Race = 0 };
+        giant.Locals.Strings["OW_TYPE"] = "Giant";
+        Assert.True(weather.NeedsFood(giant));
     }
 
     [DataFact]

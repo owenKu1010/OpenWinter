@@ -1,0 +1,17 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Nwnx.Plugins;
+
+/// <summary>Request 582: binding an elemental into an item (<see cref="ForkElemBound"/>).</summary>
+public static partial class OpenWinterPlugin
+{
+    /// <summary>BindElemental (push the item, the property label, the caster level; pops 1 bound, 0 no item, -1 no such property, -2 not that kind of item, -3 level too low, -4 already bound, -5 classic rules).</summary>
+    [NwnxFunc("OpenWinter", "BindElemental")]
+    static void BindElemental(NwnxCall n)
+    {
+        int level = n.PopInt();
+        string label = n.PopString();
+        n.Push(ForkElemBound.Bind(n.World, n.PopObject<Item>(), label, level));
+    }
+}

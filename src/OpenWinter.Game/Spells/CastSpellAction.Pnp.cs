@@ -49,7 +49,7 @@ public sealed partial class CastSpellAction
     /// Whether Haste speeds up casting, as in the original (two spells a round). By the book (3.5) it gives an extra attack,
     /// speed and bonuses, no further spell: part of the <see cref="PnpRule.Metamagic"/> choice.
     /// </summary>
-    public static bool HasteSpeedsCasting(World w) => !w.Pnp(PnpRule.Metamagic);
+    public static bool HasteSpeedsCasting(World w) => (!w.Pnp(PnpRule.Metamagic) || Rules.ForkEdition.Is30(w)) && !Combat.RulesToggles.HasteNoDoubleCast;
 
     static bool Rushed(World w, GameObject owner) => owner is Creature c && HasteSpeedsCasting(w) && CreatureRules.IsHasted(c);
 
@@ -68,6 +68,9 @@ public sealed partial class CastSpellAction
 
     /// <summary>接口 282: whether this cast would take the bonus action instead of <paramref name="cost"/>.</summary>
     public bool RidesBonus(World w, Creature c, int cost) => WouldManifest(w, c) && Rules.ForkPsionics.BonusReady(w, c, ManifestCost(w, c, cost));
+
+    /// <summary>Request 599: why this cast, if it manifests a power with <paramref name="cost"/>, is refused by the extra-action rule; null when it is not.</summary>
+    public string? MultitaskRefusal(World w, Creature c, int cost) => WouldManifest(w, c) ? Rules.ForkPsionics.MultitaskRefusal(w, c, ManifestCost(w, c, cost)) : null;
 
     /// <summary>The cast starts: a power counts as the round's; true when it rides the bonus action.</summary>
     public bool StartsManifest(World w, Creature c, int cost) => _bonus = WouldManifest(w, c) && Rules.ForkPsionics.NoteManifest(w, c, ManifestCost(w, c, cost));

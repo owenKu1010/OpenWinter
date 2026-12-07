@@ -1,4 +1,5 @@
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
@@ -41,6 +42,9 @@ public static class ForkWeaponKind
         return int.TryParse(said, out int index) && index >= 0 && index < table.RowCount ? index : Unknown;
     }
 
+    /// <summary>The label of the weapon's row in fork_weapons.2da, or empty when it has none (request 586 item 3: fork_weaponuse may name it).</summary>
+    public static string Label(World w, Item item) => Row(w, item) is var row && row != Unknown && Sheet(w) is { } table ? table.Get(row, "Label").Trim() : "";
+
     /// <summary>The base item the weapon is made as, or <see cref="Unknown"/>.</summary>
     public static int Borrow(World w, Item item) => Cell(w, Row(w, item), "Borrow");
 
@@ -61,6 +65,20 @@ public static class ForkWeaponKind
         if (row == Unknown || Sheet(w) is not { } table) return "";
         string cell = table.Get(row, small ? "DmgS" : "DmgM").Trim();
         return cell == "****" ? "" : cell;
+    }
+
+    /// <summary>
+    /// The weapon's own inventory icon (接口 510): the optional <c>Icon</c> column of its row, lower case, when it names one; empty
+    /// otherwise (no table, no <see cref="KindField"/>, no such column, <c>****</c>, or the classic rules). Whether the icon exists
+    /// is for the caller to check, which then goes back to the borrowed base item's icon.
+    /// </summary>
+    public static string Icon(World w, Item item)
+    {
+        if (!ForkClassRules.Pnp(w)) return "";
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Icon") < 0) return "";
+        string icon = table.Get(row, "Icon").Trim().ToLowerInvariant();
+        return icon == "****" ? "" : icon;
     }
 
     public static string Name(World w, Item item)

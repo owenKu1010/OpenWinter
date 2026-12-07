@@ -43,6 +43,28 @@ public class ForkFeatGrantTests
     }
 
     [DataFact]
+    public void AHitPointConditionHoldsOnlyBelowThatManyForEachClassLevel()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        int cls = pc.Classes[0].Class, levels = CreatureRules.ClassLevel(pc, cls);
+        pc.CurrentHitPoints = 5 * levels;
+        Assert.False(ForkBonuses.Holds(w, pc, $"HPBelow:{cls}:5"));
+        pc.CurrentHitPoints = 5 * levels - 1;
+        Assert.True(ForkBonuses.Holds(w, pc, $"HPBelow:{cls}:5"));
+        Assert.False(ForkBonuses.Holds(w, pc, "HPBelow:250:5"));   // no level of that class
+    }
+
+    [DataFact]
+    public void ATerrainConditionHoldsOnThatLandOnly()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        pc.Area!.Locals.Strings["OW_TERRAIN"] = "Forest";
+        Assert.True(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Frozen"));
+    }
+
+    [DataFact]
     public void AGiftGivesFlyAndClimbSpeedAndRegenerationAndTakesThemBackWithTheFeat()
     {
         var (f, w, pc) = Setup(); using var fx = f;

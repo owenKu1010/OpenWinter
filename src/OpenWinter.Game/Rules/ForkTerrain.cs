@@ -4,8 +4,8 @@ using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
-/// <summary>What kind of land a place is.</summary>
-public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plains, Beach, Rock, Underground, Aquatic, City }
+/// <summary>What kind of land a place is. Cliff, River and Lake (request 597 item 12) are names for the marking; "Swamp" is Marsh.</summary>
+public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plains, Beach, Rock, Underground, Aquatic, City, Cliff, River, Lake }
 
 /// <summary>
 /// Terrain (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off): the kind of land a place is, and
@@ -37,6 +37,24 @@ public static class ForkTerrain
         ["ttu01"] = Terrain.Underground, ["tdm01"] = Terrain.Underground, ["tib01"] = Terrain.Underground, ["tdt01"] = Terrain.Underground,
     };
 
+    /// <summary>
+    /// Request 596 (3): the slope ahead of the creature, rise over run, from the walkmesh ground 1.5 metres in front of it (where it faces) against
+    /// the ground under it; positive going up. 0 outside an area, with no ground ahead, or under the classic rules.
+    /// </summary>
+    public static float Slope(World w, Creature c)
+    {
+        if (c.Area is not { } area || !w.Pnp(PnpRule.Environment)) return 0;
+        const float Run = 1.5f;
+        double a = c.Facing * Math.PI / 180;
+        float x = c.Position.X + (float)Math.Cos(a) * Run, y = c.Position.Y + (float)Math.Sin(a) * Run;
+        if (area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) is not { } here) return 0;
+        if (area.Walkmesh.GroundHeight(x, y, here, 3f) is not { } ahead) return 0;
+        return (ahead - here) / Run;
+    }
+
+    /// <summary>A rise of this much over the run (about 20 degrees) is a slope the book speaks of; less is level ground.</summary>
+    public const float SlopeLimit = 0.35f;
+
     /// <summary>The kind of land where the creature is; None under classic rules and outside any area.</summary>
     public static Terrain Of(World w, Creature c) => c.Area is { } area ? Of(w, area, c.Position) : Terrain.None;
 
@@ -61,8 +79,12 @@ public static class ForkTerrain
         return area.IsUnderground ? Terrain.Underground : Terrain.None;
     }
 
-    static Terrain? Parse(string? name) =>
-        name is { Length: > 0 } && char.IsLetter(name[0]) && Enum.TryParse<Terrain>(name, ignoreCase: true, out var t) ? t : null;
+    static Terrain? Parse(string? name)
+    {
+        if (name is not { Length: > 0 } || !char.IsLetter(name[0])) return null;
+        if (name.Equals("Swamp", StringComparison.OrdinalIgnoreCase)) return Terrain.Marsh;
+        return Enum.TryParse<Terrain>(name, ignoreCase: true, out var t) ? t : null;
+    }
 
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)

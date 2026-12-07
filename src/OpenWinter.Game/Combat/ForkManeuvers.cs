@@ -65,6 +65,15 @@ public static class ForkManeuvers
         return Kind.None;
     }
 
+    /// <summary>The row of fork_maneuver.2da a feat (or radial choice) is, or -1.</summary>
+    public static int RowOf(World w, int feat, int sub = 0)
+    {
+        var t = w.Resources.TwoDA("fork_maneuver");
+        for (int i = 0; i < t.RowCount; i++)
+            if ((sub > 0 ? t.GetInt(i, "Spell", -1) == sub : t.GetInt(i, "Feat", -1) == feat) && Enum.TryParse<Kind>(t.Get(i, "Kind"), out _)) return i;
+        return -1;
+    }
+
     /// <summary>The maneuvers PRC8 has too: left to its scripts unless <see cref="Replaces"/>.</summary>
     static bool IsPrc(Kind kind) => kind is Kind.FightDefensively or Kind.Trip or Kind.Disarm or Kind.BullRush or Kind.Overrun or Kind.Charge or Kind.ChargeBullRush or Kind.ShieldBash
         or Kind.Grapple or Kind.ShieldCharge or Kind.ShieldSlam or Kind.AwesomeBlow or Kind.ScorpionsGrasp || GrappleOptionOf(kind) != null;
@@ -162,6 +171,14 @@ public static class ForkManeuvers
             return true;
         }
         var action = new ForkManeuverAction { Maneuver = kind, Target = target };
+        if (kind == Kind.Feint)
+        {
+            // Request 545: the row of the feat can ask for a blade in hand (NeedBlade 1, fork_blade), once a round (PerRound 1), and a feat that makes the Bluff take 10 (Take10Feat).
+            int row = RowOf(w, feat, sub);
+            if (row >= 0 && w.System<CombatSystem>().FeintRowRefusal(c, feat, row) is { } no) { Tell(w, c, no); return true; }
+            if (row >= 0) action.Take10 = w.Resources.TwoDA("fork_maneuver").GetInt(row, "Take10Feat", -1) is var t10 and >= 0 && CreatureRules.HasFeat(w, c, t10, ignoreUses: true) ? true : null;
+            action.Feat = feat;
+        }
         if (kind == Kind.Feint) action.Cost = w.System<CombatSystem>().FeintCost(c);
         if (kind == Kind.ShieldSlam) action.Cost = TurnEconomy.FullRound;
         if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(w, c, action);
@@ -232,6 +249,9 @@ public sealed class ForkManeuverAction : GameAction
     /// <summary>What it costs (TurnEconomy): a feint's cost depends on the feinter (<see cref="CombatSystem.FeintCost"/>).</summary>
     public int Cost = TurnEconomy.Standard;
     public override int TurnCost => Cost;
+    /// <summary>Request 545: the feat the feint was made with (0 = none), and whether its feat makes the Bluff take 10.</summary>
+    public int Feat;
+    public bool? Take10;
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
@@ -252,6 +272,8 @@ public sealed class ForkManeuverAction : GameAction
         if (foe == null) return ActionStatus.Failed;
         if (!combat.ManeuverReaches(c, foe))
         {
+            if (Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush or ForkManeuvers.Kind.ShieldCharge) combat.StrikeCharger(c, foe);   // request 522: others who set a weapon against it
+            if (c.IsDead || HitPoints.IsDead(c)) return ActionStatus.Failed;
             _move ??= new MoveAction { TargetObject = foe.Id, TargetOrigin = true, Range = combat.MeleeDistance(c, foe), Run = true };
             var status = _move.Step(world, c, dt);
             if (status == ActionStatus.InProgress) return status;
@@ -260,7 +282,7 @@ public sealed class ForkManeuverAction : GameAction
         }
         if (_move != null) { _move.Cancel(world, c); _move = null; Movement.Stop(c); }
         if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
-        if (Maneuver == ForkManeuvers.Kind.Feint) combat.Feint(c, target!);
+        if (Maneuver == ForkManeuvers.Kind.Feint) { combat.NoteFeintRow(c, Feat); combat.Feint(c, target!, Take10); }
         else if (Maneuver == ForkManeuvers.Kind.AwesomeBlow) combat.AwesomeBlow(c, target!);
         else if (Maneuver == ForkManeuvers.Kind.ShieldSlam) combat.ShieldChargeAttack(c, target!, slam: true, charging: false);
         else if (Maneuver != ForkManeuvers.Kind.AidAnother) return ActionStatus.Failed;

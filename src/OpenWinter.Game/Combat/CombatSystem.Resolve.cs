@@ -39,6 +39,19 @@ public sealed partial class CombatSystem
             return o;
         }
         if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
+        // A shot into a grapple strikes one of those in it at random (PHB p.156), unless the shooter is one of them.
+        if (a.Ranged && a.Kind == AttackKind.Normal && tc != null && InGrapple(tc) && att is Creature shooter && !GrapplingWith(shooter, tc)
+            && ForkClassRules.Pnp(_world) && _world.Pnp(PnpRule.Grapple))
+        {
+            var tangle = GrapplePartners(tc).Where(p => !p.IsDead && p != shooter).Prepend(tc).ToList();
+            if (tangle.Count > 1 && tangle[Dice.Roll(tangle.Count) - 1] is var struck && struck != tc)
+            {
+                a.Target = t = tc = struck;
+                tState = State(t);
+                Counters(tState);
+            }
+        }
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEvent, att)?.Add("TARGET", a.Target).Fire();   // request 578 item 1: a living arrow leaves the bow
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         if (tc != null) ForkConfusion.NoteAttacked(_world, tc, att);
@@ -110,6 +123,7 @@ public sealed partial class CombatSystem
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
         if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
+        if (hit && tc != null && GuardsMount(tc, o.Roll + o.AttackBonus)) { hit = false; o.Feedback.Add("Mounted Combat"); }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         if (hit && OpenWinter.Game.Rules.ForkOnceEffect.TakeMiss(_world, t, a.Ranged ? ForkOnceEffect.MissRanged : ForkOnceEffect.MissMelee)) { hit = false; o.Feedback.Add("Foreseen"); }   // 接口 417 item 9
@@ -133,7 +147,7 @@ public sealed partial class CombatSystem
                 o.Threat = true;
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
-                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus >= o.ArmorClass;
+                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
                 // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
                 if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
@@ -146,6 +160,7 @@ public sealed partial class CombatSystem
         }
         Crit();
         o.Hit = hit;
+        if (a.Kind == AttackKind.Normal || a.Kind == AttackKind.Opportunity) ForkHellfire.Shield(_world, a);   // request 624 item 5: a hellfire shield answers a melee attack
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
         else if (a.Kind == AttackKind.GreatCleave) o.Feedback.Insert(0, "Great Cleave");
@@ -249,6 +264,7 @@ public sealed partial class CombatSystem
         var t = a.Target;
         var tc = t as Creature;
         SoulbowRules.Loosed(a, hit);
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEndEvent, att)?.Add("TARGET", t).Add("HIT", hit).Fire();   // request 578 item 1: it hit or missed
         if (hit)
         {
             if (o.Damage != null)
@@ -279,7 +295,9 @@ public sealed partial class CombatSystem
                     _world.MarkChanged(soft);
                 }
                 ForkDeeds.Blow(null);
+                if (o.Dealt > 0 && tc != null && !tc.IsDead && ForkWeaponMarks.ExtraNonlethal(_world, a) is > 0 and var more) { Nonlethal.Add(_world, tc, more); _world.MarkChanged(tc); }   // request 563 item 7
                 o.Killed = HitPoints.IsDead(t);
+                ForkWeaponMarks.Vampiric(_world, a, o);   // request 563 item 5
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
@@ -288,6 +306,7 @@ public sealed partial class CombatSystem
                 // A grab that a weapon's or a bare hand's blow starts (fork_grab Hit; tabletop grapple only).
                 else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));
                 HitScripts(o);
+                if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
@@ -331,8 +350,11 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
+        if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
+            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
+        ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
         SpendSmiteOnce(att);
         SwallowCut(o);
         EngulfShare(o);
@@ -875,6 +897,21 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row));   // request 631
+    }
+
+    /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>
+    int HitSlot(Creature c, AttackContext a)
+    {
+        if (a.OffHand) return 2;
+        if (!a.CreatureWeapon || a.Weapon == null) return 1;
+        int n = 0;
+        foreach (var item in c.Equipment.OrderBy(p => p.Key).Select(p => p.Value))
+        {
+            if (item == a.Weapon) return 3 + n;
+            if (Creature?.Stats(item).Creature == true) n++;
+        }
+        return 3;
     }
 }

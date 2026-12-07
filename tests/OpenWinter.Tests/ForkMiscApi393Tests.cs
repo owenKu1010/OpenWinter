@@ -105,6 +105,22 @@ public class ForkMiscApi393Tests
     sealed class HighDice : IDice { public int Roll(int sides) => sides; }
 
     [DataFact]
+    public void PrecisionDiceTakeCombinedConditionsAndOptionalEnergy()
+    {
+        using var s = new Scene();
+        Table(s, "fork_precision", "   Feat Dice Cond Energy\n0  9504 1d6 Melee,VsAttacker ****\n1  9505 2d6 Unarmed,Align:Evil Fire\n");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        var rules = s.Combat.Rules;
+        var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
+        s.Pc.Feats.Add(9504); s.Pc.Feats.Add(9505);
+        Assert.Empty(ForkPrecision.Dice(s.W, (CreatureCombatRules)rules, a));                                 // the foe has not struck at me, the blow is armed
+        Assert.True(ForkBonuses.BlowMeets(s.W, "Melee", a));
+        Assert.False(ForkBonuses.BlowMeets(s.W, "Unarmed", a));
+        Assert.False(ForkBonuses.BlowMeets(s.W, "VsAttacker", a));
+    }
+
+    [DataFact]
     public void PrecisionDiceAreRolledOnceOnACriticalAndNotAgainstWhatCannotBeStruckPrecisely()
     {
         using var s = new Scene();

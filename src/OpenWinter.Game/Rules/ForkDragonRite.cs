@@ -265,8 +265,7 @@ public sealed class ForkDragonRite : IWorldSystem
         c.Locals.Ints[AspectLocal] = pick.Aspect + 1;
         c.Locals.Touch(AspectLocal);
         foreach (var name in new[] { StageLocal, FastLocal, SleepLocal }) c.Locals.Ints.Remove(name);
-        c.AgePhysical = c.AgeMental = 0;
-        c.AgeRules = 0;                                    // a new body: no more years' marks
+        ForkAging.Reborn(w, c);                            // a new adult body (Races of the Dragon p.10): the years' marks are gone, the years go on
         CreatureRules.SyncHitPoints(w, c);
         w.System<ForkDragonRite>()._watch.Remove(c.Id);
         return Refusal.None;

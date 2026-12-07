@@ -89,8 +89,9 @@ public sealed class ForkIncarnumPanel : IWorldSystem
         {
             enabled = true, canShape = ForkIncarnum.CanShape(w, c), pool = ForkIncarnum.Pool(w, c), free = ForkIncarnum.Free(w, c),
             damage = ForkIncarnum.Damage(c), invested = ForkIncarnum.Invested(c), totalMelds = ForkIncarnum.TotalMelds(w, c),
-            deadMagic = ForkIncarnum.InDeadMagic(w, c), rapidLeft = ForkIncarnum.RapidLeft(w, c), rebindLeft = ForkIncarnum.RebindLeft(w, c), classes, shaped, available,
+            deadMagic = ForkIncarnum.InDeadMagic(w, c), rapidLeft = ForkIncarnum.RapidLeft(w, c), rebindLeft = ForkIncarnum.RebindLeft(w, c), detect = ForkIncarnum.CanDetect(w, c), classes, shaped, available,
             activated = Enum.GetValues<ForkIncarnum.Activated>().Select(x => new { kind = x.ToString(), left = ForkIncarnum.Left(w, c, x), uses = ForkIncarnum.Uses(w, c, x), active = ForkIncarnum.Active(w, c, x) }).Where(x => x.uses > 0).ToList(),
+            acts = ForkIncarnum.Acts(w, c).Select(a => new { label = a.Label, name = a.Name, meld = a.Meld, shape = a.Shape, aimed = a.Aimed, cooling = a.Cooling }).ToList(),
             others = ForkIncarnum.FeatContainers(w, c).Select(o => new { name = o.Container, label = o.Name, essentia = ForkIncarnum.Others(c).GetValueOrDefault(o.Container), capacity = o.Capacity }).ToList(),
         };
     }
@@ -134,6 +135,14 @@ public sealed class ForkIncarnumPanel : IWorldSystem
         Result(r.World, r.Player, "invest", (int)res.Error, res.Index);
     }
 
+    /// <summary>A soulmeld's act: {label, target} (target: the creature aimed at, for a ray, a touch or a gaze; else the way to face).</summary>
+    [ClientRequest("incarnum-act")]
+    static void UseAct(Request r)
+    {
+        var res = ForkIncarnum.UseAct(r.World, r.Player, r.Str("label"), r.Obj<GameObject>("target"));
+        Result(r.World, r.Player, "act", (int)res, 0);
+    }
+
     /// <summary>Rapid Meldshaping: {index, meld, chakra} swaps the soulmeld at that place of the state's list for another (a full-round action).</summary>
     [ClientRequest("incarnum-rapid")]
     static void Rapid(Request r)
@@ -151,16 +160,30 @@ public sealed class ForkIncarnumPanel : IWorldSystem
     }
 
     /// <summary>
-    /// A class ability turned on for a few rounds: {kind: Radiance, Perfect, Embodiment or ShareDefense, share: true to share the
-    /// radiance with the allies near}. Share Incarnum Defense touches the nearest ally within 10 feet.
+    /// A class ability turned on for a few rounds: {kind: Radiance, Perfect, Embodiment, ShareDefense or Smite, share: true to share the
+    /// radiance with the allies near, target: for Smite, the creature to smite}. Share Incarnum Defense touches the nearest ally within
+    /// 10 feet; Smite Opposition with no target is for the creature being fought.
     /// </summary>
     [ClientRequest("incarnum-activate")]
     static void Activate(Request r)
     {
         var res = Enum.TryParse<ForkIncarnum.Activated>(r.Str("kind"), true, out var kind)
-            ? ForkIncarnum.Activate(r.World, r.Player, kind, r.Bool("share"), kind == ForkIncarnum.Activated.ShareDefense ? ForkIncarnum.NearestAlly(r.World, r.Player, 10) : null)
+            ? ForkIncarnum.Activate(r.World, r.Player, kind, r.Bool("share"), kind switch
+            {
+                ForkIncarnum.Activated.ShareDefense => ForkIncarnum.NearestAlly(r.World, r.Player, 10),
+                ForkIncarnum.Activated.Smite => r.Obj<GameObject>("target") as Creature ?? r.World.Get(r.World.System<Combat.CombatSystem>().TargetOf(r.Player)) as Creature,
+                _ => null,
+            })
             : ForkIncarnum.AbilityError.Wrong;
         Result(r.World, r.Player, "activate", (int)res, -1);
+    }
+
+    /// <summary>Detect Opposition (an incarnate's, at will): {} lists the creatures of the opposed alignment within 60 feet in front, by message; answered with "incarnum-result" op "detect", index the number found.</summary>
+    [ClientRequest("incarnum-detect")]
+    static void Detect(Request r)
+    {
+        var res = ForkIncarnum.DetectOpposition(r.World, r.Player, out var found);
+        Result(r.World, r.Player, "detect", (int)res, found.Count);
     }
 
     static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.TryGetInt32(out int i) ? i : -1;

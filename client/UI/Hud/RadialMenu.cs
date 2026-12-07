@@ -1137,6 +1137,8 @@ public partial class RadialMenu : Control
                 list[4] = ControlBackEntry();
             else if (Fact("canUnpossessFamiliar"))
                 list[4] = FamiliarEntry(false);
+            else if (Fact("canLeavePossession"))
+                list[4] = new RadialEntry { Label = "Leave Body", Glyph = "eye", Act = () => Session.Request("possession-leave") };
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
             // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
@@ -1436,6 +1438,12 @@ public partial class RadialMenu : Control
             ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
         }
         ring.Add(Category("Build Home", "chest", BuildRing));
+        // The how-to shown the first time in (HomeGuideNotice), for whenever the player wants it again.
+        ring.Add(new RadialEntry
+        {
+            Label = "How It Works", Glyph = "book", Detail = "Where everything in your home is",
+            Act = () => { if (GetParent() is { } over) HomeGuideNotice.Show(over); },
+        });
         return ring;
     }
 

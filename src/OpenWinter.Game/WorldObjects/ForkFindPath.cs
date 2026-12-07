@@ -42,6 +42,28 @@ public static class ForkFindPath
         return path;
     }
 
+    public const int NoWay = -1, Walk = 0, Open = 1, Unlock = 2, Climb = 3;
+
+    /// <summary>
+    /// 接口 546: what the next step of the way takes (PHB p.225 find the path, CAd p.43): <see cref="Walk"/> to go on foot, <see cref="Open"/> when a
+    /// closed door is next (<paramref name="at"/>), <see cref="Unlock"/> when it is locked, <see cref="Climb"/> when the stretch
+    /// to the next place has a climb in it (steep ground a walker can't take: <paramref name="at"/> is the place it is made for), <see cref="NoWay"/> when there is none.
+    /// </summary>
+    public static int Action(World w, Creature c, Location target, out GameObject? at)
+    {
+        at = null;
+        if (Next(w, c, target, out var via, out _) is not { } next || c.Area is not { } area) return NoWay;
+        if (via is Door door)
+        {
+            at = door;
+            return door.Locked ? Unlock : !door.IsOpen ? Open : Walk;
+        }
+        at = via;
+        if (Leg(w, c, target) is null) return NoWay;
+        var plain = area.PathfinderFor(passClosedDoors: true, swim: Rules.ForkWaterWalk.Crosses(w, c), fly: Rules.CreatureRules.IsFlying(c));
+        return plain.FindPath(c.Position, next.Position) == null ? Climb : Walk;
+    }
+
     /// <summary>The facing (degrees, 0 east, counterclockwise) to walk now, or null when there is no way.</summary>
     public static float? Direction(World w, Creature c, Location target)
     {

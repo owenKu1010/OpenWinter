@@ -2011,7 +2011,6 @@ Preparation on cooldown: {0} min {1} s left	准备冷却中：还需 {0} 分 {1}
 Prepared in game: {0}	当前游戏内已准备：{0}
 {0} slots	{0}法术位
 
-# ---- 角色卡 ----
 Melee attack and damage rolls, carry weight, and Strength-based skills such as Concentration.	近战攻击与伤害检定、负重上限，以及「专注」这类力量技能。
 Armour class (capped by your armour), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.	护甲等级（受护甲上限限制）、远程攻击检定、反射豁免，以及躲藏、潜行、格挡、翻滚等技能。
 Hit points per level, Fortitude saves, and Concentration.	每级获得的生命值、强韧豁免，以及「专注」。
@@ -4715,7 +4714,7 @@ End turn	结束回合
 Its turns: leave to the computer	回合制：交给电脑
 Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
-Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
 This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
@@ -5010,7 +5009,7 @@ Languages (PnP only)	语言系统（只在PnP规则下）
 Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.	角色要学语言：用你不会的语言说的话，你看不懂。经典规则下所有人都听得懂一切。
 Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.	只有矮人、精灵、侏儒、半身人、半精灵、半兽人和人类一定会通用语。用目前的资料包，其他种族不会自动学会，NPC的台词可能显示成点号。
 What to do: choose Common on the language page of character creation, or in the "Learn a Language" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.	解决办法：建角时在语言页选“通用语”，或在游戏里弹出的“学习语言”窗口中选。需要智力加值给的免费名额，或花技能点。
-To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.	不想用语言系统：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言，把它关掉。
+To play without languages: Options, Gameplay, Rules, Languages.	不想用语言系统：选项 → 游戏玩法 → 规则 → 语言，把它关掉。
 Scroll down for more ▼	往下滚动看更多 ▼
 New psionics	新灵能系统
 Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.	灵能点、异能与灵能职业按《扩展灵能手册》。关闭：用 PRC8 的灵能。
@@ -5251,12 +5250,11 @@ Languages: off	语言系统：关
 [-] Other languages ({0})	[-] 其他语言（{0}）
 [+] Other languages ({0})	[+] 其他语言（{0}）
 The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
-The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
+The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, Rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → 规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
 You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
 You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
 You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
 
-# 选角画面规则提示窗
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
 # 移植体面板（client/UI/GraftWindow.cs、服务端 ForkGraftPanel 的状态列）
@@ -8412,6 +8410,9 @@ Incarnum radiance	魂能光辉
 Perfect meldshaper	完美塑魂
 Totem embodiment	图腾化身
 Share incarnum defense	共享魂能防护
+Smite opposition	破对斩
+Detect opposition	侦测对立
+Smites the creature you are fighting.	对正在交战的目标使用破对斩。
 {0} (active)	{0}（生效中）
 {0} ({1} left)	{0}（剩 {1} 次）
 Share with allies	分享给盟友
@@ -8423,15 +8424,9 @@ Chakras	脉轮
 Totem	图腾
 Flame: a soulmeld (brighter with more essentia). Gold ring: linked. Click a chakra to list what fits it.	魂焰＝灵魂融合（魂能点越多越亮）。金环＝已链接。点脉轮可列出能放在那里的融合。
 Sends the essentia as set above. A swift action.	按上面的分配送出魂能点。迅捷动作。
-An incarnum feat takes essentia once a day.	魂能专长一天只能注入一次。
-No such ability.	没有这个能力。
-That soulmeld is not shaped.	这个灵魂融合没有塑造。
-It needs essentia invested in it.	要先给它注入魂能点。
 Not ready again yet.	还没准备好再次使用。
-Pick a target.	请选择目标。
 Too far away.	距离太远。
 Missed.	未命中。
-Not a valid target.	不是有效的目标。
 Meldshaper level {0}. Soulmelds {1}. Chakra binds {2}. Essentia capacity {3} (totem {4}).	塑魂者等级 {0}。灵魂融合 {1} 个。脉轮链接 {2} 个。魂容量 {3}（图腾 {4}）。
 Chakras it can bind: {0}	可链接的脉轮：{0}
 Essentia pool {0}: {1} invested, {2} free.	魂能池 {0}：已注入 {1}，空闲 {2}。
@@ -9036,7 +9031,7 @@ Only what I changed	只看已改动的
 That animal companion comes only with a class variant.	这种动物伙伴要选了对应的职业变体才能选。
 AI Dungeon Master	AI 城主
 A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
-On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
+On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect at once in a game you are hosting, a moment after you change it.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。在你当主机的游戏里改完稍等片刻就生效，不用重开。
 Where the model runs	模型在哪里运行
 Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude、DeepSeek、Command Code 都是云端服务：各自需要 API 密钥或订阅，由各家计费。本机或其他：任何使用 OpenAI 聊天格式的服务器，例如这台电脑上的 Ollama 或 LM Studio（免费，数据不离开本机），或其他云端。
 Claude (cloud)	Claude（云端）
@@ -9180,8 +9175,368 @@ Spoke as a companion	替同伴说了话
 Noted who a companion is	记下了同伴的为人
 Resume the DM	让城主继续
 Only you hear this	只有你听得见
+How It Works	使用说明
+Where everything in your home is	家里各项功能在哪里
+Getting around your home	家园使用说明
+Everything here is on your own radial menu: right-click your character and open Home.	家里的功能都在你自己的环形菜单里：右键点击你的角色，打开「家」。
+Leave Home takes you back to where you came in. Companions that came in with you go back with you.	「离开家」会带你回到进来的地方，跟你进来的随从也会一起回去。
+Open to Nobody, Open to Party, Open to Anyone: who may come in. Your boxes keep what you put in them; Build Home can open them to guests.	「不对外开放／向队友开放／向所有人开放」决定谁能进来。箱子里放的东西会一直留着；在「建造家园」里可以让访客打开箱子。
+Build Home: Add Room and Add Yard cost gold, Rooms walks you between them, and Furniture Shop sells pieces (it needs the expansion pack).	「建造家园」：「添建房间」和「添建庭院」要花金币，「房间」可以在各房间之间走动，「家具商店」可以买家具（需要扩展包）。
+To set a piece down, right-click it in your pack, choose Furnish and point at the floor. Right-click a piece in the room to turn it or take it back; Build Home's Furniture walks you to one you lost.	要摆家具，就在背包里右键点击家具，选「摆放家具」再点地面。右键点击房间里的家具可以「向左转」「向右转」或「收起来」；找不到摆好的家具时，用「建造家园」里的「家具」走过去。
+Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
+ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
+ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
+You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
+You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
+You cannot select more than one Draconic Heritage.	「龙之血脉」只能选一个。
+You have reached middle age.	你到了中年。
+You have grown old.	你老了。
+You have reached venerable age.	你已到古稀之年。
+You have died of old age.	你寿终正寝了。
+Its years are done: nothing brings it back.	它阳寿已尽，什么也救不回来。
+middle age	中年
+old	老年
+venerable	古稀
+{0} ({1})	{0}（{1}）
+This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs.	此页是把你身上带着的护甲、盾牌或武器改用特殊原料重做。请先备好一件普通的成品；列出的价格只是原料多收的部分。
+Make a new item	制作一件新的
+Remake an item I carry	改造身上的物品
+This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra.	这一页用所选原料新制作一件护甲、盾牌或武器。显示的价格是普通物品本身的价钱加上原料的加价。
+No plain item to make from was found.	找不到可以拿来制作的普通物品。
 Only for finding faults	仅用于排查问题
 Works: the scripts read it	有效：脚本会读取
 Default: {0}	默认：{0}
 By the book (the tabletop start): {0}	照原书（桌面规则起始值）：{0}
 You changed it	你改过
+Wind: strong, {0} mph.	风：强风，{0} 英里／时。
+Wind: severe, {0} mph.	风：烈风，{0} 英里／时。
+Wind: windstorm, {0} mph.	风：风暴，{0} 英里／时。
+Wind: hurricane, {0} mph.	风：飓风，{0} 英里／时。
+Wind: tornado, {0} mph.	风：龙卷风，{0} 英里／时。
+The wind pushes you back!	风把你向后吹去！
+The wind batters you and blows you back!	狂风把你吹得东倒西歪，向后退去！
+The wind tears at you and hurls you away!	狂风撕扯着你，把你远远抛开！
+You catch your falling friend.	你接住了坠落的同伴。
+A friend catches you as you fall.	你坠落时被同伴接住了。
+You can't reach your falling friend in time.	你来不及接住坠落的同伴。
+The wind knocks you down!	你被风吹倒了！
+The wind sweeps you off your feet and rolls you along!	狂风把你掀翻，滚出老远！
+The tornado sucks you in!	龙卷风把你吸了过去！
+The tornado picks you up!	龙卷风把你卷上了天！
+The tornado batters you!	龙卷风把你抛来甩去！
+The tornado hurls you out!	龙卷风把你远远甩了出去！
+PRC8's template option works only in a game that plays PRC8's templates.	这个选项只在玩旧版模板的游戏里生效。
+ Next new game: {0}.	下一场新游戏：{0}
+the new templates	新版模板
+PRC8's templates	旧版模板
+ Press to switch.	（点卡片切换）
+In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+The AI Dungeon Master could not start: {0}	AI 城主没能启动：{0}
+Check the provider, the model name and the key under Options, Gameplay, AI Dungeon Master.	请到「选项 → 游戏 → AI 城主」检查模型来源、模型名称和密钥。
+You are not hosting this game, so the AI Dungeon Master is the host's to switch on.	这局不是你当主机，AI 城主要由主机打开。
+The material doesn't suit this item	这种原料不适合这件物品
+The price is what the material table adds to the item's price (gold); an item can be of only one special material.	价格是原料表给这件物品加的价钱（金币）；一件物品只能用一种特殊原料。
+Make a contingent spell	制作暂效法术
+A spell stored in a creature, let off when something happens to it	把一个法术存进生物身上，它出事时自动生效
+Contingent spell	暂效法术
+You have no spell ready to store.	你没有备好可以存进去的法术。
+Who carries it	谁来携带
+When it goes off	什么时候触发
+Share of hit points (for the first condition)	生命值比例（用于第一个条件）
+Hit points fall below a share	生命值降到某个比例以下
+Hit in melee	被近战击中
+A spell is aimed at it	有法术瞄准了它
+Fighting starts	战斗开始
+Knocked down, asleep or dying	倒地、睡着或濒死
+Grappled	被擒抱
+Charmed, confused, frightened, dominated, held, dazed or stunned	被魅惑、混乱、恐惧、支配、麻痹、眩晕或震慑
+Choose the spell to store.	请选择要存的法术。
+Choose when it goes off.	请选择触发条件。
+The share of hit points has to be between 1 and 99.	生命值比例必须在 1 到 99 之间。
+Whoever carries it has to be you or a follower beside you.	携带者必须是你自己或身边的跟随者。
+That creature already carries as many as it has hit dice.	那个生物携带的暂效法术已经和它的生命骰一样多。
+A spell it needs isn't at hand.	它需要的法术手边没有。
+Draconic feats taken without a Draconic Heritage were taken away; this level-up gives a feat to choose for each.	没有「龙之血脉」却选了的龙脉专长已经拿掉；这次升级每拿掉一个，就多一个专长可以重选。
+Templates at a glance	模板一览
+Every template, how it is gained in play, and whether you could have it.	全部模板、在游戏里怎么得到、你现在能不能有。
+Templates under the tabletop rules	桌面规则下的模板
+A template isn't bought here: an inherited one is chosen when the character is made, an acquired one comes from what happens to you in play. PRC8's template option works only in a game that plays PRC8's templates.	这里不能直接买模板：先天模板在建角时选，后天模板要在游戏里遭遇才会得到。PRC8 的模板选项只在玩旧版模板的游戏里生效。
+This game doesn't play the tabletop templates.	本场不玩桌面规则的模板。
+Inherited templates: chosen at character creation only, a made character can't add one	先天模板（只能在建角时选，角色建好后不能再加）
+Acquired templates	后天模板
+Templates from events	事件给的模板
+Acquired: from the {0} of a {1}, unless a Fortitude save resists it.	后天：被{1}{0}，强韧豁免没过就会得到。
+drain	吸取能量
+bite	咬伤
+Acquired: nothing in this game gives it yet; a module's script can.	后天：游戏里还没有得到的途径，模组脚本可以给。
+Gained by a module's events (its scripts).	由模组的事件（脚本）给。
+You have it.	你已经有了。
+Your character could gain it.	你的角色可以得到。
+It can't stand beside a template you have.	和你已有的模板冲突。
+Your race or creature type can't have it.	你的种族或生物类型不能有。
+Your alignment can't have it.	你的阵营不能有。
+Locked: this class's panel fills in as soon as you gain its special abilities.	锁定中：获得该职业的专属能力后，这里就会显示它的内容。
+Abilities (feats, skills, items, emotes)	能力（专长、技能、物品、表情）
+You don't have this ability yet.	你还没有这个能力。
+Cast Stolen Spell	施放窃得的法术
+On: the ability score rule also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides.	打开后，属性生成规则会多出掷骰（4d6 去最低）：掷六组数自由分配，种族加值另算。默认关。多人游戏以主机设置为准。
+Every rule in one place: the parts of the tabletop (PnP) rules, which can each be left out by itself (then played as in the classic game), the D&D 3.5 behaviours and the convenience switches, each under its heading. Finer rules (◆) apply under either rule set.	所有规则集中在这一页：PnP（桌面）规则的各个部分（可以逐项关掉，关掉的部分照经典玩法）、D&D 3.5 的各项改动和便利性开关，都按分类放在各自的标题下。细项规则（◆）两种规则集下都有效。
+Haste does not speed up casting	加速术不加快施法
+On: a hasted caster casts at the usual pace, one spell a round, under either rule set; Haste still gives the extra attack, speed and bonuses. Under the tabletop rules the sub-rule "Quickened and spontaneous metamagic" already does this. Off: as the rules in force say (the original game lets a hasted caster cast twice a round).	开：不管用哪套规则，被加速的施法者都照平常的速度施法，一轮一个法术；加速术仍给额外一次攻击、移动速度和各种加值。照桌面规则时，子规则「瞬发与自发超魔」本来就是这样。关：照当前规则（原版游戏里被加速的施法者一轮能施法两次）。
+Let players take templates here (host option; the tabletop rules don't)	允许玩家在这里直接选模板（主持人选项；桌面规则本身不允许）
+The host lets players take templates here: a template you could have shows a Take button. Its level adjustment counts at once, and it can't be put down.	主持人已允许在这里直接选模板：你能拿的模板旁边会有「选择」按钮。选了之后等级调整立刻生效，而且不能取消。
+Take a template	选择模板
+Take {0}? Its level adjustment ({1:+0;-0;0}) counts at once, and it can't be put down.	确定选择{0}？等级调整（{1:+0;-0;0}）立刻生效，而且不能取消。
+You now have the template; its level adjustment counts from now on.	你获得了这个模板，等级调整从现在开始计算。
+That template can't be taken now.	现在不能选这个模板。
+Take it	选择
+Craft an item	手艺制作
+Ordinary weapons, armor and shields with the Craft skill	用制作技能做普通武器、护甲和盾牌
+Shields	盾牌
+This module has no plain item to make.	这个模组里没有可做的普通物品。
+DC {0} · {1}: {2}	DC {0} · {1}：{2}
+Craft Armor	制作护甲
+Craft Weapon	制作武器
+Ordinary items are made with the Craft skill: a check each week adds its result times the DC in silver until the price is reached. The raw materials cost a third of the price.	普通物品靠制作技能做：每周检定一次，检定结果乘以 DC 的银币数累积到达价格就做成。原料费是价格的三分之一。
+Ordinary items are made with the Craft skill: one check at the DC. The raw materials cost a third of the price.	普通物品靠制作技能做：对 DC 检定一次。原料费是价格的三分之一。
+Pick an item on the left.	请在左边选一件物品。
+Hurry (DC +10)	加快（DC +10）
+Material	材质
+Ordinary	普通
+Work in progress	进行中的工作
+Masterwork part	精制部分
+The item	物品本身
+gp worth	金币价值
+Raw materials (paid now)	原料费（现在付）
+Craft check DC	制作检定 DC
+Your skill	你的技能
+Weeks (average)	周数（平均）
+This item can't be made in this module.	这个模组里做不了这件物品。
+Special materials follow the tabletop rules.	特殊材质只在桌面规则下使用。
+The work needs a Craft check of {0}.	这件工作要制作检定 {0}。
+Your Craft skill can't meet the DC; the work would never advance.	你的制作技能够不到 DC，工作永远推不动。
+The work failed.	工作失败了。
+Work begun: {0} gold for the raw materials; one Craft check each week (about {1} weeks).	已开工：原料费 {0} 金币；每周检定一次（约 {1} 周）。
+The week's work failed and half the raw materials are ruined.	这一周的工作失败，一半原料毁了。
+Alchemical items	炼金物品
+Craft (alchemy)	制作（炼金术）
+Acid (flask)	强酸（扁瓶装）
+Alchemist's fire (flask)	炽火胶（扁瓶装）
+Tanglefoot bag	绊足包
+Thunderstone	爆雷石
+Antitoxin (vial)	抗毒剂（小瓶装）
+This module has no Craft (alchemy) skill.	这个模组里没有「制作（炼金术）」技能。
+A skull this size holds a spell of level {0} at most.	这个大小的头骨最多存 {0} 环法术。
+Make a skull talisman	制作头骨护符
+A spell in a runed skull; whoever breaks it is the spell's target	把法术存进刻满符文的头骨，谁砸碎它，谁就是法术的目标
+Skull talisman	头骨护符
+Size of the skull	头骨大小
+Small skull	小型头骨
+Medium skull	中型头骨
+Large skull	大型头骨
+Choose the size of the skull.	请选择头骨大小。
+Only a spell that aims at a creature can go in a skull.	只有以生物为目标的法术才能存进头骨。
+Make a scepter	制作仪杖
+One or two spells up to 7th circle share its charges	一到两个至多 7 环的法术共用它的充能
+Scepter	仪杖
+Spells in the scepter	仪杖里的法术
+Choose at least one spell to put in the scepter.	请至少选一个存进仪杖的法术。
+A scepter holds two spells at most.	仪杖最多存两个法术。
+A spell can go in a scepter only once.	同一个法术只能存进仪杖一次。
+A scepter holds spells of level {0} at most.	仪杖最多存 {0} 环的法术。
+The scepter would need caster level {0}.	这根仪杖需要施法者等级 {0}。
+A spell the scepter needs isn't at hand.	仪杖需要的法术手边没有。
+Make a power stone	制作灵能石
+A power you know, used once	你会的一个异能，用一次
+Make a dorje	制作灵杖
+A power you know, fifty charges	你会的一个异能，五十次充能
+Make a psionic tattoo	制作灵能纹身
+A power of up to 3rd circle that aims at a creature	至多 3 环、以生物为目标的异能
+Power stone	灵能石
+Dorje	灵杖
+Psionic tattoo	灵能纹身
+Search powers	搜索异能
+You know no power to put in.	你没有可以存进去的异能。
+Psionics isn't in play.	灵能系统没有启用。
+Choose the power to put in.	请选择要存进去的异能。
+You don't know this power.	你不会这个异能。
+This needs manifester level {0}.	这需要显能者等级 {0}。
+A tattoo holds a power of level {0} at most.	灵能纹身最多存 {0} 级的异能。
+Only a power that aims at a creature can go in a tattoo.	只有以生物为目标的异能才能做成纹身。
+This power can't be put into that item.	这个异能不能存进那种物品。
+Poisons	毒药
+Craft (poison)	制作（毒药）
+This module has no Craft (poison) skill.	这个模组里没有「制作（毒药）」技能。
+Ammunition	弹药
+Composite bow strength rating	复合弓力量等级
+None (plain bow)	无（普通弓）
+Make new	新做一件
+Copy a magic item	复制魔法物品
+Make a copy	做一件复制品
+A copy is a second making: a new plain item enchanted with the same abilities, at the book's price in gold, experience and days. Its special material is not copied.	复制品等于再做一件：买一件普通物品，附上同样的能力，价钱、经验和工期照原书。特殊材质不会被复制。
+You carry no magic item that can be copied.	你身上没有可以复制的魔法物品。
+{0} gold, {1} experience, {2} days	{0} 金币、{1} 经验值、{2} 天
+This item can't be copied in this module.	这个模组里复制不了这件物品。
+Days	天数
+Abilities copied	复制的能力
+Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week	普通武器、护甲、弹药、炼金物品与毒药：亲手做，每周检定一次
+Make a minor schema	制作次级法纹
+A spell of up to 6th circle, let off once a day by whoever reads it	至多 6 环的法术，读得懂的人每天可以放一次
+Minor schema	次级法纹
+You have no spell ready to etch.	你没有备好可以刻的法术。
+Choose the spell to etch.	请选择要刻的法术。
+A schema holds a spell of level {0} at most.	法纹最多存 {0} 环的法术。
+A spell with a costly component can't go in a schema.	带昂贵成分的法术不能刻进法纹。
+Quest	任务
+Quest goal	任务目标
+Quest progress	任务进度
+Go to the trial	前往试炼
+Class Quests	职业任务
+Always in effect	常驻能力
+Nothing to use yet; this class's gifts come with its levels.	暂时没有可主动使用的能力；这个职业的天赋会随等级到来。
+Class gifts	职业天赋
+Sanctify a relic	致崇圣物
+One of your god's relics, made at caster level 20	你所信奉神祇的圣物，以施法者等级20制作
+Your god has no relic you can make.	你的神祇没有你能制作的圣物。
+The relic belongs to a god you don't worship.	这件圣物属于你不信奉的神祇。
+Choose the relic to make.	请选择要制作的圣物。
+You don't have the feat to make this kind of item.	你没有制作这类物品的专长。
+This relic can't be made yet.	这件圣物暂时还不能制作。
+There are already as many of this relic as there can be.	这件圣物在世上的数量已达上限。
+A relic can't be improved for now.	圣物暂时不能改良。
+Design a relic	设计圣物
+Make one of your own items a relic of your god, with spells used a few times a day	把你自己的一件物品制成你神祇的圣物，带有每天使用数次的法术
+Designed relic	自创圣物
+Your item	你的物品
+Slot of the relic	圣物的槽位环数
+You carry nothing to make a relic of.	你身上没有能制成圣物的物品。
+You have no spell ready to put in.	你没有可放入的法术。
+{0} a day	每天{0}次
+Slot {0} (spells add up to {1})	{0}环槽（法术环数×次数合计至多{1}）
+That item can't be made a relic.	那件物品不能制成圣物。
+You have no god to make a relic for.	你没有可为之制作圣物的神祇。
+A relic's slot has to be from 5 to 8.	圣物的槽位环数必须是5到8环。
+Choose at least one spell.	请至少选择一个法术。
+A spell can be chosen once.	每个法术只能选一次。
+You can't cast a spell you chose.	你选的法术中有你不能施放的。
+A spell you chose can't be put into an item.	你选的法术中有不能放入物品的。
+Tiers of the relic	圣物的层
+Tier {0}	第{0}层
+Add a second tier	加上第二层
+Drop the second tier	去掉第二层
+Slot {0}	{0}环槽
+Spells (levels times uses up to {0})	法术（环数×次数合计至多{0}）
+Choose at least one ability for each tier.	每一层至少要选一项能力。
+The second tier can't be lower than the first.	第二层的槽位不能低于第一层。
+An ability you chose isn't in the catalog.	你选的能力不在目录里。
+An ability you chose can't go in that slot.	你选的能力不能放在这个槽位。
+An ability you chose is for weapons only.	你选的能力只能用于武器。
+Your god doesn't allow an ability you chose.	你的神祇不容你选的能力。
+A relic's slot has to be from {0} to {1}.	圣物的槽位环数必须是 {0} 到 {1} 环。
+A spell can be used {0} times a day at most.	每个法术每天至多使用 {0} 次。
+A spell has to be from the 1st to the {0}th level.	法术必须是 1 环到 {0} 环。
+An ability's value has to be from 1 to {0} at that slot.	这个槽位上能力的数值必须是 1 到 {0}。
+Spells go in a slot of {0} or more.	法术要放在 {0} 环或更高的槽位。
+The levels times the uses come to {0}; this slot allows {1}.	环数×次数合计 {0}，这个槽位至多 {1}。
+The weapon abilities come to {0}; this slot allows {1}.	武器能力合计 {0} 点，这个槽位至多 {1} 点。
+Small skull talisman: {0}	小型头骨护符：{0}
+Medium skull talisman: {0}	中型头骨护符：{0}
+Large skull talisman: {0}	大型头骨护符：{0}
+Minor schema: {0}	次级法纹：{0}
+Dorje: {0}	灵杖：{0}
+Power stone: {0}	灵能石：{0}
+Psionic tattoo: {0}	灵能纹身：{0}
+That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
+Cut a rune circle	刻制符文环
+A circle cut into the ground that helps whoever stands in it	刻在地上的魔法圆，站在里面的生物得到它的效果
+You know no rune circle you can cut.	你没有能刻制的符文环。
+{0} ft	{0} 尺
+Choose the rune circle to make.	请选择要制作的符文环。
+This rune circle can only be cut by those of its people.	这种符文环只有它的族裔才能刻制。
+You have to be somewhere to cut a circle.	你得在某个地方才能刻圆。
+Bind an elemental	束缚元素
+A Khyber dragonshard holds an elemental in your weapon or armour	用凯博尔龙晶把元素禁锢在你的武器或盔甲里
+Elemental-bound item	元素束缚物品
+Your weapon or armour	你的武器或盔甲
+You carry no weapon or armour to bind an elemental into.	你身上没有能禁锢元素的武器或盔甲。
+No elemental can be bound yet.	暂时还没有能束缚的元素。
+Choose the elemental to bind.	请选择要束缚的元素。
+That item can't have an elemental bound into it.	那件物品不能禁锢元素。
+That elemental can't be bound into this kind of item.	这种元素不能禁锢进这类物品。
+Make a lich's phylactery	制作巫妖命匣
+The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience	巫妖生命的容器；需要施法者等级 11，120,000 金币与 4,800 经验值
+Lich's phylactery	巫妖命匣
+A small vessel that holds a lich's life force. Needs Craft Wondrous Item and caster level 11.	盛放巫妖生命力的小型容器。需要制造奇物专长与施法者等级 11。
+Repair	修理
+Masterwork +2	精制 +2
+None -2	没有 -2
+Nothing you carry is damaged.	你身上没有损坏的物品。
+Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials.	修理按制作时的 DC 做一次手艺检定，花物品价格的五分之一；差 5 以上会浪费一半材料。
+Dragoncraft	龙类工艺
+Dragoncraft component	龙类工艺成分
+Dragoncraft DC	龙类工艺 DC
+Your dragon part is used up (a third off).	自带的龙部位会用掉（该成分便宜三分之一）。
+Bring the dragon part yourself to pay a third less.	自备龙的部位，该成分便宜三分之一。
+You need the Dragoncrafter feat.	你需要「龙匠」专长。
+This item can't be made as dragoncraft.	这件不能做成龙类手工艺品。
+Acid line	酸液线
+Lightning line	闪电线
+Disrupting touch	瓦解之触
+Blood burst	血战爆发
+Roar	咆哮
+Spit acid	吐酸
+Ray of frost	寒冰射线
+Trill	颤音
+Shocking touch	电击之触
+Cone of fire	火焰锥
+Flame burst	烈焰爆发
+Necrotic touch	死魂之触
+Necrotic ray	死魂射线
+Ring of fire	火环
+Screech	尖啸
+Petrifying gaze	石化凝视
+Petrifying breath	石化吐息
+Fearsome gaze	骇人凝视
+{0} (recharging)	{0}（冷却中）
+Click a creature to aim at.	点选一个生物作为目标。
+No such soulmeld ability.	没有这项灵魂融合能力。
+That soulmeld is not shaped or not linked.	那个灵魂融合没有塑造，或没有链接到需要的脉轮。
+It needs essentia invested.	需要先投入魂能点。
+Still recharging.	还在冷却中。
+Choose a creature.	请选择一个生物。
+Too far away.	距离太远。
+Missed.	没有命中。
+That ability does not work on this creature.	这项能力对这个生物无效。
+Suggestion	暗示术
+Blink	闪现术
+Charm animal	魅惑动物
+Detect magic	侦测魔法
+That incarnum feat already took its essentia today.	这个魂能专长今天已经注入过魂能点了。
+Healing soul	治愈之魂
+You choke and cough on the smoke!	你被烟呛得咳个不停！
+You struggle in the quicksand.	你在流沙中挣扎。
+The quicksand pulls you under!	流沙把你拖了下去！
+The lava burns you!	熔岩灼烧着你！
+The lava scorches you!	熔岩烫伤了你！
+The long march wears you out.	长途行军让你筋疲力尽。
+Leave Body	离开身体
+Forsakers cannot use invocations.	弃魔者不能使用邪术。
+Become incorporeal	化为虚体
+Turn ethereal	化为灵体
+Phase step	相位穿行
+Make a special item	制作特定奇物
+Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
+You know no special item you can make.	你没有能制作的特定奇物。
+Choose the item to make.	请选择要制作的物品。
+Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
+Lesser iceheart	次级冰心
+Greater iceheart	高级冰心
+Metamagic armed: click a shape to throw it, or the feat again to put it away	超魔已备好：点一个塑形施放，或再点专长收回
+Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
+{0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
+Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+{0} ({1}/{2})	{0}（{1}/{2}）
+This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。

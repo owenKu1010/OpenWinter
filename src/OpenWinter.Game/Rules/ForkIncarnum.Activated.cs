@@ -12,13 +12,17 @@ namespace OpenWinter.Game.Rules;
 /// modifier rounds every soulmeld of that class counts its full capacity of essentia); EMBODIMENT (Totem Embodiment: for 3 + Con
 /// modifier rounds the essentia of the soulmeld linked to the totem chakra counts twice); SHARE_DEFENSE (Share Incarnum Defense:
 /// an ally touched, a standard action, has the soulborn's immunities for 3 + Cha modifier rounds, if no part of its alignment is
-/// opposed to the soulborn's).
+/// opposed to the soulborn's); SMITE (a soulborn's Smite Opposition: the next attack on the creature aimed at within two rounds
+/// adds the Charisma bonus to the attack roll and the soulborn level to the damage, if a part of its alignment is opposed to the
+/// soulborn's; aimed at one that isn't, the use is spent for nothing, as the book has it).
 /// </summary>
 public static partial class ForkIncarnum
 {
-    public enum Activated { Radiance, Perfect, Embodiment, ShareDefense }
+    public enum Activated { Radiance, Perfect, Embodiment, ShareDefense, Smite }
 
-    static readonly string[] ActivatedKinds = ["RADIANCE", "PERFECT", "EMBODIMENT", "SHARE_DEFENSE"];
+    static readonly string[] ActivatedKinds = ["RADIANCE", "PERFECT", "EMBODIMENT", "SHARE_DEFENSE", "SMITE"];
+    /// <summary>How long a declared Smite Opposition waits for its attack (the book: made with the attack; here two rounds to land it).</summary>
+    public const double SmiteSeconds = 12.0;
     /// <summary>Creature locals: uses spent today (int, by kind) and until when it lasts (string, game time in seconds).</summary>
     const string LocalUsed = "OW_INC_USED_", LocalUntil = "OW_INC_UNTIL_", LocalRadiance = "OW_INC_RADIANCE";
     /// <summary>Source of what the radiance or the defense gives an ally (ForkBonuses, taken back when it ends).</summary>
@@ -60,13 +64,14 @@ public static partial class ForkIncarnum
         };
     }
 
-    /// <summary>Turns an ability on. <paramref name="share"/>: share the radiance with the allies near; <paramref name="target"/>: whom Share Incarnum Defense touches.</summary>
+    /// <summary>Turns an ability on. <paramref name="share"/>: share the radiance with the allies near; <paramref name="target"/>: whom Share Incarnum Defense touches, or whom Smite Opposition is for.</summary>
     public static AbilityError Activate(World w, Creature c, Activated a, bool share = false, Creature? target = null)
     {
         if (!Enabled(w)) return AbilityError.Off;
         if (Left(w, c, a) <= 0) return AbilityError.NoUses;
         if (InDeadMagic(w, c)) return AbilityError.DeadMagic;
         string kind = ActivatedKinds[(int)a];
+        if (a == Activated.Smite) return Smite(w, c, target);
         int rounds = 3 + Math.Max(0, a switch
         {
             Activated.Perfect => CreatureRules.AbilityModifier(w, c, NwRules.AbilityWis),
@@ -102,6 +107,55 @@ public static partial class ForkIncarnum
         w.After(seconds + 0.1, () => { if (!c.IsDestroyed) ApplyBonuses(w, c); }, persist: false);
         w.MarkChanged(c);
         return AbilityError.None;
+    }
+
+    /// <summary>Tag of Smite Opposition's bonuses: for the next attack on that creature (<see cref="Combat.ForkNextAttack"/>).</summary>
+    static string SmiteTag(Creature target) => $"{Combat.ForkNextAttack.Tag}:{target.Id:x}";
+
+    /// <summary>
+    /// Smite Opposition (a free action here): the use is spent; against a target with a part of its alignment opposed to the soulborn's,
+    /// its next attack on that target (hit or miss) gets the Charisma bonus on the roll and a point of damage for each soulborn level.
+    /// </summary>
+    static AbilityError Smite(World w, Creature c, Creature? target)
+    {
+        if (target == null || target == c || target.IsDestroyed || HitPoints.IsDead(target)) return AbilityError.NoSoulmeld;
+        c.Locals.Ints[LocalUsed + "SMITE"] = c.Locals.Ints.GetValueOrDefault(LocalUsed + "SMITE") + 1;
+        if (!Opposed(c, target))
+        {
+            w.Output?.SendMessage(c, "破对斩：目标的阵营没有与你对立的成分，这次斩击无效（次数照扣）。");
+            w.MarkChanged(c);
+            return AbilityError.Alignment;
+        }
+        var k = Scripting.EffectConstants.Of(w);
+        var system = w.System<EffectSystem>();
+        string tag = SmiteTag(target);
+        system.RemoveWhere(c, e => e.Tag == tag);
+        int cha = CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), level = LevelOfKind(w, c, "SMITE");
+        if (cha > 0)
+        {
+            var hit = new Scripting.Effect { Type = Combat.CombatK.EffectAttackIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = tag };
+            hit.Ints[0] = cha; hit.Ints[1] = Combat.CombatK.AttackBonusMisc;
+            system.Apply(hit, k.Temporary, c, (float)SmiteSeconds);
+        }
+        if (level > 0 && DamageCostRow(w, level) is > 0 and var row)
+        {
+            var dmg = new Scripting.Effect { Type = Combat.CombatK.EffectDamageIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = tag };
+            dmg.Ints[0] = row; dmg.Ints[1] = Combat.CombatK.DamageBaseWeapon;
+            system.Apply(dmg, k.Temporary, c, (float)SmiteSeconds);
+        }
+        w.Output?.SendMessage(c, $"破对斩：下一次攻击 {target.DisplayName(w.Resources.Talk)} 时攻击 +{Math.Max(0, cha)}、伤害 +{level}。");
+        w.MarkChanged(c);
+        return AbilityError.None;
+    }
+
+    /// <summary>The iprp_damagecost row of a flat amount of damage (NumDice 0, Die the amount), or of the largest flat amount under it; 0 for none.</summary>
+    static int DamageCostRow(World w, int amount)
+    {
+        var t = w.Resources.TwoDA("iprp_damagecost");
+        int best = 0, bestDie = 0;
+        for (int r = 1; r < t.RowCount; r++)
+            if (t.GetInt(r, "NumDice", -1) == 0 && t.GetInt(r, "Die", 0) is var die && die <= amount && die > bestDie) (best, bestDie) = (r, die);
+        return best;
     }
 
     static Descriptor PartDescriptor(string part) => part switch
@@ -156,6 +210,17 @@ public static partial class ForkIncarnum
         if (p.Length != 2 || !int.TryParse(p[1], out int value)) yield break;
         var (item, type, _) = RadianceOf(p[0], 0);
         yield return new Given(BonusSource + "RAD", item, type, value);
+        // RADIANCE_ITEM rows of fork_inc_ability: more the radiance gives (a substitution level's, with its Feat), while it lasts.
+        var t = w.Resources.TwoDA(AbilityTable);
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            if (!string.Equals(t.Get(row, "Kind"), "RADIANCE_ITEM", StringComparison.OrdinalIgnoreCase)) continue;
+            int cls = t.GetInt(row, "Class", -1);
+            if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || !FeatFits(w, c, t, row)) continue;
+            int n = 0;
+            foreach (var name in Items(t.Get(row, "Items")))
+                if (SkillItem(w, name) is { } it) yield return new Given($"{BonusSource}RADI{row}/{n++}", it, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));
+        }
     }
 
     /// <summary>The essentia a shaped soulmeld counts now: its own, or its capacity under Perfect Meldshaper, or twice on the totem chakra under Totem Embodiment.</summary>

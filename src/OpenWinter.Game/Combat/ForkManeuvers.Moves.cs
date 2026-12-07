@@ -67,7 +67,7 @@ public sealed partial class CombatSystem
         var ground = CreatureRules.GroundFor(_world, c);
         float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
-        int through = c.Locals.Ints.GetValueOrDefault(ForkProne.ChargeThroughLocal);
+        int through = ForkProne.ChargeThrough(_world, c);
         if ((through & 1) == 0 && ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();
         float length = Vector3.Distance(c.Position, t.Position);
@@ -156,6 +156,7 @@ public sealed partial class CombatSystem
         if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
+        if (!MeetCharge(c, target)) return 0;
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
         bool hit = false;
         int number = 0;
@@ -166,6 +167,7 @@ public sealed partial class CombatSystem
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
+            a.MountedCharge = MountedChargeExtra(c, a.Weapon);
             if (Resolve(a, 1f).Hit) hit = true;
             number = 1;
             plan = new();   // the one attack is the whole charge; the opening below still applies
@@ -176,7 +178,7 @@ public sealed partial class CombatSystem
             var a = last = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
             a.Penalty = plan[i].Penalty;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
-            if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            if (i == 0) (a.ExtraDice, a.ExtraFlat, a.MountedCharge) = (charge.Dice, charge.Flat, MountedChargeExtra(c, a.Weapon));
             a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
             a.FullAttack = true;   // a pounce is a full attack
@@ -184,7 +186,63 @@ public sealed partial class CombatSystem
             number++;
         }
         if (!hit && last != null) SidestepOpening(c, target, last);
+        // Ride-By Attack (PHB p.99): the mount carries the rider on past the one it struck.
+        if (Steed(c) != null && HasFeat(c, FeatRideByAttack) && !HitPoints.IsDead(c) && Heading(c, target) is var on && on != Vector2.Zero)
+            Movement.StepTo(_world, c, on * (Apart(c, target) + Square));
         return number;
+    }
+
+    /// <summary>
+    /// A creature driven one step past an edge (tabletop rules): the ground beyond lies lower than it could step down and
+    /// nothing walls it off, so it goes over and falls the difference (G3's <see cref="ForkFall.Fall"/>, a push). Flyers
+    /// and climbers aren't driven off. False leaves it where it was.
+    /// </summary>
+    bool OverTheEdge(Creature c, Vector2 step)
+    {
+        const float Deep = 60f;
+        if (c.Area == null || !ForkClassRules.Pnp(_world) || CreatureRules.IsFlying(c) || CreatureRules.LedgeStep(_world, c, Movement.MaxStep) > Movement.MaxStep) return false;
+        var ground = CreatureRules.GroundFor(_world, c);
+        var end = c.Position + new Vector3(step, 0);
+        if (ground.ClosedDoorBetween(c.Position, end, Deep) != 0 || ground.Trace(c.Position, end, Deep) < 0.999f) return false;
+        if (ground.GroundHeight(end.X, end.Y, c.Position.Z, Deep) is not { } z || c.Position.Z - z <= Movement.MaxStep) return false;
+        float drop = c.Position.Z - z;
+        c.Position = new Vector3(end.X, end.Y, z);
+        c.Area.CreatureGrid.Update(c);
+        _world.MarkChanged(c);
+        ForkFall.Fall(_world, c, drop, FallSource.Push);
+        return true;
+    }
+
+    /// <summary>The creature the rider sits on, or null.</summary>
+    Creature? Steed(Creature c) => _world.Systems.OfType<ForkMountSystem>().FirstOrDefault()?.MountOf(c) is { } mount && mount != c ? mount : null;
+
+    /// <summary>The lance (baseitems.2da row 92).</summary>
+    public const int BaseLance = 92;
+
+    /// <summary>Feats of the mounted (classgen restore_exotic_weapon_master.toml; Mounted Combat is the game's own).</summary>
+    public const int FeatMountedCombat = 1087, FeatRideByAttack = 27569, FeatSpiritedCharge = 27570, FeatTrample = 27571;
+
+    readonly Dictionary<uint, double> _mountGuards = new();
+
+    /// <summary>
+    /// Mounted Combat (PHB p.98): once a round, when the mount is hit, its rider's Ride check against the attack roll
+    /// turns the hit into a miss (tabletop rules; the rider must be able to act).
+    /// </summary>
+    bool GuardsMount(Creature mount, int attackRoll)
+    {
+        if (!ForkClassRules.Pnp(_world) || _world.Systems.OfType<ForkMountSystem>().FirstOrDefault()?.RiderOf(mount) is not { } rider || rider == mount
+            || !HasFeat(rider, FeatMountedCombat) || !CanAttack(rider, defending: true)) return false;
+        if (_mountGuards.TryGetValue(rider.Id, out double at) && _world.Time - at < RoundSeconds) return false;
+        _mountGuards[rider.Id] = _world.Time;
+        return Dice.Roll(20) + CreatureRules.SkillRank(_world, rider, ForkMountSystem.SkillRide) > attackRoll;
+    }
+
+    /// <summary>A charge's blow from a creature riding: a lance doubles the damage (PHB p.157); Spirited Charge doubles a melee weapon's and triples a lance's (PHB p.100).</summary>
+    int MountedChargeExtra(Creature c, Item? weapon)
+    {
+        if (Steed(c) == null || weapon != null && Creature is { } r && r.Stats(weapon).Ranged) return 0;
+        bool lance = weapon?.BaseItem == BaseLance;
+        return HasFeat(c, FeatSpiritedCharge) ? (lance ? 2 : 1) : lance ? 1 : 0;
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
@@ -207,18 +265,22 @@ public sealed partial class CombatSystem
     // ------------------------------------------------------------------ bull rush
 
     /// <summary>
-    /// Bull rush: moving into the defender's space draws its attack of opportunity (not with Improved Bull Rush), then
-    /// Strength checks, the charging one +2, Improved Bull Rush +4. Won, the defender is pushed back 5 feet and 5 more for
-    /// each 5 by which the check was won, the pusher moving along as far as its speed allows; lost, the pusher is set back 5
-    /// feet, or falls if it can't be. Returns whether the defender was pushed.
+    /// Bull rush: moving into the defender's space draws an attack of opportunity from every enemy threatening the pusher,
+    /// the defender too (not with Improved Bull Rush), then Strength checks, the charging one +2, Improved Bull Rush +4.
+    /// Won, the defender is pushed back 5 feet and 5 more for each 5 by which the check was won, the pusher moving along
+    /// as far as its speed allows; the one pushed, and the pusher if it follows, draw attacks of opportunity from the
+    /// others threatening them (not from each other). While they share the space, a swing by anyone else at one of them
+    /// has a 25% chance to strike the other (SRD "Bull Rush"). Lost, the pusher is set back 5 feet, or falls if it can't
+    /// be. Returns whether the defender was pushed.
     /// </summary>
     public bool BullRush(Creature c, Creature target, bool charging)
     {
         var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = how?.NoAoo != true && !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !SavantForm.Pushes(_world, c);
         BeginHostility(c, target);
-        if (provokes) AttackOfOpportunity(target, c);
+        if (charging && !MeetCharge(c, target)) return false;
+        if (provokes) RushOpportunities(c, target, fromOther: !improved);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
         // Rampaging Bull Rush: in a rage, -4 on the check and whoever is pushed back falls.
@@ -232,10 +294,15 @@ public sealed partial class CombatSystem
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
+            RushOpportunities(target, c, fromOther: false);
+            if (follows && !HitPoints.IsDead(c)) RushOpportunities(c, target, fromOther: false);
+            if (HitPoints.IsDead(target)) return false;
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
                 if (follows) Movement.StepTo(_world, c, way * Square);
-            TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
-            if (pushed < squares && Progression.ForkVariantEffects.WallSlam(_world, c) is var (dice, sides, factor))   // DS-06: stopped by a wall, the momentum drives it in
+            bool over = pushed < squares && OverTheEdge(target, way * Square);
+            if (over) pushed++;
+            TellBoth(c, target, over ? $"Bull rush: pushed over the edge ({mine} vs. {theirs})." : pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
+            if (!over && pushed < squares && Progression.ForkVariantEffects.WallSlam(_world, c) is var (dice, sides, factor))   // DS-06: stopped by a wall, the momentum drives it in
             {
                 int slam = Dice.Roll(dice, sides) + factor * Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr));
                 HitPoints.Damage(_world, target, c.Id, Math.Max(1, slam), CombatK.DamageBludgeoning);
@@ -247,6 +314,29 @@ public sealed partial class CombatSystem
         TellBoth(c, target, $"Bull rush failed ({mine} vs. {theirs}).");
         if (how?.NoCounter != true && !Movement.StepTo(_world, c, -way * Square) && CanFall(c, target)) KnockProne(target, c);
         return false;
+    }
+
+    /// <summary>The chance in a hundred that a swing at one of a bull rush's two strikes the other (SRD: 25%).</summary>
+    public const int RushStrayChance = 25;
+
+    /// <summary>
+    /// A bull rush's attacks of opportunity on <paramref name="mover"/>, made now: every enemy threatening it, the other
+    /// party only when <paramref name="fromOther"/>; a swing by a third has <see cref="RushStrayChance"/> to go to the other.
+    /// </summary>
+    void RushOpportunities(Creature mover, Creature other, bool fromOther)
+    {
+        if (mover.Area == null) return;
+        foreach (var o in mover.Area.Objects.ToList())
+        {
+            if (HitPoints.IsDead(mover)) return;
+            if (o is not Creature t || t == mover || t == other && !fromOther || HitPoints.IsDead(t) || !Threatens(t, mover)
+                || t.ActionModes.Contains(CombatK.ModeStealth) || t.ActionModes.Contains(CombatK.ModeParry)) continue;
+            bool stray = t != other && !HitPoints.IsDead(other) && Dice.Roll(100) <= RushStrayChance;
+            int before = t.Actions.Count;
+            AttackOfOpportunity(t, stray ? other : mover);
+            // A stray swing doesn't turn an idle creature on the one it struck by mistake: it takes up the fight with the mover.
+            if (stray && t.Actions.Count > before && t.Actions[0] is AttackAction go && go.Target == other.Id) go.Target = mover.Id;
+        }
     }
 
     // ------------------------------------------------------------------ overrun
@@ -268,27 +358,31 @@ public sealed partial class CombatSystem
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
         var way = Heading(c, target);
-        bool trample = HasFeat(c, FeatCentaurTrample);
+        // Trample (PHB p.103): a rider's mount does the same as a centaur's hooves.
+        var hooves = Steed(c) is { } steed && HasFeat(c, FeatTrample) ? steed : c;
+        bool trample = HasFeat(c, FeatCentaurTrample) || hooves != c;
         if (!improved && !trample && target.IsPC && target.Locals.Ints.GetValueOrDefault(AvoidLocal) == 1)
         {
             TellBoth(c, target, "Overrun: the target steps aside.");
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
-                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs))
+        // Mounted, the mount makes the check, with its own size (PHB p.157 "Mounted Combat").
+        var body = Steed(c) ?? c;
+        if (WinsOpposed(BodyCheck(body, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
+                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs, c, target))
         {
             bool fell = CanFall(target, c);
             if (fell) KnockProne(c, target);
             // Centaur Trample: a hoof at whoever was knocked down.
-            if (fell && trample && !HitPoints.IsDead(target)) Resolve(Rules.Context(c, target, c.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) ?? c.Equipment.GetValueOrDefault(EquipSlot.CreatureLeft), false, Dice), 1f);
+            if (fell && trample && !HitPoints.IsDead(target)) Resolve(Rules.Context(hooves, target, hooves.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) ?? hooves.Equipment.GetValueOrDefault(EquipSlot.CreatureLeft), false, Dice), 1f);
             TellBoth(c, target, $"Overrun: ridden down ({mine} vs. {theirs}).");
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
         TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
         if (how?.NoCounter == true) return false;
-        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
+        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(body, true), out _, out _, target, body);
         bool back = Movement.StepTo(_world, c, -way * Square);
         if (down || !back && CanFall(c, target))
         {

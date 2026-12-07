@@ -41,7 +41,30 @@ public static class HitPoints
     /// The hit points at which a creature is dead rather than dying: -10, or for player characters the limit
     /// NWNX_TWEAKS_PLAYER_DYING_HP_LIMIT sets. A death leaves one below it, and a blow past that is a spectacular one.
     /// </summary>
-    public static int DeathThreshold(World world, Creature c) => c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold;
+    public static int DeathThreshold(World world, Creature c) =>
+        (c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold) - (Combat.ForkClassRules.Pnp(world) ? Math.Max(0, c.Locals.Ints.GetValueOrDefault(DeathLowerLocal)) : 0);
+
+    /// <summary>
+    /// Request 626 item 4: creature local int, how many points lower than usual the creature's death threshold is (the soul meld's Rage Claws: 3 for each point of essentia; tabletop rules only).
+    /// A script that changes it calls <see cref="Recheck"/> (NWNX OpenWinter.RecheckDeath) so a creature that is now below the new threshold dies. The "on its feet and fighting until the threshold" half is <see cref="ForkFerocity.Local"/> (OW_FEROCITY 1), already there.
+    /// </summary>
+    public const string DeathLowerLocal = "OW_DEATH_LOWER";
+
+    /// <summary>Whether a creature below its death threshold dies now (after the threshold was raised again). True when it died.</summary>
+    public static bool Recheck(World world, Creature c)
+    {
+        if (c.IsDead || c.Area == null || c.CurrentHitPoints > 0 || c.CurrentHitPoints > DeathThreshold(world, c)) return false;
+        Die(world, c, GameObject.InvalidId);
+        return true;
+    }
+
+    [Nwnx.NwnxFunc("OpenWinter", "RecheckDeath")]
+    static void RecheckDeathCall(Nwnx.NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(c != null && Recheck(n.World, c) ? 1 : 0);
+    }
+
     const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
 
     /// <summary>
@@ -87,6 +110,7 @@ public static class HitPoints
     {
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         if (amount <= 0 || IsDead(target)) return 0;
+        if (target is Creature blocked && ForkTemplateCond.CureBlocked(blocked)) return 0;   // request 589: a template's cureblock
         int cur = Current(target), max = Maximum(target);
         if (cur >= max) return 0;
         int now = Math.Min(max, cur + amount);
@@ -266,7 +290,7 @@ public static class HitPoints
         // So does it a fascinated one (PnP; ForkConditions).
         if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
-        if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
+        if (!noDamage && total > 0 && target is Creature climber) { ForkClimb.TookDamage(world, climber); ForkBalance.TookDamage(world, climber); }
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
@@ -290,6 +314,17 @@ public static class HitPoints
 
     /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
     public const string HardnessLocal = "OW_HARDNESS";
+
+    public const string AbsorbedEvent = "OW_ON_DAMAGE_ABSORBED";
+
+    /// <summary>Request 563 item 13: tells <see cref="AbsorbedEvent"/>'s listeners, once the blow is worked out, what a resistance took off.</summary>
+    static void NoteAbsorbed(World world, GameObject target, uint damager, int type, int amount, string tag) =>
+        world.After(0, () =>
+        {
+            if (target.IsDestroyed || Nwnx.NwnxEvent.Begin(world, AbsorbedEvent, target) is not { } ev) return;
+            ev.Add("TYPE", type).Add("AMOUNT", amount).Add("TAG", tag).AddObject("DAMAGER", damager);
+            ev.Fire();
+        });
 
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
@@ -332,6 +367,8 @@ public static class HitPoints
                 foreach (var e in EffectQueries.Active(target, k.DamageResistance, source))
                     if ((e.Ints[0] & type) != 0 && e.Ints[1] > best && (ranged || e.Ints[3] == 0)) { best = e.Ints[1]; bestEffect = e; }
                 if (best > 0) best = Math.Max(0, best - ForkSpellthief.ResistanceLoss(world, target, type));   // stolen by a Spellthief
+                if (best > 0 && source is Creature caster && world.System<Spells.SpellSystem>().RunningSpell(caster.Id) is >= 0 and var running)
+                    best = Math.Max(0, best - CreatureRules.ForkMagicBonus(world, caster, CreatureRules.MagicIgnoreResist, running));   // request 611: Kind IGNORERESIST
                 int absorbed = Math.Min(amount, best);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -344,6 +381,7 @@ public static class HitPoints
                 }
                 amount -= absorbed;
                 if (breakdown != null) breakdown.Resistance += absorbed;
+                if (consume && absorbed > 0 && target is Creature) NoteAbsorbed(world, target, damager, type, absorbed, bestEffect?.Tag ?? "");
             }
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }
@@ -537,7 +575,9 @@ public static class HitPoints
     public static void Resurrect(World world, GameObject target)
     {
         if (target is not Creature { IsDead: true } c) return;
+        if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
+        Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel

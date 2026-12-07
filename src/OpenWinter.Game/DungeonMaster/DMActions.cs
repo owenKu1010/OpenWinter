@@ -334,6 +334,37 @@ public static partial class DMActions
         return true;
     }
 
+    // ---- 接口 511: joining areas ----
+
+    /// <summary>Whether something can be the far end of a transition: a door or a waypoint that stands in an area.</summary>
+    public static bool CanLink(GameObject? to) => to is Door or Waypoint && to.Area != null && !to.IsDestroyed;
+
+    internal static void Link(GameObject from, GameObject to)
+    {
+        byte flags = (byte)(to is Door ? 1 : 2);
+        if (from is Door d) { d.LinkedTo = to.Tag; d.LinkedToFlags = flags; }
+        else if (from is Trigger t) { t.LinkedTo = to.Tag; t.LinkedToFlags = flags; t.TriggerType = Trigger.TypeTransition; }
+        from.TransitionTargetId = to.Id;
+        from.TransitionResolved = true;
+    }
+
+    /// <summary>
+    /// Makes a door or a trigger lead to another door or a waypoint (any area, also the one it is in): whoever uses it goes there, as with
+    /// SetTransitionTarget, and a trigger becomes a transition one. Raises NWNX_ON_DM_LINK_TRANSITION_BEFORE/_AFTER (FROM, TO). False when
+    /// <paramref name="from"/> is neither, the far end is not a door or a waypoint in an area, or they are one object.
+    /// </summary>
+    public static bool LinkTransition(World w, DmActor s, GameObject from, GameObject to)
+    {
+        if (from is not (Door or Trigger) || from.IsDestroyed || from == to || !CanLink(to)) return false;
+        var data = new Dictionary<string, string> { ["FROM"] = DungeonMasterSystem.Hex(from.Id), ["TO"] = DungeonMasterSystem.Hex(to.Id) };
+        return Single(w, s, "LINK_TRANSITION", data, () =>
+        {
+            Link(from, to);
+            w.MarkChanged(from);
+            return true;
+        });
+    }
+
     // ---- request 387: object edits ----
 
     /// <summary>Puts a creature in a standard faction (0 PC, 1 hostile, 2 commoner, 3 merchant); never a player.</summary>

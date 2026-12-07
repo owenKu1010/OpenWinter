@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
@@ -21,6 +23,58 @@ public static class ItemMaterials
 {
     public const string Mithral = "mithral", Adamantine = "adamantine", ColdIron = "coldiron", Silver = "silver";
     public static readonly string[] All = [Mithral, Adamantine, ColdIron, Silver];
+
+    // The four above have their own rules (and the engine's markers); the other rows of fork_material.2da (W, K) are made through the table.
+    static readonly string[] Own = ["mithral", "adamantine", "cold_iron", "alchemical_silver"];
+
+    /// <summary>The materials of fork_material.2da beyond the four above that an armor, shield or weapon may be made of: (label, name).</summary>
+    public static List<(string Key, string Name)> TableMaterials(World w)
+    {
+        var list = new List<(string, string)>();
+        if (ForkMaterial.Sheet(w) is not { } t) return list;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || Own.Contains(label, StringComparer.OrdinalIgnoreCase)) continue;
+            if (t.Get(r, "Armor").Trim() != "1" && t.Get(r, "Weap").Trim() != "1") continue;
+            list.Add((label, t.Get(r, "Name").Trim()));
+        }
+        return list;
+    }
+
+    /// <summary>Whether the key is one of the four or a table material.</summary>
+    public static bool Known(World w, string key) => All.Contains(key) || TableMaterials(w).Any(m => m.Key == key);
+
+    static bool IsTable(string material) => !All.Contains(material);
+
+    /// <summary>The row of the table for a label (-1: none).</summary>
+    static int TableRow(World w, string label)
+    {
+        var t = ForkMaterial.Sheet(w);
+        if (t == null) return -1;
+        for (int r = 0; r < t.RowCount; r++) if (t.Get(r, "Label").Trim() == label) return r;
+        return -1;
+    }
+
+    /// <summary>The surcharge of a table material: the item's price with the material, less without it, as the engine prices it (the table's own columns).</summary>
+    static int TableGold(World w, Item item, string material)
+    {
+        int row = TableRow(w, material);
+        var t = ForkMaterial.Sheet(w);
+        if (row < 0 || t == null || w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || MaterialOf(item) != 0
+            || ForkMaterial.Row(w, item) != ForkMaterial.Unknown || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        bool armor = kind is ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield;
+        if (!(armor ? t.Get(row, "Armor").Trim() == "1" : kind == ItemPricing.ItemKind.Weapon && t.Get(row, "Weap").Trim() == "1")) return -1;
+        // Metal against not metal (the table's Druid column: 1 = not metal): a metal material is for metal weapons and armor, a wooden one for what is wooden or hide.
+        bool notMetalMaterial = t.Get(row, "Druid").Trim() == "1";
+        if (kind == ItemPricing.ItemKind.Weapon && notMetalMaterial == MetalWeapon(w, item)) return -1;
+        if (armor && !notMetalMaterial && kind == ItemPricing.ItemKind.Armor && CreatureRules.ArmourItemAC(w, item) <= 0) return -1;
+        int before = w.Inventory.Rules.GoldValue(item);
+        item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
+        try { return Math.Max(0, w.Inventory.Rules.GoldValue(item) - before); }
+        finally { item.Locals.Strings.Remove(ForkMaterial.MaterialLocal); }
+    }
 
     public const int IpMaterial = 85, AdamantineRow = 1, ColdIronRow = 5, AlchemicalSilverRow = 14;
     public const int AdamantineLight = 5000, AdamantineMedium = 10000, AdamantineHeavy = 15000, AdamantineWeapon = 3000, ColdIronMagic = 2000;
@@ -50,6 +104,7 @@ public static class ItemMaterials
     public static int Gold(World w, Item item, string material)
     {
         if (material == Mithral) return ItemMithral.Gold(w, item);
+        if (IsTable(material)) return TableGold(w, item, material);
         if (w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || MaterialOf(item) != 0
             || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
         var kind = ItemPricing.KindOf(w, item.BaseItem);
@@ -84,11 +139,11 @@ public static class ItemMaterials
         if (kind is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) return null;
         if (w.ClassicRules) return "Tabletop rules only";
         if (item.StackSize > 1) return "A stack can't be remade";
-        if (ForkMithral.Is(w, item) || MaterialOf(item) != 0) return "Already of a special material";
+        if (ForkMithral.Is(w, item) || MaterialOf(item) != 0 || ForkMaterial.Row(w, item) != ForkMaterial.Unknown) return "Already of a special material";
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return "Ruined";
         if (ForkItemLock.Locked(item)) return "Being worked on";
         if (Gold(w, item, material) >= 0) return "";
-        return material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
+        return IsTable(material) ? "The material doesn't suit this item" : material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
     }
 
     public static List<string> Problems(World w, Creature maker, Item item, string material)
@@ -110,16 +165,90 @@ public static class ItemMaterials
         var why = Problems(w, maker, item, material);
         if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
         int gold = Gold(w, item, material);
+        w.Inventory.ChangeGold(maker, -gold);
+        ApplyMaterial(w, item, material);
+        w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+        return true;
+    }
+
+    /// <summary>
+    /// Remakes the item of the material with no charge, no ownership check and no message (the caller has taken the money and checked
+    /// <see cref="Reason"/>). False: nothing done (mithral goes through <see cref="ItemMithral"/>, or the item doesn't suit the material).
+    /// </summary>
+    public static bool Apply(World w, Item item, string material)
+    {
+        if (material == Mithral || Gold(w, item, material) < 0) return false;
+        ApplyMaterial(w, item, material);
+        return true;
+    }
+
+    static void ApplyMaterial(World w, Item item, string material)
+    {
+        if (IsTable(material))
+        {
+            item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
+            item.Locals.Touch(ForkMaterial.MaterialLocal);
+            return;
+        }
         int row = material switch { Adamantine => AdamantineRow, ColdIron => ColdIronRow, _ => AlchemicalSilverRow };
         int costTable = w.Resources.TwoDA("itempropdef").GetInt(IpMaterial, "CostTableResRef", 0);
-        w.Inventory.ChangeGold(maker, -gold);
         item.Properties.Add(new ItemProperty
         {
             Type = IpMaterial, SubType = 0, CostTable = costTable, CostTableValue = row, Param1 = ItemPropertyRules.NoParam,
             DurationType = ItemRules.DurationPermanent, OnItem = true,
         });
         if (material == Adamantine && ItemEnchanting.NeedsMasterwork(w, item)) ItemEnchanting.Apply(w, item, [], ItemEnchanting.MasterworkRow(w), 0);
-        w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+    }
+
+    // ------------------------------------------------------------------ a new item of the material
+
+    sealed class CatalogBox { public Dictionary<int, string>? Plain; }
+    static readonly ConditionalWeakTable<ResMan, CatalogBox> Catalogs = new();
+
+    /// <summary>
+    /// One plain blueprint for each armor, shield and weapon base item: the first (by resref, stock "nw_" ones before others) with no item properties,
+    /// not plot, not a stack. This is what the page's "make a new one" list offers; read from the resources once.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> PlainBlueprints(World w)
+    {
+        var box = Catalogs.GetOrCreateValue(w.Resources);
+        if (box.Plain != null) return box.Plain;
+        var best = new Dictionary<int, string>();
+        var rules = new ItemRules(w);
+        var baseItems = w.Resources.TwoDA("baseitems");
+        foreach (var key in w.Resources.All(ResType.Uti).OrderBy(k => k.ResRef.StartsWith("nw_", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(k => k.ResRef, StringComparer.OrdinalIgnoreCase))
+        {
+            if (w.Resources.ReadGff(key.ResRef, ResType.Uti) is not { } uti) continue;
+            int baseItem = (int)uti.GetInt("BaseItem", -1);
+            if (best.ContainsKey(baseItem) || baseItem < 0 || baseItem >= baseItems.RowCount || rules.MaxStack(baseItem) > 1 || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
+            if (ItemPricing.KindOf(w, baseItem) is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) continue;
+            best[baseItem] = key.ResRef;
+        }
+        return box.Plain = best;
+    }
+
+    /// <summary>A new plain item of that base item, not in the world yet (null: no blueprint).</summary>
+    public static Item? PlainItem(World w, int baseItem) =>
+        PlainBlueprints(w).TryGetValue(baseItem, out var resref) ? w.Items.FromBlueprint(resref) : null;
+
+    /// <summary>What a new item costs: the plain item's own price plus the material's surcharge (-1: it can't be made of that material).</summary>
+    public static int NewGold(World w, Item plain, string material)
+    {
+        int extra = Gold(w, plain, material);
+        return extra < 0 ? -1 : Math.Max(0, w.Inventory.Rules.GoldValue(plain)) + extra;
+    }
+
+    /// <summary>Buys a new plain item of the base item and has it made of the material; tells the maker either way. The maker keeps the gold if it fails.</summary>
+    public static bool MakeNew(World w, Creature maker, int baseItem, string material)
+    {
+        if (PlainItem(w, baseItem) is not { } plain) { w.Output?.SendMessage(maker, "This item can't be made of that material."); return false; }
+        if (Reason(w, plain, material) is not "") { w.Output?.SendMessage(maker, "This item can't be made of that material."); return false; }
+        int total = NewGold(w, plain, material), price = total - Gold(w, plain, material);
+        if (maker.Gold < total) { w.Output?.SendMessage(maker, $"You need {total} gold."); return false; }
+        var item = w.Inventory.CreateOn(plain, maker, 1, "");
+        if (item == null) return false;
+        if (!Make(w, maker, item, material)) { w.Destroy(item); return false; }
+        w.Inventory.ChangeGold(maker, -price);
         return true;
     }
 }

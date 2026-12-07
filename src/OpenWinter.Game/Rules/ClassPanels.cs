@@ -69,8 +69,10 @@ public sealed record PanelGroup(string Id, string Title, IReadOnlyList<PanelRow>
 {
     /// <summary>The emblem the client draws beside the title: a texture resref ("" for none); see <see cref="ClassPanels.Emblem"/>.</summary>
     public string Icon { get; init; } = "";
+    /// <summary>What kind of class the group is ("arcane", "divine", "finesse", "martial"; "" for none): the client tints the seal with it.</summary>
+    public string Tone { get; init; } = "";
 
-    public object Wire() => new { id = Id, title = Title, icon = Icon, rows = Rows.Select(r => r.Wire()).ToArray() };
+    public object Wire() => new { id = Id, title = Title, icon = Icon, tone = Tone, rows = Rows.Select(r => r.Wire()).ToArray() };
 }
 
 /// <summary>
@@ -86,7 +88,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Lycanthrope, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Bowman, BloodArcher, Alaghar, Vigilant, Switches, StackedLevels,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Bowman, BloodArcher, Alaghar, Vigilant, ClassQuests, Switches, StackedLevels,
     ];
 
     /// <summary>
@@ -101,13 +103,51 @@ public static partial class ClassPanels
         "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter", "Bowman", "Blood Archer", "Alaghar", "Vigilant",
     ];
 
+    /// <summary>Whether a button of the panel now offers the feat to use (what "use-feat" lets through for a feat the character doesn't own).</summary>
+    public static bool Offers(World w, Creature pc, int feat) =>
+        Describe(w, pc).Any(g => g.Rows.Any(r => r.Kind == PanelRowKind.Action && r.Feat == feat && r.Disabled.Length == 0));
+
     public static List<PanelGroup> Describe(World w, Creature pc)
     {
         CreatureRules.EnsureInit(w, pc);
         var groups = new List<PanelGroup>();
         foreach (var source in Sources)
-            if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) });
+            if (source(w, pc) is { Rows.Count: > 0 } g) { g = WithMissing(w, pc, g); groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) }); }
+        AddLocked(w, pc, groups);
+        AddGeneric(w, pc, groups);
         return groups;
+    }
+
+    /// <summary>The id prefix of a locked group: a class of the character that has a panel but nothing to show yet (the client greys it).</summary>
+    public const string LockedPrefix = "locked:";
+    public const string LockedHint = "Locked: this class's panel fills in as soon as you gain its special abilities.";
+
+    /// <summary>The covered classes that only have a switch in the overview, not a section of their own.</summary>
+    static readonly HashSet<string> SwitchClasses = new[] { "Invisible Blade", "Man-at-Arms", "Elemental Savant (earth)", "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter" }.Select(NameKey).ToHashSet();
+
+    static string NameKey(string s) => new([.. s.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+    static bool SameName(string label, string title) => label.Length > 0 && (label == title || (label.Length >= 8 && title.Length >= 8 && (label.StartsWith(title) || title.StartsWith(label))));
+
+    /// <summary>For each class the character has that is covered by the panel but shows no group yet, a greyed group that says what is missing.</summary>
+    static void AddLocked(World w, Creature pc, List<PanelGroup> groups)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var covered = CoveredClasses.Select(NameKey).ToArray();
+        var shown = groups.Select(g => NameKey(g.Title)).ToList();
+        bool switchOnly = groups.Any(g => g.Id == "class:switches");
+        foreach (var c in pc.Classes)
+        {
+            if (c.Level <= 0 || c.Class < 0 || c.Class >= classes.RowCount) continue;
+            string label = NameKey(classes.Get(c.Class, "Label")), name = Tlk(w, classes.GetInt(c.Class, "Name", -1), classes.Get(c.Class, "Label"));
+            string key = NameKey(name);
+            var match = covered.FirstOrDefault(k => SameName(label, k) || SameName(key, k));
+            if (match == null) continue;
+            if (switchOnly && SwitchClasses.Contains(match)) continue;   // its switch is in the Switches group: not locked
+            if (shown.Any(k => SameName(label, k) || SameName(key, k) || SameName(k, key))) continue;
+            shown.Add(key);
+            var g = new PanelGroup(LockedPrefix + key, name, MissingRows(w, match) ?? [Text("Locked", LockedHint, PanelSeverity.Normal)]);
+            groups.Add(g with { Icon = Emblem(w, g) });
+        }
     }
 
     /// <summary>The notify (and the request that asks for it) the panel goes out on; <see cref="ClassPanelFeed"/> sends it.</summary>

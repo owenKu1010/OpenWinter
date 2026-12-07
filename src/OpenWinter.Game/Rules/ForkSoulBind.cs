@@ -20,9 +20,14 @@ public static class ForkSoulBind
     public const string Mark = "OW_SOUL_BIND|";
     public const string Refusal = "这个灵魂被困住了。";
 
-    /// <summary>Whether the creature's soul is held in a gem now; clears the locals when it has gone free.</summary>
+    /// <summary>Request 564 item 14: on a creature whose soul is destroyed (an astral seed's crystal broken): nothing but a DM brings it back.</summary>
+    public const string LocalDestroyed = "OW_SOUL_DESTROYED";
+    public const string Gone = "这个灵魂已经毁灭了。";
+
+    /// <summary>Whether the creature's soul is held in a gem now (clearing the locals when it has gone free) or destroyed.</summary>
     public static bool IsBound(World w, GameObject corpse)
     {
+        if (corpse.Locals.Ints.GetValueOrDefault(LocalDestroyed) == 1) return true;
         if (corpse.Locals.Ints.GetValueOrDefault(LocalBound) != 1) return false;
         if (Held(w, corpse)) return true;
         Release(corpse);
@@ -70,8 +75,9 @@ public static class ForkSoulBind
     /// <summary>Tells whoever tried to raise the corpse that its soul is held.</summary>
     public static void Refuse(World w, GameObject corpse, uint by)
     {
-        if (w.Get(by) is Creature { IsPC: true } caster) w.Output?.SendMessage(caster, Refusal);
-        if (corpse is Creature { IsPC: true } pc && pc.Id != by) w.Output?.SendMessage(pc, Refusal);
+        string why = corpse.Locals.Ints.GetValueOrDefault(LocalDestroyed) == 1 ? Gone : Refusal;
+        if (w.Get(by) is Creature { IsPC: true } caster) w.Output?.SendMessage(caster, why);
+        if (corpse is Creature { IsPC: true } pc && pc.Id != by) w.Output?.SendMessage(pc, why);
     }
 
     /// <summary>SoulBind (push the corpse, the gem, an effect for its caster level and spell; pops OW_YES, then 1 bound or 0).</summary>

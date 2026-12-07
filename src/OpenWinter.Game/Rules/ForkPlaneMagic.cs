@@ -64,9 +64,23 @@ public sealed class ForkPlaneMagic(World world)
         ["enlarge"] = ForkMetaMagic.Enlarge, ["widen"] = ForkMetaMagic.Widen,
     };
 
-    /// <summary>The plane's magic trait where the creature is (0 under classic rules or with the rule off).</summary>
-    public int TraitHere(Creature c) =>
-        c.Area is { } area && world.Pnp(PnpRule.PlaneMagic) ? ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitMagic) ?? Normal : Normal;
+    /// <summary>
+    /// Request 565 item 3 (CPsi Chaos Rift): an area of effect whose int local OW_WILD_ZONE is not 0 is a wild magic zone (DMG p.149): whoever stands in it
+    /// casts under the wild magic trait wherever it is, unless the plane there already has a stronger trait (dead or limited magic).
+    /// </summary>
+    public const string WildZoneLocal = "OW_WILD_ZONE";
+
+    /// <summary>Whether the creature stands in a wild magic zone.</summary>
+    public static bool InWildZone(Creature c) =>
+        c.Area is { } area && area.Objects.OfType<AreaOfEffect>().Any(a => !a.IsDestroyed && a.Locals.Ints.GetValueOrDefault(WildZoneLocal) != 0 && a.Contains(c.Position));
+
+    /// <summary>The plane's magic trait where the creature is (0 under classic rules or with the rule off), wild in a wild magic zone.</summary>
+    public int TraitHere(Creature c)
+    {
+        if (c.Area is not { } area || !world.Pnp(PnpRule.PlaneMagic)) return Normal;
+        int trait = ForkPlaneSystem.TraitOf(world, area, ForkPlaneSystem.TraitMagic) ?? Normal;
+        return trait == Normal && InWildZone(c) ? Wild : trait;
+    }
 
     string Column(Creature c, string column) =>
         c.Area is { } area && world.Pnp(PnpRule.PlaneMagic) ? ForkPlanes.Trait(world, area, column) : "";
@@ -78,7 +92,7 @@ public sealed class ForkPlaneMagic(World world)
         var prc = world.Resources.TwoDA("prc_spells");
         int descriptors = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
         if (descriptors == 0 && spell < prc.RowCount) descriptors = CreatureRules.Hex(prc.Get(spell, "Descriptor"));
-        descriptors = ForkMetaMagic.SubstituteDescriptor(descriptors, world.System<Spells.SpellSystem>().EnergyOverride);
+        descriptors = ForkMetaMagic.WithExaltedDescriptor(world, ForkMetaMagic.SubstituteDescriptor(descriptors, world.System<Spells.SpellSystem>().EnergyOverride));
         int subschool = spell < prc.RowCount ? CreatureRules.Hex(prc.Get(spell, "Subschool")) : 0;
         string school = world.Resources.TwoDA("spells").Get(spell, "School");
         foreach (var raw in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

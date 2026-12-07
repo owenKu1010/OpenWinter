@@ -274,6 +274,9 @@ public partial class Main : Node3D
             // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
             if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
                 OpenWinter.Game.Players.ForkPartyControl.Choose(world, Settings.Current.Gameplay.PartyControl);
+            // F8-82: the host's free template picking, the same way.
+            if (!_args.ContainsKey("load") && !OpenWinter.Game.Rules.ForkTemplates.FreeFixedByModule(world))
+                OpenWinter.Game.Rules.ForkTemplates.ChooseFree(world, Settings.Current.Gameplay.FreeTemplates);
             _server = new GameServer(world, new ServerOptions
             {
                 StartArea = _args.GetValueOrDefault("area"), // the module's entry point unless --area
@@ -290,42 +293,9 @@ public partial class Main : Node3D
                 LoadOnLogin = _args.GetValueOrDefault("load"), // Load Game / Continue from the main menu
             });
             GD.Print($"[server] module loaded: {world.Areas.Count} areas in {sw.ElapsedMilliseconds} ms");
-            // The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
-            // The Options page wins when it is switched on; otherwise the file (for hosts who set it up by hand).
-            {
-                var aiDm = world.System<OpenWinter.Game.AiDm.AiDmSystem>();
-                string aiDmLogs = System.IO.Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs");
-                var o = Settings.Current.AiDm;
-                if (!o.Enabled) aiDm.ConfigureFromFile(cfg.SourcePath, aiDmLogs);
-                else
-                    try
-                    {
-                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
-                        aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
-                        {
-                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
-                            {
-                                Enabled = true,
-                                Provider = o.PlanProvider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                                Model = o.PlanModel.Trim(), Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.PlanProvider, o.PlanEndpoint),
-                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
-                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
-                                TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.PlanProvider, planning: true),
-                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
-                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
-                            },
-                            Enabled = true,
-                            Provider = o.Provider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                            Model = o.Model, Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.Provider, o.Endpoint), ApiKey = o.ApiKey,
-                            Levels = levels,
-                            TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.Provider, planning: false),
-                            MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
-                            DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
-                        }, null, aiDmLogs);
-                        GD.Print($"[aidm] on (options): {o.Provider switch { 0 => "Claude", 2 => "DeepSeek", 3 => "Command Code", _ => "local/other" }}, model {o.Model}");
-                    }
-                    catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
-            }
+            // The AI Dungeon Master: the Options page, or config/local.json for hosts who set it up by hand (Main.AiDm.cs).
+            ApplyAiDm();
+            Settings.Changed += OnAiDmOptions;
             if (int.TryParse(_args.GetValueOrDefault("hour"), out var hour)) world.Clock.Set(hour, 0, 0, 0);
             var (loop, serverEnd) = LoopbackConnection.CreatePair();
             _server.Accept(serverEnd);
@@ -564,6 +534,7 @@ public partial class Main : Node3D
         AddChild(buffs);
         // In the HUD's layer like the other windows (it covers the chat, bars and minimap while open).
         hud.AddChild(new IncarnumWindow { Session = _session, Interaction = _interaction });
+        AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
         // incarnum and rune scar pages have no panel here.
@@ -639,6 +610,11 @@ public partial class Main : Node3D
                     _server.World.ChooseSystem(code, newVersion);
                     Settings.Update(s => s.Gameplay.ChooseSystem(code, newVersion));
                 });
+        // The books (request 547), beside the systems: the host switches a book's spells and domains on or off.
+        if (_server != null)
+            select.Books = new CharacterSelectPanel.BooksChooser(
+                () => OpenWinter.Game.Rules.ForkBooks.All(_server.World).Select(b => new CharacterSelectPanel.BookEntry(b.Code, b.Name, b.On)).ToList(),
+                (code, on) => _server.World.ChooseBook(code, on));
         hud.AddChild(select);
         UI.CharGen.LanguageRuleSwitch.Host = () => _server?.World;
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
@@ -654,12 +630,14 @@ public partial class Main : Node3D
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
+        UI.HomeGuideNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
         UI.ChatPrompt.Watch(_session, hud);   // PRC8 questions answered in chat (request 595)
         UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         Views.ObjAlpha.Watch(_session, hud);
+        UI.MundaneCraftWindow.Watch(_session);   // U line: ordinary items made with the Craft skill
         UI.TrapCraftWindow.Watch(_session);   // request 500: the trap crafting list   // J6: obj-alpha, an object turned translucent for a while
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);

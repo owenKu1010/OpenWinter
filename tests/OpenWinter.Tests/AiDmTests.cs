@@ -1085,6 +1085,25 @@ public class AiDmTests
     }
 
     [DataFact]
+    public void A_DM_that_could_not_start_tells_the_host_why_and_nobody_else()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        g.Settle();
+        g.Sys.StartFailed("no key was given");
+        var state = g.Panel(pc);
+        Assert.False(state.GetProperty("on").GetBoolean());
+        Assert.Equal("", state.GetProperty("startProblem").GetString());   // a guest on someone else's server
+        g.Server.Options.SaveGames = true;
+        Assert.Equal("no key was given", g.Panel(pc).GetProperty("startProblem").GetString());
+        // Switched on again, it starts and the reason is gone.
+        g.Sys.Configure(On(), g.Provider);
+        state = g.Panel(pc);
+        Assert.True(state.GetProperty("on").GetBoolean());
+        Assert.Equal("", state.GetProperty("startProblem").GetString());
+    }
+
+    [DataFact]
     public void Skipping_session_zero_costs_no_call()
     {
         using var g = new Game(zero: true);

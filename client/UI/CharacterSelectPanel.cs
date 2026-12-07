@@ -33,7 +33,7 @@ public partial class CharacterSelectPanel : Control
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
-    /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
+    /// <summary>The party control switch, the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
     public TurnBasedChooser? PartyControl;
     CheckBox _partyControl = null!;
     /// <summary>One replaced system as the list shows it.</summary>
@@ -43,6 +43,13 @@ public partial class CharacterSelectPanel : Control
     public SystemsChooser? Systems;
     Button _systems = null!;
     PopupMenu _systemList = null!;
+    /// <summary>One rule book of fork_books (request 547): its code, name and whether its spells and domains are on offer.</summary>
+    public sealed record BookEntry(string Code, string Name, bool On);
+    /// <summary>The books whose spells and domains the host lets a character choose from (request 547), beside the rules choice when this player hosts the game.</summary>
+    public sealed record BooksChooser(Func<IReadOnlyList<BookEntry>> List, Action<string, bool> Choose);
+    public BooksChooser? Books;
+    Button _books = null!;
+    PopupMenu _bookList = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -183,6 +190,14 @@ public partial class CharacterSelectPanel : Control
         _systemList = new PopupMenu { HideOnCheckableItemSelection = false };
         _systemList.IndexPressed += index => ToggleSystem((int)index);
         AddChild(_systemList);
+        _books = Ui.Button(UiLanguage.T("Rule books"), OpenBooks);
+        _books.FocusMode = FocusModeEnum.None;
+        _books.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _books.TooltipText = UiLanguage.T("Which books' spells and domains a character may choose from. What a character already knows stays.");
+        Switch(_books);
+        _bookList = new PopupMenu { HideOnCheckableItemSelection = false };
+        _bookList.IndexPressed += index => ToggleBook((int)index);
+        AddChild(_bookList);
 
         // Bottom bar. 74 高：上面 16 给删除按钮那行提示，下面 48 是按钮本身；
         // 所有子项都靠底对齐（ShrinkEnd），否则 HBox 会把按钮拉成 74 高。
@@ -258,7 +273,7 @@ public partial class CharacterSelectPanel : Control
         _partyControl.SetPressedNoSignal(PartyControl.On());
         _partyControl.Disabled = fixedByModule;
         _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
-            : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
+            : "Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
     }
 
     /// <summary>The sub-rules mean nothing under the classic rules, so the button is hidden then.</summary>
@@ -269,10 +284,41 @@ public partial class CharacterSelectPanel : Control
     void RefreshSystems()
     {
         _systems.Visible = Systems != null;
+        _books.Visible = Books != null && (Books.List().Count > 0);
         if (Systems == null) return;
         _systems.TooltipText = UiLanguage.T((Rules?.Classic() ?? false) ? "The classic rules always play PRC8's systems."
             : Systems.Locked() ? "A character has entered this game: the versions stay as they are."
             : "PRC8's version or the new one, system by system. Choose before you enter; saved games and the campaign's later chapters keep the choice.");
+    }
+
+    void OpenBooks()
+    {
+        if (Books == null) return;
+        FillBooks();
+        var at = _books.GetScreenPosition();
+        _bookList.ResetSize();
+        _bookList.Position = new Vector2I((int)at.X, (int)at.Y - _bookList.Size.Y - 4);
+        _bookList.Popup();
+    }
+
+    void FillBooks()
+    {
+        if (Books == null) return;
+        _bookList.Clear();
+        foreach (var b in Books.List())
+        {
+            _bookList.AddCheckItem(UiLanguage.T(b.Name));
+            _bookList.SetItemChecked(_bookList.ItemCount - 1, b.On);
+        }
+    }
+
+    void ToggleBook(int index)
+    {
+        if (Books == null) return;
+        var list = Books.List();
+        if (index < 0 || index >= list.Count) return;
+        Books.Choose(list[index].Code, !list[index].On);
+        FillBooks();
     }
 
     void OpenSystems()

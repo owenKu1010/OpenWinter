@@ -78,4 +78,18 @@ public class ForkMinimizeNextTests
         Assert.Equal(22, ForkMinimizeNext.Take(w, caster.Id));
         Assert.Equal(0, ForkMinimizeNext.Take(w, caster.Id));                      // started again
     }
+
+    [DataFact]
+    public void AnAreaReachMinimizesTheSameSpellForCreaturesNearTheBearer()
+    {
+        var (w, caster, foe, watcher) = Make();
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(ForkMinimizeNext.Make(w, 2), k.Temporary, foe, 12);   // 2 feet: the watcher, a metre away, is out of it
+        Assert.Equal(5, Hurt(w, caster, foe, 25, 20));
+        Assert.Equal(25, Hurt(w, caster, watcher, 25, 20));
+        w.System<EffectSystem>().Apply(ForkMinimizeNext.Make(w, 10), k.Temporary, foe, 12);  // 10 feet: it is in
+        Assert.Equal(5, Hurt(w, caster, foe, 25, 20, Other));
+        Assert.Equal(5, Hurt(w, caster, watcher, 25, 20, Other));
+        Assert.Equal(25, Hurt(w, caster, watcher, 25, 20, Burn));                           // another spell: not covered
+    }
 }

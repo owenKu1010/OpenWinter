@@ -224,7 +224,7 @@ public static partial class ProgressionRules
 
     /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
     public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
-        (ForkVariantEffects.ClassSkill(w, c, cls, skill) ?? IsClassSkill(w, cls, skill)) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
+        (ForkVariantEffects.ClassSkill(w, c, cls, skill) ?? IsClassSkill(w, cls, skill)) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill) || Rules.ForkTemplates.SkillAsClassSkill(w, c, skill);
 
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
@@ -411,6 +411,35 @@ public static partial class ProgressionRules
 
     const int FeatRebukeDragons = 28808;
 
+    /// <summary>PRC8's Draconic Heritage feats, one per dragon (Races of the Dragon; prc_feat_const FEAT_DRACONIC_HERITAGE_BK..SR).</summary>
+    public const int FirstDraconicHeritage = 3872, LastDraconicHeritage = 3886, FeatDragontouched = 3889;
+
+    /// <summary>The draconic feats that need a heritage first (prc_enforce_feat DraconicFeats: skin, knowledge, vigor, armor, persuasion, claw, presence, power, resistance, arcane grace, breath).</summary>
+    internal static readonly HashSet<int> NeedHeritage = [3887, 3888, 3890, 3891, 3892, 3893, 3894, 3895, 3896, 3898, 3899];
+
+    /// <summary>
+    /// F8-79 (a gold dragon refused its second level with "You must take a Dragon Heritage first."): what PRC8's level-up
+    /// check (prc_enforce_feat DraconicFeats) asks of the draconic feats, which feat.2da doesn't say, so that creation and the
+    /// level-up offer only what PRC will let stand. A draconic feat needs a heritage; a heritage needs a sorcerer level or
+    /// Dragontouched, and only one is allowed (Races of the Dragon p.103). Only where the game carries PRC8.
+    /// </summary>
+    static void DraconicErrors(World w, Creature after, int feat, ICollection<int> have, Action<string> fail)
+    {
+        bool isHeritage = feat is >= FirstDraconicHeritage and <= LastDraconicHeritage;
+        // F8-81: the engine's own draconic feats (Draconic Toughness, Draconic Flight) ask for a heritage whatever the scripts.
+        bool own = !isHeritage && Rules.ForkDraconicFeats.IsOwn(w, feat);
+        if (!own && (!isHeritage && !NeedHeritage.Contains(feat) || !PrcRecommend.Applies(w))) return;
+        bool HasHeritage(bool other) => have.Any(f => f is >= FirstDraconicHeritage and <= LastDraconicHeritage && (!other || f != feat));
+        if (!isHeritage)
+        {
+            if (!HasHeritage(false)) fail("requires a Draconic Heritage feat.");
+            return;
+        }
+        if (HasHeritage(true)) fail("allows only one Draconic Heritage.");
+        if (CreatureRules.ClassLevel(after, NwRules.ClassSorcerer) <= 0 && !have.Contains(FeatDragontouched))
+            fail($"requires a level of {ClassName(w, NwRules.ClassSorcerer)} or {FeatName(w, FeatDragontouched)}.");
+    }
+
     public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
@@ -447,6 +476,7 @@ public static partial class ProgressionRules
             if (int.TryParse(part, out int need) && !have.Contains(need) && !Rules.ForkFeatTables.StandsFor(w, have, need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
+        DraconicErrors(w, after, feat, have, Fail);
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
         {
             int skill = t.GetInt(feat, skillCol, -1);
@@ -486,6 +516,10 @@ public static partial class ProgressionRules
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
             Fail($"requires the creature type {types.Replace(";", " or ")}.");
+        // Request 576, tabletop rules only: ForkAlign, the alignments that may take the feat (";" between, any of them; ForkDeity.AlignmentAllowed).
+        // Checked when it is taken; a creature whose alignment changes later keeps it.
+        if (t.Get(feat, "ForkAlign") is { Length: > 0 } aligns && Combat.ForkClassRules.Pnp(w) && !Rules.ForkDeity.AlignmentAllowed(after, aligns))
+            Fail($"requires an alignment of {aligns.Replace(";", " or ")}.");
         return errors;
     }
 
@@ -532,7 +566,7 @@ public static partial class ProgressionRules
 
     /// <summary>Spells of a level on a class's list (spells.2da class column), minus the opposition school of a specialist.</summary>
     public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1) =>
-        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s));
+        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s) && Rules.ForkBooks.SpellOpen(w, s));
 
     static IEnumerable<int> ListedSpells(World w, int cls, int level, int school)
     {

@@ -31,16 +31,16 @@ public static partial class CreatureRules
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
     public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && world.Pnp(PnpRule.Swimming));
 
-    /// <summary>The Swim check against <see cref="SwimDc"/>.</summary>
-    public static bool SwimPasses(int roll, int bonus) => roll + bonus >= SwimDc;
+    /// <summary>The Swim check against <see cref="SwimDc"/> (calm water; rough water is 15 and stormy 20, <see cref="ForkWind.WaterDc(int)"/>).</summary>
+    public static bool SwimPasses(int roll, int bonus, int dc = SwimDc) => roll + bonus >= dc;
 
     /// <summary>How the Swim check went, by how far it fell short: 0 pass, 1 no headway (short by 4 or less), 2 under the water (by 5 or more).</summary>
-    public static int SwimOutcome(int roll, int bonus) => roll + bonus >= SwimDc ? 0 : roll + bonus > SwimDc - 5 ? 1 : 2;
+    public static int SwimOutcome(int roll, int bonus, int dc = SwimDc) => roll + bonus >= dc ? 0 : roll + bonus > dc - 5 ? 1 : 2;
 
     /// <summary>Armour's and a shield's check penalty a second time (the Swim skill's own modifier has them once; tabletop doubles them).</summary>
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
-        if (c.PolymorphForm != null) return 0;
+        if (c.PolymorphForm != null || ForkGear.SwimOnce(world, c)) return 0;   // 586-5: a buoyancy aid keeps the armour's penalty to once
         int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ArmourCheck(world, a) : 0;
         int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ShieldCheck(world, sh) : 0;
         return armour + shield;
@@ -139,5 +139,5 @@ public static partial class CreatureRules
 
     /// <summary>What the water does to the creature's movement rate (1 out of the water).</summary>
     public static float SwimSpeedFactor(World world, Creature c) =>
-        !IsSwimming(world, c) ? 1f : SwimSpeed(world, c) is > 0 and var feet ? feet / WalkerFeet : SwimmingThisRound(world, c) ? 0.5f : 0f;
+        !IsSwimming(world, c) ? 1f : ForkFreeMove.Has(world, c) ? 1f : SwimSpeed(world, c) is > 0 and var feet ? feet / WalkerFeet : SwimmingThisRound(world, c) ? 0.5f : 0f;
 }

@@ -147,7 +147,7 @@ public static partial class ForkIncarnum
     {
         if (BookOf(w, cls) == null) return 0;
         int table = Cell(w, c, cls, "MeldMax");
-        return Math.Max(0, Math.Min(CreatureRules.AbilityScore(w, c, NwRules.AbilityCon) - 10, table));
+        return Math.Max(0, Math.Min(CreatureRules.AbilityScore(w, c, ConstitutionFor(w, c)) - 10, table));
     }
 
     /// <summary>The creature's essentia pool, one pool for all its classes: what each gives plus the creature's own (race, feats).</summary>
@@ -197,5 +197,5 @@ public static partial class ForkIncarnum
 
     /// <summary>The save DC of a soulmeld's ability: 10 plus the essentia in it plus the class's ability modifier.</summary>
     public static int SaveDc(World w, Creature c, int cls, int essentia) =>
-        BookOf(w, cls) is { } b && b.Ability >= 0 ? 10 + essentia + CreatureRules.AbilityModifier(w, c, b.Ability) : 10 + essentia;
+        BookOf(w, cls) is { } b && b.Ability >= 0 ? 10 + essentia + CreatureRules.AbilityModifier(w, c, b.Ability == NwRules.AbilityCon ? ConstitutionFor(w, c) : b.Ability) : 10 + essentia;
 }

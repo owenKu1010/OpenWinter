@@ -312,6 +312,7 @@ public partial class Main
         if (_args.ContainsKey("verify-extra-rings")) await VerifyExtraRings(dir);
         if (_args.ContainsKey("verify-natural")) await VerifyNatural(dir);
         if (_args.ContainsKey("verify-trapcraft")) await VerifyTrapCraft(dir);
+        if (_args.ContainsKey("verify-mcraft")) await VerifyMundaneCraft(dir);
         if (_args.ContainsKey("verify-natpick")) await VerifyNatPick(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
@@ -552,6 +553,15 @@ public partial class Main
             UI.HomeIntroNotice.Show(_session, hud, new UI.HomeStatus(false, false, false, false, 0, "", []));
             await Wait(1.0);
             await Shot(dir, name + "_notice");
+            hud.GetNodeOrNull("HomeIntroNotice")?.Free();
+            // The guide alone: the entering notices (pack, handbook, rules) and the spellbook would sit on top of it.
+            foreach (var other in new[] { "PackMissingNotice", "HandbookNotice", "RulesNotice" })
+                GetTree().Root.FindChild(other, true, false)?.QueueFree();
+            if (Spellbook.Visible) Spellbook.Toggle();
+            UI.HomeGuideNotice.Show(hud);
+            await Wait(1.0);
+            await Shot(dir, name + "_guide");
+            hud.GetNodeOrNull("HomeGuideNotice")?.Free();
         }
     }
 
@@ -695,6 +705,36 @@ public partial class Main
         GD.Print($"[verify] prcopt: rules-info {(UI.RulesInfo.Current is { } ri ? $"classic {ri.Classic}, {ri.Systems.Count} systems, {ri.Templates.Count} templates, LA {ri.La}" : "none")}");
         var cards = Find(GetTree().Root, n => n is UI.OptionEmblem) != null;
         GD.Print($"[verify] prcopt: handbook cards shown {cards}");
+        // F8: the template card under the tabletop rules switches the next new game's templates.
+        string press = UI.Kit.UiLanguage.T(" Press to switch.");
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text.Contains(press)) is Label said
+            && said.GetParent()?.GetParent()?.GetParent() is Button templateCard)
+        {
+            string before = Settings.Current.Gameplay.Systems;
+            templateCard.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.6);
+            GD.Print($"[verify] prcopt: template switch systems '{before}' -> '{Settings.Current.Gameplay.Systems}'");
+            await Shot(dir, "51_prcopt_template_switched");
+        }
+        else GD.Print("[verify] prcopt: no template switch card");
+        // F8-81: the template list beside it.
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == UI.Kit.UiLanguage.T("Templates at a glance")) is Label glance
+            && glance.GetParent()?.GetParent()?.GetParent() is Button glanceCard)
+        {
+            glanceCard.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.8);
+            GD.Print($"[verify] prcopt: template list rows {UI.RulesInfo.Current?.Catalog.Count ?? 0}");
+            await Shot(dir, "51_prcopt_template_list");
+            if (Find(GetTree().Root, n => n is ScrollContainer sc && sc.GetParent()?.GetParent() is UI.TemplateGuideNotice) is ScrollContainer tl)
+            {
+                tl.ScrollVertical = 100000;
+                await Wait(0.4);
+                await Shot(dir, "51_prcopt_template_list_end");
+            }
+            if (Find(GetTree().Root, n => n is UI.TemplateGuideNotice) is Node list) list.QueueFree();
+            await Wait(0.3);
+        }
+        else GD.Print("[verify] prcopt: no template list card");
         await HoverAt(new Vector2(640, 420));
         await Wait(0.6);
         await Shot(dir, "51_prcopt_hover");
@@ -1400,6 +1440,7 @@ public partial class Main
                 locked = w.SystemsLocked || w.SystemFixedByModule(s.Code), record = OpenWinter.Game.Rules.ForkSystems.Record(pc, s.Code),
             }).ToList(),
             templates,
+            catalog = classic ? [] : OpenWinter.Game.Rules.ForkTemplates.Catalog(w, pc),
             la = new { total = OpenWinter.Game.Rules.ForkLevelAdjustment.Of(w, pc), pnp = !classic },
         }, pc);
     }

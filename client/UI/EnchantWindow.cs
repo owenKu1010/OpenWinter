@@ -80,7 +80,18 @@ public partial class EnchantWindow : Control
             case "enchant-item": using (var d = JsonDocument.Parse(m.Json)) ShowItem(d.RootElement); break;
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
+            case "bind-open": using (var d = JsonDocument.Parse(m.Json)) ShowBind(d.RootElement); break;
+            case "rune-open": using (var d = JsonDocument.Parse(m.Json)) ShowRune(d.RootElement); break;
+            case "relicdesign-open": using (var d = JsonDocument.Parse(m.Json)) ShowDesign(d.RootElement); break;
+            case "relic-open": using (var d = JsonDocument.Parse(m.Json)) ShowRelic(d.RootElement); break;
+            case "schema-open": using (var d = JsonDocument.Parse(m.Json)) ShowSchema(d.RootElement); break;
+            case "psi-open": using (var d = JsonDocument.Parse(m.Json)) ShowPsi(d.RootElement); break;
+            case "special-open": using (var d = JsonDocument.Parse(m.Json)) ShowSpecial(d.RootElement); break;
+            case "phylactery-open": ShowPhylactery(); break;
+            case "skull-open": using (var d = JsonDocument.Parse(m.Json)) ShowSkull(d.RootElement); break;
+            case "contingent-open": using (var d = JsonDocument.Parse(m.Json)) ShowContingent(d.RootElement); break;
             case "staff-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement); break;
+            case "scepter-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement, scepter: true); break;
             case "mithral-open": using (var d = JsonDocument.Parse(m.Json)) ShowMithral(d.RootElement); break;
             case "charm-open": using (var d = JsonDocument.Parse(m.Json)) ShowCharm(d.RootElement); break;
             case "construct-open": using (var d = JsonDocument.Parse(m.Json)) ShowConstructs(d.RootElement); break;
@@ -217,9 +228,26 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Recipes")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a potion, scroll or wand"), UiLanguage.T("Spends a spell you have ready"), () => Session.Request("charm-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a staff"), UiLanguage.T("Several spells share its charges"), () => Session.Request("staff-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a scepter"), UiLanguage.T("One or two spells up to 7th circle share its charges"), () => Session.Request("scepter-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a contingent spell"), UiLanguage.T("A spell stored in a creature, let off when something happens to it"), () => Session.Request("contingent-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a minor schema"), UiLanguage.T("A spell of up to 6th circle, let off once a day by whoever reads it"), () => Session.Request("schema-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Sanctify a relic"), UiLanguage.T("One of your god's relics, made at caster level 20"), () => Session.Request("relic-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Bind an elemental"), UiLanguage.T("A Khyber dragonshard holds an elemental in your weapon or armour"), () => Session.Request("bind-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Cut a rune circle"), UiLanguage.T("A circle cut into the ground that helps whoever stands in it"), () => Session.Request("rune-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Design a relic"), UiLanguage.T("Make one of your own items a relic of your god, with spells used a few times a day"), () => Session.Request("relicdesign-open")));
+        _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a power stone"), UiLanguage.T("A power you know, used once"), () => Session.Request("psi-open", new { kind = 0 })));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a dorje"), UiLanguage.T("A power you know, fifty charges"), () => Session.Request("psi-open", new { kind = 1 })));
+        _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a psionic tattoo"), UiLanguage.T("A power of up to 3rd circle that aims at a creature"), () => Session.Request("psi-open", new { kind = 2 })));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
+        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
+        _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of a special material"), UiLanguage.T("Mithral, adamantine, cold iron or alchemical silver; the price is gold"), () => Session.Request("mithral-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a construct"), UiLanguage.T("A golem that takes your orders"), () => Session.Request("construct-open")));
+        // U line: ordinary weapons, armor and shields with the Craft skill (replaces PRC8's "normal items")
+        var plain = CraftArt.Recipe("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Ordinary weapons, armor and shields with the Craft skill"), () => { Visible = false; MundaneCraftWindow.Show(GetParent(), Session); });
+        plain.Name = "CraftPlainHub";
+        _left.AddChild(plain);
         // Request 500 (J3): traps in their own window, the ones you can't make grey with the reason (the user, 12-06).
         var trap = CraftArt.Recipe("trap", UiLanguage.T("Craft a trap"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; TrapCraftWindow.Show(GetParent(), Session); });
         trap.Name = "CraftTrapHub";
@@ -375,22 +403,32 @@ public partial class EnchantWindow : Control
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
             return;
         }
-        string title = _mode == "staff" ? UiLanguage.T("Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
-        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _picks.Count == 0))
+        string title = _mode == "special" ? _runeName : _mode == "phylactery" ? UiLanguage.T("Lich's phylactery") : _mode == "bind" ? UiLanguage.T("Elemental-bound item") : _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" || _mode == "special" || _mode == "phylactery" || _mode == "psi" || _mode == "schema" || _mode == "relic" || _mode == "design" || _mode == "rune" || _mode == "bind" ? _contSpell < 0 : _picks.Count == 0))
         {
             ClearSlip();
             SlipHead(title);
-            foreach (var h in _mode == "staff" ? [] : _have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
+            foreach (var h in _mode is "staff" or "contingent" or "skull" or "special" or "phylactery" or "psi" or "schema" or "relic" or "design" or "rune" or "bind" ? [] : _have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Choose abilities to see the cost."), CraftArt.InkMuted, 14));
             return;
         }
         var problems = q.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
         var needs = q.GetProperty("spells").EnumerateArray().Select(g => string.Join(UiLanguage.T(" or "), g.EnumerateArray().Select(x => x.GetString() ?? ""))).ToList();
-        WriteSlip(title, _mode == "staff" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
+        WriteSlip(title, _mode is "staff" or "contingent" or "skull" or "special" or "phylactery" or "psi" or "schema" or "relic" or "design" or "rune" or "bind" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
             q.GetProperty("xp").GetInt32(), q.GetProperty("days").GetInt32(), q.GetProperty("casterLevel").GetInt32(), needs, 0, problems, () =>
         {
             if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
-            else if (_mode == "staff") Session.Request("staff-start", new { picks = PickWire() });
+            else if (_mode == "contingent") Session.Request("contingent-start", ContingentArgs());
+            else if (_mode == "special") Session.Request("special-start", new { item = _runeLabel });
+            else if (_mode == "phylactery") Session.Request("phylactery-start");
+            else if (_mode == "skull") Session.Request("skull-start", SkullArgs());
+            else if (_mode == "bind") Session.Request("bind-start", new { item = _bindItem, prop = _bindProp });
+            else if (_mode == "rune") Session.Request("rune-start", new { ring = _runeLabel });
+            else if (_mode == "design") Session.Request("relicdesign-start", DesignArgs());
+            else if (_mode == "relic") Session.Request("relic-start", new { relic = _relicCode });
+            else if (_mode == "schema") Session.Request("schema-start", new { spell = _contSpell });
+            else if (_mode == "psi") Session.Request("psi-start", new { spell = _contSpell, kind = _psiKind });
+            else if (_mode == "staff") Session.Request(_scepter ? "scepter-start" : "staff-start", new { picks = PickWire() });
             else Session.Request("enchant-start", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
         });
     }
@@ -467,33 +505,45 @@ public partial class EnchantWindow : Control
     {
         _mode = "mithral"; _item = 0; _quote = null;
         string material = d.TryGetProperty("material", out var materialElement) ? materialElement.GetString() ?? "mithral" : "mithral";
-        var current = Materials.FirstOrDefault(m => m.Key == material);
-        if (current.Key == null) current = Materials[0];
+        var all = Materials.ToList();
+        if (d.TryGetProperty("others", out var othersElement) && othersElement.ValueKind == JsonValueKind.Array)
+            foreach (var o in othersElement.EnumerateArray())
+                all.Add((o.GetProperty("key").GetString() ?? "", o.GetProperty("name").GetString() ?? "",
+                    ["The price is what the material table adds to the item's price (gold); an item can be of only one special material."]));
+        var current = all.FirstOrDefault(m => m.Key == material);
+        if (current.Key == null) current = all[0];
+        bool fresh = d.TryGetProperty("fresh", out var freshElement) && freshElement.GetBoolean();
         Frame(UiLanguage.T("Make an item of a special material"));
         _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
-        foreach (var m in Materials)
+        foreach (var m in all)
         {
             string key = m.Key;
-            var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key }));
+            var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key, fresh }));
             tab.Disabled = key == current.Key;
             _left.AddChild(tab);
         }
+        string otherKey = current.Key;
+        _left.AddChild(Ui.Button(UiLanguage.T(fresh ? "Remake an item I carry" : "Make a new item"), () => Session.Request("mithral-open", new { material = otherKey, fresh = !fresh })));
         _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
+        var hint = Ui.Text(UiLanguage.T(fresh ? "This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra." : "This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs."), Ui.TextStyle.Caption, Palette.TextMuted);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _middle.AddChild(hint);
         var items = d.GetProperty("items").EnumerateArray().ToList();
         bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
         if (items.Count == 0)
         {
-            var none = Ui.Text(UiLanguage.T(classic ? "Working special materials follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or weapon."), Ui.TextStyle.Body, Palette.TextSecondary);
+            var none = Ui.Text(UiLanguage.T(classic ? "Working special materials follows the tabletop rules; this game is using the classic ones." : fresh ? "No plain item to make from was found." : "You carry no armor, shield or weapon."), Ui.TextStyle.Body, Palette.TextSecondary);
             none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _middle.AddChild(none);
         }
         foreach (var it in items)
         {
-            uint id = it.GetProperty("id").GetUInt32();
+            uint id = fresh ? 0 : it.GetProperty("id").GetUInt32();
+            int baseItem = fresh ? it.GetProperty("baseItem").GetInt32() : -1;
             int gold = it.GetProperty("gold").GetInt32();
             string why = it.TryGetProperty("why", out var whyElement) ? whyElement.GetString() ?? "" : "";
             string key = current.Key;
-            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id, material = key }));
+            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => { if (fresh) Session.Request("mithral-make", new { baseItem, material = key, fresh = true }); else Session.Request("mithral-make", new { item = id, material = key }); });
             b.Alignment = HorizontalAlignment.Left;
             b.ClipText = true;
             b.Disabled = !it.GetProperty("afford").GetBoolean();
@@ -571,11 +621,14 @@ public partial class EnchantWindow : Control
 
     string[] PickWire() => _picks.Select(p => $"{p.Spell}:{(p.Half ? 1 : 0)}").ToArray();
 
-    void ShowStaff(JsonElement d)
+    bool _scepter;
+
+    void ShowStaff(JsonElement d, bool scepter = false)
     {
+        _scepter = scepter;
         _mode = "staff"; _item = 0; _picks.Clear(); _quote = null; _filter = "";
         _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
-        Frame(UiLanguage.T("Make a staff"), "magic");
+        Frame(UiLanguage.T(scepter ? "Make a scepter" : "Make a staff"), "magic");
         ShowModel("item", OpenWinter.Game.Rules.StaffMaking.Blueprint);
         _left.AddChild(BackButton());
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
@@ -606,7 +659,7 @@ public partial class EnchantWindow : Control
     void BuildStaffMiddle()
     {
         foreach (var c in _middle.GetChildren()) c.QueueFree();
-        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Spells in the staff")));
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T(_scepter ? "Spells in the scepter" : "Spells in the staff")));
         if (_picks.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("Pick the spells on the left. Each one uses a charge; at half cost it takes two."), Ui.TextStyle.Caption, Palette.TextMuted));
         for (int i = 0; i < _picks.Count; i++)
         {
@@ -618,13 +671,411 @@ public partial class EnchantWindow : Control
             row.AddChild(t);
             var half = new CheckBox { Text = UiLanguage.T("Half cost"), ButtonPressed = p.Half, FocusMode = FocusModeEnum.None };
             half.Toggled += on => { _picks[at] = (p.Spell, p.Name, p.Level, on); RequestStaffQuote(); };
-            row.AddChild(half);
+            if (!_scepter) row.AddChild(half);
             row.AddChild(Ui.Ghost("×", () => { _picks.RemoveAt(at); BuildStaffMiddle(); RequestStaffQuote(); }));
             _middle.AddChild(row);
         }
     }
 
-    void RequestStaffQuote() => Session.Request("staff-quote", new { picks = PickWire() });
+    void RequestStaffQuote() => Session.Request(_scepter ? "scepter-quote" : "staff-quote", new { picks = PickWire() });
+
+    // ------------------------------------------------------------------ a contingent spell
+
+    int _contSpell = -1, _contCondition = 0, _contPct = 50;
+    uint _contCarrier;
+
+    object ContingentArgs() => new { spell = _contSpell, carrier = _contCarrier, condition = _contCondition, value = _contPct };
+    void RequestContingentQuote() => Session.Request("contingent-quote", ContingentArgs());
+
+    void ShowContingent(JsonElement d)
+    {
+        _mode = "contingent"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _contCondition = 0;
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        var carriers = d.GetProperty("carriers").EnumerateArray().Select(c => (Id: c.GetProperty("id").GetUInt32(), Name: c.GetProperty("name").GetString() ?? "", Carrying: c.GetProperty("carrying").GetInt32(), Dice: c.GetProperty("dice").GetInt32())).ToList();
+        var conditions = d.GetProperty("conditions").EnumerateArray().Select(c => (Id: c.GetProperty("condition").GetInt32(), Name: c.GetProperty("name").GetString() ?? "")).ToList();
+        _contCarrier = carriers.Count > 0 ? carriers[0].Id : 0;
+        Frame(UiLanguage.T("Make a contingent spell"), "magic");
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to store."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                box.AddChild(CraftArt.Line(spell.Name, () => { _contSpell = spell.Spell; Fill(); RequestContingentQuote(); },
+                    chosen: _contSpell == spell.Spell, badge: UiLanguage.F("Circle {0}", spell.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Who carries it")));
+        foreach (var c in carriers)
+        {
+            var carrier = c;
+            string label = (carrier.Name.Length == 0 ? UiLanguage.T("Yourself") : carrier.Name) + $"  ({carrier.Carrying}/{carrier.Dice})";
+            var b = Ui.Button(label, () => { _contCarrier = carrier.Id; RequestContingentQuote(); });
+            b.Alignment = HorizontalAlignment.Left;
+            _middle.AddChild(b);
+        }
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("When it goes off")));
+        foreach (var c in conditions)
+        {
+            var cond = c;
+            var b = Ui.Button(UiLanguage.T(cond.Name), () => { _contCondition = cond.Id; RequestContingentQuote(); });
+            b.Alignment = HorizontalAlignment.Left;
+            b.ClipText = true;
+            _middle.AddChild(b);
+        }
+        var pct = new SpinBox { MinValue = 1, MaxValue = 99, Value = _contPct, Suffix = "%" };
+        pct.ValueChanged += v => { _contPct = (int)v; RequestContingentQuote(); };
+        _middle.AddChild(Ui.Text(UiLanguage.T("Share of hit points (for the first condition)"), Ui.TextStyle.Caption, Palette.TextMuted));
+        _middle.AddChild(pct);
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a lich's phylactery
+
+    void ShowPhylactery()
+    {
+        _mode = "phylactery"; _item = 0; _quote = null; _filter = ""; _contSpell = 0;
+        Frame(UiLanguage.T("Make a lich's phylactery"), "cog");
+        _left.AddChild(BackButton());
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Lich's phylactery")));
+        _middle.AddChild(Ui.Text(UiLanguage.T("A small vessel that holds a lich's life force. Needs Craft Wondrous Item and caster level 11."), Ui.TextStyle.Caption, Palette.TextSecondary));
+        BuildRight();
+        Session.Request("phylactery-quote");
+    }
+
+    // ------------------------------------------------------------------ a skull talisman
+
+    int _skullSize = 1;
+
+    object SkullArgs() => new { spell = _contSpell, size = _skullSize };
+    void RequestSkullQuote() => Session.Request("skull-quote", SkullArgs());
+
+    void ShowSkull(JsonElement d)
+    {
+        _mode = "skull"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _skullSize = 1;
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        var skulls = d.GetProperty("skulls").EnumerateArray().Select(k => (Size: k.GetProperty("size").GetInt32(), Name: k.GetProperty("name").GetString() ?? "", Max: k.GetProperty("maxLevel").GetInt32())).ToList();
+        Frame(UiLanguage.T("Make a skull talisman"), "potion");
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to store."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                box.AddChild(CraftArt.Line(spell.Name, () => { _contSpell = spell.Spell; Fill(); RequestSkullQuote(); },
+                    chosen: _contSpell == spell.Spell, badge: UiLanguage.F("Circle {0}", spell.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Size of the skull")));
+        foreach (var k in skulls)
+        {
+            var skull = k;
+            var b = Ui.Button($"{UiLanguage.T(skull.Name)}  ({UiLanguage.F("Circle {0}", skull.Max)})", () => { _skullSize = skull.Size; RequestSkullQuote(); });
+            b.Alignment = HorizontalAlignment.Left;
+            _middle.AddChild(b);
+        }
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ an elemental-bound item
+
+    uint _bindItem;
+    string _bindProp = "";
+
+    void BindQuote()
+    {
+        _contSpell = _bindItem != 0 && _bindProp.Length > 0 ? 0 : -1;
+        if (_contSpell == 0) Session.Request("bind-quote", new { item = _bindItem, prop = _bindProp }); else BuildRight();
+    }
+
+    void ShowBind(JsonElement d)
+    {
+        _mode = "bind"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _bindItem = 0; _bindProp = "";
+        var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
+        var props = d.GetProperty("props").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("armor").GetBoolean(), x.GetProperty("price").GetInt32())).ToList();
+        Frame(UiLanguage.T("Bind an elemental"), "magic");
+        _left.AddChild(BackButton());
+        _left.AddChild(CraftArt.Heading(UiLanguage.T("Your weapon or armour")));
+        var itemBox = Ui.VBox(Palette.Space1);
+        _left.AddChild(itemBox);
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Elemental")));
+        var propBox = Ui.VBox(Palette.Space1);
+        _middle.AddChild(propBox);
+        void Fill()
+        {
+            foreach (var c in itemBox.GetChildren()) c.QueueFree();
+            foreach (var c in propBox.GetChildren()) c.QueueFree();
+            if (items.Count == 0) itemBox.AddChild(Ui.Text(UiLanguage.T("You carry no weapon or armour to bind an elemental into."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var it in items)
+            {
+                var item = it;
+                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _bindItem = item.Item1; Fill(); BindQuote(); }, chosen: _bindItem == item.Item1));
+            }
+            if (props.Count == 0) propBox.AddChild(Ui.Text(UiLanguage.T("No elemental can be bound yet."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var pr in props)
+            {
+                var prop = pr;
+                propBox.AddChild(CraftArt.Line(prop.Item2, () => { _bindProp = prop.Item1; Fill(); BindQuote(); }, chosen: _bindProp == prop.Item1,
+                    badge: UiLanguage.T(prop.Item3 ? "Armour" : "Weapon")));
+            }
+        }
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a special item
+
+    void ShowSpecial(JsonElement d)
+    {
+        _mode = "special"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
+        var items = d.GetProperty("items").EnumerateArray().Select(x => (Label: x.GetProperty("label").GetString() ?? "", Name: x.GetProperty("name").GetString() ?? "", Price: x.GetProperty("price").GetInt32())).ToList();
+        Frame(UiLanguage.T("Make a special item"), "magic");
+        _left.AddChild(BackButton());
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (items.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no special item you can make."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            for (int i = 0; i < items.Count; i++)
+            {
+                int row = i;
+                var it = items[i];
+                box.AddChild(CraftArt.Line(UiLanguage.T(it.Name), () => { _runeLabel = it.Label; _runeName = UiLanguage.T(it.Name); _contSpell = row; Fill(); Session.Request("special-quote", new { item = it.Label }); },
+                    chosen: _contSpell == row, badge: UiLanguage.F("{0} gp", it.Price)));
+            }
+        }
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a rune circle
+
+    string _runeLabel = "", _runeName = "";
+
+    void ShowRune(JsonElement d)
+    {
+        _mode = "rune"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
+        var rings = d.GetProperty("rings").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("radius").GetInt32())).ToList();
+        Frame(UiLanguage.T("Cut a rune circle"), "magic");
+        _left.AddChild(BackButton());
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no rune circle you can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            for (int i = 0; i < rings.Count; i++)
+            {
+                int row = i;
+                var ring = rings[i];
+                box.AddChild(CraftArt.Line(ring.Item2, () => { _runeLabel = ring.Item1; _runeName = ring.Item2; _contSpell = row; Fill(); Session.Request("rune-quote", new { ring = ring.Item1 }); },
+                    chosen: _contSpell == row, badge: UiLanguage.F("{0} ft", ring.Item4)));
+            }
+        }
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a designed relic
+
+    uint _designItem;
+    int _designTab;
+    sealed class DesignTier { public int Slot = 5; public readonly Dictionary<int, int> Uses = new(); public readonly Dictionary<string, int> Abilities = new(); }
+    readonly List<DesignTier> _designTiers = new();
+    List<(int Slot, string Code, string Name, string Kind, int Max, string Text)> _designCatalog = new();
+
+    object DesignArgs() => new
+    {
+        item = _designItem,
+        tiers = string.Join(';', _designTiers.Select(t => $"{t.Slot}|{string.Join(',', t.Uses.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}|{string.Join(',', t.Abilities.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}")),
+    };
+
+    void DesignQuote()
+    {
+        _contSpell = _designItem != 0 ? 0 : -1;
+        if (_designItem != 0) Session.Request("relicdesign-quote", DesignArgs()); else BuildRight();
+    }
+
+    void ShowDesign(JsonElement d)
+    {
+        _mode = "design"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _designItem = 0; _designTab = 0;
+        _designTiers.Clear();
+        _designTiers.Add(new DesignTier());
+        var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        _designCatalog = d.GetProperty("abilities").EnumerateArray().Select(x => (x.GetProperty("slot").GetInt32(), x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "",
+            x.GetProperty("kind").GetString() ?? "", x.GetProperty("max").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
+        Frame(UiLanguage.T("Design a relic"), "magic");
+        _left.AddChild(BackButton());
+        _left.AddChild(CraftArt.Heading(UiLanguage.T("Your item")));
+        var itemBox = Ui.VBox(Palette.Space1);
+        _left.AddChild(itemBox);
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Tiers of the relic")));
+        var tabBox = Ui.VBox(Palette.Space1);
+        _middle.AddChild(tabBox);
+        var tierBox = Ui.VBox(Palette.Space1);
+        _middle.AddChild(tierBox);
+        void Fill()
+        {
+            foreach (var c in itemBox.GetChildren()) c.QueueFree();
+            foreach (var c in tabBox.GetChildren()) c.QueueFree();
+            foreach (var c in tierBox.GetChildren()) c.QueueFree();
+            if (items.Count == 0) itemBox.AddChild(Ui.Text(UiLanguage.T("You carry nothing to make a relic of."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var it in items)
+            {
+                var item = it;
+                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _designItem = item.Item1; Fill(); DesignQuote(); }, chosen: _designItem == item.Item1));
+            }
+            for (int i = 0; i < _designTiers.Count; i++)
+            {
+                int tab = i;
+                tabBox.AddChild(CraftArt.Line(UiLanguage.F("Tier {0}", i + 1), () => { _designTab = tab; Fill(); }, chosen: _designTab == i));
+            }
+            if (_designTiers.Count < 2)
+                tabBox.AddChild(Ui.Button(UiLanguage.T("Add a second tier"), () => { _designTiers.Add(new DesignTier { Slot = _designTiers[0].Slot }); _designTab = 1; Fill(); DesignQuote(); }));
+            else
+                tabBox.AddChild(Ui.Button(UiLanguage.T("Drop the second tier"), () => { _designTiers.RemoveAt(1); _designTab = 0; Fill(); DesignQuote(); }));
+            var tier = _designTiers[_designTab];
+            for (int slot = 3; slot <= 8; slot++)
+            {
+                int sl = slot;
+                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; Fill(); DesignQuote(); });
+                b.Alignment = HorizontalAlignment.Left;
+                tierBox.AddChild(b);
+            }
+            if (tier.Slot >= 5)
+            {
+                tierBox.AddChild(CraftArt.Heading(UiLanguage.F("Spells (levels times uses up to {0})", tier.Slot * tier.Slot / 2)));
+                if (_spells.Count == 0) tierBox.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in."), Ui.TextStyle.Caption, Palette.TextSecondary));
+                foreach (var sp in _spells.Where(x => x.Item3 <= tier.Slot - 1))
+                {
+                    var spell = sp;
+                    int uses = tier.Uses.GetValueOrDefault(spell.Item1);
+                    tierBox.AddChild(CraftArt.Line(spell.Item2, () => { tier.Uses[spell.Item1] = (uses + 1) % 4; Fill(); DesignQuote(); },
+                        chosen: uses > 0, badge: uses > 0 ? UiLanguage.F("{0} a day", uses) : UiLanguage.F("Circle {0}", spell.Item3)));
+                }
+            }
+            var here = _designCatalog.Where(x => x.Slot == tier.Slot).ToList();
+            if (here.Count > 0) tierBox.AddChild(CraftArt.Heading(UiLanguage.T("Abilities")));
+            foreach (var ab in here)
+            {
+                var a = ab;
+                int value = tier.Abilities.GetValueOrDefault(a.Code);
+                tierBox.AddChild(CraftArt.Line(a.Name, () => { tier.Abilities[a.Code] = (value + 1) % (a.Max + 1); Fill(); DesignQuote(); },
+                    chosen: value > 0, badge: value > 0 ? $"+{value}" : $"≤{a.Max}"));
+                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Ui.Text(a.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+            }
+        }
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a relic
+
+    string _relicCode = "", _relicName = "";
+    List<(string Code, string Name, int Price, string Text)> _relics = new();
+
+    void ShowRelic(JsonElement d)
+    {
+        _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
+        _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
+        Frame(UiLanguage.T("Sanctify a relic"), "magic");
+        _left.AddChild(BackButton());
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_relics.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("Your god has no relic you can make."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            for (int i = 0; i < _relics.Count; i++)
+            {
+                int row = i;
+                var relic = _relics[i];
+                box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
+                    chosen: _contSpell == row, badge: $"{relic.Price}"));
+                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Ui.Text(relic.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+            }
+        }
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a minor schema
+
+    void ShowSchema(JsonElement d)
+    {
+        _mode = "schema"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        Frame(UiLanguage.T("Make a minor schema"), "magic");
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to etch."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                box.AddChild(CraftArt.Line(spell.Name, () => { _contSpell = spell.Spell; Fill(); Session.Request("schema-quote", new { spell = _contSpell }); },
+                    chosen: _contSpell == spell.Spell, badge: UiLanguage.F("Circle {0}", spell.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a psionic item
+
+    int _psiKind;
+
+    void ShowPsi(JsonElement d)
+    {
+        _psiKind = d.GetProperty("kind").GetInt32();
+        _mode = "psi"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
+        _spells = d.GetProperty("powers").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : "Make a power stone";
+        Frame(UiLanguage.T(title), "potion");
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search powers"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no power to put in."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var power = sp;
+                box.AddChild(CraftArt.Line(power.Name, () => { _contSpell = power.Spell; Fill(); Session.Request("psi-quote", new { spell = _contSpell, kind = _psiKind }); },
+                    chosen: _contSpell == power.Spell, badge: UiLanguage.F("Level {0}", power.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        BuildRight();
+    }
 
     // ------------------------------------------------------------------ a construct
 

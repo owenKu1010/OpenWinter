@@ -120,7 +120,7 @@ public static class ItemPropertyRules
             if (ip.Type == imm) pct += Cost(w, "iprp_immuncost", "Value", ip.CostTableValue);
             else if (ip.Type == vul) pct -= Cost(w, "iprp_damvulcost", "Value", ip.CostTableValue);
         }
-        return pct + Combat.SavantRules.ImmunityPercent(w, o, damageType) + ForkRaceEnergy.Percent(w, o, damageType);
+        return pct + ForkMaterial.DragonImmunityPercent(w, o, damageType) + Combat.SavantRules.ImmunityPercent(w, o, damageType) + ForkRaceEnergy.Percent(w, o, damageType);
     }
 
     /// <summary>Best damage resistance (HP per hit) from equipped items for one damage type.</summary>
@@ -130,7 +130,7 @@ public static class ItemPropertyRules
         foreach (var ip in Equipped(o))
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
-        return Math.Max(Math.Max(Math.Max(best, Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
+        return Math.Max(Math.Max(Math.Max(Math.Max(Math.Max(best, ForkMaterial.EnergyResist(w, o, damageType)), ForkElemBound.Resist(w, o, damageType)), Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>
@@ -139,7 +139,7 @@ public static class ItemPropertyRules
     /// <summary>The same, against a blow.</summary>
     public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow.EffectivePower)));
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow)));
         if (o is not Creature c) return best;
         // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.
         foreach (var (slot, item) in c.Equipment)

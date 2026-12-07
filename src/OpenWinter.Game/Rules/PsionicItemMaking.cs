@@ -1,0 +1,126 @@
+using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// The psionic item creation feats of the Expanded Psionics Handbook that put one power in an item (专长描述.txt, XPH p.?): Imprint Stone (注能入石,
+/// manifester level 1: a power stone, used once, price power level × manifester level × 25 gp), Craft Dorje (制造灵杖, level 5: 50 charges, a power of
+/// any level, price level × manifester level × 750 gp) and Scribe Psionic Tattoo (绘制灵纹, level 3: a power of up to 3rd level that aims at a
+/// creature, one day, price level × manifester level × 50 gp, whoever wears it and wills it is the target). The maker pays half in gold and 1/25 in
+/// experience, plus the power's costly components (×50 for the dorje); the time is a day for each 1,000 gp (a tattoo one day). The maker has to know
+/// the power; the item's manifester level is her own (the lowest that manifests it, at least). The made item is the potion, scroll or wand shell with
+/// the power's spell as the item property (a power is a spell row in the engine), named for what it is. Not done: the days' power points the book wants
+/// (a power point a day for the power's cost), the cognizance crystal, psicrown, universal items and psionic arms (their own systems).
+/// </summary>
+public static class PsionicItemMaking
+{
+    public enum Kind { Stone, Dorje, Tattoo }
+    public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo"];
+    static readonly int[] MinManifester = [1, 5, 3], PerLevel = [25, 750, 50];
+    public const int DorjeCharges = 50, TattooMaxLevel = 3;
+
+    public sealed record Power(int Spell, int Level, int Class, int ManifesterLevel);
+
+    public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int ManifesterLevel, List<string> Problems);
+
+    /// <summary>The powers the maker knows, with the manifesting class and her manifester level in it.</summary>
+    public static List<Power> Known(World w, Creature maker)
+    {
+        var list = new List<Power>();
+        if (!ForkPsionics.On(w)) return list;
+        foreach (int cls in ForkPsionics.ClassesOf(w, maker))
+        {
+            int ml = ForkPsionics.ManifesterLevel(w, maker, cls);
+            if (ml <= 0) continue;
+            if (maker.Classes.FirstOrDefault(k => k.Class == cls) is { } own)
+                for (int level = 0; level < own.KnownSpells.Length; level++)
+                    foreach (int spell in own.KnownSpells[level])
+                        if (!list.Any(p => p.Spell == spell)) list.Add(new Power(spell, Math.Max(1, level), cls, ml));
+            foreach (var (spell, level) in ForkPsionics.ExtraPowers(w, maker, cls))
+                if (!list.Any(p => p.Spell == spell)) list.Add(new Power(spell, Math.Max(1, level), cls, ml));
+        }
+        return list;
+    }
+
+    static bool HasFeat(World w, Creature maker, Kind kind)
+    {
+        int row = w.Resources.TwoDA("feat").Find("LABEL", FeatLabels[(int)kind]);
+        return row >= 0 && CreatureRules.HasFeat(w, maker, row);
+    }
+
+    static CraftKind Shell(Kind kind) => kind switch { Kind.Stone => CraftKind.Scroll, Kind.Dorje => CraftKind.Wand, _ => CraftKind.Potion };
+    static string Label(Kind kind) => kind switch { Kind.Stone => "Power stone", Kind.Dorje => "Dorje", _ => "Psionic tattoo" };
+
+    public static Plan Evaluate(World w, Creature maker, Kind kind, int spell)
+    {
+        var s = ItemCrafting.Current(w);
+        var why = new List<string>();
+        if (!ForkPsionics.On(w)) { why.Add("Psionics isn't in play."); return new Plan(0, 0, 0, 0, 0, why); }
+        if (spell < 0) { why.Add("Choose the power to put in."); return new Plan(0, 0, 0, 0, 0, why); }
+        var p = Known(w, maker).FirstOrDefault(x => x.Spell == spell);
+        if (p == null) { why.Add("You don't know this power."); return new Plan(0, 0, 0, 0, 0, why); }
+        int ml = p.ManifesterLevel;
+        decimal market = p.Level * ml * PerLevel[(int)kind];
+        var (cg, cx) = ItemCreation.Components(w, spell);
+        int mult = kind == Kind.Dorje ? DorjeCharges : 1;
+        var q = ItemCrafting.Cost(market, s, cx * mult, oneDay: kind == Kind.Tattoo);
+        q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + cg * mult });
+        if (s.NeedFeat && !HasFeat(w, maker, kind)) why.Add("You don't have the feat to make this.");
+        if (s.NeedCasterLevel && ml < MinManifester[(int)kind]) why.Add($"This needs manifester level {MinManifester[(int)kind]}.");
+        if (kind == Kind.Tattoo)
+        {
+            if (p.Level > TattooMaxLevel) why.Add($"A tattoo holds a power of level {TattooMaxLevel} at most.");
+            if (!Combat.KensaiRules.AimsAtCreatures(w, spell)) why.Add("Only a power that aims at a creature can go in a tattoo.");
+        }
+        if (ItemCreation.SpellRow(w, spell, ml) < 0) why.Add("This power can't be put into that item.");
+        if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
+        if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
+        return new Plan(market, q.Gold, q.Xp, q.Days, ml, why);
+    }
+
+    public static bool Begin(World w, Creature maker, Kind kind, int spell)
+    {
+        var plan = Evaluate(w, maker, kind, spell);
+        if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
+        if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
+        if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
+        var job = new ItemCreationJobs.Job
+        {
+            Maker = maker.Id, Kind = (int)CraftKind.PsionicItem, Spell = spell, SpellRow = ItemCreation.SpellRow(w, spell, plan.ManifesterLevel),
+            CasterLevel = plan.ManifesterLevel, Days = plan.Days, Done = 1, StartMs = w.Clock.TotalMs, Props = ((int)kind).ToString(),
+            Resref = ItemCreation.Product(w, Shell(kind)),
+        };
+        if (plan.Days > 0)
+        {
+            w.System<ItemCreationJobs>().Add(job);
+            w.Output?.SendMessage(maker, $"Item work begun: {plan.Gold} gold, {plan.Xp} experience; it takes {plan.Days} days.");
+        }
+        else
+        {
+            Finish(w, maker, job);
+            w.Output?.SendMessage(maker, $"Item created: {plan.Gold} gold, {plan.Xp} experience.");
+        }
+        return true;
+    }
+
+    /// <summary>The item comes into the maker's pack: the shell with the power as its property, named for what it is.</summary>
+    public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
+    {
+        var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
+        if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
+        var kind = int.TryParse(j.Props, out var n) && n is >= 0 and <= 2 ? (Kind)n : Kind.Stone;
+        made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);
+        made.Properties.Add(new ItemProperty
+        {
+            Type = ItemRules.PropCastSpell, SubType = j.SpellRow, CostTable = 3, CostTableValue = ItemCreation.UseValue(kind == Kind.Dorje ? CraftKind.Wand : CraftKind.Potion),
+            OnItem = true, CasterLevel = j.CasterLevel,
+        });
+        if (kind == Kind.Dorje) made.Charges = DorjeCharges;
+        made.Locals.Ints[ForkPsionicItem.Local] = Math.Max(1, j.CasterLevel);   // request 596 item 5: a psionic item, its manifester level
+        made.Name = new OpenWinter.Aurora.Formats.LocString($"{Label(kind)}: {ItemCreation.SpellName(w, j.Spell)}");
+        w.Output?.SendMessage(maker, "The item is finished.");
+        w.Output?.Notify("craft-done", maker, new { spell = j.Spell, kind = j.Kind }, maker);
+    }
+}

@@ -166,9 +166,60 @@ public static class ForkShooting
     {
         if (!CoverOn(w) || a.Target is not Creature target || a.LivingArrow) return 0;   // a living arrow goes round (request 243)
         var cover = CoverOf(w, a.Attacker, a.Target, walls: !a.Ranged || !Phases(w, a));
-        if (!a.Ranged && cover == ForkCover.Degree.Soft) return 0;
-        int bonus = cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
+        // A blow at one who isn't adjacent (a reach weapon) counts cover as a shot does: a creature in between gives soft cover (PHB p.150).
+        if (!a.Ranged && cover == ForkCover.Degree.Soft && !w.System<CombatSystem>().ReachBlow(a.Attacker, target)) return 0;
+        int bonus = cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : cover == ForkCover.Degree.Cover && Improved(target) ? 8 : 4;
         // A feat's cover from the walls round the target (fork_feat_terrain WallCover): against blows in melee, and it doesn't add to cover.
         return a.Ranged || bonus >= 4 ? bonus : Math.Max(bonus, Rules.ForkFeatTerrain.WallCover(w, target));
+    }
+
+    /// <summary>
+    /// Creature local int: 1 = it stands behind improved cover (PHB p.151: an arrow slit, a murder hole; what a trigger or a
+    /// script says, since no line drawn tells it): cover doubles, +8 armour class and +4 on Reflex saves, and against what
+    /// halves on a Reflex save it fares as with Improved Evasion.
+    /// </summary>
+    public const string ImprovedCoverLocal = "OW_COVER_IMPROVED";
+
+    static bool Improved(Creature c) => c.Locals.Ints.GetValueOrDefault(ImprovedCoverLocal) == 1;
+
+    /// <summary>
+    /// The cover a creature has from a point an effect bursts out of or comes from: some of the lines from the point to its
+    /// middle and shoulders blocked, or a trench or low mound between (ForkHeight), is cover; all of them, total cover (the
+    /// effect got round by spreading). None within a metre of the point, where it bursts on the creature itself.
+    /// </summary>
+    public static ForkCover.Degree CoverFrom(World w, Vector3 origin, Creature target)
+    {
+        if (target.Area == null) return ForkCover.Degree.None;
+        Vector2 from = new(origin.X, origin.Y), to = new(target.Position.X, target.Position.Y);
+        var along = to - from;
+        if (along.LengthSquared() < 1f) return ForkCover.Degree.None;
+        along = Vector2.Normalize(along);
+        var side = new Vector2(-along.Y, along.X);
+        float theirs = Shoulder(w, target);
+        int blocked = 0;
+        foreach (float j in new[] { 0f, -1f, 1f })
+            if (!LineOfSight.Clear(w, target.Area, origin, new Vector3(to + side * (j * theirs), target.Position.Z), 0, 0)) blocked++;
+        if (blocked == 0) return Rules.ForkHeight.Cover(w, target.Area, origin, target);   // a trench or a low mound
+        return blocked == 3 ? ForkCover.Degree.Total : ForkCover.Degree.Cover;
+    }
+
+    /// <summary>
+    /// Cover's bonus on a Reflex save against a spell or other effect (PHB p.151 "Cover and Reflex Saves"): +2, +4 behind
+    /// improved cover, when walls stand between the creature and where it comes from: the point the spell was aimed at
+    /// (a fireball's burst), else whoever sent it (a line from the caster), else the thing itself (a cloud, a trap).
+    /// Creatures in the way give none. 0 unless cover is played.
+    /// </summary>
+    public static int CoverSave(World w, Creature target, GameObject? versus, SpellCastInfo? cast)
+    {
+        if (!CoverOn(w) || target.Area == null || versus == null) return 0;
+        var sender = versus as Creature ?? (versus is AreaOfEffect cloud ? w.Get(cloud.Creator) as Creature : null);
+        cast ??= sender?.LastSpell;
+        Vector3 origin;
+        if (versus is not AreaOfEffect && cast != null && cast.TargetLocation.Area == target.Area.Id && cast.TargetLocation.Area != GameObject.InvalidId
+            && Vector2.Distance(new(cast.TargetLocation.Position.X, cast.TargetLocation.Position.Y), new(target.Position.X, target.Position.Y)) >= 1f)
+            origin = cast.TargetLocation.Position;
+        else if (versus.Area == target.Area) origin = versus.Position;
+        else return 0;
+        return CoverFrom(w, origin, target) == ForkCover.Degree.None ? 0 : Improved(target) ? 4 : 2;
     }
 }

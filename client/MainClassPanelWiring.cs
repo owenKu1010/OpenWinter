@@ -67,6 +67,16 @@ public partial class Main
             }
             catch (Exception e) { lines.Add($"  {name}: THREW {e.GetType().Name}: {e.Message}"); }
         }
+        // Every class once, with every fork feat: a class still locked then has a panel that shows nothing even with all its feats (or its name does not match its group).
+        {
+            var all1 = new List<OpenWinter.Game.Objects.CreatureClass>();
+            for (int i = 0; i < classes.RowCount; i++) if (!pc.Classes.Any(c => c.Class == i)) { var c = new OpenWinter.Game.Objects.CreatureClass { Class = i, Level = 1 }; pc.Classes.Add(c); all1.Add(c); }
+            var groups = ClassPanels.Describe(w, pc);
+            lines.Add("== classes still locked with every class and every fork feat (a name that matches no group, or a class whose panel is only switches)");
+            foreach (var g in groups.Where(g => g.Id.StartsWith(ClassPanels.LockedPrefix))) lines.Add($"  {g.Title}");
+            lines.Add($"  ({groups.Count(g => g.Id.StartsWith(ClassPanels.LockedPrefix))} locked of {groups.Count} groups)");
+            foreach (var c in all1) pc.Classes.Remove(c);
+        }
         pc.Feats.Clear(); pc.Feats.AddRange(before);
 
         // The classes the reminder lists.
