@@ -59,7 +59,7 @@ public static partial class ForkIncarnum
         if (t.ColumnIndex("Essentia") < 0 || !ForkInvocations.On(w)) yield break;
         var marked = new HashSet<int>();
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Essentia", 0) == 1 && t.GetInt(r, "PrcSpell", -1) is > 0 and var spell) marked.Add(spell);
+            if (t.GetInt(r, "Essentia", 0) == 1 && ForkInvocations.SpellOfRow(t, r) is > 0 and var spell) marked.Add(spell);
         if (marked.Count == 0) yield break;
         var spells = w.Resources.TwoDA("spells");
         foreach (var known in PrcKnownLearning.Known(w, c, ForkInvocationsClass.Warlock))
