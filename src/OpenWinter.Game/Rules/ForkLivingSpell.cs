@@ -10,7 +10,8 @@ namespace OpenWinter.Game.Rules;
 /// it casts into a living spell instead: an ooze with the caster level as its Hit Dice that obeys it for an hour a Hit Die, whose blows
 /// carry the spell. The ECS numbers: Medium to caster level 6, Large to 12, Huge from 13; speed by the spell's range; a deflection bonus to
 /// armor and a resistance bonus to saves of the spell level; damage reduction 10/magic; spell resistance 10 + caster level; Strength,
-/// Constitution and Charisma 10 + spell level, Dexterity and Wisdom 7 + spell level. Not done: engulfing.
+/// Constitution and Charisma 10 + spell level, Dexterity and Wisdom 7 + spell level. Engulfing (request 731): a standard action
+/// on those within reach no bigger than it, Reflex DC 10 + spell level + Charisma or the spell takes them.
 /// </summary>
 public static class ForkLivingSpell
 {
@@ -113,17 +114,58 @@ public static class ForkLivingSpell
     {
         var a = o.Context.Attacker;
         if (a.Locals.Ints.Count == 0 || a.Locals.Ints.GetValueOrDefault(SpellLocal) - 1 is not (>= 0 and var spell) || o.Context.Target is not Creature t || t.IsDead) return;
+        Carry(a, t, spell);
+    }
+
+    static void Carry(Creature a, Creature t, int spell) =>
         a.Actions.Add(new CastSpellAction
         {
             Spell = spell, Target = t.Id, TargetLocation = Location.Invalid, Cheat = true, Instant = true,
             CasterLevel = a.Locals.Ints.GetValueOrDefault(ClLocal), SaveDc = a.Locals.Ints.GetValueOrDefault(DcLocal),
             SlotlessMeta = a.Locals.Ints.GetValueOrDefault(MetaLocal),
         });
+
+    /// <summary>The ones an engulfing living spell would take now: living enemies within its reach no bigger than it.</summary>
+    public static List<Creature> Within(World w, Creature ooze) =>
+        ooze.Area == null ? [] : ooze.Area.Objects.OfType<Creature>().Where(o => o != ooze && !o.IsDead && !o.IsDestroyed
+            && o.Size <= ooze.Size && w.Factions.IsEnemy(ooze, o)
+            && System.Numerics.Vector3.Distance(o.Position, ooze.Position) <= w.System<CombatSystem>().MeleeReach(ooze, o)).ToList();
+
+    /// <summary>
+    /// Engulf (ECS): the living spell's standard action on <paramref name="target"/>, or on all it can take (null). Those who
+    /// fail the Reflex save get its spell. How many failed, or -1 when it can't (not a living spell, no standard action, none near).
+    /// </summary>
+    public static int Engulf(World w, Creature ooze, Creature? target = null)
+    {
+        if (ForkMetaMagic.Classic(w) || ooze.Locals.Ints.GetValueOrDefault(SpellLocal) - 1 is not (>= 0 and var spell)) return -1;
+        var near = Within(w, ooze);
+        if (target != null) near = near.Contains(target) ? [target] : [];
+        if (near.Count == 0 || TurnEconomy.Used(ooze, TurnEconomy.Standard)) return -1;
+        TurnEconomy.Note(w, ooze, TurnEconomy.Standard);
+        int level = Math.Max(0, ooze.Abilities[NwRules.AbilityCha] - 10);
+        int dc = 10 + level + CreatureRules.AbilityModifier(w, ooze, NwRules.AbilityCha), taken = 0;
+        foreach (var t in near)
+        {
+            if (CreatureRules.RollSave(w, t, 2, dc, versus: ooze) != CreatureRules.SaveFailed) continue;
+            Carry(ooze, t, spell);
+            taken++;
+        }
+        return taken;
     }
 
-    /// <summary>Once a round: a living spell whose time is up is gone.</summary>
+    /// <summary>Engulf (push the living spell, then the target or invalid for all it can; pops how many failed, or -1).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "Engulf")]
+    static void EngulfCall(Nwnx.NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var ooze = n.PopObject<Creature>();
+        n.Push(ooze == null ? -1 : Engulf(n.World, ooze, target));
+    }
+
+    /// <summary>Once a round: a living spell whose time is up is gone; one with two or more it can take engulfs them.</summary>
     public static void Round(World w, Creature c)
     {
+        if (c.Locals.Ints.Count != 0 && c.Locals.Ints.ContainsKey(SpellLocal) && Within(w, c).Count >= 2) Engulf(w, c);   // request 731
         if (c.Locals.Floats.Count == 0 || !c.Locals.Floats.TryGetValue(UntilLocal, out float until) || until > (float)w.GameTime) return;
         w.Destroy(c);
     }

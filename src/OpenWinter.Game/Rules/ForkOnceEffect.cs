@@ -160,6 +160,7 @@ public static class ForkOnceEffect
     /// <summary>A failed roll of <paramref name="kind"/>: whether a reroll covering it is there (and is now spent).</summary>
     public static bool TakeReroll(World w, GameObject c, int kind)
     {
+        if (c is Creature unlucky && ForkLegendLoc.NoLuck(w, unlucky)) return false;   // request 730
         var once = Live(w, c).FirstOrDefault(x => x.Kind == RerollKind && (x.Covers & kind) != 0);
         if (once.Effect == null) return false;
         w.System<EffectSystem>().Remove(c, once.Effect);

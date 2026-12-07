@@ -765,6 +765,7 @@ public sealed partial class CastSpellAction : GameAction
                 && ((UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && FeatId < 0 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
                     || Combat.ForkClassRules.Pnp(world) && (IsPower || FeatId < 0 && _slot?.Kind == SlotKind.Ability && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
                         && !Rules.NullField.IsSupernatural(world, Spell)))
+                && !(_slot is { Kind: SlotKind.Ability } && Combat.ForkClassRules.Pnp(world) && caster.SpellAbilities.Any(a => a.Spell == Spell && a.Supernatural))   // request 731
                 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))

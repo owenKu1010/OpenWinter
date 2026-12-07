@@ -75,6 +75,15 @@ public static class CombatVision
     /// <summary>Creature local int: 1 = Uncanny Dodge, 2 = Improved Uncanny Dodge for as long as it is set (a power's or spell's script sets and clears it).</summary>
     public const string UncannyLocal = "OW_UNCANNY";
 
+    /// <summary>Request 722: creature local int, uncanny dodge only against attackers mind-affecting could reach (XPH read hostility). Tabletop rules.</summary>
+    public const string UncannyMindLocal = "OW_UNCANNY_MIND";
+
+    /// <summary>Whether <paramref name="t"/> keeps its Dexterity against this attacker because it reads its mind.</summary>
+    public static bool ReadsMind(World w, Creature t, Creature attacker) =>
+        t.Locals.Ints.GetValueOrDefault(UncannyMindLocal) >= 1 && ForkClassRules.Pnp(w) && !ForkTurning.Cowering(t)
+        && attacker.Race is not (CombatK.RaceConstruct or 24 or 25 or 29)   // construct, undead, vermin, ooze
+        && !CreatureRules.IsImmune(w, attacker, NwRules.ImmunityMind, t);
+
     public static bool UncannyDodge(World w, Creature c)
     {
         if (c.Locals.Ints.GetValueOrDefault(UncannyLocal) >= 1) return true;

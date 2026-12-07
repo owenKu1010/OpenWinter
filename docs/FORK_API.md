@@ -23,6 +23,12 @@
 | 671 | 需求 687 补四（作弊台）：客户端请求 `cheat-mark`（给区域、脚下的圈、物件、模块写 `OW_`／`PRC_` 标记，可列出与清除）；区域脚本圈现在也认 `OW_RUNNING_WATER`、`OW_GROUND_KIND`、攀爬 DC 与其他地形文字标记；`cheat-weather` 的风速上限改 300（英里／时），设风、尘时固定天气 |
 | 672 | 需求 687 补五：`cheat-mark` 也收 `ZH_` 开头的名字（如锁链魔的 `ZH_CHAIN`） |
 | 673 | 需求 719（只 PnP）：`OW_SOLE_FOE`（单一敌人，神罚化身）、`OW_SHARED_WATCH`（思想链接，纯洁生物）、`OW_EXTRA_LIMBS`（蛛形额外四肢）；需求 721：`OW_CannotTarget`（限时不能以某生物为目标） |
+| 674 | 需求 718：传古能力 `sentient`（智能物品，DMG）由引擎实现，可在发掘页选取 |
+| 675 | 需求 722-2（只 PnP）：`OW_UNCANNY_MIND`：只对能受心灵影响的攻击者保留敏捷调整 |
+| 676 | 需求 728：生物皮肤（creature armour 槽）上的 OnHitCastSpell 被近战命中时照原版触发 |
+| 677 | 需求 725、730（只 PnP）：`fork_legendloc` 的 Grant 增 `focus_choice_train:技能,…`、`no_luck`、`shop_discount:百分比:单笔上限`、`leadership_cha2[:信物标签]`；Prereq 增 `anyfeat:行,行`、`canspeak` |
+| 678 | 需求 731-1：`fork_spelllike` 选填栏 `Su`＝1：这一项是超自然能力，施放不引发借机攻击（PnP） |
+| 679 | 需求 731-8：活化咒语包卷（`OpenWinter.Engulf`，触及内两个以上敌人时自动做） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1029,6 +1035,7 @@
 | `OpenWinter.RevealAreaOfEffect` | 区域效果物件、生物 | 1＝本来不知道，现在它、它的玩家与玩家的随从都知道了，玩家看得到；2＝本来就知道 |
 | `OpenWinter.ShieldAreaOfEffect` | 效果、共用吸收量 | 1，然后是标好的效果；2＝吸收量不对（见“共用吸收罩”）。ow_inc 的 `OW_ShieldAreaOfEffect` |
 | `OpenWinter.LivingSpellReady` | 施法者 | 1；2＝经典规则。它下一个范围／效果法术变成活化咒语（见「模版的戒备」）。ow_inc 的 `OW_LivingSpellReady` |
+| `OpenWinter.Engulf` | 活化咒语, 目标或 OBJECT_INVALID（`OW_Engulf`） | 需求 731-8：包卷。回过豁免失败的人数；-1 做不了（不是活化咒语、没有标准动作、够不着） |
 | `OpenWinter.AbilityDcModifier` | 生物、属性（0–5） | 它的能力豁免 DC 用的调整值（梦育生物可用智力代替感知／魅力）。ow_inc 的 `OW_AbilityDcModifier` |
 | `OpenWinter.TruthAreaOfEffect` | 效果、豁免难度、哪种豁免（1 强韧 2 反射 3 意志）、豁免类型 | 1，然后是标好的效果；2＝难度或豁免不对（见“不能说谎与诚实之域”，需求 260）。ow_inc 的 `OW_TruthAreaOfEffect` |
 | `OpenWinter.TruthZoneResistance` | 效果（已用 TruthAreaOfEffect 标好）、施法者等级、法术／异能行号（−1＝法术抗力） | 1，然后是标好的效果；2＝施法者等级不是正数。每个进到区域的生物先对施法者等级掷一次法术抗力（异能给行号就用异能抗力），抗住的不被困住、不掷豁免（需求 260 追加五，ApiLevel 206；ow_inc `OW_TruthZoneResistance`） |
@@ -3626,6 +3633,24 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CHEAT_MARKS` | 区域字符串（引擎写）：`cheat-mark` 标在区域上的名字，一行一个 |
 | `OW_CHEAT_FIXED` | 区域整数（引擎写）：作弊台为风／尘标记设了 `OW_WEATHER_FIXED`，标记拿掉时一起还原 |
 | `OW_CHEAT` | 区域脚本圈的标签（引擎写）：`cheat-mark` 的 here 圈 |
+| `OW_NO_LUCK_UNTIL` | 生物整数（引擎写）：到此游戏小时前不能做任何运气重掷 |
+| `OW_SHOP_DISCOUNT` | 生物整数：商店卖给他时打折百分比 |
+| `OW_SHOP_DISCOUNT_MOST` | 生物整数：单笔最多折多少金币（0 不限） |
+| `OW_SHOP_DISCOUNT_UNTIL` | 生物整数：折扣到期的游戏小时 |
+| `OW_LEAD_CHA2_UNTIL` | 生物整数：领导力对盗贼／吟游诗人追随者魅力调整加倍，到此游戏小时 |
+| `OW_LEAD_CHA2_ITEM` | 生物字符串：上一项要带着的信物标签（空＝不用） |
+| `OW_UNCANNY_MIND` | 生物局部整数（需求 722-2，只 PnP）：大于 0 时，对能受心灵影响的攻击者（非构装、不死、虫、泥怪，且不免疫心灵）即使措手不及或看不见它也不失去敏捷调整 |
+| `OW_ITEM_INT` | 物品局部整数（需求 718，引擎写）：智能传古物品的智力 |
+| `OW_ITEM_WIS` | 同上：感知 |
+| `OW_ITEM_CHA` | 同上：魅力 |
+| `OW_ITEM_LAW` | 物品阵营秩序轴：1 守序、2 中立、3 混乱（苏醒时同首位佩戴者） |
+| `OW_ITEM_GOOD` | 物品阵营善恶轴：1 善、2 中立、3 恶 |
+| `OW_ITEM_EGO` | 物品自我意识值 |
+| `OW_ITEM_MASTER` | 物品局部浮点：占上风到此游戏时间为止（期间拒绝启动能力） |
+| `OW_ITEM_TRIED` | 物品局部浮点：下次意志对抗的时间 |
+| `OW_ITEM_WARNED` | 物品局部浮点：下次示警的时间 |
+| `OW_LEG_SENTIENT` | 生物局部整数（引擎写）：佩戴中的智能物品的属性值 |
+| `OW_LEGACY_EGO` | 效果标签：阵营不合时智能物品给的负向等级 |
 | `OW_CANNOT_TARGET` | 效果标签（引擎写，`OW_CannotTarget`）：持有者不能以效果的施加者为目标 |
 | `OW_SOLE_FOE` | 生物局部对象（需求 719-2，只 PnP）：只有这个生物伤得了它——别人的攻击打不中，别人（含环境）的伤害无效，别人的死亡效果与敌意效果不生效 |
 | `OW_SOLE_FOE_WON` | 生物局部字符串：它杀死自己的目标时跑的脚本（OBJECT_SELF＝它，目标在 `OW_SOLE_FOE`） |
@@ -4146,7 +4171,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
 | `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce（选填 Feat OnlyFeatSpells） | 升级时给一个施法职业的额外法术位，环由玩家选。需求 401／402 选填：Feat＝有这个专长（已有，或这一级变体给的）才给这一行；OnlyFeatSpells＝`1` 时这行的位固定在 MinSpellLevel 那一环（Count 个，不用选，HighestOnce 不用，也不查职业已能施展到几环，由 Level 决定何时给），只能放 `fork_spelllist` 里同一个 Feat 的法术（准备法术时其余的位被占满就不能再放别的法术）；位也算进该环的额外位（法术位明细 `chosen`）。记在字符串变量 OW_EXTRASLOT_ 接职业行号（环）和 OW_EXTRASLOTF_ 接职业行号（`环:专长 …`），升级纪录可退回 |
 | `fork_spellcl` | Feat Amount Spell | 需求 402（只 PnP）：有 Feat 的施法者用职业法术位施放 Spell（法术行号；`****` 或空＝`fork_spelllist` 里同一个 Feat 的所有法术）时，施法者等级加 Amount（可负，多行相加，最低 1）。射程、持续时间、伤害骰、穿透法术抗力、解除检定都跟着；物品、专长、灵能的施放不受影响 |
-| `fork_spelllike` | Race Feat（选填 Template，需求 587）Spell AtWill Uses（可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高；写 HALF 或 HD/2＝生命骰的一半，无条件舍去，最少 1，需求 470①） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
+| `fork_spelllike` | Race Feat（选填 Template，需求 587）Spell AtWill Uses（可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高；写 HALF 或 HD/2＝生命骰的一半，无条件舍去，最少 1，需求 470①） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） 需求 731：选填栏 `Su`＝1 是超自然能力，不引发借机攻击。 |
 | `fork_spelllike` | Race Feat Spell AtWill Uses（选填 Variant Req Swift Per Pool 栏与 Uses／CL 公式见版本表 474；可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高；写 HALF 或 HD/2＝生命骰的一半，无条件舍去，最少 1，需求 470①） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
@@ -4661,7 +4686,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 哪些法术算读心：spells.2da 的 Label 含 detectthought、readthought、probethought、mindprobe、dominat、mindcontrol、telepath、mindlink，另可用表 `fork_mindread`（列 Spell）加行。只看直接以该生物为目标的施放。
 - `fork_template` 新列 `OnDeath`：生物死亡时在它身上跑的脚本（Imix 之血死亡爆炸）。
 - `OW_PP_BONUS`>0 现在在桌面规则的灵能点里也算数，所以这样的生物是灵能生物、满足灵能专长先决（XPH）。
-- 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。没做：包卷。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
+- 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。包卷（需求 731）：标准动作，触及内不比它大的敌人过反射 DC 10＋环级＋魅调，失败就中该法术；有两个以上可包时每轮自动做，脚本可用 `OW_Engulf`。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
 
 ## 传古透视与长效伙伴（需求 718）
 

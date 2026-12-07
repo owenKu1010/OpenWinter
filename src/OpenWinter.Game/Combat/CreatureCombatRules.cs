@@ -385,7 +385,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = (theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t)) && !LegacyAbilities.NeverFlatFooted(t);
         if (a.FlatFooted && ForkSharedWatch.Warned(_w, t)) a.FlatFooted = false;   // request 719: a mind link
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) && !CombatVision.ReadsMind(_w, t, att) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
             || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkBalance.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w) && _w.Pnp(PnpRule.Positioning)
