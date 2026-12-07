@@ -9721,3 +9721,233 @@ There is no rune circle to cut.	没有可刻制的符文环。
 There is no special item to make.	没有可制作的特定奇物。
 You need the Craft Aboleth Glyph feat.	需要“制造底栖魔鱼符印”专长。
 Base effect:	基础效果：
+
+# A14 契约师（契约魔法，ForkBinding）
+New pact magic	新契约魔法系统
+Tome of Magic pact magic in the engine: binding vestiges, pact augmentation, the vestiges' powers and the binding feats. Off: PRC8's binder.	引擎内的契约魔法（《魔法卷册》）：与契灵立契、契约强身、契灵能力与契约专长。关闭：用 PRC8 的灵契师。
+Pacts	契约
+Open the pacts	打开契约
+Amon	阿蒙
+Aym	埃姆
+Leraje	列娜金
+Naberius	纳贝琉斯
+Ronove	罗诺芙
+Dahlver Nar	达文-纳
+Haagenti	哈詹提
+Malphas	玛尔法斯
+Savnok	沙佛诺克
+Andromalius	安卓梅利斯
+Focalor	佛卡洛
+Karsus	卡苏斯
+Paimon	派蒙
+Agares	阿加雷斯
+Andras	安卓斯
+Buer	布尔
+Eurynome	欧律诺墨
+Tenebrous	阴晦
+Acererak	艾瑟瑞克
+Balam	巴拉姆
+Dantalion	但塔利恩
+Geryon	格殷永
+Otiax	奥提喀斯
+Chupoclops	楚玻克劳珀斯
+Haures	荷瑞斯
+Ipos	艾珀斯
+Shax	纱克丝
+Zagan	泽伽
+Vanus	瓦努斯
+The Triad	三位一体
+Desharis	德莎莱斯
+Zceryll	赞西莉亚
+Eligor	艾力格
+Marchosias	玛刻煞斯
+Ansitif	安斯蒂弗
+Ashardalon	阿莎德隆
+Halphax	哈法克斯
+Orthos	奥瑟斯
+Abysm	阿比斯
+Darkvision	黑暗视觉
+Fire Breath	火焰喷吐
+Ram Attack	公羊之击
+Dwarven Step	矮人步伐
+Halo Of Fire	火焰光环
+Improved Sunder	精通击破武器
+Medium Armor Proficiency	擅长中甲
+Resistance To Fire	火焰抗力
+Ruinous Attack	毁灭攻击
+Hide Bonus	躲藏奖励
+Low Light Vision	昏暗视觉
+Point Blank Shot	精准射击
+Ricochet	弹跳射击
+Weapon Proficiency	擅长武器
+Disguise Self	变颜术
+Fast Ability Healing	快速恢复
+Naberius Skills	纳贝琉斯技能
+Persuasive Words	劝诱言语
+Silver Tongue	白银之舌
+Cold Iron And Magic Attacks	强化攻击
+Far Hand	无形手臂
+Feather Fall	羽落术
+Ronoves Fist	罗诺芙之拳
+Mad Soul	疯狂灵魂
+Maddening Moan	狂躁哀号
+Natural Armor	天生护甲
+Shield Self	自私护盾
+Confusing Touch	困惑之触
+Immunity To Transformation	免疫变形
+Shield Proficiency	擅长盾牌
+Birds Eye Viewing	飞鸟视觉
+Invisibility	隐形术
+Poison Use	使用毒素
+Sudden Strike	突袭
+Call Armor	召唤盔甲
+Heavy Armor Proficiency	擅长重型盔甲
+Move Ally	斗转星移
+Savnoks Armor	沙佛诺克之甲
+Jesters Mirth	小丑的狂笑
+Locate Item	定位物品
+See The Unseen	洞烛虚无
+Sense Trickery	识破诡计
+Aura Of Sadness	悲伤灵光
+Focalors Breath	佛卡洛之息
+Lightning Strike	闪电击
+Water Breathing	水中呼吸
+Heavy Magic	重魔法
+Karsus Senses	卡苏斯的知觉
+Karsus Touch	卡苏斯之触
+Karsus Will	卡苏斯的意志
+Dance Of Death	死亡之舞
+Paimons Blade	派蒙之刃
+Paimons Dexterity	派蒙之敏捷
+Paimons Skills	派蒙之技巧
+Uncanny Dodge	直觉闪避
+Whirlwind Attack	旋风攻击
+Earth And Air Mastery	陆空掌控
+Earthshaking Step	撼地脚步
+Elemental Companion	元素伙伴
+Immunity To Fear	恐惧免疫
+True Speech	精确言谈
+Saddle Sure	鞍具掌握
+Smite Good Or Evil	破邪斩／破善斩
+Sow Discord	挑拨离间
+Sure Blows	击打掌握
+Buers Knowledge	布尔之识
+Buers Purity	布尔之洁净
+Delay Diseases And Poison	延缓发作
+Fast Healing	快速医疗
+Healing Gift	治愈之礼
+Track	追踪
+Animal Friend	动物之友
+Eurynomes Maul	欧律诺墨之锤
+Poison Blood	剧毒血液
+Water Dancing	水面起舞
+Deeper Darkness	深幽黑暗
+See In Darkness	黑暗之视
+Touch Of The Void	虚空之触
+Turn Undead	驱散/斥喝不死生物
+Vessel Of Emptiness	虚无化身
+Hide From Undead	对死灵隐形
+Lichs Energy Immunities	巫妖元素免疫
+Paralyzing Touch	麻痹之触
+Speak With Dead	死者交谈
+Undead Healing	亡灵治疗
+Balams Cunning	巴拉姆之狡诈
+Icy Glare	冻寒凝视
+Prescience	预知未来
+Weapon Finesse	武器娴熟
+Awe Of Dantalion	望而生畏
+Dantalion Knows	但塔利恩学识
+Read Thoughts	阅读思想
+Thought Travel	意念旅行
+Acidic Gaze	强酸凝视
+All Around Vision	全景视觉
+Swift Flight	迅捷飞行
+Air Blast	气浪冲击
+Combat Reflexes	战斗反射
+Concealing Mist	掩蔽之雾
+Open Portal	打通入口
+Aura Of Despair	绝望灵光
+Ethereal Watcher	观望之灵
+Ghost Touch	幽灵之触
+Poison Bite	剧毒啮咬
+Pounce	猛扑
+Soulsense	灵魂感知
+Inaccessible Mind	屏蔽意识
+Incorporeal Movement	虚体移动
+Major Image	高等幻影
+Phantasmal Killer	魅影杀手
+Cold Iron Claws	寒铁之爪
+Flash Of Insight	瞬间洞察
+Ipos Influence	艾珀斯的影响
+Planar Attenuation	位面削弱
+Rend	撕裂打击
+Freedom Of Movement	行动自如
+Immunity To Electricity	免疫闪电
+Storm Strike	风暴打击
+Swim Speed	游泳速度
+Aversion	憎恶情绪
+Improved Grapple	精通擒抱
+Scent	灵敏嗅觉
+Constrict	紧勒
+Snake Bane	蛇之梦魇
+Chromatic Strike	五彩打击
+Eligors Skill In The Saddle	艾力格的骑术
+Eligors Strength	艾力格的力量
+Eligors Resilience	艾力格的防御
+Fiery Retribution	烈火之罚
+Smoke Form	如烟似雾
+Silent And Sure	绝对沉默
+Halphaxs Knowledge	哈法克斯的知识
+Imprison	禁锢术
+Iron Wall	铁墙术
+Secure Shelter	庇护所
+Blindsight	盲视
+Displacement	位移效应
+Whirlwind Breath	旋风吐息
+Whispering Wind	风讯术
+Ashardalons Creed	阿莎德隆的贪婪
+Ashardalons Presence	阿莎德隆的气势
+Ashardalons Vigor	阿莎德隆的活力
+Fiends Heart	魔鬼的心脏
+Psionic Boon	灵能恩惠
+Overpower	过载
+Blasphemy	渎神之语
+Divine Resistance	预言抗力
+Fire Immunity	火焰免疫
+Thrall To Demon	恶魔仆役
+Fear Aura	恐惧灵光
+Free Ally	释放盟友
+Noble Disdain	贵族轻蔑
+Vanus Ears	瓦努斯之耳
+Gorn Call To Mind	戈恩的知识：回想术
+Gorn Psicraft	戈恩的知识：辨识灵能
+Gorn Bardic Knowledge	戈恩的知识：逸闻知识
+Rujsha Empathy	尤纱的正义：感受情绪
+Rujsha Diplomacy	尤纱的正义：交涉加值
+Rujsha Smite Evil	尤纱的正义：破邪斩
+Mintar Detect Hostile Intent	闵塔的荣耀：侦测敌意
+Mintar Sense Motive	闵塔的荣耀：察言观色加值
+Mintar Weapon Proficiency	闵塔的荣耀：武器擅长
+City Dweller	城市行者
+Infinite Doors	无尽之门
+Language Of The City	城市通用语
+Smite Natural Soul	破野斩
+Spirits Of The City	城市之魂
+Alien Form	异界生物
+True Strike	克敌机先
+Alien Mind	异界心智
+Bolts Of Madness	癫狂箭
+Summon Alien	召唤异型
+Telepathy	心灵感应
++5 hit points	+5 生命值
+Resistance to acid 5	强酸抗力 5
+Resistance to cold 5	寒冷抗力 5
+Resistance to electricity 5	闪电抗力 5
+Resistance to fire 5	火焰抗力 5
+Resistance to sonic 5	音波抗力 5
++1 insight bonus on saving throws	豁免检定 +1 洞察加值
+Damage reduction 1/-	伤害减免 1/—
++1 insight bonus to Armor Class	防御等级 +1 洞察加值
++1 insight bonus on attack rolls	攻击检定 +1 洞察加值
++1 insight bonus on damage rolls	伤害检定 +1 洞察加值
++2 insight bonus on initiative	先攻检定 +2 洞察加值
