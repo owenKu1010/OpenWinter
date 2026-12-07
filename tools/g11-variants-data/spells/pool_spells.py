@@ -1,0 +1,41 @@
+"""变体的“无专长”主动能力：由 fork_spelllike 给（同组共用次数 Pool）。法术行固定编号（A 配的段）。
+每组：(起始行, 脚本, 射程, 目标, 动作, 职业等级要求, 变体, Pool, 每日次数公式, [(Label 后缀, 名称, 说明)])。"""
+ABIL = {'STR': '力量', 'DEX': '敏捷', 'CON': '体质', 'INT': '智力', 'WIS': '感知', 'CHA': '魅力'}
+
+
+def _boost(who, cn, keys):
+    return [('BOOST_%s_%s' % (who, k), '%s：%s' % (cn, ABIL[k]), '每日一次：%s+4，持续每职业等级1分钟。' % ABIL[k]) for k in keys]
+
+
+GROUPS = [
+    (21782, 'zh_g11_boost', 'P', '0x01', 'Standard', 'Paladin:11', 'VariantPaladin', 'g11_divinemight', '1', _boost('PAL', '神圣力量', ('STR', 'WIS', 'CHA'))),
+    (21785, 'zh_g11_boost', 'P', '0x01', 'Standard', 'Ranger:11', 'VariantRanger', 'g11_natureblessing', '1', _boost('RAN', '自然祝福', ('CON', 'DEX', 'WIS'))),
+    (21788, 'zh_g11_eward', 'T', '0x03', 'Standard', 'Wizard:1', 'AbjurerEnergyWard', 'g11_energyward', '1',
+     [('EWARD_' + k, '抵抗能量：' + n, '超自然能力，标准动作接触：1小时内获得%s抗力（5＋防护师等级×1.5），不与法术叠加。每日一次。' % n)
+      for k, n in (('ACID', '强酸'), ('COLD', '寒冷'), ('ELEC', '电击'), ('FIRE', '火焰'), ('SONI', '音波'))]),
+    # 延长段 21813–21872（A 配）
+    (21813, 'zh_g11_boost', 'P', '0x01', 'Swift', 'Wizard:1', 'TransmuterAugmentAttribute', 'g11_augment', '1+Wizard/5',
+     [('BOOST_TRA_' + k, '提升属性：' + ABIL[k], '特异能力，迅捷动作：%s+2增强加值，持续每变化师等级1分钟。每日1次，每5级再加1次。' % ABIL[k])
+      for k in ('STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA')]),
+    (21819, 'zh_g11_presci', 'P', '0x01', 'Free', 'Wizard:1', 'DivinerForeknowledge', 'g11_prescience', '1+Wizard/5',
+     [('PRESCIENCE', '预知', '特异能力，自由动作（掷骰前决定）：下一次攻击、豁免、技能或属性检定加智力调整值的洞察加值。每日1次，每5级再加1次。')]),
+]
+
+
+def spell_rows():
+    """(行号, 脚本, 射程, 目标, 动作, Label 后缀, 名称, 说明)"""
+    return [(start + i, sc, rng, tt, act, suf, name, desc) for start, sc, rng, tt, act, _, _, _, _, subs in GROUPS for i, (suf, name, desc) in enumerate(subs)]
+
+
+def spelllike_rows():
+    """(Spell, Uses, CL, Variant, Req, Pool)"""
+    return [(start + i, uses, req.split(':')[0], var, req, pool) for start, _, _, _, _, req, var, pool, uses, subs in GROUPS for i in range(len(subs))]
+
+
+# 现成法术直接给（不占新行）：(Spell, Uses, CL, Variant, Req, Pool)
+BORROW = [
+    (538, '1', 'Paladin/2', 'VariantPaladin', 'Paladin:16', '****'),           # 圣剑术
+    (126, '1', 'Ranger/2', 'VariantRanger', 'Ranger:13', 'g11_healtouch'),     # 医疗之触：中和毒素
+    (147, '1', 'Ranger/2', 'VariantRanger', 'Ranger:13', 'g11_healtouch'),     # 或移除疾病
+    (62, '1', 'Ranger/2', 'VariantRanger', 'Ranger:16', '****'),               # 行动自如
+]

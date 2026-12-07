@@ -181,8 +181,8 @@ FriendsEvasion	ALT	8	FULL
 HolyStalker	ALT	8	FULL	
 DomainAccess	ALT	9	PART	29073(领域使用)
 SpontaneousDivination	ALT	10	FULL	
-VariantPaladin	ALT	6	NONE	29075(变体圣武士（无施法）)
-VariantRanger	ALT	7	NONE	29076(变体游侠（无施法）)
+VariantPaladin	ALT	6	PART	
+VariantRanger	ALT	7	PART	
 SpellSenseBarbarian	ALT	0	PART	
 SpellSenseRogue	ALT	8	PART	
 DivineCounterspellCleric	ALT	2	NONE	29078(神圣反咒(Su))
@@ -273,13 +273,13 @@ UncannyBravery	ALT	0	NONE	28530(英勇过人)
 WastelandFamiliar	ALT	9	NONE	28531(废土魔宠)
 AquaticFamiliar	ALT	9	NONE	28532(水生魔宠)
 PolarFamiliar	ALT	9	NONE	28533(极地魔宠)
-AbjurerEnergyWard	ALT	10	NONE	28513(防护专精：能量守护)
+AbjurerEnergyWard	ALT	10	FULL	
 AbjurerProtectiveAura	ALT	10	NONE	28534(防护专精：保护灵光)
-DivinerForeknowledge	ALT	10	NONE	28535(预言专精：预知)
+DivinerForeknowledge	ALT	10	FULL	
 EnchanterLastingCharm	ALT	10	NONE	28536(惑控专精：持久惑控)
 EvokerEnergySubstitution	ALT	10	NONE	28537(塑能专精：能量转化)
 EvokerOvercomeResistance	ALT	10	NONE	28538(塑能专精：克服抗力)
-TransmuterAugmentAttribute	ALT	10	NONE	28539(变化专精：提升属性)
+TransmuterAugmentAttribute	ALT	10	FULL	
 TransmuterSpellSwap	ALT	10	PART	
 LoreSong	ALT	1	NONE	28541(学识之歌)
 MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
