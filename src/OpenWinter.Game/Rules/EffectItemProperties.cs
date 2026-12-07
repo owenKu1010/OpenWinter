@@ -141,6 +141,7 @@ public static class ItemPropertyRules
     {
         int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow.EffectivePower)));
         if (o is not Creature c) return best;
+        if (blow.Tabletop) best = Math.Max(best, ForkElemBound.Reduction(w, c));   // request 582: stonemeld armour
         // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.
         foreach (var (slot, item) in c.Equipment)
             foreach (var ip in item.Properties)

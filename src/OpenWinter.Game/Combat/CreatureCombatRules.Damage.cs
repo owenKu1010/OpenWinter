@@ -82,8 +82,11 @@ public sealed partial class CreatureCombatRules
         int penalty = 0;
         foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
         penalty += OpenWinter.Game.Rules.ForkMaterial.DamageCut(_w, source);   // request 532: alchemical silver
-        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, source, a.Attacker, a.Target).Damage;   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
+        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, source, a.Attacker, a.Target).Damage
+            + OpenWinter.Game.Rules.ForkElemBound.Water(_w, source, a.Attacker, a.Target).Damage;   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
         foreach (var extra in OpenWinter.Game.Rules.ForkMaterial.DmgAdd(_w, source, baseType))   // requests 580, 581: DmgAdd (blue ice slashing +1, hellfrost 1d6 cold ...)
+            d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
+        foreach (var extra in OpenWinter.Game.Rules.ForkElemBound.DmgAdd(_w, source, baseType))   // request 582: the flaming of a burning weapon
             d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)

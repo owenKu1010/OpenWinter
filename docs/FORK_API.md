@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 429 | 需求 582 其余（ECS p.265–267，只 PnP）：`fork_elembound` 选填栏 `DmgAdd`（如 `fire:1d6`，燃烧武器的炽焰）、`Finesse`＝1（持此武器视同武器娴熟）、`Dex`（敏捷增强加值）、`WaterAtk`／`WaterDmg`（穿刺武器，双方都在水里）、`KeepSoul`＝1（监守獠牙：被持用者杀死的生物整数 `OW_SOUL_KEPT`＝1，不能复活，脚本清掉即可救回）、`Dr`（护甲伤害减免 n/-）、`WaterBreath`、`SwimNoPenalty`、`FlareDc`／`FlareDice`／`FlareRounds`／`FlareUses`（燃烧护甲：`OpenWinter.ElemFlare`／`OW_ElemFlare(穿戴者)` 回今天剩余次数，-1 不能用）。融身入石、灭火术、飞行、旋风用普通的「施放法术、每日次数」物品属性；魅力对抗与载具由脚本做。 |
 | 428 | 需求 577 第 5 项：效果 Tag `OW_DISPEL_HIGHER`＝只有施法者／显现者等级高于它的解除才能解（解除魔法与定向解除都认）。需求 578 第 6 项（抹除灵能）：生物整数 `OW_POWER_LOST_<spells.2da 行>`＝1 时该异能不能显现（连职业送的也一样；随角色存档）。 |
 | 427 | 需求 575 第②点（PHB p.156，只桌面擒抱）：擒抱中不能施放带姿势成分的法术（静默超魔不算，静止超魔可以；异能、物品、专长能力不看姿势），也不能开始施法时间超过 6 秒（`fork_casttime`）的施法。专注检定照 PRC 的 spellhook，引擎不重复。 |
 | 426 | 需求 564 第 14 项（星界莳）：生物整数 `OW_SOUL_DESTROYED`＝1 时灵魂已毁灭：任何复活效果与死亡面板的重生都被拒绝（沿用灵魂束缚的拒绝处，DM 仍可复活）。脚本在水晶形态被毁时设它。 |
@@ -291,6 +292,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.ElemFlare` | 生物 | 燃烧护甲喷焰；回今天剩余次数，-1 不能用（需求 582） |
 | `OpenWinter.AbilityPoints` | 生物、属性 0-5、种类 | 该属性失去的点数：种类 0 伤害（持久的能力值减值）、1 吸取（Tag `OW_DRAIN`）、2 两者（需求 563-3） |
 | `OpenWinter.HealAbilityDamage` | 生物、属性 0-5 或 -1、点数 | 治最多这么多点属性伤害（最旧先治，吸取不动），回治了的点数 |
 | `OpenWinter.ClassPrereqCount` | 生物、职业号 | 再升一级该职业要满足的条件数（`ProgressionRules.Prerequisites` 的列数），不是生物＝0（需求 199） |
@@ -2822,6 +2824,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_SOUL_KEPT` | 生物整数 1：灵魂被监守獠牙武器扣住，不能复活（需求 582） |
+| `OW_ELEMFLARE_UNTIL` `OW_ELEMFLARE_DAY` `OW_ELEMFLARE_USED` | 护甲上的变量：燃烧护甲喷焰到何时、哪一天、用了几次（引擎自己写） |
 | `OW_DISPEL_HIGHER` | 效果 Tag：只有更高施法者等级的解除能解（需求 577-5） |
 | `OW_POWER_LOST_` | 生物整数前缀＋spells.2da 行：1＝这项异能不能显现（需求 578-6） |
 | `OW_ON_SPELL_EMITTER` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：EMITTER、SPELL_ID、TARGET、TOUCH、TAG。跳过＝这次照常从施法者放 |
