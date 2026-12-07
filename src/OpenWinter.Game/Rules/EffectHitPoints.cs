@@ -310,6 +310,7 @@ public static class HitPoints
         // combat_hitdelay kill.damaged.events / skill.damaged.events); OnDeath runs instead.
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
         Damaged?.Invoke(target, damager, dealt, total);
+        world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
 
         CheckDeath(world, target, damager, before, spellId);
         return before - Current(target);
