@@ -18,6 +18,7 @@ public static partial class ClassPanels
     {
         var classes = w.Resources.TwoDA("classes");
         var shown = groups.Select(g => NameKey(g.Title)).ToList();
+        var common = CommonFeats(w);
         var shownFeats = groups.SelectMany(g => g.Rows).Where(r => r.Feat >= 0).Select(r => r.Feat).ToHashSet();
         foreach (var c in pc.Classes)
         {
@@ -32,29 +33,57 @@ public static partial class ClassPanels
             for (int i = 0; i < table.RowCount; i++)
             {
                 int feat = table.GetInt(i, "FeatIndex", -1), at = table.GetInt(i, "GrantedOnLevel", -1);
-                if (feat < 0 || at < 1 || at > c.Level || table.GetInt(i, "List", -1) != 3 || !seen.Add(feat) || shownFeats.Contains(feat) || !Has(w, pc, feat)) continue;
+                if (feat < 0 || at < 1 || at > c.Level || table.GetInt(i, "List", -1) != 3 || !seen.Add(feat) || shownFeats.Contains(feat) || common.Contains(feat) || !Has(w, pc, feat)) continue;
                 if (FeatName(w, feat) is not { Length: > 0 } fname) continue;
                 if (!AbilityRequests.IsActiveFeat(w, feat)) { passive.Add(fname); continue; }
                 var row = Action(w, pc, feat, fname);
                 int max = CreatureRules.MaxFeatUses(w, pc, feat);
                 if (max > 0) row = row with { Current = Math.Min(max, CreatureRules.RemainingFeatUses(w, pc, feat)), Max = max };
                 var feats = w.Resources.TwoDA("feat");
-                if (Tlk(w, feats.GetInt(feat, "DESCRIPTION", -1), "") is { Length: > 0 } d) row = row with { Items = [Gist(d)] };
+                if (Tlk(w, feats.GetInt(feat, "DESCRIPTION", -1), "") is { Length: > 0 } d && Gist(d) is { Length: > 0 } gist) row = row with { Items = [gist] };
                 active.Add(row);
             }
             var rows = new List<PanelRow> { Text("Class level", "{0}", PanelSeverity.Normal, c.Level.ToString()) };
             rows.AddRange(active);
-            if (passive.Count > 0) rows.Add(new(PanelRowKind.List, "Always in effect") { Items = [.. passive.Take(14)] });
+            if (passive.Count > 0) rows.Add(new(PanelRowKind.List, "Always in effect") { Items = [.. passive.Take(8), .. passive.Count > 8 ? new[] { "…" } : []] });
             if (active.Count == 0 && passive.Count == 0) rows.Add(Text("Class gifts", "Nothing to use yet; this class's gifts come with its levels."));
             var g = new PanelGroup(GenericPrefix + key, name, rows) { Tone = ToneOf(classes, c.Class) };
             groups.Add(g with { Icon = Emblem(w, g) });
         }
     }
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aurora.Resources.ResMan, HashSet<int>> CommonCache = [];
+
+    /// <summary>
+    /// The feats nearly every class hands out at its first level (riding, jumping, the handbook, combat manoeuvres...): they are on
+    /// the ordinary menus, so a class's own page leaves them out. A feat is common when six or more of the eleven classes the game came with give it at level 1 (a class's own gift, like rage, is in one or two).
+    /// </summary>
+    static HashSet<int> CommonFeats(World w) => CommonCache.GetValue(w.Resources, _ =>
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var count = new Dictionary<int, int>();
+        int players = 0;
+        for (int cls = 0; cls < Math.Min(11, classes.RowCount); cls++)
+        {
+            if (!ProgressionRules.IsPlayerClass(w, cls)) continue;
+            players++;
+            var t = CreatureRules.ClassTable(w, cls, "FeatsTable");
+            var once = new HashSet<int>();
+            for (int i = 0; i < t.RowCount; i++)
+                if (t.GetInt(i, "List", -1) == 3 && t.GetInt(i, "GrantedOnLevel", 99) <= 1 && t.GetInt(i, "FeatIndex", -1) is >= 0 and var f) once.Add(f);
+            foreach (var f in once) count[f] = count.GetValueOrDefault(f) + 1;
+        }
+        return count.Where(p => p.Value >= 6).Select(p => p.Key).ToHashSet();
+    });
+
     /// <summary>The first sentence of a description, cut short enough to sit under a button.</summary>
     static string Gist(string d)
     {
         d = d.Replace("\r", " ").Replace("\n", " ").Trim();
+        // Feat texts open with "Feat type / Prerequisites / Specifics" labels before the description proper: keep what follows it.
+        foreach (var marker in new[] { "说明：", "说明:", "說明：", "Description:", "Specifics:" })
+            if (d.IndexOf(marker, StringComparison.Ordinal) is var at and >= 0) { d = d[(at + marker.Length)..].Trim(); break; }
+        if (d.StartsWith("属性") || d.StartsWith("屬性") || d.StartsWith("Key ability", StringComparison.OrdinalIgnoreCase)) return "";   // a skill feat's text: no description to show
         int stop = d.IndexOfAny(['.', '。', '!', '！']);
         if (stop > 8 && stop < 70) return d[..(stop + 1)];
         return d.Length <= 60 ? d : d[..57].TrimEnd() + "…";
