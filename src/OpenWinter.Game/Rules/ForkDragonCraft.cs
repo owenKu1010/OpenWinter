@@ -75,6 +75,7 @@ public static class ForkDragonCraft
         var effects = w.System<EffectSystem>();
         string kind = item.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "").Trim().ToLowerInvariant();
         foreach (var old in c.Effects.Where(e => e.Tag == ElixirTag).ToList()) effects.Remove(c, old);
+        ForkTempSpellLike.End(w, c, ElixirTag);   // request 656: the old elixir's unused power goes with it
         void Give(Effect e)
         {
             e.SubType = k["SUBTYPE_EXTRAORDINARY"];

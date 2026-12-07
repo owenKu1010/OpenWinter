@@ -335,6 +335,7 @@ public sealed partial class CombatSystem
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
+        if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
             if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);

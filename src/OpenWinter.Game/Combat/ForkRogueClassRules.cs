@@ -94,6 +94,7 @@ public static class ForkRogueClassRules
     public static int Blindsense(World w, Creature c)
     {
         int feet = c.Locals.Ints.GetValueOrDefault(Society.PerceptionSystem.BlindsenseLocal);
+        if (feet < BlindsenseFeet && Rules.ForkRelicEffects.Has(w, c, "Blindsense30")) feet = BlindsenseFeet;   // request 651
         foreach (var e in c.Effects)
             if (e.Tag == BlindsenseTag) return Math.Max(feet, BlindsenseFeet + Rules.ForkClassCounts.Blindsense(w, c));   // BLINDSENSE rows reach further (request 251)
         return feet;

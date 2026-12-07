@@ -293,6 +293,7 @@ public static partial class CreatureRules
         if (target is Creature c && ImmunityForSaveType(saveType) is int imm && imm != 0 && IsImmune(w, c, imm, versus))
         {
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
+            if (saveType == NwRules.SaveTypeFear) ForkRelicEffects.FearSave(w, c, made: true);   // request 651
             return SaveImmune;
         }
         if (save == NwRules.SaveFort && target is Creature dead && ForkUndeadTraits.Has(dead, ForkUndeadTraits.Fortitude))   // 接口 222
@@ -312,6 +313,7 @@ public static partial class CreatureRules
         if (target is Creature lucky) bonus += ForkOnceBonus.TakeNext(w, lucky, "SAVE", versus);   // request 470 item 6: OW_NEXT_ROLL_BONUS_SAVE, added to the next save and spent
         bonus += ForkOnceEffect.TakeNextSave(w, target, save, saveType);   // request 624: the next save's bonus or penalty, spent win or lose
         if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType) + FeatSaveVersus(w, saver, versus);
+        if (target is Creature faithful) bonus += ForkRelicEffects.SaveVs(w, faithful, saveType);   // request 651: a relic's Props
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
@@ -348,6 +350,7 @@ public static partial class CreatureRules
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 命运之证 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
+        if (saveType == NwRules.SaveTypeFear && target is Creature tested) ForkRelicEffects.FearSave(w, tested, ok);   // request 651
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
         if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;

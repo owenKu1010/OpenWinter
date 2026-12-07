@@ -15,6 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// of every round (6 seconds from the grant) until the time is up, each used as a swift action (quickened: no casting
 /// time, it takes the round's swift action under the turn rules, and it doesn't provoke). Spell-like abilities cost no
 /// power points.</para>
+/// <para>Request 656 (<see cref="GiveOnce"/>): one use that is gone once used (resting doesn't ready it again), and when its time is up what
+/// the caster did with that spell ends too (effects of that spell made by the creature, on anyone).</para>
 /// </summary>
 public sealed class ForkTempSpellLike : IWorldSystem
 {
@@ -26,6 +28,8 @@ public sealed class ForkTempSpellLike : IWorldSystem
     {
         /// <summary>A per-round grant (接口 242): when it is next made ready; 0 for a plain grant.</summary>
         public double NextReady;
+        /// <summary>Request 656: gone once used; its effects end with its time.</summary>
+        public bool Once;
     }
 
     /// <summary>A round (seconds).</summary>
@@ -50,6 +54,14 @@ public sealed class ForkTempSpellLike : IWorldSystem
     /// </summary>
     public static int GiveEachRound(World w, Creature c, int spell, int usesPerRound, float seconds, int casterLevel = 0, string source = "") =>
         Give(w, c, spell, usesPerRound, seconds, casterLevel, source, true);
+
+    /// <summary>Request 656: one use of <paramref name="spell"/> within <paramref name="seconds"/>; used, it is gone; at the end what it did goes too.</summary>
+    public static int GiveOnce(World w, Creature c, int spell, float seconds, int casterLevel = 0, string source = "")
+    {
+        int status = Give(w, c, spell, 1, seconds, casterLevel, source, false);
+        if (status == Granted) w.System<ForkTempSpellLike>()._grants[c.Id][^1].Once = true;
+        return status;
+    }
 
     static int Give(World w, Creature c, int spell, int uses, float seconds, int casterLevel, string source, bool eachRound)
     {
@@ -90,6 +102,23 @@ public sealed class ForkTempSpellLike : IWorldSystem
         return gone.Count;
     }
 
+    void EndEffects(Creature caster, int spell)
+    {
+        var effects = _world.System<EffectSystem>();
+        foreach (var o in _world.AllObjects.OfType<Creature>().ToList())
+            foreach (var e in o.Effects.Where(e => e.SpellId == spell && e.Creator == caster.Id).ToList()) effects.Remove(o, e);
+    }
+
+    [Nwnx.NwnxFunc("OpenWinter", "TempOnce")]
+    static void TempOnce(Nwnx.NwnxCall n)
+    {
+        string source = n.PopString();
+        int level = n.PopInt();
+        float seconds = n.PopFloat();
+        int spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? GiveOnce(n.World, c, spell, seconds, level, source) : NotApplicable);
+    }
+
     public void Step(float dt)
     {
         if (_grants.Count == 0 || (_wait += dt) < Interval) return;
@@ -99,7 +128,10 @@ public sealed class ForkTempSpellLike : IWorldSystem
         {
             if (_world.Get<Creature>(id) is not { IsDestroyed: false } c) { _grants.Remove(id); continue; }
             // A creature whose list was read again (a load) no longer holds the grant's entries: nothing to take back.
-            _grants[id].RemoveAll(g => !c.SpellAbilities.Contains(g.Ability));
+            _grants[id].RemoveAll(g => !g.Once && !c.SpellAbilities.Contains(g.Ability));
+            foreach (var g in _grants[id].Where(g => g.Once))
+                if (!g.Ability.Ready) c.SpellAbilities.Remove(g.Ability);   // used: gone, but its time still runs
+            foreach (var g in _grants[id].Where(g => g.Once && now >= g.EndsAt).ToList()) EndEffects(c, g.Ability.Spell);
             Take(c, g => now >= g.EndsAt);
             if (_grants.TryGetValue(id, out var still))
                 foreach (var g in still)
