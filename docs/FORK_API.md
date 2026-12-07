@@ -171,6 +171,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 579 | 724: a spell taken over with TakeOverConcentration goes back to its first keeper on a caster level check when the taker lets it drop |
 | 578 | 723: fork_favored_rise (favoured enemy rises from classes other than the ranger) |
 | 577 | 718 become_mount: item int OW_LEG_MOUNTED; OW_MOUNTS records may be Legacy |
 | 576 | 720: OpenWinter.MakeSpellVessel, item locals OW_VESSEL_CAPACITY, OW_VESSEL_MAKER |
@@ -996,7 +997,7 @@
 | `OpenWinter.ConcentrationTag` | 生物 | 字符串：它正专注维持的法术标签，""＝没有 |
 | `OpenWinter.ConcentrationSpell` | 生物 | 它正专注维持的法术号，−1＝没有 |
 | `OpenWinter.EndConcentration` | 生物 | 1＝停止维持了，0＝本来就没有 |
-| `OpenWinter.TakeOverConcentration` | 接手的生物、原来维持的生物 | 1＝接过来了（法术的效果不动），0＝原来的没在维持或接手的已死 |
+| `OpenWinter.TakeOverConcentration` | 接手的生物、原来维持的生物 | 1＝接过来了（法术的效果不动），0＝原来的没在维持或接手的已死。接手者中途放开时，原来那个生物（活着、能行动、没在维持别的）过施法者等级检定 DC 15＋环级就接回，法术不结束（《费伦玩家指南》夺取专注；不看距离） |
 | `OpenWinter.CastAs` | 施法者、法术号、目标物件（无效＝施向地点）、地点、施法者等级、职业（`CLASS_TYPE_INVALID`＝不算职业）、法术环数（−1＝不定）、豁免难度（0＝照常）、秒数（0＝照法术自己的） | 1＝照这个施法者等级跑了一次法术脚本，什么都不消耗（复制异能，接口 259）；0＝没有这个法术、施法者不在或目标地点不在任何区域 |
 | `OpenWinter.TelepathyLink` | 生物甲、生物乙、秒数（0 以下＝断开两者的联结） | 1＝联结好（跨区域心灵传话，接口 258）；0＝同一个生物或缺一方 |
 | `OpenWinter.MindLink` | 生物甲、生物乙、1＝链接／0＝解除 | 1＝做好（灵能心灵链接，可多方、无时限，存在两端变量里；需求 421 补）；0＝同一个生物或缺一方 |
@@ -1829,7 +1830,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 每轮（6 秒）花掉生物的标准动作，并以它为 OBJECT_SELF 跑每轮脚本；跑之前把生物变量 OW_CONC_ROUND 设成第几轮（开始后第一轮＝1）。
 - 每次受伤要过专注检定 DC 10＋伤害＋法术环数，失败就结束；被麻痹、震慑、睡着、石化、死亡也结束；脚本用 OW_EndConcentration 主动结束。
 - 结束时发事件 OW_ON_CONCENTRATION_END，再过“再留几轮”后，移除施法者做出、带这个标签的所有效果（所有物件上的，连同链接的），以及施法者带这个标签的效果区。
-- OW_TakeOverConcentration：由另一个生物接着维持（夺取专注一类），效果不动、结束时照样移除原施法者做出的。
+- OW_TakeOverConcentration：由另一个生物接着维持（夺取专注一类），效果不动、结束时照样移除原施法者做出的；接手者放开时原来的维持者可检定接回（DC 15＋环级），接回时不发结束事件。引擎分不出“法术时间到”和“放弃专注”：时间到时用 OW_EndConcentration 收尾，原维持者仍可能检定接回一个已经没有效果的维持。
 - 记录存在生物的局部变量 OW_CONC 里，随存档保留；读档后轮数重新算。
 - 限制：维持中再施法不另作检定（标准动作已被占掉，PnP 回合规则会拦同一轮的另一个标准动作）；剧烈晃动、天气等其他干扰不检定。
 
