@@ -99,7 +99,7 @@ static class MundaneCraftRequests
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
-            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Module.Locals.Ints.GetValueOrDefault(MundaneCraft.VarTools) == 1, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
+            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Pnp(PnpRule.CraftTools), mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
         }, r.Player);
     }
 
