@@ -138,4 +138,35 @@ public class ForkEpicSpellTests
         w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.EpicSpells)] = ForkSystems.Prc;
         Assert.Equal(Error.Off, ForkEpicSpells.Develop(w, pc, s.Row));
     }
+
+    [Fact]
+    public void OwnSpellsAddSeedsThenFactorsThenMitigation()
+    {
+        var bolt = new ForkEpicDesign.Design("bolt", [new(ForkEpicDesign.Energy, "fire", 10)]);
+        Assert.Equal(39, ForkEpicDesign.Dc(bolt));                                   // 19 + 10 more dice
+        var quick = bolt with { Factors = new(OneAction: true, SaveDc: 2, Backlash: 10) };
+        Assert.Equal(53, ForkEpicDesign.Dc(quick));                                  // 39 + 20 + 4 - 10
+        var ward = new ForkEpicDesign.Design("skin", [new(ForkEpicDesign.Armor), new(ForkEpicDesign.Fortify, "con", 3)],
+            new(Permanent: true, Personal: true));
+        Assert.Equal(183, ForkEpicDesign.Dc(ward));                                  // (14 + 23) x 5 - 2
+        Assert.Equal(-1, ForkEpicDesign.Dc(bolt with { Factors = new(Permanent: true) }));   // instantaneous
+        Assert.Equal(-1, ForkEpicDesign.Dc(bolt with { Factors = new(OneAction: true, SlowerMinutes: 1) }));
+        Assert.Equal(-1, ForkEpicDesign.Dc(new ForkEpicDesign.Design("x", [new(ForkEpicDesign.Energy, "love")])));
+    }
+
+    [DataFact]
+    public void OwnSpellIsPaidForAndKept()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = ForkEpicDesign.Parse("""{"name":"挫敌","parts":[{"seed":0,"choice":"attack","extra":2}]}""")!;
+        Assert.Equal(ForkEpicDesign.Error.UnknownSeed, ForkEpicDesign.Check(w, pc, d));
+        PrcPsionics.Write(w, pc, ForkEpicSpells.SeedVariable + ForkEpicDesign.Afflict, 1);
+        int gold = pc.Gold;
+        var (error, slot) = ForkEpicDesign.Develop(w, pc, d);
+        Assert.Equal(ForkEpicDesign.Error.None, error);
+        Assert.Equal(gold - 18 * 9000, pc.Gold);
+        Assert.Equal("挫敌", ForkEpicDesign.Get(pc, slot)!.Name);
+        Assert.Equal(ForkEpicDesign.Error.None, ForkEpicDesign.Forget(w, pc, slot));
+        Assert.Empty(ForkEpicDesign.All(pc));
+    }
 }
