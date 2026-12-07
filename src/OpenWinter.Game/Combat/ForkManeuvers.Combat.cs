@@ -102,7 +102,7 @@ public sealed partial class CombatSystem
         var theirWeapon = r.Weapons(target).Main;
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Penalty = penalty;
-        int die = Dice.Roll(20), bonus = Rules.AttackBonus(a) + SunderModifier(c, weapon, target, improved) + (how?.Bonus ?? 0), myRoll = die + bonus;
+        int die = Dice.Roll(20), bonus = Rules.AttackBonus(a) + SunderModifier(c, weapon, target, improved) + (how?.Bonus ?? 0) + OpenWinter.Game.Rules.ForkBonuses.Extra(_world, c, "Sunder"), myRoll = die + bonus;
         // The one attacked defends with what is struck at; behind a shield, with the weapon in hand.
         int theirRoll = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, shield ? theirWeapon : item, false, Dice))
             + SunderModifier(target, shield ? theirWeapon : item, c, false);

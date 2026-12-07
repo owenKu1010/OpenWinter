@@ -46,6 +46,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkTaggedEffects.Landed(_world, target, spell);
         Rules.ForkConditions.SpellLanded(_world, target, caster, spell, harmful);
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
+        Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }

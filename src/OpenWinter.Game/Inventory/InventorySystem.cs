@@ -929,6 +929,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
     void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
+        OpenWinter.Game.Rules.ForkDragonCraft.EnsureUse(_world, item);   // request 636: a blood elixir can be drunk
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
         if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
@@ -987,6 +988,12 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 slot = EquipSlot.Index(kv.Key), id = kv.Value.Id, name = kv.Value.Name.Resolve(tlk), baseItem = kv.Value.BaseItem,
                 stack = kv.Value.StackSize, icon = Icon(kv.Value, target), identified = kv.Value.Identified, info = ItemInfo(kv.Value, target),
+            }).ToArray(),
+            // The natural weapons of the race, feats or class (fork_natural.2da): no slot holds them, so the natural items window gets them here.
+            natural = Combat.NaturalWeapons.Items(_world, target).Select(n => new
+            {
+                id = 0u, name = n.Item.Name.Resolve(tlk), baseItem = n.Item.BaseItem, icon = Icon(n.Item, target), info = ItemInfo(n.Item, target),
+                count = n.Count, secondary = n.Secondary,
             }).ToArray(),
             items = Items(target).Select(i => new
             {

@@ -183,4 +183,50 @@ public class ForkMiscApi393Tests
         s.Classic();
         Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
     }
+
+    [DataFact]
+    public void BoltedOnGearCountsOnlyWhereItsRowSaysItWorks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_gear", "   Label Name SkillBonus ArmourOnly Terrain EntangleEscape HiddenDC\n0  camo c hide:2 **** ITEM **** ****\n1  keel k swim:2 1 **** **** ****\n2  cutter n **** **** **** 4 15\n");
+        const int Hide = SkillIds.Hide, Swim = 20;
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(56));
+        shield.Template.SetString(ForkGear.GearField, "keel");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Swim));                      // a keel does a shield no good
+        shield.Template.SetString(ForkGear.GearField, "camo");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Hide));                      // no ground painted on it
+        shield.Locals.Strings[ForkGear.CamouflageLocal] = ForkTerrain.Of(s.W, s.Pc).ToString();
+        Assert.Equal(2, ForkGear.SkillBonus(s.W, s.Pc, Hide));
+        shield.Template.SetString(ForkGear.GearField, "cutter");
+        Assert.Equal(15, ForkGear.HiddenDC(s.W, s.Pc));
+        Assert.Equal(0, ForkGear.EntangleBonus(s.W, s.Pc));                         // only the body armour's spikes cut a net
+    }
+
+    [DataFact]
+    public void AMasterGlyphWorksOnThoseInsideAndLetsThemGo()
+    {
+        using var s = new Scene();
+        Table(s, "fork_abolethglyph", "   Label Name Radius Effect\n0  LAW law 30 LAW\n");
+        s.Pc.LawfulChaotic = 15;
+        var at = new Location(s.Pc.Area!.Id, s.Pc.Position, 0);
+        var glyph = ForkAbolethGlyph.CreateMaster(s.W, at, null, "LAW")!;
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Contains(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.Suppress(s.W, glyph);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.SpellLanded(s.W, glyph, ForkAbolethGlyph.Disjunction);
+        Assert.True(glyph.IsDestroyed || !ForkAbolethGlyph.Glyphs(s.Pc.Area!).Any());
+    }
+
+    [DataFact]
+    public void APlainGlyphCastsItsSpellOnTheEnemyThatComesToIt()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(6f, 0);
+        var glyph = ForkAbolethGlyph.Create(s.W, new Location(foe.Area!.Id, foe.Position, 0), s.Pc, 107, 9)!;   // magic missile
+        for (int i = 0; i < 80; i++) s.F.Server.Tick(.1f);
+        Assert.True(glyph.Locals.Floats.GetValueOrDefault(ForkAbolethGlyph.ReadyLocal) > 0);
+        Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
+    }
 }

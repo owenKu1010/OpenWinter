@@ -789,6 +789,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
         if (ForkGolems.IsDisassembled(c)) return false;                          // request 440: a rope golem in its heap
         if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
+        if (OpenWinter.Game.Rules.ForkConditions.Has(c, OpenWinter.Game.Rules.ForkConditions.Nauseated)) return false;   // request 647
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;

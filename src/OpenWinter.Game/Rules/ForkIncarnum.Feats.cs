@@ -56,14 +56,131 @@ public static partial class ForkIncarnum
         return n + bonus * (ClassesOf(w, c).Any() ? 2 : 1);
     }
 
-    /// <summary>What the feats add to the soulmeld at this place of the shaped list: Expanded Soulmeld Capacity, for the first soulmelds.</summary>
-    static int ExpandedAt(World w, Creature c, int index, int capacity)
+    /// <summary>
+    /// What Expanded Soulmeld Capacity adds to a soulmeld of the list (+1, up to the Constitution modifier): on the soulmelds chosen at
+    /// the shaping (<see cref="LocalExpandedPrefix"/>), as many as the feat is owned; none chosen, on the first ones.
+    /// </summary>
+    static int ExpandedOn(World w, Creature c, Shaped m, IReadOnlyList<Shaped> list, int capacity)
     {
-        int mod = CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon);
-        return index < Owned(w, c, "EXPANDED") && capacity < mod ? 1 : 0;
+        int owned = Owned(w, c, "EXPANDED");
+        if (owned <= 0 || capacity >= CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon)) return 0;
+        var chosen = list.Where(s => c.Locals.Ints.GetValueOrDefault(LocalExpandedPrefix + s.Meld) != 0).Select(s => s.Meld).Take(owned).ToList();
+        if (chosen.Count > 0) return chosen.Contains(m.Meld) ? 1 : 0;
+        int index = list.Select(s => s.Meld).ToList().IndexOf(m.Meld);
+        return index >= 0 && index < owned ? 1 : 0;
+    }
+
+    /// <summary>Whether Expanded Soulmeld Capacity is on this shaped soulmeld now.</summary>
+    public static bool IsExpanded(World w, Creature c, Shaped m)
+    {
+        var list = ShapedMelds(c);
+        int n = Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
+        return ExpandedOn(w, c, m, list, n) > 0;
+    }
+
+    /// <summary>How many soulmelds Expanded Soulmeld Capacity can be put on (the times the feat is owned).</summary>
+    public static int ExpandedCount(World w, Creature c) => Owned(w, c, "EXPANDED");
+
+    // ------------------------------------------------------------------ Shape Soulmeld (A12)
+
+    /// <summary>
+    /// Shape Soulmeld (SHAPE): the feat lets the creature shape one soulmeld of any class's list, chosen once for good, at a meldshaper
+    /// level of half its character level, its DCs from Constitution. Each such feat is a place of its own to shape for, numbered
+    /// <see cref="FeatClassBase"/> plus the feat (where a class number goes: the request, the shaped list). Arg, ';' between, all optional:
+    /// Meld:&lt;Label&gt; (the feat gives that soulmeld, no choice), List:&lt;class&gt; (the choice is from that class's list only),
+    /// Level:&lt;class&gt; (the meldshaper level is half that class's level, not the character's), Ability:&lt;STR..CHA&gt; (the DCs' ability).
+    /// A class is its number or its Label in classes.2da. The choice is kept in <see cref="LocalShapeChoice"/>&lt;feat&gt; as the row plus one
+    /// (<see cref="ChooseShapeMeld"/>). The skarn monk's 10th level soulmeld is one: List:soulborn, Level:monk, Ability:WIS.
+    /// </summary>
+    public const int FeatClassBase = 1_000_000;
+    public const string LocalShapeChoice = "OW_INC_SM";
+
+    public static bool IsFeatClass(int cls) => cls >= FeatClassBase;
+    public static int FeatClassOf(int feat) => FeatClassBase + feat;
+
+    readonly record struct ShapeArgs(int Meld, int List, int LevelClass, int Ability);
+
+    static ShapeArgs? ShapeArgsOf(World w, Creature c, int cls)
+    {
+        if (!IsFeatClass(cls)) return null;
+        int feat = cls - FeatClassBase;
+        foreach (var f in OwnedFeats(w, c))
+        {
+            if (f.Kind != "SHAPE" || f.Feat != feat) continue;
+            int meld = -2, list = -1, level = -1, ability = ConstitutionFor(w, c);
+            foreach (var part in f.Arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = part.IndexOf(':');
+                if (colon <= 0) continue;
+                string key = part[..colon], value = part[(colon + 1)..];
+                int ClassArg() => int.TryParse(value, out int n) ? n : ClassNumber(w, value);
+                switch (key.ToUpperInvariant())
+                {
+                    case "MELD": meld = w.Resources.TwoDA(MeldTable).Find("Label", value); break;
+                    case "LIST": list = ClassArg(); break;
+                    case "LEVEL": level = ClassArg(); break;
+                    case "ABILITY": ability = NwRules.AbilityFromLabel(value) is >= 0 and var a ? a : ability; break;
+                }
+            }
+            return new ShapeArgs(meld, list, level, ability);
+        }
+        return null;
+    }
+
+    /// <summary>The Shape Soulmeld places the creature has (one a feat), chosen or not.</summary>
+    public static IEnumerable<int> FeatClasses(World w, Creature c) =>
+        OwnedFeats(w, c).Where(f => f.Kind == "SHAPE").Select(f => FeatClassOf(f.Feat)).Distinct();
+
+    /// <summary>The soulmeld a Shape Soulmeld place shapes: the row the feat names or the player chose; -1 none (not owned, not chosen yet).</summary>
+    public static int ShapeFeatMeld(World w, Creature c, int cls)
+    {
+        if (ShapeArgsOf(w, c, cls) is not { } a) return -1;
+        if (a.Meld != -2) return a.Meld;
+        return c.Locals.Ints.GetValueOrDefault(LocalShapeChoice + (cls - FeatClassBase)) - 1;
+    }
+
+    /// <summary>A Shape Soulmeld place's meldshaper level before negative levels: half the character's level, or half the class's its Arg names.</summary>
+    static int ShapeFeatLevel(World w, Creature c, int cls) =>
+        ShapeArgsOf(w, c, cls) is { } a ? (a.LevelClass >= 0 ? CreatureRules.ClassLevel(c, a.LevelClass) : c.TotalLevel) / 2 : 0;
+
+    /// <summary>The ability a Shape Soulmeld place's DCs use (Constitution, or what its Arg names).</summary>
+    static int ShapeFeatAbility(World w, Creature c, int cls) => ShapeArgsOf(w, c, cls)?.Ability ?? ConstitutionFor(w, c);
+
+    /// <summary>The Shape Soulmeld feats still waiting for their soulmeld to be chosen.</summary>
+    public static IEnumerable<int> ShapeFeatsToChoose(World w, Creature c) =>
+        FeatClasses(w, c).Where(k => ShapeArgsOf(w, c, k)?.Meld == -2 && ShapeFeatMeld(w, c, k) < 0).Select(k => k - FeatClassBase).ToList();
+
+    /// <summary>Whether this soulmeld may be chosen for that Shape Soulmeld feat: on a class's list (the one its Arg names, if it does), not shaped by another.</summary>
+    public static bool MayChooseForShape(World w, Creature c, int feat, int meld) =>
+        ShapeArgsOf(w, c, FeatClassOf(feat)) is { } a && MeldOf(w, meld) is { } m && m.Classes.Length > 0 && (a.List < 0 || m.Classes.Contains(a.List))
+        && !FeatClasses(w, c).Any(k => ShapeFeatMeld(w, c, k) == meld);       // each time the feat is taken, a new soulmeld
+
+    /// <summary>Chooses Shape Soulmeld's soulmeld, once: false for a feat not owned or chosen already, or a soulmeld it may not take.</summary>
+    public static bool ChooseShapeMeld(World w, Creature c, int feat, int meld)
+    {
+        if (!ShapeFeatsToChoose(w, c).Contains(feat) || !MayChooseForShape(w, c, feat, meld)) return false;
+        c.Locals.Ints[LocalShapeChoice + feat] = meld + 1;
+        w.MarkChanged(c);
+        return true;
     }
 
     public const string TempHpTag = "OW_INC_TEMPHP";
+
+    /// <summary>What the Arg cell says after "NAME:": its parts are split by ';' (request 630).</summary>
+    static string? ArgValue(string arg, string name) =>
+        arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(p => p.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) is { } part ? part[(name.Length + 1)..] : null;
+
+    /// <summary>Request 630: the feats an incarnum feat counts as for prerequisites (Arg "AS:row": Azure Toughness as Toughness).</summary>
+    public static IEnumerable<int> CountsAsFeats(World w, Creature c)
+    {
+        foreach (var f in OwnedFeats(w, c))
+            if (ArgValue(f.Arg, "AS") is { } row && int.TryParse(row, out int feat)) yield return feat;
+    }
+
+    /// <summary>The chakra can be linked by some class of the creature, or a feat opened it.</summary>
+    static bool CanLink(World w, Creature c, Chakra k) =>
+        (FeatChakras(w, c, "OPEN") & k) != 0 || ClassesOf(w, c).Any(cls => (LinkableChakras(w, c, cls) & k) != 0);
 
     /// <summary>An incarnum feat took its essentia: what that does at once (Azure Toughness's temporary hit points).</summary>
     static void FeatInvested(World w, Creature c, string container, int essentia)
@@ -71,7 +188,7 @@ public static partial class ForkIncarnum
         var t = w.Resources.TwoDA(FeatTable);
         foreach (var f in OwnedFeats(w, c))
         {
-            if (ContainerOf(f.Feat) != container || !f.Arg.StartsWith("TEMPHP:", StringComparison.OrdinalIgnoreCase) || !int.TryParse(f.Arg[7..], out int per)) continue;
+            if (ContainerOf(f.Feat) != container || ArgValue(f.Arg, "TEMPHP") is not { } amount || !int.TryParse(amount, out int per)) continue;
             string tag = TempHpTag + f.Feat;
             var system = w.System<EffectSystem>();
             system.RemoveWhere(c, e => e.Tag == tag, includeHidden: true);
@@ -124,16 +241,22 @@ public static partial class ForkIncarnum
     static IEnumerable<Given> FeatBonuses(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        var others = Others(c);
         foreach (var f in OwnedFeats(w, c))
         {
             if (f.Kind is not ("OPEN" or "CONTAINER" or "RECEPTACLE" or "PERMELD")) continue;
-            int per = f.Kind is "CONTAINER" or "RECEPTACLE" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : f.Kind == "PERMELD" ? ShapedMelds(c).Count : 0;
-            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * per;
+            int invested = f.Kind is "CONTAINER" or "RECEPTACLE" ? Held(w, c, ContainerOf(f.Feat)) : 0;
+            // Request 630: "IF:chakra:item:flat" — a plain item more while essentia is in it, for one who could link that chakra.
+            if (invested > 0)
+                foreach (var part in f.Arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (part.Split(':') is { Length: 4 } p && p[0].Equals("IF", StringComparison.OrdinalIgnoreCase) && Enum.TryParse<Chakra>(p[1], true, out var k)
+                        && int.TryParse(p[3], out int flat) && flat != 0 && CanLink(w, c, k) && SkillItem(w, p[2]) is { } also)
+                        yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/IF{p[1]}/{p[2]}", also, "untyped", flat);
+            string cond = t.Get(f.Row, "Cond") is { Length: > 0 } text and not "****" ? text : "";
+            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * (f.Kind == "PERMELD" ? ShapedMelds(c).Count : invested);
             if (value == 0) continue;
             int n = 0;
             foreach (var name in Items(t.Get(f.Row, "Items")))
-                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/{n++}", item, t.Get(f.Row, "Type"), value);
+                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/{n++}", item, t.Get(f.Row, "Type"), value, cond);
         }
     }
 }

@@ -157,6 +157,11 @@ public static class NaturalWeapons
             if (cls >= 0 && t.ColumnIndex("MaxLevel") >= 0 && !t.IsEmpty(r, "MaxLevel") && CreatureRules.ClassLevel(c, cls) > t.GetInt(r, "MaxLevel", int.MaxValue)) continue;   // request 560: MinLevel to MaxLevel is a range
             kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, Steps(w, t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         }
+        // Request 651: a relic's claws, the rows whose Relic column names a code the creature has.
+        if (c.Equipment.Count > 0 && tabletop && Array.IndexOf(t.Columns, "Relic") >= 0)
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Relic") is { Length: > 0 } code && code != "****" && Rules.ForkRelicEffects.Has(w, c, code))
+                    kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Spec is { } spec)
@@ -171,6 +176,17 @@ public static class NaturalWeapons
     {
         var t = w.Resources.TwoDA(Table);
         return t.RowCount > 0 && Of(w, c).Any(k => k.Count > 0 && k.Row >= 0 && t.GetInt(k.Row, "Grab", 0) != 0);
+    }
+
+    /// <summary>
+    /// The natural weapons the creature's race, feats, class or a script give it (no item slot holds them), primary ones first, each with how many
+    /// blows it gets: for the natural items window, which shows them beside the skin.
+    /// </summary>
+    public static List<(Item Item, int Count, bool Secondary)> Items(World w, Creature c)
+    {
+        var kinds = Of(w, c).Where(k => k.Count > 0).ToList();
+        bool only = kinds.Count == 1 && kinds[0].Count == 1;
+        return kinds.Select(k => (MakeOf(w, k, k.StrHalves > 0 ? k.StrHalves : k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength), k.Count, k.Secondary)).ToList();
     }
 
     /// <summary>The fists are weapons: the creature strikes with them and with its natural weapons after.</summary>
@@ -341,6 +357,7 @@ public static class NaturalWeapons
         item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
+        if (Array.IndexOf(t.Columns, "Relic") >= 0 && t.Get(row, "Relic") is { Length: > 0 } relic && relic != "****") item.Locals.Ints[Rules.ForkRelicEffects.ClawLocal] = 1;
         // Request 470 item 4: Poison, a poison.2da row the bite carries (a viper's); each hit poisons as an on hit poison property does.
         if (t.GetInt(row, "Poison", -1) is >= 0 and var poison) item.Properties.Add(new ItemProperty { Type = CombatK.IpOnHit, SubType = PoisonOnHit, Param1Value = poison });
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)

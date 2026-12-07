@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// RADIANCE (an incarnate's Incarnum Radiance, a free action, 3 + Con modifier rounds: by the one non-neutral part of the
 /// alignment, good +1 to armour class, evil +2 melee damage, lawful +1 melee attack, chaotic +10 feet of speed, each again as much
 /// for every five incarnate levels); SHARE_RADIANCE (Value 1: the radiance may be shared with the allies within 30 feet whose
-/// alignment has that part; 2: sharing doesn't tire, which is not done here yet); PERFECT (Perfect Meldshaper: for 3 + Wis
+/// alignment has that part; 2: sharing doesn't tire; at 1 the incarnate is fatigued for 10 minutes once the radiance ends, ForkFatigue.TireFor); PERFECT (Perfect Meldshaper: for 3 + Wis
 /// modifier rounds every soulmeld of that class counts its full capacity of essentia); EMBODIMENT (Totem Embodiment: for 3 + Con
 /// modifier rounds the essentia of the soulmeld linked to the totem chakra counts twice); SHARE_DEFENSE (Share Incarnum Defense:
 /// an ally touched, a standard action, has the soulborn's immunities for 3 + Cha modifier rounds, if no part of its alignment is
@@ -24,6 +24,8 @@ public static partial class ForkIncarnum
     /// <summary>How long a declared Smite Opposition waits for its attack (the book: made with the attack; here two rounds to land it).</summary>
     public const double SmiteSeconds = 12.0;
     /// <summary>Creature locals: uses spent today (int, by kind) and until when it lasts (string, game time in seconds).</summary>
+    /// <summary>How long sharing the radiance tires the incarnate, once it ends: 10 minutes (Magic of Incarnum, the incarnate: the fatigue goes away in 10 minutes).</summary>
+    public const double ShareRadianceFatigue = 600;
     const string LocalUsed = "OW_INC_USED_", LocalUntil = "OW_INC_UNTIL_", LocalRadiance = "OW_INC_RADIANCE";
     /// <summary>Source of what the radiance or the defense gives an ally (ForkBonuses, taken back when it ends).</summary>
     public const string ShareSource = "OW_INCARNUM_SHARE/";
@@ -95,8 +97,13 @@ public static partial class ForkIncarnum
             var (item, type, value) = RadianceOf(part, LevelOfKind(w, c, kind));
             c.Locals.Strings[LocalRadiance] = $"{part}:{value}";
             if (share && Total(w, c, "SHARE_RADIANCE") > 0)
+            {
                 foreach (var ally in Allies(w, c, 30))
                     if (AlignmentOf(ally).HasFlag(PartDescriptor(part))) GiveFor(w, ally, $"{ShareSource}{c.Id:x}/R", [(item, type, value)], seconds);
+                // Shared, it tires the incarnate when it ends, for 10 minutes (request 633); from the 17th level (Value 2) it doesn't.
+                if (Total(w, c, "SHARE_RADIANCE") < 2)
+                    w.After(seconds + 0.1, () => { if (!c.IsDestroyed) ForkFatigue.TireFor(w, c, ShareRadianceFatigue); }, persist: false);
+            }
         }
         else if (a == Activated.ShareDefense)
         {
@@ -228,6 +235,7 @@ public static partial class ForkIncarnum
     {
         if (Active(w, c, Activated.Perfect) && Ability(w, c, s.Class, "PERFECT") > 0) return CapacityOf(w, c, s);
         if (Active(w, c, Activated.Embodiment) && (s.Links & Chakra.Totem) != 0) return 2 * s.Essentia;
+        if (MeldOf(w, s.Meld) is { } m && Infused(w, c).Equals(m.Label, StringComparison.OrdinalIgnoreCase)) return Math.Max(s.Essentia, CapacityOf(w, c, s));
         return s.Essentia;
     }
 }

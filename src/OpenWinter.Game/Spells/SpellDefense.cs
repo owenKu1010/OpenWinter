@@ -94,6 +94,7 @@ public static class SpellDefense
     {
         bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1))
             || CreatureRules.WrongTypeForSpell(w, target, spell)       // Charm Person on what isn't a humanoid
+            || target is Creature templated && Rules.ForkTemplates.ImmuneToSpell(w, templated, spell)   // request 649
             || ForkNondetection.StopsSpell(w, target, caster, school, caster?.LastSpell?.CasterLevel ?? 0);
         if (!immune && target is Creature c)
         {

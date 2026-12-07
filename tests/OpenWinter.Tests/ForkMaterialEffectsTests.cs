@@ -111,4 +111,65 @@ public class ForkMaterialEffectsTests
         Assert.True(ForkMaterial.NonMagic(w, hide));
         Assert.Equal(ForkDragonParts.Unavailable, ForkDragonParts.Harvest(w, c, c));   // no fork_dragonpart table
     }
+
+    [DataFact]
+    public void AMonsterDragonsAgeComesFromItsVariableOrItsHitDice()                  // request 645
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var c = new Creature();
+        c.Classes.Add(new OpenWinter.Game.Objects.CreatureClass { Class = 0, Level = 22 });
+        w.Register(c);
+        Assert.Equal(0, ForkDragonParts.MonsterAge(w, c));
+        c.Locals.Strings[ForkDragonParts.KindLocal] = "Red";
+        Assert.Equal(5, ForkDragonParts.MonsterAge(w, c));          // red wyrmling 7 HD, adult 22
+        c.Locals.Ints[ForkDragonParts.AgeLocal] = 9;
+        Assert.Equal(9, ForkDragonParts.MonsterAge(w, c));
+    }
+
+    [DataFact]
+    public void TheStageRowsOfTheLycanthropeClassAreRead()                            // request 644
+    {
+        var c = new Creature();
+        Assert.Null(ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWerewolfNat1";
+        Assert.Equal(("Wolf", true, 1), ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWerebearNat1;ClWerebearNat2";
+        Assert.Equal(("Bear", true, 2), ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWereratAcq1;LycanAcqRat";
+        Assert.Equal(("Rat", false, 3), ClassPanels.LycanKind(c));
+    }
+
+    [DataFact]
+    public void DragoncraftItemsGiveTheirDragonsEnergyAndTheElixirItsAbility()          // request 636
+    {
+        var rm = new OpenWinter.Aurora.Resources.ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        var c = new Creature { CurrentHitPoints = 20, MaxHitPoints = 20 };
+        for (int a = 0; a < 6; a++) c.Abilities[a] = 10;
+        w.Register(c);
+        Item Made(string what, string energy, string kind)
+        {
+            var item = new Item { BaseItem = 1 };
+            item.Locals.Strings[ForkDragonCraft.Local] = what;
+            item.Locals.Strings[ForkDragonParts.EnergyLocal] = energy;
+            item.Locals.Strings[ForkDragonParts.KindLocal] = kind;
+            return item;
+        }
+        c.Equipment[EquipSlot.Cloak] = Made(ForkDragonCraft.Mantle, "fire", "red");
+        Assert.Equal(5, ForkDragonCraft.Resist(w, c, CombatK.DamageFire));
+        Assert.Equal(0, ForkDragonCraft.Resist(w, c, CombatK.DamageCold));
+        Assert.Equal(CombatK.DamageCold, ForkDragonCraft.FangEnergy(w, Made(ForkDragonCraft.Fang, "cold", "white")));
+        int str = CreatureRules.AbilityScore(w, c, NwRules.AbilityStr), cha = CreatureRules.AbilityScore(w, c, NwRules.AbilityCha);
+        ForkDragonCraft.Drink(w, c, Made(ForkDragonCraft.Elixir, "fire", "red"));
+        Assert.Equal(str + 2, CreatureRules.AbilityScore(w, c, NwRules.AbilityStr));
+        ForkDragonCraft.Drink(w, c, Made(ForkDragonCraft.Elixir, "electricity", "bronze"));
+        Assert.Equal(str, CreatureRules.AbilityScore(w, c, NwRules.AbilityStr));          // the new one replaces the old
+        Assert.Equal(cha + 2, CreatureRules.AbilityScore(w, c, NwRules.AbilityCha));
+        Assert.True(ForkDragonCraft.BreathesWater(c));
+        var flask = Made(ForkDragonCraft.Elixir, "fire", "red");
+        ForkDragonCraft.EnsureUse(w, flask);
+        ForkDragonCraft.EnsureUse(w, flask);
+        Assert.Single(flask.Properties);
+    }
 }

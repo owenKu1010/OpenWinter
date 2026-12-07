@@ -52,8 +52,10 @@ public static class ForkIncorporeal
     {
         if (!ForkClassRules.Pnp(w) || a.Target is not Creature t || !Is(w, t) || Is(w, a.Attacker)) return null;
         if (GhostTouch(a.Weapon) || GhostTouch(a.Ammo) || KensaiRules.GhostTouches(a)) return null;
+        bool relicClaw = a.Weapon?.Locals.Ints.GetValueOrDefault(Rules.ForkRelicEffects.ClawLocal) == 1;   // request 651
+        if (relicClaw && Rules.ForkRelicEffects.Has(w, a.Attacker, "Claws_GhostTouch")) return null;
         // A magic bow's arrows count as magic too, and so do arrows with an enhancement of their own.
-        bool magic = w.System<CombatSystem>().Rules is CreatureCombatRules r
+        bool magic = relicClaw || w.System<CombatSystem>().Rules is CreatureCombatRules r
             && (r.Enhancement(a) > 0 || a.Ammo?.Properties.Any(p => p.Valid && p.Type == CombatK.IpEnhancement && p.CostTableValue > 0) == true);
         if (!magic) return "Incorporeal: immune to nonmagical weapons";
         if (ForkBonuses.IgnoresIncorporealMiss(w, a.Attacker)) return null;

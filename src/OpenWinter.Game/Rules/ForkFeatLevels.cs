@@ -44,4 +44,26 @@ public static class ForkFeatLevels
         }
         return total;
     }
+
+    public const string MoreUsesTable = "fork_featmoreuses";
+
+    /// <summary>
+    /// Request 646 (both rule sets; Races of the Dragon p.102, Extra Exhalation): the uses a day that other feats the creature has
+    /// add to this one. fork_featmoreuses.2da (Feat, Target, Uses): owning Feat gives each feat of Target (several split by ';')
+    /// that many more. Every row adds; a feat taken again is another row.
+    /// </summary>
+    public static int FromFeats(World w, Creature c, int feat, int rank)
+    {
+        var t = w.Resources.TwoDA(MoreUsesTable);
+        int total = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int giver = t.GetInt(i, "Feat", -1), uses = t.GetInt(i, "Uses", 0);
+            if (giver < 0 || uses == 0 || !CreatureRules.OwnsFeat(w, c, giver)) continue;
+            if (t.Get(i, "Target").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(x => int.TryParse(x, out int target) && (target == feat || target == rank)))
+                total += uses;
+        }
+        return total;
+    }
 }

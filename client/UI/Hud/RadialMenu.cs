@@ -1715,6 +1715,14 @@ public partial class RadialMenu : Control
             foreach (var entry in HenchmanLevels(t))
                 if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
                 else ring.Add(entry);
+        // While a level is waiting, Level up comes onto the first page: the last entry there moves on one.
+        int onPage = (int)MaxPerRing - 1;
+        if (ring.Count > MaxPerRing && ring.FindIndex(r => r.Label == "Level up" && !r.Disabled) is var at && at >= onPage)
+        {
+            var level = ring[at];
+            ring.RemoveAt(at);
+            ring.Insert(onPage - 1, level);
+        }
         return ring;
     }
 

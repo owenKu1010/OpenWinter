@@ -128,9 +128,11 @@ public static partial class ProgressionRules
     /// <summary>
     /// What a player's creature skin (template, race, class) adds to an ability: counted as the character's own score for
     /// skill points and feat requirements, as the character sheet shows it white. None on a server that enforces legal characters.
+    /// A fork template's ability adjustment counts too (3.5: it is part of the score, as a race's is), as the sheet shows it white.
     /// </summary>
     static int SkinAbility(World w, Creature c, int ability) =>
-        !c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability);
+        ForkTemplates.AbilityBonus(w, c, ability)
+        + (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability));
 
     /// <summary>
     /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
@@ -248,7 +250,7 @@ public static partial class ProgressionRules
         var races = Races(w);
         int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
-        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability));
+        int mod = CreatureRules.Modifier(ForkTemplates.Floored(before ?? after, ability, CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability)));
         int basePoints = Classes(w).GetInt(cls, "SkillPointBase");
         // request 416 (8): a variant of the class gives its own skill points a level (fork_variant SkillPoints)
         if (ForkVariantEffects.SkillPointBase(w, after, cls, after.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0) is > 0 and var variantBase) basePoints = variantBase;
@@ -475,12 +477,14 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
-            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a) < t.GetInt(feat, FeatAbilityColumns[a]))
+            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && ForkTemplates.Floored(before ?? after, a, CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a)) < t.GetInt(feat, FeatAbilityColumns[a]))
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
         if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
+        // request 630: an incarnum feat may stand for another (fork_inc_feat Arg "AS:row")
+        if (ForkIncarnum.CountsAsFeats(w, after).ToList() is { Count: > 0 } stands) have = new HashSet<int>(have.Concat(stands));
         // fork_variant Counts (request 428): a variant that took a feat away may say the creature still counts as having it for prerequisites (the Soulborn cleric's Turn Undead).
         if (ForkVariantEffects.CountsAs(w, after) is { Count: > 0 } counted && !counted.IsSubsetOf(have)) have = new HashSet<int>(have.Concat(counted));
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
@@ -527,6 +531,9 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
+        if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
+            Fail($"requires a spell-like ability of caster level {slaMin}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))

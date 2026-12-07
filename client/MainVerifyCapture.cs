@@ -1251,6 +1251,8 @@ public partial class Main
     {
         static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
         hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
+        // The class panel's reminder on entering (A8, 12-07) covers the middle of the screen too.
+        foreach (var notice in All(GetTree().Root).OfType<UI.ClassPanelNotice>().ToList()) notice.QueueFree();
         foreach (var label in All(GetTree().Root).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text == "学习语言").ToList())
         {
             Control top = label;

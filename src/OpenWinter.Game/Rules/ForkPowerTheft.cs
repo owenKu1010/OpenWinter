@@ -12,12 +12,13 @@ namespace OpenWinter.Game.Rules;
 ///   OW_POWER_LENT:spell[:level] it can manifest the power once with its own best manifesting class, at that power
 ///                              level (else the level on the class's list, else the spell's innate level), even one
 ///                              above what it can learn; the effect goes when the power is manifested.
+///   OW_POWER_KEPT:spell[:level] the same, but any number of times while the effect lasts (request 577 item 8, assimilate);
 /// Both rule sets read the feat tag; the power tags are the fork's psionics (tabletop rules).
 /// fork_featkind.2da (Feat, Kind) names the kinds of feats for scripts that list them (PSIONIC, METAPSIONIC...).
 /// </summary>
 public static class ForkPowerTheft
 {
-    public const string FeatLossTag = "OW_FEAT_LOSS", PowerLossTag = "OW_POWER_LOSS", PowerLentTag = "OW_POWER_LENT";
+    public const string FeatLossTag = "OW_FEAT_LOSS", PowerLossTag = "OW_POWER_LOSS", PowerLentTag = "OW_POWER_LENT", PowerKeptTag = "OW_POWER_KEPT";
     public const string KindTable = "fork_featkind";
 
     static bool Parse(string? tag, string name, out int first, out int second)
@@ -53,7 +54,8 @@ public static class ForkPowerTheft
     {
         if (c.Effects.Count == 0) yield break;
         foreach (var e in c.Effects.ToList())
-            if (e.Tag.Length > 0 && Parse(e.Tag, PowerLentTag, out int spell, out int level) && spell >= 0) yield return (spell, Math.Max(0, level));
+            if (e.Tag.Length > 0 && (Parse(e.Tag, PowerLentTag, out int spell, out int level) || Parse(e.Tag, PowerKeptTag, out spell, out level)) && spell >= 0)
+                yield return (spell, Math.Max(0, level));
     }
 
     public static bool IsLent(Creature c, int spell) => Lent(c).Any(p => p.Spell == spell);

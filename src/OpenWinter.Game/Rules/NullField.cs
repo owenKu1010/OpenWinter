@@ -140,6 +140,12 @@ public sealed class NullField : IWorldSystem
     public static bool Barred(World w, Creature c, int spell)
     {
         if (!NoSupernatural(c) && At(w, c.Area, c.Position, suppressing: true) == 0) return false;
+        return IsSupernatural(w, spell);
+    }
+
+    /// <summary>Whether the data calls the spells.2da row a supernatural ability (fork_supernat, or the ForkSupernatural column).</summary>
+    public static bool IsSupernatural(World w, int spell)
+    {
         var t = w.Resources.TwoDA(SupernaturalTable);
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Spell", -1) == spell) return true;

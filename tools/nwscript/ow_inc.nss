@@ -217,6 +217,13 @@ int OW_GrantSwiftStep(object oCreature);
 // oCreature runs away from oFrom for fSeconds whatever its player asks (the action queue is cleared every second and filled with the run; request 564 item 1:
 // Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
 int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
+object OW_FindHazard(object oCreature, float fMetres);
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds);
+// Request 586: the Search DC to find a blade hidden in what oCreature wears, 0 for none.
+int OW_HiddenBladeDC(object oCreature);
+// Request 653: aboleth glyphs. The plain one holds a spell; the master one is a row of fork_abolethglyph.
+object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCasterLevel);
+object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -999,6 +1006,8 @@ int OW_PowerKnown(object oCreature, int nIndex);
 
 // The power level at which oCreature learnt nPower; -1 when it didn't.
 int OW_PowerLevelOf(object oCreature, int nPower);
+// 1 if the creature stands in a rune circle of that fork_runecircle label that works for it.
+int OW_InRuneCircle(object oCreature, string sLabel);
 
 // Takes nCount powers oCreature learnt from it FOR GOOD, picked at random among those of power level nLevel (0: any).
 // Returns how many it lost.
@@ -2384,6 +2393,16 @@ effect OW_EffectSickened()
     e = EffectLinkEffects(e, EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
     e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
     return OW_MarkCondition(e, OW_CONDITION_SICKENED);
+}
+
+// Nauseated (request 647): can't attack, cast, concentrate or make attacks of opportunity; one move action a round, and it
+// still moves. Classic rules: dazed. OW_EndCondition(o, OW_CONDITION_NAUSEATED) ends it.
+const string OW_CONDITION_NAUSEATED = "NAUSEATED";
+effect OW_EffectNauseated()
+{
+    effect e = EffectVisualEffect(VFX_DUR_MIND_AFFECTING_NEGATIVE);
+    if (OW_IsClassic()) e = EffectDazed();
+    return OW_MarkCondition(e, OW_CONDITION_NAUSEATED);
 }
 
 // Shaken (fear aura, Frighten): -2 on attack rolls, saving throws, skill checks and (PnP rules) ability checks. The engine's own
@@ -4451,6 +4470,14 @@ int OW_PowerKnown(object oCreature, int nIndex)
     return NWNXPopInt();
 }
 
+int OW_InRuneCircle(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "InRuneCircle");
+    return NWNXPopInt();
+}
+
 int OW_PowerLevelOf(object oCreature, int nPower)
 {
     NWNXPushObject(oCreature);
@@ -4737,6 +4764,50 @@ int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
     NWNXPushObject(oFrom);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "ForceRetreat");
+    return NWNXPopInt();
+}
+
+int OW_HiddenBladeDC(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HiddenBladeDC");
+    return NWNXPopInt();
+}
+
+object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCasterLevel)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "AbolethGlyphCreate");
+    return NWNXPopObject();
+}
+
+object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "AbolethGlyphMaster");
+    return NWNXPopObject();
+}
+
+// Request 642: the nearest marked danger (OW_CLIFF feet, OW_FIRE, OW_LAVA) within fMetres, and driving a creature into it.
+object OW_FindHazard(object oCreature, float fMetres)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "FindHazard");
+    return NWNXPopObject();
+}
+
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oHazard);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "DriveIntoHazard");
     return NWNXPopInt();
 }
 
@@ -5816,6 +5887,20 @@ int OW_TempAbility(object oCreature, int nSpell, int nUsesPerRound, float fSecon
     NWNXPushInt(nCasterLevel);
     NWNXPushString(sSource);
     NWNXCall("NWNX_OpenWinter", "TempAbility");
+    return NWNXPopInt();
+}
+
+// ---------------------------------------------------------------- one use for a while (request 656)
+// One use of nSpell within fSeconds; used, it is gone. When the time is up, effects of that spell made by oCreature end.
+// nCasterLevel 0: its hit dice. 1 granted, 2 not. A dragon blood elixir uses the source "OW_DRAGON_ELIXIR".
+int OW_TempOnce(object oCreature, int nSpell, float fSeconds, int nCasterLevel = 0, string sSource = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sSource);
+    NWNXCall("NWNX_OpenWinter", "TempOnce");
     return NWNXPopInt();
 }
 
@@ -7518,6 +7603,14 @@ int OW_TemplateCommand(object oCreature, int nWords)
     return NWNXPopInt();
 }
 
+// Request 582: the command of burning elemental armour: while it flares, melee strikers without reach burn. Returns the uses left today, -1 if it can't.
+int OW_ElemFlare(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ElemFlare");
+    return NWNXPopInt();
+}
+
 // Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
 // PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
 int OW_CanTeleport(object oCreature, location lTo)
@@ -7763,6 +7856,59 @@ int OW_SlaMetaLeft(object oCreature, int nFeat)
     NWNXPushObject(oCreature);
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "SlaMetaLeft");
+    return NWNXPopInt();
+}
+
+// Request 634: a feat taken several times has a slot for each time, each with its own ability and its own uses. How many slots oCreature has for nFeat (0 without it). ApiLevel 342.
+int OW_SlaMetaSlots(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaSlots");
+    return NWNXPopInt();
+}
+
+// Sets the ability of slot nSlot (from 1). Returns 1 chosen; 0 also when another slot holds nSpell. OW_SlaMetaChoose takes the first empty slot (the last when all are full).
+int OW_SlaMetaChooseSlot(object oCreature, int nFeat, int nSlot, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChooseSlot");
+    return NWNXPopInt();
+}
+
+// The spell chosen in slot nSlot, -1 for none.
+int OW_SlaMetaChosen(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChosen");
+    return NWNXPopInt();
+}
+
+// As OW_SlaMetaCast with the ability and uses of slot nSlot (OW_SlaMetaCast casts slot 1).
+int OW_SlaMetaCastSlot(object oCreature, int nFeat, int nSlot, object oTarget, int nCasterLevel, int nSpellLevel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaCastSlot");
+    return NWNXPopInt();
+}
+
+// The uses slot nSlot of nFeat has left today (OW_SlaMetaLeft is slot 1).
+int OW_SlaMetaLeftSlot(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaLeftSlot");
     return NWNXPopInt();
 }
 

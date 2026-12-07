@@ -8,6 +8,10 @@ static class PromptRequests
     [ClientRequest("prompt-text-answer")]
     static void Text(Request r) => ForkPrompt.Answer(r.World, r.Player, r.Int("id"), pick: false, r.Str("text"), -1, r.Bool("cancel"));
 
+    [ClientRequest("wish-answer")]
+    static void Wish(Request r) => ForkChoiceSpells.Answer(r.World, r.Player, r.Int("id"), r.Int("spell", -1), r.Obj<OpenWinter.Game.Objects.GameObject>("target"),
+        r.Bool("point") ? new System.Numerics.Vector3(r.Float("x"), r.Float("y"), r.Float("z")) : null, r.Bool("cancel"));
+
     [ClientRequest("rod-release")]
     static void RodRelease(Request r) => ForkRods.ReleaseFixed(r.World, r.Player, (uint)r.Int("item"));
 

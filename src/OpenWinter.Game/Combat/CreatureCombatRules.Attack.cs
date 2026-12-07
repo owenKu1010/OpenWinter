@@ -23,7 +23,8 @@ public sealed partial class CreatureCombatRules
         {
             ab += SizeAttackModifier(c.Size); // touch attacks don't get it in the original
             ab += WeaponAttackBonus(a);
-            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
+            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack
+                + OpenWinter.Game.Rules.ForkElemBound.Water(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
             ab += FeatAttackBonus(a, s);
             ab += ModeAttackModifier(a, s);
             ab += TwoWeaponModifier(a);
@@ -45,7 +46,7 @@ public sealed partial class CreatureCombatRules
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
         int str = StrMod(a);
-        if (Has(c, CombatK.FeatWeaponFinesse) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
+        if ((Has(c, CombatK.FeatWeaponFinesse) || OpenWinter.Game.Rules.ForkElemBound.Finesse(_w, WeaponItem(a))) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;
     }
 
@@ -213,6 +214,7 @@ public sealed partial class CreatureCombatRules
             switch (e.Type)
             {
                 case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target) && !OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a):
+                    if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Attack)) break;
                     if (typed != null && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Attack) is { } btype) typed.Add(btype, ForkBonusTypes.SourceOf(e), e.Ints[0]);
                     else if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];
                     break;

@@ -401,6 +401,13 @@ public sealed class ForkTurning : IWorldSystem
                     New(k, "VISUALEFFECT", c, k["VFX_DUR_MIND_AFFECTING_FEAR"]), New(k, "VISUALEFFECT", c, k["VFX_DUR_CESSATE_NEGATIVE"]), CowerTag),
                     k.Temporary, t, Rounds * Round);
             }
+            // request 630: Azure Turning, positive energy on what the turning turns or destroys
+            if (!rebuke && !t.IsDead && Rules.ForkBonuses.Extra(w, c, "TurnDamage") is > 0 and var sear)
+            {
+                int hurt = 0;
+                for (int i = 0; i < Math.Min(sear, 50); i++) hurt += D(8);
+                fx.Apply(New(k, "DAMAGE", c, hurt, CombatK.DamagePositive, 0), k.Instant, t, 0);
+            }
         }
         if (rebukes && commanded > 0) Tell(c, $"号令中的不死生物：{commanded} / {level} 生命骰。");
         return spent;

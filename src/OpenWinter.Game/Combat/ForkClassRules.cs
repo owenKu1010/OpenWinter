@@ -63,7 +63,9 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return ForkFavoredEnemy.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
+        int hunted = ForkFavoredEnemy.SkillBonus(w, c, target, skill);
+        if (hunted > 0) hunted += Rules.ForkBonuses.Extra(w, c, "FavoredSkill");   // request 630: Azure Enmity
+        return hunted + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>
@@ -518,7 +520,7 @@ public static class ForkClassRules
     /// Constitution checks for breath. A grapple check is not an ability check and only takes the penalty.
     /// </summary>
     public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
-        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability)
+        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability) + Rules.ForkRelicEffects.Check(w, c, ability)   // request 651
         + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) + Rules.ForkLuck.TakeLuck(w, c, Rules.ForkLuck.Check) : 0);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>

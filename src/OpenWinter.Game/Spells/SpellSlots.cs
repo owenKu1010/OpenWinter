@@ -32,6 +32,8 @@ public sealed class SpellSlot
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
+    /// <summary>Points Midnight Augmentation took off (request 630).</summary>
+    public int AugmentCut, AugmentSpell;
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
     /// <summary>Request 197: how much of the amount is burned from each ability (Str Dex Con Int Wis Cha), "a,b,c,d,e,f"; empty when none was entered or it does not fit.</summary>

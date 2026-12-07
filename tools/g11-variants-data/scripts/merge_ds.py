@@ -76,6 +76,7 @@ FIX = {
        ('SubRaptoranSorcererL1_2', 'Replaces'): 'FAMILIAR',
        ('SubHalflingMonkL1', 'Replaces'): 'FLURRY',
        ('SubSkarnMonkL10', 'Replaces'): 'KI_STRIKE',
+       ('SubSkarnMonkL10', 'Desc'): '塑魂：从天魂者的灵魂融合表选一个（选定后不能改），塑魂者等级＝武僧等级的一半，豁免 DC 用感知，需要体质 11 以上；这个灵魂融合可以链接到手臂脉轮。',   # A12 850b7722 SHAPE、7bad309e 手臂脉轮 OPEN
        ('SubHalfElfRangerL1', 'Replaces'): 'TRACK_1',
        ('SubHalflingMonkL2', 'Replaces'): 'MONK_DEF_ARROW',
        ('SubElfWizardL3', 'Replaces'): 'WIZ_FAMILIAR',
@@ -166,7 +167,17 @@ FIX = {
        ('SubHalflingRogueL1', 'Desc'): '远程偷袭：远程偷袭多1d6，近战偷袭少1d6（至少还剩1骰）。取代1级偷袭的近战部分。',
        ('SubAzurinClericL1', 'SpellAlign'): '1',   # 魂裔牧师：失去使用与自身阵营不符法术的能力
        ('ElementalCompanion', 'CompanionList'): '66;67;68;69',   # A11：fork_companion 风66 土67 水68 火69
-       ('BoarTotemRage', 'Excludes'): 'TotemApe;TotemBear;TotemDragon;TotemEagle;TotemLion;TotemSerpent;TotemWolf',
+       ('BoarTotemRage', 'Excludes'): 'TotemApe;TotemBear;TotemDragon;TotemEagle;TotemHorse;TotemLion;TotemSerpent;TotemWolf;SpiritTotemBear;SpiritTotemEagle;SpiritTotemFox;SpiritTotemLion;SpiritTotemWolf',
+       ('BoarTotemRage', 'Replaces'): 'FAST_MOVEMENT;UNCANNY_DODGE;UNCANNY_DODGE2;TRAP_SENSE',
+       ('BoarTotemRage', 'Gives'): '28861@1;28517@7;28862@10;28863@13;28864@16;28865@19',
+       ('BoarTotemRage', 'Desc'): '野猪图腾：3级起狂暴多持续2轮；7级起伤害减免比一般野蛮人高1（7级2/-，之后每3级+1）。放弃快速移动、直觉闪避、陷阱感知与精通直觉闪避。（尚未实作：狂暴时视为有死硬）',
+       ('BerserkerStrength', 'Gives'): '28519@1',
+       ('DungeonCrasher', 'TrapGuard'): '2:2;6:4', ('DungeonCrasher', 'BreakStr'): '2:5;6:10', ('DungeonCrasher', 'WallSlam'): '2:4d6x2;6:8d6x3',   # 606（J3）
+       ('ShieldOfBlades', 'Desc'): '剑刃之盾：放弃闪避加值。5级起，两手各持一把轻型武器时 AC 盾牌加值+2，10、15、20级各再+1。（尚未实作：原书要在本回合用至少两把轻型武器攻击过才生效，目前持着就算）',
+       ('TotemManifestWolf', 'Gives'): '2569@7;29058@7',   # 614：追踪专长＋生存 +2
+       ('HunterDruid', 'Gives'): '2569@1;28940@1;28941@1;28942@1',
+       ('BerserkerStrength', 'Desc'): '狂战士之力：失去狂暴。现有生命值低于5×野蛮人等级时自动生效：力量+4、豁免+2、AC-2；11级力量+6、豁免+3，20级力量+8、豁免+4。没有次数限制。（尚未实作：伤害减免2/-（11级3/-、20级4/-）与生效期间等同狂暴的行动限制）',
+       ('SubHalflingTotemistL8', 'Desc'): '快速移动：穿轻甲或不穿甲且轻载时，陆地速度+10尺。（尚未实作：图腾脉轮重新链接延到12级）',
        ('SubHalfOrcBarbarianL2', 'Desc'): '冲锋命中+4，防御等级 -4。',
        ('SubHalfOrcBarbarianL2', 'Name'): '鲁莽重复_(Su) 冲锋命中',   # A：繁体「衝」字型表没有，试建缺字检查停下
        ('DraconicHeritage', 'SkillAdd'): '19',   # 书上：加使用魔法装置为本职技能（奥术洞悉的加值是知识（奥秘）＝Lore 7，见 manual11 fork_feat_skill）
@@ -224,7 +235,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）

@@ -44,7 +44,7 @@ public static class ForkSummoning
     /// <summary>Augment Summoning, tabletop rules: what a summoning spell calls has +4 Strength and Constitution.</summary>
     public static void Augment(World w, Creature master, Creature summoned, int spell)
     {
-        if (ForkMetaMagic.Classic(w) || !IsSummoning(w, spell) || !CreatureRules.HasFeat(w, master, FeatAugment, ignoreUses: true)) return;
+        if (ForkMetaMagic.Classic(w) || !IsSummoning(w, spell) || !CreatureRules.HasFeat(w, master, FeatAugment, ignoreUses: true) && !ForkRuneCircleCasting.AugmentsSummons(w, master)) return;
         if (summoned.Locals.Ints.GetValueOrDefault(AugmentedLocal) != 0) return;
         summoned.Locals.Ints[AugmentedLocal] = 1;
         summoned.Locals.Touch(AugmentedLocal);

@@ -288,6 +288,7 @@ public static partial class CreatureRules
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
         ForkForms.Rested(w, c);
+        ForkRunescars.Rested(c);
         ForkMadness.Refresh(w, c);
         SyncHitPoints(w, c);
         // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).

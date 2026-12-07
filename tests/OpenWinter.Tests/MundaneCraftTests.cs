@@ -264,4 +264,50 @@ public class MundaneCraftTests
         var back = w.System<MundaneCraftJobs>().Jobs.Single();
         Assert.Equal(("dragonfangweapon", 300, 25, "fire", "red"), (back.Dragon, back.DragonGp, back.DragonDc, back.Energy, back.DragonKind));
     }
+
+    [Fact]
+    public void EachDragonHasItsEnergyAndTheElixirItsOwnPrice()
+    {
+        Assert.Equal(10, MundaneDragoncraft.Dragons.Length);
+        Assert.Equal("fire", MundaneDragoncraft.EnergyOf("red"));
+        Assert.Equal("cold", MundaneDragoncraft.EnergyOf("silver"));
+        Assert.Equal("", MundaneDragoncraft.EnergyOf(""));
+        var elixir = new MundaneDragoncraft.Entry(MundaneDragoncraft.Elixir, "x", "blood", 0, 25, "potion", "");
+        Assert.Equal(1700, MundaneDragoncraft.PriceOf(elixir, "gold"));
+        var armor = elixir with { Label = "dragoncraftarmorlight", Price = 3000 };
+        Assert.Equal(3000, MundaneDragoncraft.PriceOf(armor, "gold"));
+    }
+
+    [Fact]
+    public void ADragonItemOfItsOwnIsAllComponent()
+    {
+        var job = new MundaneCraftJobs.Job { Key = "drg:zh_dc_mantle", Dragon = MundaneDragoncraft.Mantle, DragonGp = 100, DragonDc = 25, Component = 2 };
+        job.ProgressSp = 999;
+        Assert.False(MundaneCraft.Advance(job));
+        job.ProgressSp = 1000;
+        Assert.True(MundaneCraft.Advance(job));
+        var w = Make();
+        Assert.Empty(MundaneCraft.DragonOptions(w));   // the base game has neither the table nor the blueprints
+    }
+
+    [Fact]
+    public void APartThatSaysItsDragonGoesFirst()
+    {
+        var plain = new Item();
+        var red = new Item(); red.Locals.Strings[ForkDragonParts.KindLocal] = "red";
+        var blue = new Item(); blue.Locals.Strings[ForkDragonParts.KindLocal] = "blue";
+        Assert.Same(red, MundaneDragoncraft.BestParts([plain, red], "")[0]);
+        Assert.Same(blue, MundaneDragoncraft.BestParts([plain, red, blue], "blue")[0]);
+        Assert.DoesNotContain(red, MundaneDragoncraft.BestParts([plain, red, blue], "blue"));
+    }
+
+    [Fact]
+    public void ADragoncraftMaterialIsNotAnOrdinaryOne()
+    {
+        var w = Make();
+        var maker = Maker(w, 10); maker.Gold = 100000;
+        var plan = MundaneCraft.Evaluate(w, maker, "item:1", MundaneDragoncraft.FangMaterial, false, false);
+        Assert.Equal("", plan.Material);
+        Assert.Contains("This item can't be made of that material.", plan.Problems);
+    }
 }

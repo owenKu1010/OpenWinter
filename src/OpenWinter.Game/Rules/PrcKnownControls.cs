@@ -26,6 +26,8 @@ public static class PrcKnownControls
         (PrcKnownSystem.Invocation, 4988, "AdeptEnduringBreath"),
     ];
 
+    /// <summary>PRC8's Imbue Item switch (UsingImbueItem).</summary>
+    public const int ImbueFeat = 4459;
     public const int BlastFeat = 4460, BlastSpell = 2083, LordFeat = 4470, LordSpell = 3758, HellfireFirst = 17282, HellfireLast = 17289;
     public const string Essence1 = "BlastEssence", Essence2 = "BlastEssence2", SecondLocal = "UsingSecondEssence";
     const int EpicBlast1 = 7710, EpicBlast2 = 7711;
@@ -50,7 +52,10 @@ public static class PrcKnownControls
             byReal.TryAdd(PrcKnownLearning.RealSpell(w, cls, spell), (spell, atWill ? 0 : Math.Max(0, feat)));
 
         var switches = new List<object>();
-        foreach (var s in Switches.Where(s => s.System == system))
+        // With the native invocations on, Imbue Item is the crafting window's own (fork_craftskill, request 625): PRC8's switch and its
+        // conversation (inv_imbueitemcon) are not offered.
+        bool nativeImbue = system == PrcKnownSystem.Invocation && ForkInvocations.On(w) && ForkRaceGaps.Tabletop(w);
+        foreach (var s in Switches.Where(s => s.System == system && !(nativeImbue && s.Feat == ImbueFeat)))
         {
             int spell = featRows.GetInt(s.Feat, "SPELLID", -1);
             int useFeat = feats.Contains(s.Feat) ? s.Feat : 0, cast = 0;
@@ -132,13 +137,14 @@ public static class PrcKnownControls
         {
             int feat = t.GetInt(r, "Feat", -1);
             if (feat < 0 || !feats.Contains(feat)) continue;
-            int chosen = ForkSlaMeta.Chosen(c, feat);
-            if (chosen >= 0 && !IsNativeBlast(chosen)) continue;
+            int slot = ForkSlaMeta.SlotOf(w, c, feat, IsNativeBlast);
+            if (slot == 0) slot = ForkSlaMeta.EmptySlot(w, c, feat);
+            if (slot == 0) continue;
             int meta = ForkSlaMeta.MetaOf(t.Get(r, "Meta"));
             list.Add(new
             {
                 feat, name = Tlk(w, featRows.GetInt(feat, "FEAT", 0)), icon = featRows.Get(feat, "ICON").ToLowerInvariant(),
-                left = ForkSlaMeta.Left(w, c, feat), perDay = t.GetInt(r, "PerDay", 3),
+                left = ForkSlaMeta.Left(w, c, feat, slot), perDay = t.GetInt(r, "PerDay", 3),
                 quick = (meta & NwRules.MetaQuicken) != 0,
                 ok = spellLevel <= level / 2 - t.GetInt(r, "LevelCut", 2),
             });

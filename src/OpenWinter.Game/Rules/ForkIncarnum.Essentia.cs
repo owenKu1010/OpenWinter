@@ -42,22 +42,25 @@ public static partial class ForkIncarnum
     /// <summary>The essentia not invested anywhere.</summary>
     public static int Free(World w, Creature c) => Math.Max(0, Pool(w, c) - Invested(c));
 
-    public static int CapacityOf(World w, Creature c, Shaped m)
+    public static int CapacityOf(World w, Creature c, Shaped m) => CapacityIn(w, c, m, ShapedMelds(c));
+
+    /// <summary>The soulmeld's capacity as one of <paramref name="list"/> (the list being shaped, before it is stored).</summary>
+    static int CapacityIn(World w, Creature c, Shaped m, IReadOnlyList<Shaped> list)
     {
         int n = Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
-        return n + ExpandedAt(w, c, ShapedMelds(c).FindIndex(s => s.Meld == m.Meld), n);
+        return n + ExpandedOn(w, c, m, list, n) + SoulBoost(w, c);
     }
 
     /// <summary>What the other receptacles take: the character level's capacity and what a feat or item adds.</summary>
     public static int OtherCapacity(World w, Creature c)
     {
         int n = BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity);
-        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0);
+        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0) + SoulBoost(w, c);
     }
 
     /// <summary>How many soulmelds the creature can have all in all: what its classes allow, less a negative level each.</summary>
     public static int TotalMelds(World w, Creature c) =>
-        Math.Max(0, ClassesOf(w, c).Sum(k => MaxMelds(w, c, k)) - ForkPsionics.NegativeLevels(c));
+        Math.Max(0, ClassesOf(w, c).Concat(FeatClasses(w, c)).Sum(k => MaxMelds(w, c, k)) - ForkPsionics.NegativeLevels(c));
 
     public static bool InDeadMagic(World w, Creature c) => w.System<ForkPlaneSystem>().Magic.TraitHere(c) == ForkPlaneMagic.Dead;
 

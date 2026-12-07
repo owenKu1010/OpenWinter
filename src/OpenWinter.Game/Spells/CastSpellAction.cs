@@ -388,18 +388,21 @@ public sealed partial class CastSpellAction : GameAction
 
     /// <summary>
     /// Request 575 (PHB p.156), under the tabletop grapple: in a grapple a spell with a somatic component can't be cast, and nothing that takes
-    /// more than a standard action to cast can be begun. Why not, or null. Items and the abilities of feats have no components of their own.
+    /// more than a standard action to cast can be begun. Why not, or null. A scroll is cast like the spell; other items and the abilities of feats have no components of their own.
     /// </summary>
     public string? GrappleBars(World world, Creature c)
     {
         var combat = world.System<Combat.CombatSystem>();
-        if (Spell < 0 || IsItem || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
+        bool scroll = IsItem && world.Get(ItemId) is Item { BaseItem: BaseScroll or BaseSpellScroll };
+        if (Spell < 0 || IsItem && !scroll || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
         if (!IsPower && FeatId < 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
             return "擒抱中不能施放需要姿势的法术。";
         return Rules.ForkCastTimes.Of(world, Spell, FeatId, c).Seconds > 6f ? "擒抱中不能施放施法时间超过一个标准动作的法术。" : null;
     }
 
     GameObject? TargetObject(World world) => world.Get(Target);
+
+    const int BaseScroll = 54, BaseSpellScroll = 75;
 
     /// <summary>Creature local int, followed by the power's spells.2da row: 1 and the power can't be manifested.</summary>
     public const string PowerLostLocal = "OW_POWER_LOST_";
@@ -550,7 +553,8 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (_autoMeta >= 0) return Allowed(world, _autoMeta);
         _autoMeta = _slot is { Kind: not SlotKind.Ability } s && owner is Creature c && FeatId < 0 && !IsItem && s.SpellLevel >= 0
-            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s) : 0;
+            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s)
+                | (s.Kind == SlotKind.Power ? 0 : Rules.ForkRuneCircleCasting.Quicken(world, c)) : 0;
         return Allowed(world, _autoMeta);
     }
 
@@ -627,6 +631,9 @@ public sealed partial class CastSpellAction : GameAction
         // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
             meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
+        // Request 534: a healing circle maximizes healing spells; scripts see it, like a slot's own.
+        if (_slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature circled)
+            meta |= Rules.ForkRuneCircleCasting.Maximize(world, circled, Spell);
         int slotMeta = meta;
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
@@ -733,8 +740,13 @@ public sealed partial class CastSpellAction : GameAction
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
             // spell-like ability, a feat, an item or anything that isn't a real spell (spells.2da UserType 1), nor with
             // Epic Improved Combat Casting, nor quickened unless the caster is hasted.
-            if (owner is Creature caster && (UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && !Immediate && FeatId < 0 && !FormAbility
-                && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
+            // Request 620, tabletop rules: a spell-like ability and the manifesting of a power provoke too (SRD, "Spell-Like Abilities"; XPH
+            // "Manifesting a Power"); a supernatural ability does not.
+            if (owner is Creature caster && !Immediate && !FormAbility
+                && ((UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && FeatId < 0 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                    || Combat.ForkClassRules.Pnp(world) && (IsPower || FeatId < 0 && _slot?.Kind == SlotKind.Ability && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                        && !Rules.NullField.IsSupernatural(world, Spell)))
+                && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))
             {
@@ -1225,6 +1237,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (o.IsDestroyed || o is Creature { IsDead: true } or Creature { Player.IsAreaLoading: true }) return false;
         if (o is not Creature) return true;
+        if (Rules.ForkConditions.Has(o, Rules.ForkConditions.Nauseated)) return false;   // request 647
         var k = EffectConstants.Of(world);
         foreach (var e in o.Effects)
         {
