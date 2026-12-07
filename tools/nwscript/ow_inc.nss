@@ -217,6 +217,8 @@ int OW_GrantSwiftStep(object oCreature);
 // oCreature runs away from oFrom for fSeconds whatever its player asks (the action queue is cleared every second and filled with the run; request 564 item 1:
 // Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
 int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
+object OW_FindHazard(object oCreature, float fMetres);
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4725,6 +4727,24 @@ int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
     NWNXPushObject(oFrom);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "ForceRetreat");
+    return NWNXPopInt();
+}
+
+// Request 642: the nearest marked danger (OW_CLIFF feet, OW_FIRE, OW_LAVA) within fMetres, and driving a creature into it.
+object OW_FindHazard(object oCreature, float fMetres)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "FindHazard");
+    return NWNXPopObject();
+}
+
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oHazard);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "DriveIntoHazard");
     return NWNXPopInt();
 }
 

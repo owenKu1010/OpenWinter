@@ -1493,6 +1493,22 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void TheNearestMarkedDangerIsFoundAndHarmsOnArrival()
+    {
+        using var s = Feats();
+        var near = s.Foe(2f, 0);
+        Assert.Null(OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 20));                      // creatures are no dangers
+        var fire = new OpenWinter.Game.Objects.Waypoint { Position = s.Pc.Position + new System.Numerics.Vector3(3, 0, 0) };
+        s.W.Register(fire); s.W.AddToArea(fire, s.Pc.Area!, fire.Position, 0, exact: true);
+        fire.Locals.Ints[OpenWinter.Game.Combat.ForkHazards.FireLocal] = 1;
+        Assert.Same(fire, OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 20));
+        Assert.Null(OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 1));
+        int before = s.Pc.CurrentHitPoints;
+        OpenWinter.Game.Combat.ForkHazards.Harm(s.W, s.Pc, fire, (_, _) => 4);
+        Assert.Equal(before - 4, s.Pc.CurrentHitPoints);
+    }
+
+    [DataFact]
     public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
     {
         using var s = Feats();
