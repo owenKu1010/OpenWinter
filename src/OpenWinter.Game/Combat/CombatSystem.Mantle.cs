@@ -42,6 +42,11 @@ public sealed partial class CombatSystem
         return true;
     }
 
+    /// <summary>Whether the shooter, the weapon or the ammunition makes living arrows (request 781: they need no line of sight).</summary>
+    static bool LivingArrowAt(Creature shooter, Item? weapon, Item? ammo) =>
+        shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal) > 0 || (weapon?.Locals.Ints.GetValueOrDefault(LivingArrowLocal) ?? 0) > 0
+        || (ammo?.Locals.Ints.GetValueOrDefault(LivingArrowLocal) ?? 0) > 0;
+
     /// <summary>The first shot of a round of a creature with <see cref="LivingArrowLocal"/>.</summary>
     /// <summary>
     /// Request 565 item 5 and 578 item 1: the local int is how many shots a round it covers (1 as before; Living Arrow augmented: one more for each 3 points).

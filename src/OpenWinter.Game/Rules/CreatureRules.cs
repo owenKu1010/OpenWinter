@@ -280,10 +280,10 @@ public static partial class CreatureRules
     /// <summary>
     /// A form that adds to the creature's own scores instead of replacing them (the Bear Warrior's Bear Form): the
     /// creature local <c>OW_FORM_ADD</c> = 1 under a polymorph, with the bonuses in OW_FORM_STR / OW_FORM_DEX / OW_FORM_CON.
-    /// The Barbarian Rage's own Strength and Constitution bonus (spell 288) is replaced by the form's.
+    /// The Barbarian Rage's own Strength and Constitution bonus (spells.2da 307, request 781) is replaced by the form's.
     /// </summary>
     public const string FormAddLocal = "OW_FORM_ADD";
-    public const int BarbarianRageSpell = 288;
+    public const int BarbarianRageSpell = 307;
 
     static bool AddingForm(World w, Creature c) => Polymorph(w, c) != null && c.Locals.Ints.GetValueOrDefault(FormAddLocal) == 1;
 
@@ -851,8 +851,8 @@ public static partial class CreatureRules
     /// item properties and AC-versus-damage-type bonuses apply.
     /// </summary>
     /// <param name="helplessDex">Whether a helpless creature's Dexterity of 3 counts (GetAC); combat passes false.</param>
-    public static ArmorClassParts ArmorClass(World w, Creature c, GameObject? versus = null, int damageType = 0, bool helplessDex = true)
-        => ArmorClassCore(w, c, versus, damageType, helplessDex);
+    public static ArmorClassParts ArmorClass(World w, Creature c, GameObject? versus = null, int damageType = 0, bool helplessDex = true, bool versusTrap = false)
+        => ArmorClassCore(w, c, versus, damageType, helplessDex, versusTrap);
 
     /// <summary>The effect tag (TagEffect on EffectACIncrease) of an insight bonus to AC: the best one counts, and not while denied Dexterity.</summary>
     public const string InsightArmorTag = "OW_AC_INSIGHT";
@@ -865,12 +865,12 @@ public static partial class CreatureRules
     public const string NextArmorTag = "OW_AC_NEXT", NextInsightTag = "OW_AC_NEXT_INSIGHT";
 
     /// <summary>The best insight bonus to AC from effects (<see cref="InsightArmorTag"/>, <see cref="NextInsightTag"/>) that applies against <paramref name="versus"/>.</summary>
-    public static int InsightArmor(World w, Creature c, GameObject? versus, bool deniedDex = false)
+    public static int InsightArmor(World w, Creature c, GameObject? versus, bool deniedDex = false, bool versusTrap = false)
     {
         int best = 0;
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectAcIncrease && (e.Tag == NextInsightTag || !deniedDex && e.Tag == InsightArmorTag)
-                && EffectQueries.AppliesVersus(e, versus)) best = Math.Max(best, e.Ints[0]);
+                && EffectQueries.AppliesVersus(e, versus, versusTrap)) best = Math.Max(best, e.Ints[0]);
         return best;
     }
 
@@ -900,7 +900,7 @@ public static partial class CreatureRules
     /// <summary>An effect with this tag: the creature's natural armour doesn't count while it lasts (接口 305).</summary>
     public const string NoNaturalArmorTag = "OW_NO_NATURAL_ARMOR";
 
-    static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex)
+    static ArmorClassParts ArmorClassCore(World w, Creature c, GameObject? versus, int damageType, bool helplessDex, bool versusTrap = false)
     {
         EnsureInit(w, c);
         var p = new ArmorClassParts();
@@ -939,7 +939,7 @@ public static partial class CreatureRules
         {
             if (e.Type != NwRules.EffectAcIncrease && e.Type != NwRules.EffectAcDecrease) continue;
             if (e.Ints[2] != 0 && e.Ints[2] != NwRules.AcVsDamageTypeAll && (e.Ints[2] & damageType) == 0) continue; // only versus some damage types
-            if (!EffectQueries.AppliesVersus(e, versus)) continue;
+            if (!EffectQueries.AppliesVersus(e, versus, versusTrap)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectAcIncrease && e.Tag is InsightArmorTag or NextInsightTag) continue;   // counted by the attack (InsightArmor)
             if (e.Type == NwRules.EffectAcIncrease && ForkBonusTypes.Calmed(w, c, e, ForkBonusTypes.ArmorClass)) continue;

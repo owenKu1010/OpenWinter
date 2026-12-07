@@ -138,4 +138,11 @@ public class ForkInterface744Tests
         Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
         Assert.False(ForkQuickDraw.Pay(s.W, s.Pc, s.Make(1), 5));
     }
+
+    [DataFact]
+    public void TheRageIsTheSpellsTableRage()   // request 781
+    {
+        using var s = new Scene();
+        Assert.Contains("rage", s.W.Resources.TwoDA("spells").Get(CreatureRules.BarbarianRageSpell, "Label"), StringComparison.OrdinalIgnoreCase);
+    }
 }
