@@ -110,6 +110,30 @@ public class ForkG11Tests
     }
 
     [DataFact]
+    public void ARelicFearEffectScaresWeakerFoesWhenTheWearerAttacks()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkDeity.Table, "   Deity Align Pantheon Name\n0 Moradin LG Core Moradin\n");
+        s.Pc.Classes.Clear();
+        s.Pc.Classes.Add(new CreatureClass { Class = 2, Level = 9 });
+        s.Pc.Deity = "Moradin"; s.Pc.GoodEvil = 100; s.Pc.LawfulChaotic = 100; s.Pc.Abilities[4] = 20;
+        var item = s.W.Inventory.CreateOn("nw_wswls001", s.Pc, 1, "")!;
+        item.Locals.Strings[ForkRelic.RelicLocal] = "Gloves";
+        item.Locals.Strings[ForkRelic.DeityLocal] = "Moradin";
+        item.Locals.Ints["OW_RELIC_SLOT1"] = 3;
+        item.Locals.Strings[ForkRelicEffects.EffectLocal + 1] = "Fear:30:25:3";
+        s.Pc.Equipment[EquipSlot.Arms] = item;
+        var weak = s.Foe(3f, 0);
+        weak.Classes.Add(new CreatureClass { Class = 12, Level = 2 });
+        s.Roll(1, 1, 1, 1);
+        var fear = s.W.System<ForkOnAttackSystem>();
+        Assert.Equal(0, fear.Trigger(s.Pc, weak, ForkOnAttackSystem.WhenAttack));                // the connection isn't made
+        Assert.True(ForkRelic.OpenConnection(s.W, s.Pc, item, 1, 0));
+        Assert.Equal(1, fear.Trigger(s.Pc, weak, ForkOnAttackSystem.WhenAttack));
+        Assert.Contains(weak.Effects, e => e.Type == CombatK.EffectFrightened);
+    }
+
+    [DataFact]
     public void FrightfulPresenceCountsAPrestigeClassesLevelsPastTenHalf()
     {
         using var s = new ForkManeuversTests.Scene(false);
