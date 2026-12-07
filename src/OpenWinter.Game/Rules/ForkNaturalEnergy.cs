@@ -1,6 +1,7 @@
 using System.Globalization;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -17,7 +18,7 @@ public static class ForkNaturalEnergy
 {
     public const string Table = "fork_natural_energy";
 
-    sealed record Row(string Local, string Kind, int Count, int Faces, int Type, string TypeLocal, string[] While);
+    sealed record Row(string Local, string Kind, int Count, int Faces, int Type, string TypeLocal, string[] While, int Flat, bool SaveHalf, string NotKind);
 
     static IEnumerable<Row> Rows(World w)
     {
@@ -32,7 +33,9 @@ public static class ForkNaturalEnergy
             int type = ForkBonuses.DamageTypes.FirstOrDefault(d => d.Name.Equals(Cell("Type"), StringComparison.OrdinalIgnoreCase)).Type;
             if (type == 0) type = CombatK.DamageFire;
             yield return new(local, Cell("Kind"), Math.Min(count, 50), faces, type, Cell("TypeLocal"),
-                Cell("While").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                Cell("While").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                int.TryParse(Cell("Flat"), NumberStyles.None, CultureInfo.InvariantCulture, out int flat) ? flat : 0,
+                Cell("SaveHalf").Equals("Will", StringComparison.OrdinalIgnoreCase), Cell("NotKind"));
         }
     }
 
@@ -54,7 +57,7 @@ public static class ForkNaturalEnergy
     }
 
     /// <summary>The extra energy this hit deals, by damage type.</summary>
-    public static List<(int Type, int Amount)> Hit(World w, Creature c, Item? weapon, bool creatureWeapon, IDice dice)
+    public static List<(int Type, int Amount)> Hit(World w, Creature c, Item? weapon, bool creatureWeapon, IDice dice, Creature? target = null)
     {
         var extra = new List<(int, int)>();
         if (c.Locals.Ints.Count == 0 || !creatureWeapon && !NaturalWeapons.CountsAs(weapon) || !ForkClassRules.Pnp(w)) return extra;
@@ -62,9 +65,14 @@ public static class ForkNaturalEnergy
         {
             if (c.Locals.Ints.GetValueOrDefault(row.Local) == 0) continue;
             if (!Holds(c, row.While)) { End(c, row.Local); continue; }
-            if (!ForkTemplates.SpreadHitMatches(row.Kind, weapon, creatureWeapon: true)) continue;
+            if (!ForkTemplates.SpreadHitMatches(row.Kind, weapon, creatureWeapon: true, c)) continue;
+            if (row.NotKind.Length > 0 && ForkTemplates.SpreadHitMatches(row.NotKind, weapon, creatureWeapon: true, c)) continue;
             int type = row.TypeLocal.Length > 0 && c.Locals.Ints.GetValueOrDefault(row.TypeLocal) is > 0 and var own ? own : row.Type;
-            extra.Add((type, dice.Roll(row.Count, row.Faces)));
+            int amount = dice.Roll(row.Count, row.Faces) + row.Flat;
+            // request 780: a Will save (10 + half Hit Dice + Charisma) halves it, as for a lich's touch
+            if (row.SaveHalf && target != null && w.System<CombatSystem>().SavingThrow(target, NwRules.SaveWill, 10 + c.TotalLevel / 2 + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), NwRules.SaveTypeNegative, c) != 0)
+                amount = Math.Max(1, amount / 2);
+            extra.Add((type, amount));
         }
         return extra;
     }

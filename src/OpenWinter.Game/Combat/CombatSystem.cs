@@ -878,7 +878,7 @@ public sealed partial class CombatSystem : IWorldSystem
     }
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
-    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+    public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c) + NaturalWeapons.LongestReach(_world, c);
 
     /// <summary>
     /// A melee blow at one who isn't adjacent: farther than it would reach without its reach weapon and its own long reach
@@ -995,7 +995,11 @@ public sealed partial class CombatSystem : IWorldSystem
         if (planned.OffHand && weapon != null && Creature is { } hands && !hands.Stats(weapon).Ranged
             && hands.Weapons(c).Main is { } shooter && hands.Stats(shooter).Ranged && Distance2(c, target) > MeleeReach(c, target)) return;
         if (TakeStrike(c, target, planned, swing)) return;   // a maneuver in place of this attack
+        if (ForkAdhesive.TakeAttack(_world, c, target)) return;   // request 780: pulling at a stuck weapon
         if (TooCloseToStrike(c, target, weapon)) return;
+        // Request 780: only the long limb reaches that far; the creature's other blows don't.
+        if (NaturalWeapons.LongestReach(_world, c) is > 0 and var longest && (weapon == null || Creature?.Stats(weapon).Ranged != true)
+            && Distance2(c, target) > MeleeReach(c, target) - longest + NaturalWeapons.ReachOf(weapon)) return;
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;

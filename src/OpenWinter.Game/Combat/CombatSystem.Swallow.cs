@@ -34,6 +34,13 @@ public sealed partial class CombatSystem
     public const string SwallowHoldLocal = "OW_SWALLOW_HOLD";
     /// <summary>Swallower int: non-zero = engulfing (MM3 mud golem) instead of swallowing whole: see <see cref="Engulf"/>.</summary>
     public const string SwallowEngulfLocal = "OW_ENGULF";
+    /// <summary>
+    /// Request 780: <see cref="SwallowEngulfLocal"/> 2 is the ice beast's engulfing (Frostburn): one victim at a time, pinned inside
+    /// (<see cref="EngulfPinLocal"/>), taking the swallow damage each round; to get out it first breaks the pin and then the grapple,
+    /// a grapple check or Escape Artist if that is better.
+    /// </summary>
+    public const int EngulfPinning = 2;
+    public const string EngulfPinLocal = "OW_ENGULF_PINNED";
     /// <summary>Swallower int: non-zero = whoever is inside has no air (the mud golem); the victim counts its breath in <see cref="SwallowBreathLocal"/>.</summary>
     public const string SwallowSuffocateLocal = "OW_SWALLOW_SUFFOCATE", SwallowBreathLocal = "OW_SWALLOW_BREATH";
     /// <summary>Victim local object: who swallowed it (set and cleared by the engine).</summary>
@@ -65,6 +72,7 @@ public sealed partial class CombatSystem
         if (v.Size > c.Size - by) return "Too big to swallow.";
         int room = c.Locals.Ints.TryGetValue(SwallowHoldLocal, out int hold) ? hold * MediumSizeUnits : 2 * SizeUnits(c.Size - 1);
         if (Swallowed(c).Sum(x => SizeUnits(x.Size)) + SizeUnits(v.Size) > room) return "Its gut is full.";
+        if (c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) == EngulfPinning && Swallowed(c).Any()) return "It holds one already.";
         return null;
     }
 
@@ -76,6 +84,8 @@ public sealed partial class CombatSystem
         v.Locals.Objects[SwallowedByLocal] = c.Id;
         v.Locals.Ints.Remove(SwallowCutDoneLocal);
         v.Locals.Ints.Remove(SwallowBreathLocal);
+        if (c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) == EngulfPinning) v.Locals.Ints[EngulfPinLocal] = 1;
+        else v.Locals.Ints.Remove(EngulfPinLocal);
         Movement.Stop(v);
         _world.System<ForkSwallowSystem>().Take(v);
         PlaceInside(v, c);
@@ -99,6 +109,7 @@ public sealed partial class CombatSystem
         v.Locals.Objects.Remove(SwallowedByLocal);
         v.Locals.Ints.Remove(SwallowCutDoneLocal);
         v.Locals.Ints.Remove(SwallowBreathLocal);
+        v.Locals.Ints.Remove(EngulfPinLocal);
         _world.System<ForkSwallowSystem>().Drop(v.Id);
         if (by != null) ForkManeuvers.Tell(_world, v, "You are out.");
     }
@@ -116,7 +127,8 @@ public sealed partial class CombatSystem
     public void Digest(Creature v, Creature c)
     {
         Suffocate(v, c);
-        if (c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) != 0) { Engulf(v, c); return; }
+        int engulf = c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal);
+        if (engulf != 0 && engulf != EngulfPinning) { Engulf(v, c); return; }
         var byType = new Dictionary<int, int>();
         void Add(string dice, int type)
         {
@@ -125,9 +137,32 @@ public sealed partial class CombatSystem
         }
         Add(c.Locals.Strings.GetValueOrDefault(SwallowDamageLocal) ?? "", DamageBludgeoning);
         Add(c.Locals.Strings.GetValueOrDefault(SwallowDamage2Local) ?? "", c.Locals.Ints.TryGetValue(SwallowType2Local, out int t2) && t2 > 0 ? t2 : DamageAcid);
-        if (byType.Count == 0) return;
-        int dealt = HitPoints.Damage(_world, v, c.Id, byType);
-        ForkManeuvers.Tell(_world, v, $"Swallowed: {dealt} damage.");
+        if (byType.Count > 0)
+        {
+            int dealt = HitPoints.Damage(_world, v, c.Id, byType);
+            ForkManeuvers.Tell(_world, v, $"Swallowed: {dealt} damage.");
+        }
+        if (engulf == EngulfPinning && !HitPoints.IsDead(v)) EngulfStruggle(v, c);
+    }
+
+    /// <summary>The pinned victim's try this round: the pin first, the grapple after (a grapple check, or Escape Artist when better).</summary>
+    void EngulfStruggle(Creature v, Creature c)
+    {
+        int check = GrappleBonus(v, escaping: true, foe: c);
+        var skills = _world.System<Skills.SkillSystem>();
+        if (skills.Added("EscapeArtist") is var row and >= 0 && skills.Rank(v, row) is var rank && rank > check) check = rank;
+        bool free = ForkFreeMove.Has(_world, v);
+        int mine = Dice.Roll(20) + check, theirs = Dice.Roll(20) + GrappleBonus(c, resisting: true, foe: v);
+        bool pinned = v.Locals.Ints.GetValueOrDefault(EngulfPinLocal) != 0;
+        if (!free && mine <= theirs) { TellBoth(c, v, $"Grapple: still held inside ({mine} vs. {theirs})."); return; }
+        if (pinned && !free)
+        {
+            v.Locals.Ints.Remove(EngulfPinLocal);
+            TellBoth(c, v, $"Grapple: the pin is broken ({mine} vs. {theirs}).");
+            return;
+        }
+        TellBoth(c, v, $"Grapple: escapes the engulfing ({mine} vs. {theirs}).");
+        Expel(v);
     }
 
     /// <summary>
@@ -153,7 +188,7 @@ public sealed partial class CombatSystem
     /// <summary>After a hit on an engulfer: half the damage goes to the creature it holds instead (the first one inside) and the engulfer is healed that much.</summary>
     void EngulfShare(AttackOutcome o)
     {
-        if (!o.Hit || o.Dealt <= 0 || o.Context.Target is not Creature c || c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) == 0) return;
+        if (!o.Hit || o.Dealt <= 0 || o.Context.Target is not Creature c || c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) is 0 or EngulfPinning) return;
         if (SwallowedBy(o.Context.Attacker) == c) return;
         if (Swallowed(c).FirstOrDefault() is not { } v) return;
         int half = o.Dealt / 2;

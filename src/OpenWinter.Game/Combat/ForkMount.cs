@@ -86,12 +86,16 @@ public sealed class ForkMountSystem : IWorldSystem
     /// <see cref="HigherBy"/> above its foe (neither flying), or it rides and its foe is on foot and smaller than the mount
     /// (PHB p.157 "Mounted Combat"). The two do not add up.
     /// </summary>
-    public static int HigherGround(World w, AttackContext a)
+    public static int HigherGround(World w, AttackContext a) =>
+        !a.Ranged && IsHigher(w, a) && !(a.Target is Creature t && OpenWinter.Game.Rules.ForkBonuses.Extra(w, t, "NoHigherGround") > 0) ? 1 : 0;   // Mountain Warrior (Races of Stone)
+
+    /// <summary>Whether the attacker stands higher than its foe, for a blow or a shot: what the "Higher" condition of a bonus asks.</summary>
+    public static bool IsHigher(World w, AttackContext a)
     {
-        if (a.Ranged || a.Target is not Creature t || !ForkClassRules.Pnp(w)) return 0;
-        if (a.Attacker.Position.Z - t.Position.Z >= HigherBy && !CreatureRules.IsFlying(a.Attacker) && !CreatureRules.IsFlying(t)) return 1;
-        if (w.Systems.OfType<ForkMountSystem>().FirstOrDefault() is not { } mounts) return 0;
-        return mounts.MountOf(a.Attacker) is { } mount && mount != a.Attacker && mounts.MountOf(t) == null && t.Size < mount.Size ? 1 : 0;
+        if (a.Target is not Creature t || !ForkClassRules.Pnp(w)) return false;
+        if (a.Attacker.Position.Z - t.Position.Z >= HigherBy && !CreatureRules.IsFlying(a.Attacker) && !CreatureRules.IsFlying(t)) return true;
+        if (w.Systems.OfType<ForkMountSystem>().FirstOrDefault() is not { } mounts) return false;
+        return !a.Ranged && mounts.MountOf(a.Attacker) is { } mount && mount != a.Attacker && mounts.MountOf(t) == null && t.Size < mount.Size;
     }
 
     /// <summary>Mounted Archery (the game's feat).</summary>

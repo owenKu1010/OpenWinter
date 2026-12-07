@@ -25,6 +25,9 @@
 | 693 | 需求 598 收尾（MIC 圣物武器，只 PnP，写在层的效果代号里）：`KeenHurt`（持用者生命不满时锐锋）、`Retribution:n`（对伤过持用者的目标攻击与伤害 +n 士气；它的重击伤过你就对它锐锋）、`Dominate:DC`（命中后意志豁免失败受支配，一次一个）、`Poison:DC:骰数:每日次数`（`OpenWinter.RelicArm` 备毒，下一次命中强韧豁免失败扣力量，一分钟后再一次，重击改吸取）、`GrappleLight`（擒抱中当轻型武器用）；`stat-breakdown`、`check-odds` 送出的栏位改成小写（与 686 写的一致） |
 | 694 | 需求 777 第 1、2、3、6、8 项（虔诚、誓言专长，只 PnP）：OW_Grant `StrikeAs|Good`／`Evil`／`Lawful`／`Chaotic`／`Magic`／`Silver`／`ColdIron`／`Adamantine`（可接 `,Melee`）让持有者的武器与天生武器对伤害减免视为该种；`HardnessIgnore`（可接 `|Melee`）无视硬度；`WeaponShatter` 值＝强韧 DC，打中持有者的打造武器（或弹药）用挥舞者的强韧豁免，失败就毁坏、这一击无效（神器除外）。效果标签 `OW_NATWEAPON_列`（可接 `_多几颗骰`）在效果期间给那一列 fork_natural 天生武器。居高临下：高出目标 0.75 米以上（双方都没在飞）近战攻击 +1，与骑乘的不叠加；加值条件多 `Higher`。`fork_auraeffect` Effect 多 `calm`（留在灵光里就一直如安定心神，离开结束；Period 用 enter） |
 | 695 | 需求 598 补（K2：孤注细剑照原书做完整）：圣物效果代号 `SpeedHalf`，持用者生命不到一半时手上这把有速度特性（全力攻击多一次，不与加速术叠加） |
+| 696 | 需求 780 第 2 项与第 8 项蛛网木乃伊（只 PnP）：命中类脚本多生物字符串 `OW_ONATTACK_KIND`（天生武器的 Kind 词，或 bite／claw／natural／unarmed／weapon）。`fork_natural` 新栏 `DexAttack`（攻击用敏捷）、`NoStr`（伤害不加力量）、`FlatDamage`（固定加伤）；`fork_natural_energy` 新栏 `Flat`、`SaveHalf`（Will：DC 10＋HD/2＋魅力减半）、`NotKind`。黏着：生物整数 `OW_ADHESIVE`（>1＝DC，1＝10＋HD/2＋力量），近战打中它的武器反射失败就粘在它身上，用天生武器或空手的视为被擒抱；空着主手攻击它或叫 `OpenWinter.PullStuck` 做力量检定拔出；它死了归还。幼虫宿主：生物字符串 `OW_BROOD`＝蓝图，小型以上被毁一轮后放出同阵营的那只 |
+| 697 | 需求 780 补项 d、g（只 PnP）：`fork_natural` 新栏 `ReachBonus`（尺）：只有这件天生武器能多打那么远（漠心触须 5）。`OW_ENGULF`＝2 是冰兽的吞没（霜燃之书）：同时只吞一个、里面受压制、每轮吃吞噬伤害（`OW_SWALLOW_DAMAGE2`＋`OW_SWALLOW_TYPE2`＝寒冷），受害者每轮一次擒抱检定（或脱逃技能较高时用它），先脱压制再脱出；吞没方死了就自由。反射豁免与标准动作由能力脚本做（过了再 `OW_Swallow`） |
+| 698 | 需求 777 第 6 项补（石之族裔“山脉武士”）：加值条件 `Higher` 远程也成立（`Attack|Higher,Ranged`）；新 OW_Grant `NoHigherGround`：比持有者高的对手拿不到居高临下的近战 +1 |
 | 691 | 需求 776 第 1 点（PHB 拔武器，只 PnP）：战斗中下指令换上手持武器花一个移动动作（本轮已移动超过 5 尺且基本攻击加值 +1 以上则并进移动；双武器战斗者第二只手随第一只手；花掉时本轮最多一次攻击）；专长标签 ZH_QuickDraw 的人免费。没有它的人，投掷武器每只手每轮只掷一次（手里剑、心灵之刃不受限） |
 | 690 | 需求 775 第 1 点（《传古武器》第一章）：直接删武器的锈蚀类 PRC8 脚本（prc_disp_rust、prc_onhitcast、prc_evnt_strmtl）碰到传古物品时，改为照打坏处理（留残片）；其他脚本的 DestroyObject 照旧 |
 | 689 | 需求 774（1、3、7，只 PnP）：①卸除、击破、擒抱的对抗骰吃 `OW_EffectBonusOnce`／`OW_EffectRerollOnce` 的「攻击」种类（擒抱检定同近战攻击掷骰；原来擒抱问的「属性检定」种类不再算）；②`OW_Grant` 新项目 `HardnessCut`（打到的硬度少这么多，先减半再减），`HardnessHalf` 与它现在也算击破手持武器、盾牌；③生物整数 `OW_STAY`＝1 的随从，主人换区时留在原地 |
@@ -1251,6 +1254,7 @@
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
 | `OpenWinter.WindAt` | 对象 | 它所在处的风速（英里／时，无风 0；区域、触发器、模块的风都算，需求 766）。ow_inc：OW_WindAt |
+| `OpenWinter.PullStuck` | 对象（生物） | 对 3 米内粘住它的东西做一次力量检定：1 脱开、0 没脱开、-1 没有（需求 780）。ow_inc：OW_PullStuck |
 | `OpenWinter.RelicArm` | 对象（持用者） | 给手上的圣物武器备毒，回传今天还剩几次（-1＝没备成，需求 598）。ow_inc：OW_RelicArm |
 | `OpenWinter.SpendAction` | 生物、动作种类（ow_inc 的 OW_ACTION_*：1 标准、2 移动、3 迅捷、4 直觉、5 自由、6 整轮） | 让生物花掉一个动作（编号 299）：1 花了，0 现在没有（讯息告诉玩家原因）。ow_inc：OW_SpendAction。移动动作给 OW_ACTION_MOVE（编号 311，远距之手这类）。只在战斗中、PnP 规则且玩家开着 PnP 动作经济时才会不够，其余总是回 1 |
 | `OpenWinter.MayBeMoved` | 目标、搬动者、1＝念力、检定加值 | 能不能把目标搬动（编号 295，见「钉在原地」）：1 可以。目标不是生物回 1。ow_inc：OW_MayBeMoved(目标, 搬动者, 念力, 加值) |
@@ -3100,6 +3104,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DRAWN_HANDS` | 生物整数（引擎写，需求 776）：本轮已经拔出武器的手（位），轮末清掉 |
 | `OW_RELIC_HURT_` | 前缀，生物整数（引擎写，需求 598）：后接生物号，那个生物伤过持圣物的它（2＝用重击） |
 | `OW_RELIC_ARMED` `OW_RELIC_POISON_DAY` `OW_RELIC_POISON_USED` | 物品整数（引擎写）：圣物备好了毒、今天是哪天、今天用了几次 |
+| `OW_ONATTACK_KIND` | 生物字符串（需求 780）：命中类脚本里打中的是哪一类 |
+| `OW_ADHESIVE` `OW_BROOD` `OW_STUCK_OWNER` | 黏着 DC、幼虫蓝图（生物）；粘住的武器原主（物品对象），需求 780 |
+| `OW_NATURAL_REACH` `OW_ENGULF_PINNED` | 物品整数：这件天生武器多几尺触及；受害者整数：还被压制在吞没者体内（需求 780） |
+| `OW_NATURAL_DEXATK` `OW_NATURAL_NOSTR` `OW_NATURAL_FLAT` | 物品整数（引擎按 fork_natural 写，需求 780） |
 | `OW_NATWEAPON_` | 前缀，效果标签（需求 777）：后接 fork_natural 列号（可再 `_骰数`），效果在就有那件天生武器 |
 | `OW_RELIC_THRALL` `OW_RELIC_DOMINATE` | 生物物件本地量：圣物现在支配着谁；支配效果的标签 |
 | `OW_RETREAT_UNTIL` | 生物整数（需求 564 第 1 条）：强制退避到这个世界秒数为止；引擎写，脚本只读 |
