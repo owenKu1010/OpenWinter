@@ -335,6 +335,26 @@ public static class ForkMaterial
         return best.Values.Sum();
     }
 
+    /// <summary>Request 584 (c): <c>DragonImmune</c> = 1 on a worn item's material (dragonhide): the wearer is wholly immune to the energy of the dragon the hide came from (the item's local string OW_DRAGON_ENERGY, "fire", "cold", "acid", "electrical", "sonic"). 0 or 100 (percent) for the damage type asked.</summary>
+    public static int DragonImmunityPercent(World w, GameObject o, int damageType)
+    {
+        if (w.ClassicRules || o is not Creature c || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "DragonImmune") < 0) return 0;
+        foreach (var item in c.Equipment.Values.Distinct())
+        {
+            if (CellNumber(w, item, "DragonImmune") != 1) continue;
+            int type = item.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "").ToLowerInvariant() switch
+            {
+                "fire" => Combat.CombatK.DamageFire, "cold" => Combat.CombatK.DamageCold, "acid" => Combat.CombatK.DamageAcid,
+                "electrical" or "electricity" => Combat.CombatK.DamageElectrical, "sonic" => Combat.CombatK.DamageSonic, _ => 0,
+            };
+            if (type != 0 && (damageType & type) != 0) return 100;
+        }
+        return 0;
+    }
+
+    /// <summary>Request 584 (b): <c>NonMagic</c> = 1 on the item's material (dragoncraft pieces are mundane): an Antimagic Field and the like don't touch it. Scripts and rules ask it before suppressing an item.</summary>
+    public static bool NonMagic(World w, Item item) => CellNumber(w, item, "NonMagic") == 1 || item.Locals.Ints.GetValueOrDefault("OW_NONMAGIC") != 0;
+
     /// <summary>Request 581: <c>EnergyResist</c>, the resistance to each of acid, cold, electricity, fire and sonic damage a worn item's material gives (dragoncraft 5). The best counts.</summary>
     public static int EnergyResist(World w, GameObject o, int damageType)
     {
