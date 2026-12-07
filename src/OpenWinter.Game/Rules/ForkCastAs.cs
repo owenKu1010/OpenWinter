@@ -52,6 +52,9 @@ public static class ForkCastAs
 
     static List<(uint Caster, int Spell, float Seconds, double Until)> Capped(World w) => Caps.GetOrCreateValue(w);
 
+    /// <summary>Cuts short what the creature's spell leaves, if it goes off within the next few seconds (request 733: a spell-like ability of a few rounds).</summary>
+    public static void CapNext(World w, uint caster, int spell, float seconds) => Capped(w).Add((caster, spell, seconds, w.RuleTime + CapWindow));
+
     /// <summary>
     /// The longest a temporary effect a copy made may last (request 456 item 27), or a negative number when no copy is capping
     /// it: the effect is the spell's own (<paramref name="spell"/>) and its caster is the one a copy was cast for within the

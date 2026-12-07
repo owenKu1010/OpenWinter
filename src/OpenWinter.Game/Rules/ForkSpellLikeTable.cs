@@ -164,10 +164,36 @@ public static class ForkSpellLikeTable
             }
     }
 
+    /// <summary>
+    /// Request 733: the row's optional Rounds column, how long what the ability's spell leaves may last: ";"-separated "amount" or
+    /// "requirement=amount" (<see cref="ForkReq"/>), the last that holds counts ("1;Swashbuckler:11=2;Swashbuckler:20=3"). 0: no limit of its own.
+    /// </summary>
+    public static int Rounds(World w, Creature c, int row)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (row < 0 || row >= t.RowCount || t.ColumnIndex("Rounds") < 0 || t.Get(row, "Rounds").Trim() is var cell && (cell.Length == 0 || cell == "****")) return 0;
+        int rounds = 0;
+        foreach (var part in t.Get(row, "Rounds").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq >= 0 && !ForkReq.Meets(w, c, part[..eq])) continue;
+            if (ForkReq.Amount(w, c, part[(eq + 1)..]) is { } n) rounds = n;
+        }
+        return rounds;
+    }
+
+    /// <summary>An ability of the table is about to go off: one with Rounds leaves nothing that lasts longer.</summary>
+    public static void LimitRounds(World w, Creature c, SpellAbility used)
+    {
+        if (used.TableRow is >= 0 and < PsiRowBase && Rounds(w, c, used.TableRow) is > 0 and var rounds)
+            ForkCastAs.CapNext(w, c.Id, used.Spell, rounds * Combat.CombatSystem.RoundSeconds);
+    }
+
     /// <summary>A rest readies the creature's abilities, except those of a week that has not gone by (request 617).</summary>
     public static void Rested(World w, Creature c)
     {
         foreach (var a in c.SpellAbilities)
             if (!a.Weekly || a.NextReadyMs <= w.Clock.TotalMs) a.Ready = true;
+        ForkMetaMagic.RestedFast(c);   // request 733
     }
 }
