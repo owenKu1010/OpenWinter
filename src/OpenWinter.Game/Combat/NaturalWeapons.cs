@@ -62,6 +62,30 @@ public static class NaturalWeapons
             list.Add(new() { Weapon = primary, Penalty = SecondaryPenalty });
     }
 
+    /// <summary>
+    /// Creature local int (request 719 item 7, the arachnoid creature's extra limbs): how many more attacks it makes with a
+    /// natural weapon of a limb, at that one's bonus. A weapon item local <see cref="LimbLocal"/> says it is a limb (1) or isn't (-1);
+    /// else any is that isn't in the bite slot and isn't a piercing creature weapon. Tabletop rules.
+    /// </summary>
+    public const string ExtraLimbsLocal = "OW_EXTRA_LIMBS", LimbLocal = "OW_LIMB";
+    const int PiercingCreatureWeapon = 70;
+
+    static bool IsLimb(Creature c, Item i) => i.Locals.Ints.GetValueOrDefault(LimbLocal) is not 0 and var said
+        ? said > 0
+        : i.BaseItem != PiercingCreatureWeapon && c.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) != i;
+
+    /// <summary>Adds the extra limbs' attacks, after the first limb's, to a round of natural attacks.</summary>
+    public static void Limbs(World w, Creature c, List<PlannedAttack> list)
+    {
+        int more = Math.Min(c.Locals.Ints.GetValueOrDefault(ExtraLimbsLocal), 8);
+        if (more <= 0 || !ForkClassRules.Pnp(w)) return;
+        int at = list.FindIndex(p => p.Weapon != null && IsLimb(c, p.Weapon));
+        if (at < 0) return;
+        var limb = list[at];
+        int after = list.FindLastIndex(p => p.Weapon == limb.Weapon) + 1;
+        list.InsertRange(after, Enumerable.Range(0, more).Select(_ => new PlannedAttack { Weapon = limb.Weapon, Penalty = limb.Penalty }));
+    }
+
     /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
     public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
 
@@ -129,7 +153,11 @@ public static class NaturalWeapons
                 list.Add(new() { Weapon = item, Penalty = IsSecondary(item) ? secondary : 0 });
         if (list.Count == 0) return null;
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }
@@ -210,7 +238,11 @@ public static class NaturalWeapons
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }

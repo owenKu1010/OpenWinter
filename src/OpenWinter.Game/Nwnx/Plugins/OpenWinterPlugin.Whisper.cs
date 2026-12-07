@@ -29,6 +29,19 @@ public static partial class OpenWinterPlugin
 public static partial class OpenWinterPlugin
 {
     /// <summary>
+    /// CannotTarget (push the creature barred, the one it can't target, the seconds (0 or less lifts it); pops 1 when done):
+    /// request 721. The wrapper pushes in reverse, so the creature pops first.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "CannotTarget")]
+    static void CannotTarget(NwnxCall n)
+    {
+        var who = n.PopObject<Creature>();
+        var whom = n.PopObject();
+        float seconds = n.PopFloat();
+        n.Push(who != null && whom != null && Combat.ForkCannotTarget.Set(n.World, who, whom, seconds) ? 1 : 0);
+    }
+
+    /// <summary>
     /// QuickRecovery (push the creature; pops 0 not stunned or dazed, 1 recovered, 2 the save failed, 3 its move action is spent):
     /// request 702.
     /// </summary>
