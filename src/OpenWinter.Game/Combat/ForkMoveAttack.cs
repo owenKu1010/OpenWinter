@@ -59,7 +59,7 @@ public sealed partial class CombatSystem
         if (Creature is not { } r) return null;
         SpendRound(c);
         BeginHostility(c, target);
-        return Resolve(Rules.Context(c, target, r.Weapons(c).Main, false, Dice), 1f);
+        return Resolve(Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice), 1f);
     }
 }
 

@@ -575,7 +575,7 @@ public sealed partial class ForkFlight : IWorldSystem
         float flat = Vector2.Distance(new(c.Position.X, c.Position.Y), new(t.Position.X, t.Position.Y)), way = MathF.Sqrt(flat * flat + down * down);
         if (way < 30 * MetresPerFoot) return "You are too close to dive.";
         if (way > 2 * SpeedFeet(_world, c) * MetresPerFoot) return "Your target is too far away to dive at.";
-        if (Int(c, DiveAnyWeaponLocal) == 0 && !(Weaponry is { } r && r.Weapons(c).Main is { } w && !r.Stats(w).Ranged
+        if (Int(c, DiveAnyWeaponLocal) == 0 && !(Weaponry is { } r && Combat.NaturalWeapons.Melee(_world, r, c) is { } w && !r.Stats(w).Ranged
             && (CreatureCombatRules.WeaponDamageBits(r.Stats(w)) & CombatK.DamagePiercing) != 0)) return "You need a piercing weapon in hand to dive.";
         // A charge: straight, nothing in the way.
         var ground = CreatureRules.GroundFor(_world, c);

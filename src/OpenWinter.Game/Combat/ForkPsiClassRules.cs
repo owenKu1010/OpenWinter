@@ -105,7 +105,7 @@ public sealed partial class CombatSystem
         _world.Jump(c, new Location(area.Id, there, MathF.Atan2(-way.Y, -way.X) * 180 / MathF.PI));
         SpendRound(c);
         BeginHostility(c, target);
-        Resolve(Rules.Context(c, target, r.Weapons(c).Main, false, Dice));
+        Resolve(Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice));
         if (!c.IsDead) _world.Jump(c, new Location(area.Id, start, facing));
         return true;
     }

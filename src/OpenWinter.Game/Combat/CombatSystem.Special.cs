@@ -219,7 +219,7 @@ public sealed partial class CombatSystem
     {
         var results = new List<AttackOutcome>();
         if (c.Area == null || !CanAttack(c) || Creature is not { } r) return results;
-        var main = r.Weapons(c).Main;
+        var main = NaturalWeapons.Melee(_world, r, c);
         if (main != null && r.Stats(main).Ranged) return results;
         float range = RF(improved ? "IMPROVED_WHIRLWIND_ATTACK_RANGE" : "WHIRLWIND_ATTACK_RANGE", improved ? 4f : 2f);
         // Bladewind (Expanded Psionics Handbook 27) strikes every foe within the soulknife's reach, long reach too.

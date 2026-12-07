@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
         if (Creature is not { } r || c.IsDead || !IsInCombat(c) || !CanAttack(c)) return false;
         bool great = HasFeat(c, CombatK.FeatGreatCleave);
         if (!great && !HasFeat(c, CombatK.FeatCleave)) return false;
-        var main = r.Weapons(c).Main;
+        var main = NaturalWeapons.Melee(_world, r, c);
         if (main != null && r.Stats(main).Ranged) return false;
         var next = NearestEnemy(c, null, (a, t) => MeleeReach(a, t));
         if (next == null) return false;

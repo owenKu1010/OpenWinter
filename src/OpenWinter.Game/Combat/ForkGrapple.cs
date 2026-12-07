@@ -277,7 +277,7 @@ public sealed partial class CombatSystem
 
     /// <summary>Which of fork_grab's Hit kinds a melee blow was; 0 for a two-handed weapon.</summary>
     public int GrabHitKind(Creature attacker, Item? weapon, bool creatureWeapon) =>
-        creatureWeapon || NaturalWeapons.Is(weapon) ? HitNatural : weapon == null ? HitUnarmed
+        weapon != null && NaturalWeapons.IsUnarmedStrike(_world, weapon) ? HitUnarmed : creatureWeapon || NaturalWeapons.Is(weapon) ? HitNatural : weapon == null ? HitUnarmed
         : ForkWeapons.GripOf(_world, attacker, weapon) switch { ForkSunder.Grip.Light => HitLight, ForkSunder.Grip.OneHanded => HitOneHanded, _ => 0 };
 
     /// <summary>
@@ -580,7 +580,8 @@ public sealed partial class CombatSystem
         if (Creature is not { } r) return null;
         var (main, _, natural) = r.Weapons(c);
         if (main != null && (NaturalWeapons.Is(main) || ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light && !r.Stats(main).Ranged)) return main;
-        return natural.FirstOrDefault();
+        // A race's or a script's natural weapon, which holds no slot, is one too.
+        return natural.FirstOrDefault() ?? (main == null && NaturalWeapons.Items(_world, c) is [var own, ..] ? own.Item : null);
     }
 
     /// <summary>An attack on someone it grapples: with a light weapon, a natural one or a bare hand, at -4.</summary>
@@ -588,6 +589,7 @@ public sealed partial class CombatSystem
     {
         var a = Rules.Context(c, foe, weapon, false, Dice);
         a.Penalty = penalty + (GraspsLight(c, weapon) ? 0 : 4);
+        if (NaturalWeapons.Is(weapon) && NaturalWeapons.Items(_world, c).Any(n => n.Item == weapon && n.Secondary)) a.Penalty += NaturalWeapons.SecondaryOf(c);
         Resolve(a, swing);
     }
 
@@ -608,7 +610,7 @@ public sealed partial class CombatSystem
         if (SnatchHolds(c, g, foe)) { SnatchHurt(c, g, foe); return; }   // request 515: a snatching hold hurts with no check
         if (c.Locals.Floats.TryGetValue(NoGrappleHurtLocal, out float calm) && _world.Time < calm) { TellBoth(c, foe, "Grapple: no check to hurt the round it began with a weapon."); return; }
         bool free = g.Grab != null || CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || HasFeat(c, CombatK.FeatImprovedUnarmedStrike)
-            || Creature?.Weapons(c).CreatureWeapons.Any() == true;
+            || Creature?.Weapons(c).CreatureWeapons.Any() == true || NaturalWeapons.Items(_world, c).Count > 0;
         int choice = c.Locals.Ints.GetValueOrDefault(GrappleLethalLocal);
         bool lethal = choice > 0 || choice == 0 && free;
         if (GrappleCheck(c, foe, penalty, lethal && !free ? -4 : 0, out int mine, out int theirs))

@@ -19,7 +19,7 @@ public sealed partial class CombatSystem
         if (!great && !HasFeat(attacker, CombatK.FeatCleave)) return false;
         var s = State(attacker);
         if (!great && s.Cleaves >= RI("NUM_CLEAVE_ATTACKS", 1) + SoulknifeRules.ExtraCleaves(_world, attacker) + KensaiRules.ExtraCleaves(_world, attacker)) return false;
-        var weapon = rules.Weapons(attacker).Main;
+        var weapon = NaturalWeapons.Melee(_world, rules, attacker);
         if (weapon != null && _world.Inventory.Rules.IsRangedWeapon(weapon.BaseItem)) return false;
         var next = NearestEnemy(attacker, killed, (c, t) => MeleeReach(c, t));
         if (next == null || next == killed) return false;
