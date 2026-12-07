@@ -298,6 +298,20 @@ public static class ForkEpicSpells
         if (!c.IsDead) ForkEpicReadyMade.Run(w, c, label, target, at);
     }
 
+    /// <summary>
+    /// The book's casting time of the ready-made spells that take longer than a round, by spells.2da row (a minute: Animus
+    /// Blizzard, Contingent Resurrection, Dire Winter, Dreamscape, Epic Mage Armor, Eternal Freedom, Greater Spell
+    /// Resistance, Rain of Fire; ten minutes: Epic Repulsion, Pestilence; Ruin a full round). The time may be passed at once
+    /// where that is safe. Spell Reflection's 41 days are not asked for.
+    /// </summary>
+    public static (float Seconds, bool Skip) BookCastTime(World w, int spell) => !Enabled(w) ? default : spell switch
+    {
+        4005 or 4011 or 4015 or 4017 or 4021 or 4025 or 4031 or 4054 => (60f, true),
+        4022 or 4050 => (600f, true),
+        4056 => (6f, false),
+        _ => default,
+    };
+
     public static bool HasContingentRez(Creature c) => c.Locals.Ints.GetValueOrDefault(ContingentRezLocal) != 0;
 
     /// <summary>Lets a contingent resurrection go; its own script then gives the slot back.</summary>
