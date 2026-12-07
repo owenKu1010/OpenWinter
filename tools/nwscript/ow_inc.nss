@@ -6921,3 +6921,14 @@ int OW_HarvestDragon(object oDragon, object oHarvester)
     NWNXCall("NWNX_OpenWinter", "HarvestDragon");
     return NWNXPopInt();
 }
+
+// Request 582: binds the elemental of property sLabel (fork_elembound.2da) into oItem at caster level nCasterLevel.
+// Returns 1 bound, 0 no item, -1 no such property, -2 not that kind of item (weapon or armour), -3 caster level too low, -4 already bound, -5 classic rules.
+int OW_BindElemental(object oItem, string sLabel, int nCasterLevel)
+{
+    NWNXPushObject(oItem);
+    NWNXPushString(sLabel);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "BindElemental");
+    return NWNXPopInt();
+}
