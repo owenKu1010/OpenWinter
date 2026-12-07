@@ -9352,3 +9352,23 @@ Dorje: {0}	灵杖：{0}
 Power stone: {0}	灵能石：{0}
 Psionic tattoo: {0}	灵能纹身：{0}
 That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
+Cut a rune circle	刻制符文环
+A circle cut into the ground that helps whoever stands in it	刻在地上的魔法圆，站在里面的生物得到它的效果
+You know no rune circle you can cut.	你没有能刻制的符文环。
+{0} ft	{0} 尺
+Choose the rune circle to make.	请选择要制作的符文环。
+This rune circle can only be cut by those of its people.	这种符文环只有它的族裔才能刻制。
+You have to be somewhere to cut a circle.	你得在某个地方才能刻圆。
+Bind an elemental	束缚元素
+A Khyber dragonshard holds an elemental in your weapon or armour	用凯博尔龙晶把元素禁锢在你的武器或盔甲里
+Elemental-bound item	元素束缚物品
+Your weapon or armour	你的武器或盔甲
+You carry no weapon or armour to bind an elemental into.	你身上没有能禁锢元素的武器或盔甲。
+No elemental can be bound yet.	暂时还没有能束缚的元素。
+Choose the elemental to bind.	请选择要束缚的元素。
+That item can't have an elemental bound into it.	那件物品不能禁锢元素。
+That elemental can't be bound into this kind of item.	这种元素不能禁锢进这类物品。
+Make a lich's phylactery	制作巫妖命匣
+The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience	巫妖生命的容器；需要施法者等级 11，120,000 金币与 4,800 经验值
+Lich's phylactery	巫妖命匣
+A small vessel that holds a lich's life force. Needs Craft Wondrous Item and caster level 11.	盛放巫妖生命力的小型容器。需要制造奇物专长与施法者等级 11。
