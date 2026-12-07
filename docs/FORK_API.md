@@ -2674,6 +2674,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CLIMB_HALF` | 生物整数（需求 673；XPH 壁行者）：≠0＝蛛行者在墙面和天花板上半速、不能奔跑。PnP |
 | `OW_MOVE` | 效果标签 `OW_MOVE:…`（需求 677）：`OW_MOVE:fly=60,man=4,climb=20,swim=30,glide=40,burrow=10`（尺；man＝机动性 1–5）。效果在身上时给这些移动方式，到期或被解除就收回。PnP |
 | `OW_NOFLY` | 效果标签（需求 677）：带着它不能飞，在空中的会掉下来（照坠落规则）；时间用效果的持续时间控制 |
+| `OW_LOWERDR` | 效果标签 `OW_LOWERDR:n`（需求 677）：目标的每一种伤害减免都少 n；不叠加取最大。C# `ForkLowerReduction.Apply` 会顶掉旧的重新计时 |
 | `OW_SQUEEZE` | 生物整数或效果标签（需求 564-10；XPH 星质形态，PnP）：能穿过关着的门和铁栅，不被别的生物占位挡住 |
 | `OW_AIRTIGHT` | 门或阻挡物的整数：≠0＝密封，`OW_SQUEEZE` 也过不去 |
 | `OW_BARS` | 置放物等的整数：≠0＝栅栏、铁闸，`OW_SQUEEZE` 能穿过 |
