@@ -41,6 +41,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 539 | 需求 771（只 PnP）：凝视攻击（MM 名词解释）：`OW_SetGaze`、范围内对手各自回合开始跑脚本；移开视线／闭眼（`OW_GAZE_GUARD`，请求 `gaze-guard`、通知 `gaze-state`）；`OW_GazeReaches` |
 | 538 | 保留（J6 的需求 768 重复实作已撤回，需求 768 见 J4 的列） |
 | 537 | 保留（J6 的需求 766 第 3 项重复实作已撤回，见 629） |
 | 536 | 需求 767 第 4–6 项（只 PnP）：后天兽化症的治疗（`OW_LycanCure`／`OW_LycanHoursSince`；移除疾病、医疗术、移除诅咒、破除结界直接生效）；兽化诅咒只经啮咬、体型差超过一级不传；`fork_disease` 的 `Dc` 可写 `10+HD/2+Cha`、`Incu` 可写 `1d3d` |
@@ -929,6 +930,7 @@
 | `OpenWinter.BelieveHazard` | 生物、位置、半径米、秒 | 它信以为真的危险。ow_inc 的 `OW_BelieveHazard`（需求 735） |
 | `OpenWinter.SceneFire` | 物件、动作（-1 问、0 灭、1 点）、燃料秒 | 回剩余秒、是否在烧。ow_inc 的 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`（需求 735） |
 | `OpenWinter.Taint` | 生物、轨道、动作（0 问、1 得、2 减）、点数、豁免 DC 或减法 | 回点数、阶段、变化量。ow_inc 的 `OW_GainTaint` 一组（需求 731） |
+| `OpenWinter.GazeReaches` | 凝视者、目标 | 指定凝视时目标现在要不要豁免（需求 771）。ow_inc 的 `OW_GazeReaches`（见“凝视攻击”） |
 | `OpenWinter.LycanCure` | 病人、医者、方式（0 问、1 颠茄、2 治疗、3 满月、4 直接解除） | 兽化症治疗（需求 767）。ow_inc 的 `OW_LycanCure`、`OW_LycanHoursSince`（见“后天兽化症的治疗”） |
 | `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
@@ -3412,6 +3414,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGEND_SCENE_` `OW_LEGEND_ENTRY` `OW_LEGEND_CHAMPION` | 引擎场景区域的标签前缀；入口路点标签；决斗对手的标签（需求 763） |
 | `OW_LEGEND_TRAVEL` | 模块整数 -1：不许从手册前往传说地点（需求 763） |
 | `OW_ON_FIRE_OUT` | 事件：场景火熄灭（事件资料 CAUSE＝water／fuel／script，需求 735） |
+| `OW_GAZE_SCRIPT`、`OW_GAZE_FEET` | 生物：凝视脚本与范围（尺，默认 30）；脚本空＝没有凝视（需求 771） |
+| `OW_GAZE_TARGET` | 生物（对象）：凝视脚本里这次要豁免的生物（需求 771） |
+| `OW_GAZE_GUARD` | 生物：0 照常看、1 移开视线、2 闭眼（需求 771） |
 | `OW_LYCAN_INFECTED` | 生物字串：被咬时的模组日历毫秒，试过颠茄后接 `|1`（需求 767） |
 | `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
 | `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
@@ -4959,3 +4964,14 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 治疗（取下还在等待生效的与已套上的模版）：①咬后 1 小时内服颠茄（脚本 `OW_LycanCure(病人, OW_LYCAN_BELLADONNA, 医者)`）：只有一次机会，强韧 DC 20，医者的医疗技能比病人强韧高时取医疗；颠茄本身有毒（强韧 DC 13，失败力量伤害 1d6）。②咬后三天内，12 级以上牧师以牧师法术施展移除疾病或医疗术（引擎自动）。③满月日施展移除诅咒或破除结界（引擎自动），意志 DC 20。
 - 传染：`SpreadHit`＝bite 时，咬槽的天生武器才算；爪槽（咬槽另有武器时）与引擎给的 72 号天生武器（模版的双爪）不算。传的是 `LycanAcq…` 时，双方体型差超过一级不传。
 - 返回值：1 治好、0 豁免失败、-1 没有后天兽化症、-2 时机不对、-3 颠茄已试过。
+
+## 凝视攻击（需求 771，只 PnP）
+
+依据：怪物图鉴 3.5 名词解释 “Gaze (Su)”。
+
+- 凝视者：`OW_SetGaze(生物, 脚本, 尺数=30)`。范围内、看得见它的生物在**自己回合开始**时各受一次：脚本跑在凝视者身上，读对象变量 `OW_GAZE_TARGET`，豁免与效果由脚本做（豁免种类沿用 `OW_GAZE`）。回合只在战斗中有，战斗外不受。
+- 不受：目盲、看不见凝视者（隐形等）、同类（挂同一个凝视脚本）。凝视者睡着、石化、死亡时没有凝视。
+- 盟友按移开视线算（一半回合不用豁免）。
+- 对手的选择 `OW_GAZE_GUARD`：1 移开视线（一半回合不用豁免；凝视者对它有 20% 隐蔽）、2 闭眼（不用豁免；它等同看不见任何东西）。
+- 玩家：一场战斗第一次碰到凝视时跳选单；之后可用快捷栏上方的三个钮随时改（请求 `gaze-guard {mode}`，通知 `gaze-state {gazers, mode}`）。离开所有凝视范围后的下一回合自动睁眼。
+- 凝视者花标准动作指定一个目标：能力脚本先用 `OW_GazeReaches(自己, 目标)`，返回 1 才做豁免。
