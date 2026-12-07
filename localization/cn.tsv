@@ -9618,3 +9618,19 @@ You can't scribe a runescar while fighting.	战斗中不能刻写符纹。
 You don't have a runescar there.	那个部位没有符纹。
 Choose which form of the spell the runescar releases.	请选择这个符纹要释放哪一种形式。
 The runescar needs a weapon you carry.	这个符纹需要一件你携带的武器。
+New epic spell development	新版传奇法术研发
+The handbook's epic spell page in the engine, by the Epic Level Handbook: a spell whose seeds you have is developed for its gold, experience and time, with no roll and no book. Casting is unchanged. Off: PRC8's page.	手册的传奇法术页改由引擎处理，照《传奇等级手册》：会齐种子的法术，付金币、经验和时间即研发成功，不掷骰、不用法术书。施放方式不变。关闭＝PRC8 原页面。
+The engine's epic spell development is switched off.	引擎版传奇法术研发已关闭。
+You need Epic Spellcasting to develop epic spells.	要有传奇施法专长才能研发传奇法术。
+There is no such epic spell.	没有这个传奇法术。
+You have already developed that spell.	你已经研发过这个法术。
+You don't have all of the spell's seeds.	这个法术的种子你还没有学全。
+You lack something the spell requires.	你缺少这个法术要求的条件。
+You don't have the gold to develop it.	研发费用的金币不够。
+Developing it would cost you a level.	研发它需要的经验会让你掉级。
+You can't do that while fighting.	战斗中不能这么做。
+You haven't developed that spell.	你还没有研发这个法术。
+Only seven epic spells can be on the radial menu.	放射选单上最多放七个传奇法术。
+That spell isn't on the radial menu.	这个法术不在放射选单上。
+You have no contingent resurrection to release.	你没有可以解除的应急复生。
+This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
