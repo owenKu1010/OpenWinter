@@ -129,7 +129,7 @@ public sealed partial class ForkFlight : IWorldSystem
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
     static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);
-    public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average), Clumsy, Perfect);
+    public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average) + Int(c, ForkTemplates.FlyStepLocal), Clumsy, Perfect);
     /// <summary>Good maneuverability or better, or the Hover feat (OW_FLY_HOVER, the table's Hover).</summary>
     public static bool CanHover(World? w, Creature c) => Maneuver(w, c) >= Good || Stat(w, c, HoverLocal, "Hover") > 0;
     public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c) && !SavantForm.Flies(c);

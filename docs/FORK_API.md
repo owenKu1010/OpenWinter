@@ -88,6 +88,9 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 347 | 需求 664：生物整数 `OW_HARMONIZE`（两套规则）：1＝开始吟游音乐（`OW_StartSong` 的歌曲系统）只花移动动作，2＝开始与专注都只花移动动作。 |
+| 346 | 需求 663（模版，只 PnP）：`fork_template` 新栏 `StripKeep`（StripKind 时保留的专长行号）、`NatACMul`（基础天生护甲百分比，向下取整）、`FlyManeuverStep`（-1＝飞行机动差一级）、`BreathDmgPct`（吐息伤害百分比，对 spells.2da `ForkBreath`＝1 的法术）。 |
+| 345 | 需求 662：C# `ForkPrcConvs.Register(系统, DynConv_Script 脚本名, 函数)`：该系统新版开着时，PRC8 的动态对话（dyncov_base）不打开，改调用函数；关着照旧。 |
 | 344 | 需求 649（模版的被动效果，只 PnP）：`fork_template` 新栏 `SaveMod`（种类:值;…；poison／disease／fear／mind／spell／trap 或学派名）、`AC`（类型:值;…，值可写数字或 WIS／CHA+5）、`Init`、`Grapple`、`Tremor`（呎）、`Subtype`（;）、`BabProg`（full／3/4／1/2）、`GoodSaves`（Fort;Ref;Will 子集或 none）；`Immune` 加认 `enchantment`、`web`。BabProg／GoodSaves 只重算原有的怪物职业生命骰（classes.2da PlayerClass=0），玩家职业等级和模版自带生命骰照原表。 |
 | 343 | 需求 637 第 4、5 项（原生法术，`ForkNativeSpells`）：引擎接手的施法，`fork_magic` 的 Kind CL 加值算进施法者等级（`NativeSpell.CasterLevel` 与 `GetCasterLevel`；物品施法不加；交回原脚本时不加，脚本照旧走 `PRC_CASTERLEVEL_ADJUSTMENT`）。`NativeSpell.Summon(蓝图, 轮数)` 与 `Summon(清单, 轮数)`（清单让玩家选）：同 `EffectSummonCreature`，增强召唤、`fork_summon`、法术延时都算。 |
 | 342 | 需求 634：`feat.2da` 新栏 `ForkMinSlaLevel`（两套规则）：生物的类法术能力里最高施法者等级不低于它才能拿；算邪术师／龙火专家／龙萨满的祈唤者等级、`fork_spelllike` 能力、自带特殊能力（类灵能不算）、种族给的施放法术的专长（按生命骰）。类法术能力超魔专长（`fork_slameta`）可多次选取（`feat.2da` 的 `GAINMULTIPLE` 填 1）：每拿一次多一个选择格，各选不同能力、各自每天次数；第一格仍是 `OW_SLAMETA_<专长>`，之后是 `OW_SLAMETA_<专长>_<格号>`。新函数 `OW_SlaMetaSlots`、`OW_SlaMetaChooseSlot`、`OW_SlaMetaChosen`、`OW_SlaMetaCastSlot`、`OW_SlaMetaLeftSlot`。 |
@@ -3149,6 +3152,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POWER_NORMAL` | 生物（整数）：本轮已用正常动作展现过异能（需求 599；轮边界清） |
 | `OW_TEMPLE_IDENTIFY` | 生物（整数）＝1：这个 NPC 提供神殿代鉴定圣物（110 gp，本项目自定价，非原书规则）；要开选用规则 `TempleRelicIdentify`（PnpRule 68，默认关），经典规则无效。跟它对话打开页面。 |
 | `OW_SPECIAL` | 物品（字符串）：特殊物品配方的标签（`lesserice`、`greaterice`、`cerulean1`…`cerulean5` 等）；制作系统写，`fork_deed` 的 `Craft` 事件读（需求 627） |
+| `OW_HARMONIZE` | 生物（整数）：1 开始吟游音乐只花移动动作，2 开始与专注都是（需求 664） |
+| `OW_TEMPLATE_FLYSTEP` | 生物（整数）：模版让飞行机动变动的级数（需求 663），引擎自己写 |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
