@@ -292,4 +292,17 @@ public class ForkInvocationsTests
         Assert.True(ForkSlaMeta.Choose(w, pc, 29341, 3));         // chosen for another ability: not on the blast card
         Assert.Equal("[]", Meta());
     }
+
+    [DataFact]
+    public void Native_invocations_leave_imbue_item_to_the_crafting_window()
+    {
+        var (w, pc) = NativeWarlock(12);
+        pc.Feats.Add(PrcKnownControls.BlastFeat);
+        pc.Feats.Add(PrcKnownControls.ImbueFeat);
+        string Switches() => System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.SerializeToElement(PrcKnownControls.State(w, pc, ForkInvocationsClass.Warlock)).GetProperty("switches"));
+        Assert.DoesNotContain($"\"feat\":{PrcKnownControls.ImbueFeat}", Switches());
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;         // PRC8's invocations: its switch is back
+        Assert.Contains($"\"feat\":{PrcKnownControls.ImbueFeat}", Switches());
+    }
 }
