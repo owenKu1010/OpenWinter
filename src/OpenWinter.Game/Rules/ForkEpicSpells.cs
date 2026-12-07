@@ -77,6 +77,15 @@ public static class ForkEpicSpells
         ["RUIN"] = (27, 2000, 0), ["GR_RUIN"] = (null, 2000, 0), ["MUMDUST"] = (null, 2000, 0),
     };
 
+    /// <summary>The ready-made spells of the table that the book has; the rest are PRC8's own and are marked as such.</summary>
+    static readonly HashSet<string> FromBook = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "HELBALL", "RUIN", "GR_RUIN", "MORI", "ANBLAST", "ANBLIZZ", "MUMDUST", "MASSPEN", "EP_M_AR", "EP_SP_R", "NAILSKY", "PESTIL",
+        "RAINFIR", "ET_FREE", "ENSLAVE", "EP_RPLS", "DIREWIN", "SP_WORM", "SUP_DIS", "DRG_KNI", "GR_SP_RE", "DREAMSC", "CON_RES",
+    };
+
+    public static bool InBook(World w, Spell s) => FromBook.Contains(w.Resources.TwoDA(Table).Get(s.Row, "LABEL"));
+
     public sealed record Seed(int Row, int Feat, int Dc);
 
     public static IEnumerable<Spell> Spells(World w)
