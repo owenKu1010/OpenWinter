@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 502 | 需求 638：行动模式 102「甲刺副手攻击」（只 PnP，穿带刺护甲时才列出），开关设生物整数 `OW_ARMOR_SPIKES`（需求 632）；客户端走现成的 `action-mode` 请求。 |
 | 501 | 需求 643（只 PnP）。①喷吐瞬发：`spells.2da` 新栏 `ForkBreath`（1＝喷吐攻击）；施法者局部整数 `ZH_QUICKEN_BREATH` 非 0 且 `MaximizeBreath` 为 0 时，这类法术（专长发动或施法）只花迅捷动作。②新表 `fork_natural_energy.2da`（Local、Kind、Dice、Type、TypeLocal、While）：局部整数 `Local` 非 0 时，`Kind`（`fork_natural` 的 Kind，如 bite；natural＝任何天生武器）的命中多 `Dice` 能量伤害，类型 `Type`，或 `TypeLocal` 那个局部整数里的 DAMAGE_TYPE_*；`While`（`rage` 或法术行号，分号隔）都不在身上时局部整数清掉；重击不翻倍。暴怒吸取一行：`ZH_FURIOUS_INHALE bite 2d6 Fire ZH_FURIOUS_TYPE rage`。 |
 | 500 | 需求 637 第 1 项（血脉互斥）：`feat.2da` 新栏 `ForkExclusive`（组名）：同一组的专长一个角色最多有一个；创角、升级、`NWNX_Creature` 的专长先决查询都挡；以它们为先决的专长照常。29346、29351 填 `Heritage`。 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |

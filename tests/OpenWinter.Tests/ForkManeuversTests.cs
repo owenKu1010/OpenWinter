@@ -1434,6 +1434,22 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void TheArmorSpikesSwitchShowsOnlyWithSpikedArmour()   // request 638
+    {
+        using var s = Feats();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(ForkArmorSpikes.ArmourBaseItem));
+        Assert.False(ForkArmorSpikes.HasMode(s.W, s.Pc));
+        Assert.False(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, true));
+        armour.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        Assert.True(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, true));
+        Assert.Equal(1, s.Pc.Locals.Ints[ForkArmorSpikes.Local]);
+        Assert.True(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, false));
+        Assert.False(ForkArmorSpikes.ModeOn(s.Pc));
+        s.Classic();
+        Assert.False(ForkArmorSpikes.HasMode(s.W, s.Pc));
+    }
+
+    [DataFact]
     public void ArmourSpikesAttackInTheOffHandAsALightPiercingWeaponEvenWithAShield()
     {
         using var s = Feats();
