@@ -46,6 +46,11 @@ public partial class Main
             var (own, shared) = w3.System<OpenWinter.Game.Players.ForkStatus>().Rows(pc3);
             GD.Print($"[turn] server rows: own [{string.Join(",", own.Select(r => r.Id))}] shared [{string.Join(",", shared.Select(r => r.Id))}], has player {pc3.HasPlayer}");
         }
+        if (_server?.World is { } w5 && w5.System<OpenWinter.Game.Combat.ForkTurnBased>().Order is { } order
+            && w5.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } pc5)
+            foreach (var e in order.Entries)
+                if (w5.Get<OpenWinter.Game.Objects.Creature>(e.Id) is { } c5)
+                    GD.Print($"[turn] in the fight: {c5.Tag} \"{c5.DisplayName(w5.Resources.Talk)}\" {System.Numerics.Vector3.Distance(c5.Position, pc5.Position):0.0} m, enemy {w5.Factions.IsEnemy(pc5, c5)}, friend {w5.Factions.IsFriend(pc5, c5)}, sees me {c5.Society.Seen.Contains(pc5.Id)}, hears me {c5.Society.Heard.Contains(pc5.Id)}, aware {e.Aware}");
         var strip = GetTree().Root.FindChildren("*", "Control", true, false).OfType<StatusStrip>().FirstOrDefault();
         GD.Print($"[turn] client: strip {(strip == null ? "none" : strip.Rows.Count + " rows")}, turn feed {TurnFeed.Rows.Count}");
         bool mine = false;
