@@ -222,6 +222,9 @@ public static class AbilityRequests
         }
         int sub = r.Int("sub", 0);
         if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        // Request 781 (4): further targets picked for the rays of what the feat casts.
+        Rules.ForkCastTargets.Picked(pc, r.Element("targets") is { ValueKind: System.Text.Json.JsonValueKind.Array } picked
+            ? picked.EnumerateArray().Take(Rules.ForkCastTargets.Max).Select(e => e.TryGetUInt32(out uint u) ? u : GameObject.InvalidId).ToList() : null);
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
         bool fired = false;

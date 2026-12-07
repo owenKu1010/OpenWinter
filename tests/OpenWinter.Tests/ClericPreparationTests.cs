@@ -347,6 +347,24 @@ public class ClericPreparationTests
     }
 
     [Fact]
+    public void TargetsPickedForAFeatWaitForTheRaySpell()
+    {
+        var w = Make();
+        var src = new MemorySource("rays");
+        src.Set(ResKey.Of("fork_rays", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Spell\n0   " + Scorch + "\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Cleric);
+        ForkCastTargets.Picked(c, [5u, 6u]);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Burn));            // the feat's own spell leaves them
+        Assert.Equal([5u, 6u], ForkCastTargets.TakePicked(w, c, Scorch)!);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Scorch));
+        ForkCastTargets.Picked(c, [5u]);
+        ForkCastTargets.Picked(c, null);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Scorch));
+    }
+
+    [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {
         var w = Make();

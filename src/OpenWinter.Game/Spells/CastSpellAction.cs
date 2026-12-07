@@ -713,7 +713,7 @@ public sealed partial class CastSpellAction : GameAction
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
-            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
+            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets ?? Rules.ForkCastTargets.TakePicked(world, owner, Spell)),
         };
         if (!Fake && !IsItem && !IsPower && _slot != null && FeatId < 0 && owner is Creature overcomer)
             _info.IgnoreResist = Rules.ForkMetaMagic.TakeIgnoreResist(world, overcomer);   // request 768 (1)
