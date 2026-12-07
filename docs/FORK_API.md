@@ -3480,7 +3480,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 | 表 | 栏位 | 用途 |
 |---|---|---|
-| `fork_invocation` | 新版邪术的邪术表（A13，`Rules/ForkInvocations`）：每行一个邪术、开放等级、等效法术等级等；列见 `ForkInvocations.cs` |
+| `fork_invocation` | 新版邪术的邪术表（A13，`Rules/ForkInvocations`）：列 Label Name Class Grade SpellLevel Kind Spell PrcSpell Book：每行一个邪术 |
 | `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围 |
 | `OW_INV_BRIMSTONE` | 生物整数（A13，引擎写）：硫磺之焰的燃烧标记 |
 | `OW_INV_HELLRIME` | 效果标签（A13）：寒霜之焰的敏捷 −4 效果，到期移除 |
