@@ -1,0 +1,3 @@
+目標表／檔	動作	來源路徑	列號或範圍	說明	交付日期	狀態
+hak: 模型檔（新檔）	新檔	遷移/暫存/O3/w17/out/（44 個 .mdl；貼圖沿用已在 hak 的 wzo3_tex）	—	16 把武器的 b/m/t 部件（標槍 wzpjv、捕獸索 wzpbo 為單檔）。只有 011 部件。與 507 各 hak 查過無重名。產生器 w17/build_w17.py	2026-12-07	待A（隨 W 的武器一起重建）
+baseitems（W 的 weapons_phb.py 蓋的列）	改欄	同上	ItemClass 欄	218 wzpsn 帶刺鐵手套；219 不改（W 改借 507 第 121 列 katar 的 ItemClass wswdp）；220 wzpls 長矛；222 wzpjv 標槍；223 wzpgl 大砍刀；225 wzpgs 長勾刀；226 wzprn 刺叉；229 wzpsg 破魔錐；230 wzpdf 雙頭連枷；231 wzpgn 鐵手套；234 wzpbo 捕獸索；235 wzpgc 巨木棒。221 wzpsp 矛；227 wzpcl 複合長弓；228 wzpcs 複合短弓；232 wzprh 連發重弩；233 wzprl 連發輕弩（弓弩按原版軸向做，弦是靜止的，沒做拉弓動作）	2026-12-07	待W改（見 weapons_phb.py 的 _d 範本欄）

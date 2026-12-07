@@ -1,0 +1,15 @@
+2DA V2.0
+
+    Weapon       BaseItem     Ready        Shot         Idle         Walk         Muzzle       Sound        Projectile   Speed        Path         Beam         Delay        Barrel       
+0   3              ****           1hreadyr       1hstab         ****           walk_swordr    fx_flame01     sim_explflame  wambu_001      ****           ****           ****           ****           0.3
+1   4              ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     sff_explfire   wambu_001      ****           ****           ****           ****           0.8
+2   7              ****           1hreadyr       1hstab         ****           walk_swordr    fx_flame01     sim_explflame  wambu_001      ****           ****           ****           ****           0.3
+3   8              ****           1hreadyr       1hstab         ****           walk_swordr    fx_flame01     sim_explflame  wambu_001      ****           ****           ****           ****           0.3
+4   9              ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     sff_explfire   wambu_001      ****           ****           ****           ****           0.8
+5   10             ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     sim_explflame  wambu_001      ****           ****           ****           ****           0.8
+6   11             ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     sff_explfire   wambu_001      ****           ****           ****           ****           0.8
+7   12             ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     sim_explflame  wambu_001      20             ballistic      ****           ****           0.8
+8   16             ****           1hreadyr       1hstab         ****           walk_swordr    ****           spr_beholdbeam ****           ****           ****           FF3030         ****           0.3
+9   17             ****           xbowrdy        2hstab         xbowr          ****           ****           sff_explsonic  ****           ****           ****           9040FF         ****           0.8
+10  18             ****           xbowrdy        2hstab         xbowr          ****           fx_flame01     spr_fireball   vpr_firemisl   15             ****           ****           ****           0.8
+11  19             ****           xbowrdy        2hstab         xbowr          ****           ****           spr_beholdbeam ****           ****           ****           FF3030         ****           0.8
