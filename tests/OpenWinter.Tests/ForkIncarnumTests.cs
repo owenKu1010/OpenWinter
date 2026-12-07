@@ -913,6 +913,11 @@ public class ForkIncarnumTests
         int skarn = ForkIncarnum.FeatClassOf(28218);
         Assert.Equal(5, ForkIncarnum.MeldshaperLevel(w, pc, skarn));
         Assert.Equal(10 + 2 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityWis), ForkIncarnum.SaveDc(w, pc, skarn, 2));
+        // A chakra a feat opens (the skarn monk's arm, an OPEN row): the feat's soulmeld can be linked there.
+        Assert.Equal(Chakra.None, ForkIncarnum.LinkableChakras(w, pc, skarn));
+        pc.Feats.Add(28201);                                                             // opens the crown
+        Assert.Equal(Chakra.Crown, ForkIncarnum.LinkableChakras(w, pc, skarn));
+        Assert.Equal(1, ForkIncarnum.MaxLinks(w, pc, skarn));
     }
 
     [DataFact]

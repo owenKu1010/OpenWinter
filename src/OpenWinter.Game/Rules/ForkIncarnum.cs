@@ -186,8 +186,8 @@ public static partial class ForkIncarnum
     /// <summary>The chakras the class lets the creature link soulmelds to at its level.</summary>
     public static Chakra LinkableChakras(World w, Creature c, int cls)
     {
-        // Shape Soulmeld: linked to any chakra the creature can link (its classes' and the feats'), where the soulmeld can be.
-        if (IsFeatClass(cls)) return ShapeFeatMeld(w, c, cls) < 0 ? Chakra.None : ClassesOf(w, c).Aggregate(Chakra.None, (r, k) => r | LinkableChakras(w, c, k)) & ~Chakra.Totem;
+        // Shape Soulmeld: linked to any chakra the creature can link (its classes' and the feats' opened ones, as the skarn monk's arm), where the soulmeld can be.
+        if (IsFeatClass(cls)) return ShapeFeatMeld(w, c, cls) < 0 ? Chakra.None : (ClassesOf(w, c).Aggregate(Chakra.None, (r, k) => r | LinkableChakras(w, c, k)) | FeatChakras(w, c, "OPEN")) & ~Chakra.Totem;
         if (BookOf(w, cls) is not { } b) return Chakra.None;
         int level = Level(w, c, cls);
         if (level <= 0) return Chakra.None;
