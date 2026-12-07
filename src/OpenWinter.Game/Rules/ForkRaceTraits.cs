@@ -168,7 +168,14 @@ public static partial class CreatureRules
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null      // deep water is swum, not climbed
         && area.Walkmesh.Climbing.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 
+    /// <summary>A spider climber that only goes at half speed where it clings (OW_CLIMB_HALF; XPH wall walker, request 673).</summary>
+    public const string ClimbHalfLocal = "OW_CLIMB_HALF";
+
+    /// <summary>It is on a wall or the ceiling with that limit: half speed, and no running.</summary>
+    public static bool OnFaceAtHalf(World w, Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(ClimbHalfLocal) != 0 && Tabletop(w) && (IsClinging(c) || IsClimbing(w, c));
+
     /// <summary>What climbing does to the movement rate: the climb speed against a walker's 30 while on a rock face; 1 elsewhere and for spider climbers.</summary>
     public static float ClimbSpeedFactor(World w, Creature c) =>
-        IsClimber(c) ? 1f : ClimbSpeed(w, c) is not (> 0 and var feet) ? ForkClimb.SpeedFactor(w, c) : !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
+        OnFaceAtHalf(w, c) ? 0.5f : IsClimber(c) ? 1f : ClimbSpeed(w, c) is not (> 0 and var feet) ? ForkClimb.SpeedFactor(w, c) : !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
 }

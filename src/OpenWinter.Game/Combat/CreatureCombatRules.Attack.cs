@@ -32,6 +32,7 @@ public sealed partial class CreatureCombatRules
         }
         else if (!_w.ClassicRules) ab += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack); // "attack rolls" (a fork addition, tabletop rules)
         ab += EffectAttackModifier(a);
+        ab -= ForkArmor.UnfamiliarPenalty(_w, c);                        // 586-1: exotic armour without its feat
         if (!a.Touch) ab += SituationAttackModifier(a); // native touch_states: no weapon-combat situation bonuses/penalties
         return ab - a.Penalty - ForkShieldGuardian.GuardPenalty(_w, a) + a.Modifier;
     }
@@ -213,7 +214,7 @@ public sealed partial class CreatureCombatRules
         {
             switch (e.Type)
             {
-                case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target) && !OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a):
+                case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target, _w) && !OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a):
                     if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Attack)) break;
                     if (typed != null && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Attack) is { } btype) typed.Add(btype, ForkBonusTypes.SourceOf(e), e.Ints[0]);
                     else if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];

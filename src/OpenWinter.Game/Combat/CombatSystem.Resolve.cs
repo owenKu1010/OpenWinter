@@ -84,6 +84,7 @@ public sealed partial class CombatSystem
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
+        if (!warded && a.FixedRoll == 0) o.AttackBonus += ForkOnceEffect.TakeAlways(_world, att, ForkOnceBonus.Attack);   // request 642: a bonus used at once
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
             || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293
@@ -312,6 +313,7 @@ public sealed partial class CombatSystem
                 if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
+                OpenWinter.Game.Rules.ForkMaterialMore.Landed(_world, o);   // request 581: stygian ice, thinaun
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).

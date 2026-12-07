@@ -273,7 +273,8 @@ public static class HitPoints
         bool noDamage = TakesNoDamage(target);
         if (!noDamage && hpLoss > 0)
         {
-            int after = before - hpLoss;
+            // Request 665: creatures that share a life pool split the damage.
+            int after = target is Creature shares ? ForkConstructTricks.Share(world, shares, hpLoss, damager) : before - hpLoss;
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
@@ -415,7 +416,8 @@ public static class HitPoints
                 int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
                     if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
-                int absorbed = Math.Min(physical, soak);
+                int lowered = target is Creature worn ? ForkLowerReduction.Of(worn) : 0;   // 677 B: off every reduction it has
+                int absorbed = Math.Min(physical, Math.Max(0, soak - lowered));
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
                     absorbed = Math.Min(absorbed, bestEffect.Ints[2]);
@@ -425,7 +427,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
-                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
+                absorbed += Math.Min(physical - absorbed, Math.Max(0, ForkFeatGifts.StackedReduction(world, target) - lowered));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {

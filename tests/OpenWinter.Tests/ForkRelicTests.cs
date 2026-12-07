@@ -197,4 +197,41 @@ public class ForkRelicTests
         Assert.Equal(1, ForkTempSpellLike.Count(w, pc));                            // its time still runs
         Assert.Equal(1, ForkTempSpellLike.End(w, pc, "elixir"));
     }
+
+    [DataFact]
+    public void ScryingKnowledgeAndAnAskedPick()                                      // request 655
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Seer");
+        var (other, _) = f.Join("Mark");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var mark = other.Creature!;
+        OpenWinter.Game.Rules.ForkScryKnowledge.Set(w, pc, mark, ForkScryKnowledge.Secondhand);
+        Assert.Equal(5 - 4, ForkScryKnowledge.SaveModifier(w, pc, mark, ForkScryKnowledge.Possession));
+        ForkScryKnowledge.Set(w, pc, mark, -1);
+        Assert.NotEqual(ForkScryKnowledge.Secondhand, ForkScryKnowledge.Level(w, pc, mark));
+
+        int at = ForkPlaces.Add(w, pc, "Home", pc.Location);
+        Assert.True(ForkPlaces.Rename(pc, at, "Inn|room"));
+        Assert.Equal("Inn/room", ForkPlaces.List(pc)[at].Name);
+        ForkPickAsk.Wait(pc, ForkPickAsk.Places, "zh_nothing");
+        Assert.Equal(-1, ForkPlaces.Picked(pc));
+        Assert.True(ForkPickAsk.Answered(w, pc, ForkPickAsk.Places));
+        Assert.False(ForkPickAsk.Answered(w, pc, ForkPickAsk.Places));
+    }
+
+    [DataFact]
+    public void EberronBypassWordsAndATrappedSoul()                                   // request 581
+    {
+        Assert.NotNull(ReductionBypass.Parse("byeshk|targath"));
+        Assert.True(ReductionBypass.Parse("byeshk")!.OvercomeBy(BlowTraits.Byeshk | BlowTraits.Magic));
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Blade");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var sword = new Item { BaseItem = 1 }; w.Register(sword);
+        ForkMaterialMore.Trap(pc, sword);
+        Assert.True(ForkSoulBind.IsBound(w, pc));
+    }
 }

@@ -112,7 +112,7 @@ public static class LevelUpRequests
         return new
         {
             @class = ch.Class,
-            hitPoints = Math.Max(1, die + CreatureRules.Modifier(CreatureRules.AbilityScore(w, plan.After, NwRules.AbilityCon, baseOnly: true))),
+            hitPoints = plan.LaOnly ? 0 : Math.Max(1, die + CreatureRules.Modifier(CreatureRules.AbilityScore(w, plan.After, NwRules.AbilityCon, baseOnly: true))),
         };
     }
 
@@ -131,6 +131,7 @@ public static class LevelUpRequests
                     available = errors.Count == 0,
                     reasons = errors.Select(e => e.Message).ToArray(),
                     choice = ClassChoice.Of(w, c, cls),
+                    laOnly = cls == Rules.ForkDragons.DragonClass && Rules.ForkDragons.NextIsStar(w, c),   // request 671
                 };
             }).ToArray();
         return new
@@ -138,7 +139,7 @@ public static class LevelUpRequests
             canLevelUp = CreatureRules.CanLevelUp(w, c),
             level = c.TotalLevel,
             xp = c.Experience,
-            nextLevelXp = c.TotalLevel < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(w, c.TotalLevel + 1) : -1,
+            nextLevelXp = c.TotalLevel < CreatureRules.MaxLevel ? CreatureRules.NextLevelXP(w, c) : -1,
             abilityIncrease = (c.TotalLevel + 1) % 4 == 0,
             abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, c, i, baseOnly: true)).ToArray(),
             skillPoints = (int)c.Template.GetInt("SkillPoints"),
@@ -196,8 +197,12 @@ public static class LevelUpRequests
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);
-        ForkLanguages.Offer(w, c);
-        Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
+        if (!plan.LaOnly)
+        {
+            ForkLanguages.Offer(w, c);
+            Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
+        }
+        else w.Output?.SendMessage(c, "This dragon level raises only your level adjustment.");
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {
@@ -205,12 +210,12 @@ public static class LevelUpRequests
             {
                 xp = c.Experience,
                 level = c.TotalLevel,
-                nextLevelXp = c.TotalLevel < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(w, c.TotalLevel + 1) : -1,
+                nextLevelXp = c.TotalLevel < CreatureRules.MaxLevel ? CreatureRules.NextLevelXP(w, c) : -1,
                 canLevelUp = CreatureRules.CanLevelUp(w, c),
                 levelLost = false,
             }, c);
         }
-        w.RunEvent(w.Module, "Mod_OnPlrLvlUp", new Scripting.EventContext().Set("LevellingUp", c.Id));
+        if (!plan.LaOnly) w.RunEvent(w.Module, "Mod_OnPlrLvlUp", new Scripting.EventContext().Set("LevellingUp", c.Id));
         return new List<RuleError>();
     }
 }

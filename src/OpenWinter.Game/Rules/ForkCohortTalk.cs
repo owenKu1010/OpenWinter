@@ -10,14 +10,16 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// Talking to a cohort without PRC8's conversation (a fork addition, docs/COHORT.md): under the new system a player who
-/// talks to a cohort of its own gets the notify "cohort" for the client's window instead of the script
-/// <see cref="Script"/> opening prc_cohort_convo. Spells, feats and items are ordered as any companion's (the radial
+/// talks to a cohort of its own gets the notify "cohort" for the client's window instead of PRC8's
+/// prc_ai_coh_conv opening prc_cohort_convo. Spells, feats and items are ordered as any companion's (the radial
 /// menu, party control); the follow distance, lock help and the like by "hench-state". Here: identifying, stealth,
 /// guarding and parting.
 /// </summary>
 public static class ForkCohortTalk
 {
-    public const string System = "COHORT", Script = "prc_ai_coh_conv";
+    public const string System = "COHORT";
+    /// <summary>PRC8 knows its cohorts by this tag (its conversation script hangs on a virtual event, not on the creature's own).</summary>
+    public const string CohortTag = "prc_cohort";
     /// <summary>x2 henchman AI: 0 no stealth, 1 always, 2 until the next fight.</summary>
     public const string StealthLocal = "X2_HENCH_STEALTH_MODE";
     /// <summary>NW_ASC_MODE_DEFEND_MASTER of the associate AI's switches.</summary>
@@ -28,7 +30,7 @@ public static class ForkCohortTalk
     static bool Mine(World w, Creature player, Creature? c) =>
         ForkSystems.On(w, System) && c is { IsDestroyed: false, IsPC: false, Area: not null }
         && c.Master == Own(player).Id && c.AssociateType == AssociateService.Henchman
-        && c.Script("ScriptDialogue").Equals(Script, StringComparison.OrdinalIgnoreCase);
+        && c.Tag.Equals(CohortTag, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A player talks to a creature: true when it is its cohort and the window took the conversation's place.</summary>
     public static bool Talk(World w, Creature player, Creature npc)

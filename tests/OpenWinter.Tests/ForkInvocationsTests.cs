@@ -127,21 +127,22 @@ public class ForkInvocationsTests
         w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.New;
 
         ForkInvocationsClass.Sync(w, pc);
-        var mine = pc.Effects.Where(e => e.Tag == ForkInvocationsClass.EffectTag).ToList();
+        var mine = pc.Effects.Where(ForkInvocationsClass.Mine).ToList();
         var k = EffectConstants.Of(w);
         var dr = Assert.Single(mine, e => e.Type == k.DamageReduction);
         Assert.Equal(3, dr.Ints[0]);
         Assert.Equal("coldiron", dr.Strings[ForkReduction.BypassString]);
+        Assert.Contains(ForkFeatStack.ClassSourceTag, dr.Tag);    // request 637: a heritage feat's reduction adds to it
         var res = Assert.Single(mine, e => e.Type == k.DamageResistance);
         Assert.Equal((256, 5), (res.Ints[0], res.Ints[1]));
         Assert.Equal("UseMagicDevice", pc.Locals.Strings[ForkSkillIf.TakeTenLocal]);
 
         ForkInvocationsClass.Sync(w, pc);   // nothing changed: nothing redone
-        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkInvocationsClass.EffectTag));
+        Assert.Equal(2, pc.Effects.Count(ForkInvocationsClass.Mine));
 
         w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;
         ForkInvocationsClass.Sync(w, pc);
-        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkInvocationsClass.EffectTag);
+        Assert.DoesNotContain(pc.Effects, ForkInvocationsClass.Mine);
         Assert.False(pc.Locals.Strings.ContainsKey(ForkSkillIf.TakeTenLocal));
     }
     [Fact]
@@ -335,6 +336,74 @@ public class ForkInvocationsTests
         Assert.Equal(0, ForkSpellLikeAbility.HighestLevel(w, pc));      // spells are no spell-like abilities
         pc.SpellAbilities.Add(new SpellAbility { Spell = 1, CasterLevel = 8 });
         Assert.Equal(8, ForkSpellLikeAbility.HighestLevel(w, pc));
+    }
+
+    [DataFact]
+    public void Fey_power_raises_the_blast_dc_by_one()
+    {
+        var (w, pc) = NativeWarlock(11);
+        int dc = ForkInvocationsCast.PlanFor(w, pc, 0, ForkInvocationsCast.BlastSpell)!.Dc;
+        Assert.Equal(0, ForkInvocationsCast.PowerBonus(w, pc));
+        pc.Feats.Add(ForkInvocationsCast.FeyPower);
+        Assert.Equal(1, ForkInvocationsCast.PowerBonus(w, pc));
+        Assert.Equal(dc + 1, ForkInvocationsCast.PlanFor(w, pc, 0, ForkInvocationsCast.BlastSpell)!.Dc);
+    }
+
+    static Creature Listener(World w, Creature pc, float metres, int level = 1)
+    {
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 50;
+        foe.Classes.Add(new CreatureClass { Class = 0, Level = level });
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(metres, 0, 0), 0, exact: true);
+        return foe;
+    }
+
+    [DataFact]
+    public void Drain_incarnum_takes_wisdom_from_a_creature_without_essentia()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = Listener(w, pc, 3);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);   // the Fortitude save fails
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.DrainIncarnum, CasterLevel = 11, Target = foe.Id, TargetLocation = foe.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.Contains(foe.Effects, e => e.SpellId == ForkInvocationsSpells.DrainIncarnum && e.Ints[0] == NwRules.AbilityWis && e.Ints[1] == 1);
+        Assert.Equal(10 + 2 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), ForkInvocationsSpells.Dc(w, pc, ForkInvocationsSpells.DrainIncarnum, 2));
+    }
+
+    [DataFact]
+    public void Enthralling_voice_fascinates_low_hd_listeners_under_concentration_and_warms_them()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var near = Listener(w, pc, 3);
+        var strong = Listener(w, pc, 4, level: 12);                    // more HD than the invoker level
+        var far = Listener(w, pc, 15);                                 // beyond 40 ft.
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1, 1, 1);
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.EnthrallingVoice, CasterLevel = 11, TargetLocation = pc.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.True(ForkConditions.Has(near, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(strong, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(far, ForkConditions.Fascinated));
+        Assert.Equal(ForkInvocationsSpells.VoiceTag, ForkConcentration.Current(pc)?.Tag);
+        Assert.True(w.Factions.Reputation(near, pc) >= 50);
+        Assert.Equal((int)pc.Id, near.Locals.Ints[ForkInvocationsSpells.VoiceWarmLocal]);
+
+        w.Module.Locals.Ints[Game.Skills.SkillSystem.ClassicRulesVariable] = 1;   // classic rules: nothing happens
+        var other = Listener(w, pc, 2);
+        ForkNativeSpells.Handle(w, pc, info, 0);
+        Assert.False(ForkConditions.Has(other, ForkConditions.Fascinated));
+    }
+
+    [DataFact]
+    public void Native_invocations_take_over_prc8_learning_and_imbue_conversations()
+    {
+        var (w, pc) = NativeWarlock(11);
+        pc.Locals.Strings[PrcRites.ScriptLocal] = ForkInvocationsConvs.Imbue;
+        Assert.True(ForkPrcConvs.Take(w, pc, PrcRites.Base));                        // the new version: no conversation
+        Assert.False(pc.Locals.Strings.ContainsKey(PrcRites.ScriptLocal));
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;
+        pc.Locals.Strings[PrcRites.ScriptLocal] = ForkInvocationsConvs.Learn;
+        Assert.False(ForkPrcConvs.Take(w, pc, PrcRites.Base));                       // PRC8's: its conversation opens
     }
 
     [DataFact]

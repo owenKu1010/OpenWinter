@@ -91,6 +91,16 @@ public static class ForkSpellLikeTable
         if (changed) w.MarkChanged(c);
     }
 
+    /// <summary>MinAbil ("Int:8;Wis:8"): any one of the ability scores reaches its number; empty always.</summary>
+    static bool MeetsAbility(World w, Creature c, Aurora.Formats.TwoDA t, int r)
+    {
+        if (t.ColumnIndex("MinAbil") < 0 || t.Get(r, "MinAbil").Trim() is not { Length: > 0 } cell || cell == "****") return true;
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        return cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(part =>
+            part.Split(':') is [var name, var score] && Array.FindIndex(names, n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is >= 0 and var a
+            && int.TryParse(score, out int min) && CreatureRules.AbilityScore(w, c, a, effects: false) >= min);
+    }
+
     /// <summary>Whether row <paramref name="r"/> of the table gives the creature an ability now, with its spell and caster level.</summary>
     static bool Gives(World w, Creature c, Aurora.Formats.TwoDA t, int r, out int spell, out int cl)
     {
@@ -109,6 +119,7 @@ public static class ForkSpellLikeTable
         if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
         if (race >= 0 && feat < 0 && templates.Length == 0 && variant.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) return false;   // request 592: StripKind
         if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
+        if (!MeetsAbility(w, c, t, r)) return false;   // request 672: MinAbil
         string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
         cl = clText == "AGE" ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))
             : clText is "HALF" or "HD/2" ? Math.Max(1, c.TotalLevel / 2)

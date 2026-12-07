@@ -72,24 +72,33 @@ public static class ForkInvocationsClass
         GiveFeats(w, c, on ? FeatsOf(hellfire, KnownReal(w, c), Has) : [], given);
     }
 
+    /// <summary>
+    /// The cold iron reduction and the energy resistances come from the class (CAr p.7): request 637 adds a heritage feat's to them
+    /// (fork_feat_stack, Fey Skin and Fiendish Resistance) when the effect's tag names <see cref="ForkFeatStack.ClassSourceTag"/>.
+    /// </summary>
+    static readonly string SourcedTag = EffectTag + " " + ForkFeatStack.ClassSourceTag;
+
+    /// <summary>One of the effects the class lays (tagged either way).</summary>
+    public static bool Mine(Effect e) => e.Tag == EffectTag || e.Tag == SourcedTag;
+
     static void ApplyEffects(World w, Creature c, Wanted want)
     {
         string sign = want.Sign;
         int count = want.EffectCount - (want.VisionarySkill > 0 && SenseMotive(w) < 0 ? 1 : 0);
-        if (sign == c.Locals.Strings.GetValueOrDefault(SignLocal, "") && c.Effects.Count(e => e.Tag == EffectTag) == count) return;
+        if (sign == c.Locals.Strings.GetValueOrDefault(SignLocal, "") && c.Effects.Count(Mine) == count) return;
         var system = w.System<EffectSystem>();
-        system.RemoveWhere(c, e => e.Tag == EffectTag, includeHidden: true);
+        system.RemoveWhere(c, Mine, includeHidden: true);
         var k = EffectConstants.Of(w);
         if (want.Reduction > 0)
         {
-            var dr = new Effect { Type = k.DamageReduction, SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = EffectTag };
+            var dr = new Effect { Type = k.DamageReduction, SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = SourcedTag };
             dr.Ints[0] = want.Reduction;
             dr.Strings[ForkReduction.BypassString] = "coldiron";
             system.Apply(dr, k.Permanent, c, 0);
         }
         foreach (var (damage, amount) in want.Resist)
         {
-            var e = new Effect { Type = k.DamageResistance, SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = EffectTag };
+            var e = new Effect { Type = k.DamageResistance, SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = SourcedTag };
             e.Ints[0] = damage; e.Ints[1] = amount;
             system.Apply(e, k.Permanent, c, 0);
         }

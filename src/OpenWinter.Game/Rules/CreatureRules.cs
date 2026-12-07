@@ -997,6 +997,9 @@ public static partial class CreatureRules
         p.Shield = Math.Max(p.Shield, Combat.BrawlerRules.Block(w, c));
         if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
         int deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c));
+        // Request 581, hydraulic crystal: half the armour or shield bonus is a deflection bonus instead (like others, only the best counts).
+        if (armour != null && ForkMaterialMore.DeflectsHalf(w, armour)) { int half = p.Armour / 2; p.Armour -= half; deflection = Math.Max(deflection, half); }
+        if (ForkMaterialMore.DeflectsHalf(w, c.Equipment.GetValueOrDefault(EquipSlot.LeftHand))) { int half = p.Shield / 2; p.Shield -= half; deflection = Math.Max(deflection, half); }
         // A script's Grant to AC is typed too: it counts against what the same type already gives (request 76).
         Func<string, int>? have = typedAc == null ? null : t => t switch
         {
@@ -1041,7 +1044,7 @@ public static partial class CreatureRules
         }
         bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkFeatTables.HitPointsPerLevel(w, c) + ForkIncarnum.FeatHitPoints(w, c) + ForkDraconicFeats.HitPoints(w, c);
         if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c) - ForkGraft.HitPointCost(w, c);
-        return bonus + ForkDragons.HitPoints(w, c) + BaelnornRules.HitPoints(w, c) + ForkTemplates.HitPoints(c);   // request 550: a template's extra hit points
+        return bonus + ForkDragons.HitPoints(w, c) + BaelnornRules.HitPoints(w, c) + ForkTemplates.HitPoints(c) + ForkBonuses.ToHitPoints(w, c) + ForkTemplateVampire.HitDiceBonus(w, c);   // request 550: a template's extra hit points; 675: granted "HP"
     }
 
     /// <summary>GetMaxHitPoints for a creature: rolled hit dice + Constitution and feat bonuses (never below 1).</summary>
@@ -1049,6 +1052,14 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
+        // Request 657 (MM, alternate form): a changed shape keeps its hit points, whatever the form's Constitution.
+        if (c.PolymorphForm is { Shift: not null, Con: > 0 } shaped)
+        {
+            int con = shaped.Con;
+            shaped.Con = 0;
+            try { return MaxHitPoints(w, c); }
+            finally { shaped.Con = con; }
+        }
         return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
     }
 
@@ -1171,7 +1182,7 @@ public static partial class CreatureRules
     /// <summary>Armour check penalty (positive number) from worn armour and shield.</summary>
     public static int ArmourCheckPenalty(World w, Creature c)
     {
-        if (Polymorph(w, c) != null) return 0;
+        if (Polymorph(w, c) is { GearLocked: true }) return 0;
         int penalty = 0;
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
             penalty += ArmourCheck(w, armour);
@@ -1236,15 +1247,22 @@ public static partial class CreatureRules
             + Combat.ForkRogueClassRules.SkillBonus(w, c, skill) + ForkFavored.SkillBonus(w, c, skill, owned);
         total += ForkRaceSkill.Bonus(w, c, skill);
         total += ForkMaterial.SkillBonus(w, c, skill);     // request 508
+        total += ForkMaterialMore.DimSkillBonus(w, c, skill);   // request 581: thistledown
         total += ForkGear.SkillBonus(w, c, skill);         // request 516
         total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
         total += ForkSkillIf.Bonus(w, c, skill);           // request 382
+        total += c.Locals.Ints.Count == 0 ? 0 : c.Locals.Ints.GetValueOrDefault(Progression.ForkChoice.SkillLocal + skill);   // request 654: a chosen skill bonus
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;
             foreach (var f in table.ForSkill(skill)) if (f.BypassArmorCheckPenalty && owned.Contains(f.Feat)) { bypass = true; break; }
-            if (!bypass) total -= ArmourCheckPenalty(w, c);
+            if (!bypass)
+            {
+                int penalty = ArmourCheckPenalty(w, c);
+                total -= penalty - Math.Min(Math.Max(0, penalty), ForkMaterialMore.HideFree(w, c, skill));   // request 581: bronzewood, wildwood
+            }
         }
+        else if (ability is NwRules.AbilityStr or NwRules.AbilityDex) total -= ForkArmor.UnfamiliarPenalty(w, c);   // 586-1: the skills the check penalty does not already reach
         if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 
         int dec = 0;

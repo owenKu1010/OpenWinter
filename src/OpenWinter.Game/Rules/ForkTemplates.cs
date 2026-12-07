@@ -269,8 +269,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (!creatureWeapon) return false;
         if (hit is "" or "natural") return true;
         if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
-        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
-        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+        int b = weapon?.BaseItem ?? -1;                                // baseitems.2da: 69 slashing, 70 piercing, 71 bludgeoning, 72 slashing and piercing
+        return hit == "bite" ? b is 70 or 72 : hit == "claw" && b is 69 or 72;
     }
 
     /// <summary>
@@ -292,7 +292,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            if (!MaySpawn(w, att, row)) continue;   // request 672: SpawnMax
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            target.Locals.Objects[SpawnMasterLocal] = att.Id;
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
             if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -302,6 +304,19 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             given.Add(spread);
         }
         return given;
+    }
+
+    /// <summary>Creature local object: whose blow gave it a spreading template (a vampire's spawn).</summary>
+    public const string SpawnMasterLocal = "OW_SPAWN_MASTER";
+
+    /// <summary>SpawnMax ("4", or "2HD": that many times the Hit Dice): no more spawn than that at a time.</summary>
+    static bool MaySpawn(World w, Creature att, int row)
+    {
+        if (w.Resources.TwoDA(Table).ColumnIndex("SpawnMax") < 0 || Cell(w, row, "SpawnMax").ToUpperInvariant() is not { Length: > 0 } cell) return true;
+        bool perDie = cell.EndsWith("HD");
+        if (!int.TryParse(perDie ? cell[..^2] : cell, out int n)) return true;
+        int max = perDie ? n * att.TotalLevel : n;
+        return w.AllObjects.OfType<Creature>().Count(o => !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id) < max;
     }
 
     static void CatchPending(World w, Creature c)
@@ -331,6 +346,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
+    /// <summary>WingsMinSize (a creature size): the row's wings carry only a creature at least that big (the half-dragon's: 4, Large).</summary>
+    static bool WingsGrow(World w, Creature c, int row) => Int(w, row, "WingsMinSize") is not (> 0 and var size) || CreatureRules.CreatureSize(w, c) >= size;
+
     static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
     static IEnumerable<string> List(string cell) => cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -389,7 +407,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
-            if (List(Cell(w, row, "Feats")).Any(s => int.TryParse(s, out int own) && own == feat)) return false;
+            if (List(Cell(w, row, "Feats")).Concat(List(Cell(w, row, "StripKeep"))).Any(s => int.TryParse(s, out int own) && own == feat)) return false;   // StripKeep: request 663
             kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
             for (int r = 0; r < kinds.RowCount; r++)
                 if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;
@@ -429,8 +447,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>The level adjustment of the creature's templates.</summary>
     public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)) + LaIfOf(c, l));   // a template class's levels are its adjustment (request 549)
 
-    /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
-    public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
+    /// <summary>The creature's whole level adjustment: its race's and its templates', less what it bought off.</summary>
+    public static int TotalLA(World w, Creature c) => Math.Max(0, ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c) - ForkLaBuyoff.Bought(w, c));
 
     /// <summary>
     /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
@@ -798,6 +816,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
         // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
         if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
+        // NatACMul (request 663): the base natural armour counts that percent, rounded down
+        if (Int(w, row, "NatACMul") is > 0 and < 100 and var part && c.NaturalAC > 0 && Int(w, row, "NatACClear") != 1)
+            New("AC_DECREASE", c.NaturalAC - c.NaturalAC * part / 100, NwRules.AcNatural);
         if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
         int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);

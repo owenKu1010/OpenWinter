@@ -20,6 +20,8 @@ public enum BlowTraits
     Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
     /// <summary>The blow counts as psionic (request 564 item 9: a psionic weapon, or a creature that counts as such; "10/psionic" is overcome by it).</summary>
     Psionic = 262144,
+    /// <summary>Eberron (request 581): byeshk overcomes a daelkyr's reduction, targath an Aerenal deathless's.</summary>
+    Byeshk = 524288, Targath = 1048576,
 }
 
 /// <summary>

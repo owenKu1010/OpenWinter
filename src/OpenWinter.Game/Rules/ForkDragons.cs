@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// what it then has; the ability columns are what it has gained since it was a wyrmling. Without the table nothing here
 /// does anything, and nothing here applies while polymorphed into something else.
 /// </summary>
-public static class ForkDragons
+public static partial class ForkDragons
 {
     public const int DragonClass = 18;
     public const string Table = "fork_dragon";

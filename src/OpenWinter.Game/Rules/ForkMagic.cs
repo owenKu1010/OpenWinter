@@ -122,7 +122,7 @@ public static partial class CreatureRules
     static bool CasterLooksLike(World w, GameObject? versus, string needed) =>
         CasterOf(w, versus) is { } by && ForkRaceGaps.HasSubtype(w, by, needed);
 
-    static Creature? CasterOf(World w, GameObject? versus) =>
+    internal static Creature? CasterOf(World w, GameObject? versus) =>
         (versus is AreaOfEffect area ? w.Get(area.Creator) : versus) as Creature;
 
     static readonly string[] RuneWords = { "glyph", "rune", "sigil", "symbol" };

@@ -48,9 +48,9 @@ public sealed class ForkPassive : IWorldSystem
     {
         if ((_wait -= dt) > 0) return;
         _wait = Every;
-        if (_world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0 || _world.Resources.TwoDA(ForkMonsterClass.Table).RowCount > 0)
-            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
-                if (c.Area != null && !c.IsDead) ForkFeatGifts.Sync(_world, c);        // request 380: speeds and fast healing a feat gives
+        bool gifts = _world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0 || _world.Resources.TwoDA(ForkMonsterClass.Table).RowCount > 0;
+        foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+            if (c.Area != null && !c.IsDead && (gifts || ForkFeatGifts.Moves(c))) ForkFeatGifts.Sync(_world, c);   // requests 380, 677: speeds a feat or an effect gives
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())   // A13: the warlock's class features under the native invocations
             if (c.Area != null && !c.IsDead && (CreatureRules.ClassLevel(c, ForkInvocationsClass.Warlock) > 0 || c.Locals.Strings.ContainsKey(ForkInvocationsClass.SignLocal) || c.Locals.Ints.ContainsKey(ForkInvocationsClass.TakeTenMarker)))
                 ForkInvocationsClass.Sync(_world, c);

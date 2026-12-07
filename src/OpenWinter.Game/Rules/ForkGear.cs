@@ -164,7 +164,7 @@ public static class ForkGear
     /// </summary>
     public static int EntangleBonus(World w, Creature c) =>
         c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Column(w, armour, "EntangleEscape") is var bonus and not 0
-            && w.System<Inventory.InventorySystem>().HasProficiency(c, armour) ? bonus : 0;
+            && w.System<Inventory.InventorySystem>().HasProficiency(c, armour) && ForkArmor.UnfamiliarPenalty(w, c) == 0 ? bonus : 0;
 
     /// <summary>The highest Search DC to find a blade hidden in what the creature wears (<c>HiddenDC</c>; request 586 item 10), 0 for none.</summary>
     public static int HiddenDC(World w, Creature c) => c.Equipment.Values.Select(i => Column(w, i, "HiddenDC")).DefaultIfEmpty(0).Max();

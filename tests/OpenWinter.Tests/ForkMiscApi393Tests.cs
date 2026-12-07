@@ -229,4 +229,126 @@ public class ForkMiscApi393Tests
         Assert.True(glyph.Locals.Floats.GetValueOrDefault(ForkAbolethGlyph.ReadyLocal) > 0);
         Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
     }
+
+    [DataFact]
+    public void ArmourSpikesTakeTheirOwnEnchantment()
+    {
+        using var s = new Scene();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(16));
+        armour.Template.SetInt(ForkGear.SpikesField, 1);
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Plus() => rules.Enhancement(rules.Context(s.Pc, foe, armour, true, new HighDice()));
+        Assert.Equal(0, Plus());
+        armour.Locals.Ints[ForkArmorSpikes.EnhanceLocal] = 2;
+        Assert.Equal(2, Plus());
+    }
+
+    [DataFact]
+    public void AWallWalkerGoesAtHalfSpeedOnTheCeiling()
+    {
+        using var s = new Scene();
+        s.Pc.Locals.Ints[CreatureRules.ClimbLocal] = 1;
+        s.Pc.Locals.Ints[CreatureRules.ClimbHalfLocal] = 1;
+        Assert.Equal(1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));                 // on the floor
+        s.Pc.Locals.Ints["OW_CLINGING"] = 1;
+        Assert.Equal(CreatureRules.IsClinging(s.Pc) ? 0.5f : 1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));
+        Assert.True(CreatureRules.IsClinging(s.Pc));
+        Assert.NotNull(ForkRun.Refusal(s.W, s.Pc));
+    }
+
+    [DataFact]
+    public void ExoticArmourWithoutItsFeatIsWornButCostsItsCheckPenaltyOnAttacks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_armor", "   Label AC CheckPenalty Exotic ExoticFeat\n0  odd 5 -4 1 9520\n");
+        var armour = s.Make(16);
+        armour.Template.SetString(ForkArmor.KindField, "odd");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        s.Give(s.Pc, EquipSlot.Chest, armour);
+        int Attack() => rules.AttackBonus(rules.Context(s.Pc, foe, sword, false, new HighDice()));
+        int penalty = ForkArmor.UnfamiliarPenalty(s.W, s.Pc);
+        Assert.True(penalty > 0);
+        int without = Attack();
+        s.Pc.Feats.Add(9520);
+        Assert.Equal(0, ForkArmor.UnfamiliarPenalty(s.W, s.Pc));
+        Assert.Equal(without + penalty, Attack());
+    }
+
+    [DataFact]
+    public void OneThatSqueezesGoesThroughCracksButNotWhatIsAirtight()
+    {
+        using var s = new Scene();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkSqueeze.Mark] = 1;
+        Assert.True(ForkSqueeze.Is(s.W, s.Pc));
+        Assert.Same(s.Pc.Area!.Walkmesh.Squeezing, CreatureRules.GroundFor(s.W, s.Pc));
+        var door = new Door();
+        Assert.True(ForkSqueeze.Leaves(door));
+        door.Locals.Ints[ForkSqueeze.AirtightLocal] = 1;
+        Assert.False(ForkSqueeze.Leaves(door));
+        var thing = new Placeable();
+        Assert.False(ForkSqueeze.Leaves(thing));
+        thing.Locals.Ints[ForkSqueeze.BarsLocal] = 1;
+        Assert.True(ForkSqueeze.Leaves(thing));
+        s.Classic();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+    }
+
+    [DataFact]
+    public void AnEffectGivesMovementModesAndTakesThemBackWhenItEnds()
+    {
+        using var s = new Scene();
+        var k = EffectConstants.Of(s.W);
+        var effects = s.W.System<EffectSystem>();
+        var wings = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFeatGifts.MoveTag + "fly=60,man=4" };
+        effects.Apply(wings, k.Permanent, s.Pc, 0);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(60, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+        Assert.Equal(4, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.ManeuverLocal));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFlight.NoFlyTag }, k.Permanent, s.Pc, 0);
+        Assert.NotNull(ForkFlight.Hindrance(s.W, s.Pc));
+        effects.RemoveWhere(s.Pc, e => e.Tag.StartsWith(ForkFeatGifts.MoveTag, StringComparison.Ordinal));
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+    }
+
+    [DataFact]
+    public void LoweredReductionTakesTheLargestOffWhatTheCreatureHas()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Equal(5, ForkLowerReduction.Of(foe));
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Single(foe.Effects.Where(e => e.Tag == "OW_LOWERDR:5"));
+    }
+
+    [DataFact]
+    public void APsionicSealOnAChestGoesOffOnceAndIsGone()
+    {
+        using var s = new Scene();
+        var chest = new Placeable { Tag = "chest" };
+        s.W.Register(chest);
+        s.W.AddToArea(chest, s.Pc.Area!, s.Pc.Position, 0, exact: true, enterEvent: false);
+        Assert.True(ForkPsiSeal.Place(s.W, null, chest, 107, 5));
+        Assert.False(ForkPsiSeal.Place(s.W, null, chest, 107, 5));      // one to an object
+        var foe = s.Foe(1.2f, 0);
+        Assert.True(ForkPsiSeal.Fire(s.W, chest, foe));
+        Assert.False(ForkPsiSeal.Fire(s.W, chest, foe));
+    }
+
+    [DataFact]
+    public void TheGreaterIceHeartFreezesItsBearer()
+    {
+        using var s = new Scene();
+        var heart = s.Make(Longsword);
+        heart.Locals.Strings[ForkIceHeart.SpecialLocal] = ForkIceHeart.Greater;
+        s.Give(s.Pc, EquipSlot.RightHand, heart);
+        int before = s.Pc.CurrentHitPoints;
+        for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
+        Assert.True(s.Pc.CurrentHitPoints < before);
+    }
 }

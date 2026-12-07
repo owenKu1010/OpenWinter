@@ -20,7 +20,7 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge + ForkNextAttack.DoubleDamage(c, a.Target));
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge + ForkNextAttack.DoubleDamage(c, a.Target, _w));
         int baseType = PhysicalType(a, s);
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
@@ -42,11 +42,13 @@ public sealed partial class CreatureCombatRules
 
         int bonusTotal = 0;
         bool pnp = ForkClassRules.Pnp(_w);
+        bool halved = pnp && a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.SaveHalfLocal) == 1 && a.Target is Creature saver
+            && _w.System<CombatSystem>().SavingThrow(saver, NwRules.SaveWill, 10 + c.TotalLevel / 2 + Rules.CreatureRules.AbilityModifier(_w, c, NwRules.AbilityCha), NwRules.SaveTypeNegative, c) != 0;
         for (int m = 0; m < mult; m++)
         {
             int rolled = DifficultyDice(a, s);
             d.WeaponRoll += rolled;
-            d.Add(baseType, rolled + perRoll);
+            d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             if (m == 0)
                 foreach (var (type, amount) in ForkNaturalEnergy.Hit(_w, c, a.Weapon, a.CreatureWeapon, a.Dice)) d.Add(type, amount);   // request 643
@@ -440,7 +442,7 @@ public sealed partial class CreatureCombatRules
         bool typing = ForkBonusTypes.NewPool(_w, penalty: false, ruled: false) != null;
         foreach (var e in a.Attacker.Effects)
         {
-            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
+            if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target, _w)) continue;
             if (OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a)) continue;
             if (added >= limit) break;
             if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Damage)) continue;
