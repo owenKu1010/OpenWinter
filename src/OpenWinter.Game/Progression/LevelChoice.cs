@@ -179,6 +179,7 @@ public sealed class LevelChoice
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
+        mantleSwapPrimary = MantleSwapPrimary, mantleSwapSecondary = MantleSwapSecondary,
         castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine, classAdvance = ClassAdvance,
         extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
         subLevel = SubLevel, variants = Variants,
