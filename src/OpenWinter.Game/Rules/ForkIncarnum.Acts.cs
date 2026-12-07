@@ -10,11 +10,11 @@ namespace OpenWinter.Game.Rules;
 /// What a soulmeld lets its shaper do (Magic of Incarnum, chapter 4): spit acid, a ray of cold, a line of lightning, a touch of
 /// negative energy, a cone of fire, a gaze that turns to stone. fork_meld_act.2da, a row each:
 /// Label (what the window asks for), Name (what it shows, in English: the client translates it), Meld (the Label of fork_meld), When (ALWAYS, LINK:&lt;chakra&gt;, ESSENTIA: only with essentia in it; NOLINK:&lt;chakra&gt;: while not linked there, for the plain form of what a link changes),
-/// Shape (RAY a ranged touch attack, TOUCH a melee touch attack, TARGET one creature that saves, LINE, CONE, BURST all round the shaper),
+/// Shape (HEAL the user heals Flat + Per × essentia, twice with Status SoulDouble when it could link the soul chakra; RAY a ranged touch attack, TOUCH a melee touch attack, TARGET one creature that saves, LINE, CONE, BURST all round the shaper),
 /// Faces, Flat, Per (Flat + Per × essentia dice of that many faces; 0 faces: no damage), Damage (Acid, Cold, Electrical, Fire, Sonic,
 /// Negative, Positive, Magical), Save (Reflex, Fort, Will, or **** none; a save halves the damage, and a status needs a failed save),
 /// Feet, FeetPer (range, or the length of a line or cone, the radius of a burst: Feet + FeetPer × essentia), Action (Standard, Move,
-/// Swift, FullRound, Free), Cooldown (seconds; DAY once a day; **** none), Target (Undead, Living, or **** anyone), Status (on a
+/// Swift, FullRound, Free), Cooldown (seconds; DAY once a day; ESSENTIA as many times a day as the essentia in it; **** none), Target (Undead, Living, or **** anyone), Status (on a
 /// Spell (SPELL, SPELLAT: the spells.2da Label of the spell cast, as a spell-like ability at the meldshaper level, on itself or at the
 /// creature aimed at), Status (on a failed save, or on a hit when there is no save: Frightened, Shaken, Stunned, Dazed, Petrified, Fatigued; Again: the same damage
 /// once more a round later; Unmeld: the soulmeld ends when used), Rounds (of the status: a number, a dice like 1d4, -1 for good).
@@ -34,7 +34,10 @@ public static partial class ForkIncarnum
 
     static int ActEssentia(World w, Creature c, string meldLabel, out Shaped shaped)
     {
-        shaped = default;
+        shaped = new Shaped(-1, -1, Chakra.None, Chakra.None, 0);
+        // An incarnum feat's act: Meld is the receptacle's name, F<feat>.
+        if (meldLabel.Length > 1 && meldLabel[0] == 'F' && int.TryParse(meldLabel[1..], out int feat))
+            return OwnedFeats(w, c).Any(f => f.Feat == feat && f.Kind == "CONTAINER") ? Others(c).GetValueOrDefault(meldLabel) : -1;
         foreach (var s in ShapedMelds(c))
             if (MeldOf(w, s.Meld) is { } m && string.Equals(m.Label, meldLabel, StringComparison.OrdinalIgnoreCase)) { shaped = s; return Counted(w, c, s); }
         return -1;
@@ -46,8 +49,9 @@ public static partial class ForkIncarnum
         : when.StartsWith("NOLINK:", StringComparison.OrdinalIgnoreCase) ? Enum.TryParse<Chakra>(when[7..], true, out var n) && (s.Links & n) == 0
         : when.StartsWith("LINK:", StringComparison.OrdinalIgnoreCase) && Enum.TryParse<Chakra>(when[5..], true, out var k) && (s.Links & k) != 0;
 
-    static bool ActCooling(World w, Creature c, string label, string cooldown) =>
+    static bool ActCooling(World w, Creature c, string label, string cooldown, int essentia = 0) =>
         cooldown.Equals("DAY", StringComparison.OrdinalIgnoreCase) ? c.Locals.Ints.GetValueOrDefault(LocalActDay + label) != 0
+            : cooldown.Equals("ESSENTIA", StringComparison.OrdinalIgnoreCase) ? c.Locals.Ints.GetValueOrDefault(LocalActDay + label) >= essentia
             : double.TryParse(c.Locals.Strings.GetValueOrDefault(LocalActCool + label), CultureInfo.InvariantCulture, out double until) && w.GameTime < until;
 
     /// <summary>The acts of the creature's soulmelds now (for the window).</summary>
@@ -61,7 +65,7 @@ public static partial class ForkIncarnum
             int ess = ActEssentia(w, c, t.Get(r, "Meld"), out var s);
             if (ess < 0 || !ActWhen(t.Get(r, "When"), s, ess)) continue;
             string shape = t.Get(r, "Shape").ToUpperInvariant(), label = t.Get(r, "Label");
-            list.Add(new Act(r, label, t.Get(r, "Name"), s.Meld, shape, shape is "RAY" or "TOUCH" or "TARGET" or "SPELLAT", ActCooling(w, c, label, t.Get(r, "Cooldown"))));
+            list.Add(new Act(r, label, t.Get(r, "Name"), s.Meld, shape, shape is "RAY" or "TOUCH" or "TARGET" or "SPELLAT", ActCooling(w, c, label, t.Get(r, "Cooldown"), ess)));
         }
         return list;
     }
@@ -104,7 +108,7 @@ public static partial class ForkIncarnum
         if (ess < 0 || !ActWhen(t.Get(row, "When"), s, ess)) return ActError.NotShaped;
         if (InDeadMagic(w, c)) return ActError.DeadMagic;
         string cooldown = t.Get(row, "Cooldown");
-        if (ActCooling(w, c, label, cooldown)) return ActError.Cooling;
+        if (ActCooling(w, c, label, cooldown, ess)) return ActError.Cooling;
         int faces = t.GetInt(row, "Faces", 0), dice = t.GetInt(row, "Flat", 0) + t.GetInt(row, "Per", 0) * ess;
         string status = t.Get(row, "Status");
         if (faces > 0 && dice <= 0 && (status.Length == 0 || status.Equals("Again", StringComparison.OrdinalIgnoreCase))) return ActError.NoEssentia;
@@ -121,12 +125,28 @@ public static partial class ForkIncarnum
         }
         if (!TurnEconomy.Spend(w, c, ActionOf(t.Get(row, "Action")))) return ActError.NoAction;
         if (cooldown.Equals("DAY", StringComparison.OrdinalIgnoreCase)) c.Locals.Ints[LocalActDay + label] = 1;
+        else if (cooldown.Equals("ESSENTIA", StringComparison.OrdinalIgnoreCase)) c.Locals.Ints[LocalActDay + label] = c.Locals.Ints.GetValueOrDefault(LocalActDay + label) + 1;
         else if (int.TryParse(cooldown, out int secs) && secs > 0) c.Locals.Strings[LocalActCool + label] = (w.GameTime + secs).ToString(CultureInfo.InvariantCulture);
 
         int type = ActDamageOf(t.Get(row, "Damage"));
         int dc = SaveDc(w, c, s.Class, ess);
         string saveName = t.Get(row, "Save").ToLowerInvariant();
         int save = saveName switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, "reflex" => NwRules.SaveReflex, _ => -1 };
+        if (shape == "HEAL")
+        {
+            // Healing Soul: Per hit points for each essentia, twice as many when a soulmeld could be linked to the soul chakra (Status SoulDouble).
+            int amount = t.GetInt(row, "Flat", 0) + t.GetInt(row, "Per", 0) * ess;
+            if (status.Equals("SoulDouble", StringComparison.OrdinalIgnoreCase) && ClassesOf(w, c).Any(k => (LinkableChakras(w, c, k) & Chakra.Soul) != 0)) amount *= 2;
+            if (amount > 0)
+            {
+                var k = EffectConstants.Of(w);
+                var heal = new Effect { Type = k["EFFECT_TYPE_HEAL"], SubType = k.Extraordinary, Creator = c.Id };
+                heal.Ints[0] = amount;
+                w.System<EffectSystem>().Apply(heal, k.Instant, c, 0);
+            }
+            Done();
+            return ActError.None;
+        }
         if (shape is "SPELL" or "SPELLAT")
         {
             int spell = w.Resources.TwoDA("spells").Find("Label", t.Get(row, "Spell"));
@@ -167,7 +187,7 @@ public static partial class ForkIncarnum
         }
         foreach (var foe in victims)
         {
-            int result = save >= 0 ? combat.SavingThrow(foe, save, dc, NwRules.SaveTypeAll, c) : 0;
+            int result = save >= 0 ? combat.SavingThrow(foe, save, dc - ResistanceToMelds(w, foe), NwRules.SaveTypeAll, c) : 0;
             if (faces > 0 && dice > 0 && result != 2)
             {
                 int dmg = combat.Dice.Roll(dice, faces) * (crit ? 2 : 1);

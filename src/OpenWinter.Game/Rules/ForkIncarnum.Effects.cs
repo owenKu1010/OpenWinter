@@ -53,7 +53,7 @@ public static partial class ForkIncarnum
     }
 
     static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills",
-        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce"];
+        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration"];
 
     static List<Given> Bonuses(World w, Creature c)
     {
