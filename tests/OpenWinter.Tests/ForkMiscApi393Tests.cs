@@ -243,4 +243,17 @@ public class ForkMiscApi393Tests
         armour.Locals.Ints[ForkArmorSpikes.EnhanceLocal] = 2;
         Assert.Equal(2, Plus());
     }
+
+    [DataFact]
+    public void AWallWalkerGoesAtHalfSpeedOnTheCeiling()
+    {
+        using var s = new Scene();
+        s.Pc.Locals.Ints[CreatureRules.ClimbLocal] = 1;
+        s.Pc.Locals.Ints[CreatureRules.ClimbHalfLocal] = 1;
+        Assert.Equal(1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));                 // on the floor
+        s.Pc.Locals.Ints["OW_CLINGING"] = 1;
+        Assert.Equal(CreatureRules.IsClinging(s.Pc) ? 0.5f : 1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));
+        Assert.True(CreatureRules.IsClinging(s.Pc));
+        Assert.NotNull(ForkRun.Refusal(s.W, s.Pc));
+    }
 }

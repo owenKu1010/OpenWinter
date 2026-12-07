@@ -34,6 +34,7 @@ public static class ForkRun
         if (!ForkRaceGaps.Tabletop(w)) return "There is no running mode under classic rules.";
         if (c.Locals.Floats.GetValueOrDefault(RestLocal) > w.GameTime) return "You must rest before running again.";
         if (ForkFatigue.Felt(w, c) >= 2) return "You are too exhausted to run.";
+        if (CreatureRules.OnFaceAtHalf(w, c)) return "You can't run on a wall or ceiling.";
         return null;
     }
 
@@ -44,7 +45,7 @@ public static class ForkRun
     /// <summary>The factor on land movement: 1 unless running.</summary>
     public static float SpeedFactor(World w, Creature c)
     {
-        if (!On(c) || !ForkRaceGaps.Tabletop(w) || CreatureRules.IsSwimming(w, c)) return 1f;
+        if (!On(c) || !ForkRaceGaps.Tabletop(w) || CreatureRules.IsSwimming(w, c) || CreatureRules.OnFaceAtHalf(w, c)) return 1f;
         return Multiple(w, c) / 2f;
     }
 
