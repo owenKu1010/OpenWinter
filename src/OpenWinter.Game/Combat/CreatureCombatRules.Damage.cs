@@ -564,6 +564,7 @@ public sealed partial class CreatureCombatRules
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }
         e = SoulknifeRules.DamagePower(a, SoulbowRules.DamagePower(a, e));
+        if (e < 1 && (a.CreatureWeapon || NaturalWeapons.Is(a.Weapon)) && Rules.ForkTemplates.MagicNatural(_w, a.Attacker)) e = 1;   // request 696
         return e <= 0 ? 0 : e <= 5 ? e : e + 1;
     }
 }

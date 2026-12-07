@@ -242,6 +242,7 @@ public static partial class CreatureRules
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0, SpellCastInfo? cast = null)
     {
+        dc += ForkTemplates.BreathDcShift(w, versus, spell);   // request 696: a breath DC by another ability
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
         if (ForkCreatureKind.Immune(w, c, spell))   // request 597 item 5: held breath
         {
