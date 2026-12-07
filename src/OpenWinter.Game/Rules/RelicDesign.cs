@@ -15,8 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// nothing of holds nothing back) and spells the maker has to be able to cast. Her item's own properties are the base effect, paid for when it was made;
 /// the relic step costs half the price of the abilities as ordinary properties (the design's own figure, 12.4, to be confirmed), a day for each 1,000 gp,
 /// the cost halved in gold and 1/25 in XP. Caster level is fixed at 20. Marked OW_RELIC = "Custom", OW_RELIC_DEITY the god, for the relic interface
-/// (接口 568). Rows of kinds E (a fear aura) and G (levels of a class ability) carry no property but an effect code (column Effect, "{0}" = the value; ForkRelicEffects, 接口 598)
-/// and a price of their own for each point (column Price). Not done: the kinds I and J, blindsense for kind H (no property for it), the theme data.
+/// (接口 568). Rows of kinds E (a fear aura), G (levels of a class ability), and H and I carry no property but an effect code (column Effect, "{0}" = the value; ForkRelicEffects, 接口 598)
+/// and a price of their own for each point (column Price). Kinds H (blindsense), I (what a save or a coup de grace sets off) and F (energy resistance) are rows too. Not done: kind J, the theme data.
 /// </summary>
 public static class RelicDesign
 {
