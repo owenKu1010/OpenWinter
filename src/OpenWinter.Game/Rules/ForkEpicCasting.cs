@@ -44,7 +44,11 @@ public static class ForkEpicCasting
     }
 
     /// <summary>The seed's reach in feet; 0 is touch.</summary>
-    static int Reach(int seed) => seed switch { Destroy => 12000, Afflict or Energy or Dispel or Slay => 300, _ => 0 };
+    static int Reach(int seed) => seed switch
+    {
+        Destroy or Transport => 12000, Afflict or Energy or Dispel or Slay or Animate or Transform => 300,
+        Banish or Compel or Summon or Foresee => 75, _ => 0,
+    };
 
     public static float Range(Design d) =>
         Math.Max(3f, Reach(d.Parts[0].Seed) * Feet * (1 + (d.Factors?.Range ?? 0)));
@@ -60,7 +64,8 @@ public static class ForkEpicCasting
         if (c.Actions.Any(a => a is EpicCastAction)) return Error.Busy;
         if (d.Factors?.Personal == true) return Error.None;
         if (target == null || target.Area != c.Area) return Error.Target;
-        if (target is Creature t && t.IsDead != d.Parts.Any(p => p.Seed == Life)) return Error.Target;
+        // The life seed wants a dead creature; the animate dead seed takes either.
+        if (target is Creature t && !d.Parts.Any(p => p.Seed == AnimateDead) && t.IsDead != d.Parts.Any(p => p.Seed == Life)) return Error.Target;
         return target != c && Vector3.Distance(c.Position, target.Position) > Range(d) ? Error.Range : Error.None;
     }
 
@@ -155,6 +160,9 @@ public static class ForkEpicCasting
             };
         }
 
+        readonly HashSet<Part> _done = [];
+        int _banish = -1;
+
         public void Run()
         {
             foreach (var target in Targets())
@@ -202,7 +210,9 @@ public static class ForkEpicCasting
         {
             float shortest = _d.Parts.Where(p => !Instant(p.Seed)).Select(p => p.Seed switch
             {
-                Afflict => 20 * 60f, Conceal => 200 * 60f, Fortify => 20 * 3600f, _ => 24 * 3600f,
+                Afflict or Reveal => 20 * 60f, Conceal => 200 * 60f, Fortify or Compel => 20 * 3600f, Reflect => 12 * 3600f,
+                Animate or Summon => 120f,                                       // 20 rounds
+                _ => 24 * 3600f,
             }).DefaultIfEmpty(0).Min();
             return shortest * (1 + _f.Duration);
         }
@@ -309,7 +319,137 @@ public static class ForkEpicCasting
                     if (p.Has("displacement")) Put(target, "CONCEALMENT", 50, 0);
                     else Put(target, "INVISIBILITY", p.Has("lasting") ? 4 : 1);
                     return;
+                case AnimateDead: if (_done.Add(p)) Raise(p); return;
+                // Animated matter: the game's animated suit of armour stands for the object.
+                case Animate: if (_done.Add(p)) Call("nw_helmhorr"); return;
+                case Summon: if (_done.Add(p)) Call(Outsider(2 + n)); return;
+                case Banish: Banished(p, creature); return;
+                case Compel:
+                {
+                    if (creature == null || creature == _c || !Living(creature) || Resisted(creature) || Saves(creature, NwRules.SaveWill, 1)) return;
+                    Put(creature, p.Choice == "dominate" ? "DOMINATED" : "CHARMED", p.Choice == "dominate" ? 7 : 1);
+                    return;
+                }
+                case Foresee: if (creature != null) Foretell(creature, 1 + n); return;
+                // Spells of up to the level are taken in, once: the game has no effect that sends them back.
+                case Reflect: Put(_c, "SPELLLEVELABSORPTION", 1 + n, 1 + n, 0); return;
+                case Reveal: Put(_c, "TRUESEEING"); return;
+                case Transform:
+                {
+                    if (creature == null || creature == _c || creature.Plot || Resisted(creature) || Saves(creature, NwRules.SaveFort)) return;
+                    var e = Of("POLYMORPH", Form(p.Choice));
+                    e.Tag = EffectTag;
+                    _w.System<EffectSystem>().Apply(e, _k.Permanent, creature, 0);
+                    return;
+                }
+                case Transport: if (_done.Add(p)) Travel(p); return;
             }
+        }
+
+        bool Living(Creature c) => CreatureRules.CreatureType(_w, c) is not ("Undead" or "Construct");
+
+        /// <summary>Undead of the chosen kind under the caster's command: as many as the Hit Dice buy (four at most), taking
+        /// the place of those this seed raised before.</summary>
+        void Raise(Part p)
+        {
+            if (_c.Area is not { } area) return;
+            var minions = Society.AssociateService.AllAssociates(_w, _c).Where(a => a.Tag == UndeadTag).ToList();
+            foreach (var old in minions) Society.AssociateService.Remove(_w, _c, old);
+            string resref = Undead[p.Choice == "" ? "skeleton" : p.Choice].ResRef;
+            int budget = 20 + 2 * p.Extra, count = 1;
+            for (int i = 0; i < count; i++)
+            {
+                var at = _aim.Position + new Vector3(1.2f * i, 0, 0);
+                if (ObjectFunctions.Spawn(_w, 1, resref, area, at, 0) is not Creature minion) return;
+                if (i == 0) count = Math.Clamp(budget / Math.Max(1, minion.Classes.Sum(k => k.Level)), 1, 4);
+                minion.Tag = UndeadTag;
+                Society.AssociateService.Add(_w, _c, minion, Society.AssociateService.Henchman);
+            }
+        }
+
+        /// <summary>A summoned creature at the target, for the spell's duration.</summary>
+        void Call(string resref)
+        {
+            var e = new Effect { Type = _k.SummonCreature, SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level, Tag = EffectTag };
+            e.Strings[0] = resref;
+            e.Ints[0] = -1;
+            e.Ints[1] = 1;
+            e.Ints[2] = -1;
+            _w.System<EffectSystem>().ApplyAtLocation(e, _f.Permanent ? _k.Permanent : _k.Temporary, _aim.Location, Seconds());
+        }
+
+        static readonly string[] Outsiders =
+            ["nw_s_imp", "nw_imp", "nw_dmquasit", "nw_s_slaadred", "nw_slaadred", "nw_s_succubus", "nw_s_slaadgrn", "nw_s_vrock", "nw_demon"];
+
+        /// <summary>The strongest of the game's outsiders within the Challenge Rating, else the weakest there is.</summary>
+        string Outsider(int rating)
+        {
+            var found = Outsiders.Select(r => (ResRef: r, Cr: _w.Resources.ReadGff(r, OpenWinter.Aurora.Resources.ResType.Utc)?.GetFloat("ChallengeRating")))
+                .Where(o => o.Cr != null).OrderBy(o => o.Cr).ToList();
+            if (found.Count == 0) return Outsiders[0];
+            var fits = found.Where(o => o.Cr <= rating).ToList();
+            return fits.Count > 0 ? fits[^1].ResRef : found[0].ResRef;
+        }
+
+        /// <summary>Up to 14 Hit Dice (+2 a step) of outsiders are gone: the target and, without an area, others of its kind
+        /// within 30 feet. Each has spell resistance and a Will save; the sent-away die so a module's death scripts run.</summary>
+        void Banished(Part p, Creature? target)
+        {
+            if (_banish < 0) _banish = 14 + 2 * p.Extra;
+            if (target == null) return;
+            List<Creature> found = [target];
+            if (_f.Area == "" && target == _aim)
+                found.AddRange(_w.AllObjects.OfType<Creature>().Where(o => o != target && o != _c && o.Area == target.Area && !o.IsDead
+                    && _w.Factions.IsEnemy(_c, o) && Vector3.Distance(o.Position, target.Position) <= 30 * Feet));
+            foreach (var one in found)
+            {
+                int dice = one.Classes.Sum(k => k.Level);
+                if (one == _c || one.IsPC || one.Plot || one.IsDead || dice > _banish) continue;
+                if (p.Choice != "other" && CreatureRules.CreatureType(_w, one) != "Outsider") continue;
+                if (Resisted(one) || Saves(one, NwRules.SaveWill)) continue;
+                _banish -= dice;
+                Once(one, "DEATH", 0, 1);
+            }
+        }
+
+        /// <summary>Facts about the target, in the book's order: level, class, alignment, then what else it is.</summary>
+        void Foretell(Creature target, int count)
+        {
+            string law = target.LawfulChaotic >= 70 ? "Lawful" : target.LawfulChaotic <= 30 ? "Chaotic" : "Neutral";
+            string good = target.GoodEvil >= 70 ? "Good" : target.GoodEvil <= 30 ? "Evil" : "Neutral";
+            string[] facts =
+            [
+                $"Level: {target.Classes.Sum(k => k.Level)}",
+                $"Class: {string.Join(", ", target.Classes.Where(k => k.Level > 0).Select(k => $"{Progression.ProgressionRules.ClassName(_w, k.Class)} {k.Level}"))}",
+                $"Alignment: {(law == good ? "Neutral" : law + " " + good)}",
+                $"Hit points: {HitPoints.Current(target)}",
+                $"Creature type: {CreatureRules.CreatureType(_w, target)}",
+                $"Armor class: {CreatureRules.ArmorClass(_w, target).Total}",
+            ];
+            foreach (string fact in facts.Take(count)) _w.Output?.SendMessage(_c, fact);
+        }
+
+        /// <summary>To the target at once, with the companions within reach; or into a faster time stream for 5 rounds.</summary>
+        void Travel(Part p)
+        {
+            if (p.Choice == "timestop")
+            {
+                var stop = Of("TIMESTOP");
+                _w.System<EffectSystem>().Apply(stop, _k.Temporary, _c, 30f);
+                return;
+            }
+            var along = Society.AssociateService.AllAssociates(_w, _c)
+                .Where(a => a.Area == _c.Area && !a.IsDead && Vector3.Distance(a.Position, _c.Position) <= 3f).ToList();
+            var to = _aim.Location;
+            _w.Jump(_c, to);
+            foreach (var a in along) _w.Jump(a, to);
+        }
+
+        Effect Of(string type, params int[] ints)
+        {
+            var e = new Effect { Type = _k["EFFECT_TYPE_" + type], SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            return e;
         }
 
         void Fortified(Part p, GameObject target)
@@ -343,5 +483,5 @@ public static class ForkEpicCasting
         }
     }
 
-    public const string EffectTag = "OW_EPIC_OWN";
+    public const string EffectTag = "OW_EPIC_OWN", UndeadTag = "OW_EPIC_UNDEAD";
 }

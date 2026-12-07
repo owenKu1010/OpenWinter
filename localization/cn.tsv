@@ -11134,3 +11134,9 @@ That spell is too much for your legacy item.	传古物品装不下这个法术�
 The spell is stored in your legacy item.	法术存进了传古物品。
 You sense none of that kind nearby.	附近没有察觉到这类生物。
 You sense creatures of that kind nearby: {0}.	附近察觉到这类生物：{0} 个。
+Level: {0}	等级：{0}
+Class: {0}	职业：{0}
+Alignment: {0}	阵营：{0}
+Hit points: {0}	生命值：{0}
+Creature type: {0}	生物类型：{0}
+Armor class: {0}	防御等级：{0}
