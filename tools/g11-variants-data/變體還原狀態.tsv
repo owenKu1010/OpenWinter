@@ -60,7 +60,7 @@ PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制�
 BarbarianBard	ALT	1	PART	28929(野蛮吟游诗人：文盲)
 UrbanRanger	ALT	7	PART	28931(城市巡林客：迅捷追踪者);28932(城市巡林客：躲藏目光（任意区域）);28934(城市巡林客特性)
 PlanarRanger	ALT	7	PART	28935(位面巡林客特性)
-DruidAvenger	ALT	3	PART	28936(德鲁伊复仇者：狂暴);28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
+DruidAvenger	ALT	3	PART	28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
 HunterDruid	ALT	3	PART	28940(猎手德鲁伊：无甲防御与速度);28941(猎手德鲁伊：追踪);28942(猎手德鲁伊：宿敌)
 HunterBarbarian	ALT	0	PART	28943(猎人野蛮人：宿敌);28944(猎人野蛮人：精通精准射击)
 Thug	ALT	4	PART	28945(暴徒)
@@ -94,8 +94,8 @@ IllusionistIllusionMastery	ALT	10	NONE	28994(幻术掌控)
 NecromancerSkeletalMinion	ALT	10	NONE	28995(骷髅仆从)
 NecromancerUndeadApotheosis	ALT	10	PART	28997(亡灵转化 II);28999(亡灵转化 IV)
 NecromancerEnhancedUndead	ALT	10	PART	
-TransmuterSpellVersatility	ALT	10	NONE	29001(万用法术)
-RangerFavoredEnvironment	ALT	7	NONE	29002(偏好自然环境)
+TransmuterSpellVersatility	ALT	10	FULL	
+RangerFavoredEnvironment	ALT	7	PART	29002(偏好自然环境)
 PrestigePaladin	ALT	6	NONE	29003(进阶圣武士(整职业替代))
 PrestigeRanger	ALT	7	NONE	29004(进阶巡林客(整职业替代))
 PrestigeBard	ALT	1	NONE	29005(进阶诗人(整职业替代))
@@ -119,15 +119,15 @@ ChargingSmite	ALT	6	PART
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
 SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
 Shapeshift	ALT	3	NONE	29022(自然化身)
-ElusiveAttack	ALT	4	NONE	29023(躲闪攻击)
+ElusiveAttack	ALT	4	FULL	
 Counterattack	ALT	4	NONE	29024(反击（战士）)
-OverpoweringAttack	ALT	4	NONE	29025(会心一击)
-AdrenalineBoost	ALT	59	NONE	29026(底力爆发)
-EclecticLearning	ALT	62	NONE	29027(学无定式)
-DecisiveStrike	ALT	5	NONE	29028(乾坤一击)
+OverpoweringAttack	ALT	4	FULL	
+AdrenalineBoost	ALT	59	PART	
+EclecticLearning	ALT	62	PART	
+DecisiveStrike	ALT	5	PART	
 ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
-FiendishFlamewreath	ALT	112	NONE	29031(炼狱火环)
+FiendishFlamewreath	ALT	112	PART	
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
 DeitysFavor	ALT	225	NONE	29033(神之惠)
 TrapKiller	ALT	0	PART	
@@ -138,9 +138,9 @@ DungeonCrasher	ALT	4	PART	29038(地城横行者)
 StandingLeap	ALT	5	NONE	29039(旱地拔葱)
 WallRunner	ALT	5	PART	
 SpiritPaladin	ALT	6	NONE	29041(圣魂)
-NimbleFingers	ALT	8	NONE	29042(巧指)
+NimbleFingers	ALT	8	PART	29042(巧指)
 SpellShield	ALT	9	NONE	29043(法术护盾)
-SunMoonWizard	ALT	10	NONE	29044(日月法术位)
+SunMoonWizard	ALT	10	FULL	
 WastelandTrapSense	ALT	0	NONE	29045(灾害陷阱感知)
 WastelandDamageReduction	ALT	0	NONE	29046(废土伤害减免)
 WastelandWildShape	ALT	3	NONE	29047(自然变身（废土害虫）)
@@ -168,13 +168,13 @@ TotemManifestWolf	ALT	0	FULL
 ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
 HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
-PoolOfHealing	ALT	2	PART	
+PoolOfHealing	ALT	2	FULL	
 ArmorOfGod	ALT	4	NONE	29063(神之铠甲(Su))
 Resolute	ALT	4	NONE	29064(坚定(Su))
 HolyWarrior	ALT	6	NONE	29065(神圣战士)
 UnderdarkKnight	ALT	6	PART	
 ChampionOfTheWild	ALT	7	NONE	29067(荒野好手)
-SpiritualConnection	ALT	7	NONE	29068(智灵连结(Sp))
+SpiritualConnection	ALT	7	FULL	
 SpiritGuide	ALT	7	NONE	29069(智灵引导)
 DeathsRuin	ALT	8	FULL	
 FriendsEvasion	ALT	8	FULL	
@@ -195,17 +195,17 @@ SpellReflectionMonk	ALT	5	NONE	29083(法术反射(Su))
 SpellReflectionRanger	ALT	7	NONE	29083(法术反射(Su))
 SpellReflectionRogue	ALT	8	NONE	29083(法术反射(Su))
 SpellReflectionScout	ALT	63	NONE	29083(法术反射(Su))
-CurseBreaker	ALT	6	NONE	29084(诅咒破除者(Sp))
+CurseBreaker	ALT	6	PART	
 ArcaneHunter	ALT	7	NONE	29085(奥法猎人)
 StalwartSorcerer	ALT	9	PART	
-FocusedSpecialist	ALT	10	NONE	29087(专攻专精法师)
+FocusedSpecialist	ALT	10	PART	29087(专攻专精法师)
 DrowBardDeadlyKnowledge	ALT	1	PART	
 DrowRoguePoisonUse	ALT	8	FULL	
 DrowClericMasterOfSpiders	ALT	2	PART	
 DrowDruidSpiderShape	ALT	3	NONE	29090(蜘蛛形态)
 FavouredSoulSensePrey	ALT	225	NONE	29091(感知之祷(Su))
 DrowFighterHitAndRun	ALT	4	PART	
-DrowWizardSpecialization	ALT	10	NONE	29093(卓尔专精)
+DrowWizardSpecialization	ALT	10	PART	29093(卓尔专精)
 DragonAspect	ALT	3	NONE	29094(龙之仪态)
 DraconicFist	ALT	5	NONE	29095(龙拳)
 DrakkenFamiliarDuskblade	ALT	62	NONE	29096(龙化魔宠)
@@ -239,7 +239,7 @@ SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
 ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
 SwiftAndDeadly	ALT	60	FULL	
 VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
-Breathstealer	ALT	8	NONE	29122(喷吐小偷(Ex))
+Breathstealer	ALT	8	FULL	
 GnomeFoe	SUBLEVEL	7	FULL	
 ElfFoe	SUBLEVEL	7	FULL	
 KoboldFoe	SUBLEVEL	7	FULL	
@@ -259,7 +259,7 @@ LuckyRogue	ALT	8	NONE	28516(盗贼的幸运)
 BoarTotemRage	ALT	0	PART	
 DurableMonk	ALT	5	NONE	28518(耐打武僧)
 BerserkerStrength	ALT	0	PART	
-AlignedStrike	ALT	4	NONE	28520(阵营之击)
+AlignedStrike	ALT	4	FULL	
 HolyStrike	ALT	5	PART	
 ArcaneEarthbond	ALT	9	FULL	
 RockSkin	ALT	0	PART	
@@ -280,7 +280,7 @@ EnchanterLastingCharm	ALT	10	NONE	28536(惑控专精：持久惑控)
 EvokerEnergySubstitution	ALT	10	NONE	28537(塑能专精：能量转化)
 EvokerOvercomeResistance	ALT	10	NONE	28538(塑能专精：克服抗力)
 TransmuterAugmentAttribute	ALT	10	NONE	28539(变化专精：提升属性)
-TransmuterSpellSwap	ALT	10	NONE	28540(变化专精：转换记忆)
+TransmuterSpellSwap	ALT	10	PART	
 LoreSong	ALT	1	NONE	28541(学识之歌)
 MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
 IntuitiveMagic	ALT	10	NONE	28543(直觉魔法)
@@ -340,7 +340,7 @@ SubElfPaladinL1	SUBLEVEL	6	PART	28594(远程破邪斩)
 SubElfPaladinL5	SUBLEVEL	6	PART	28595(独角兽坐骑)
 SubElfRangerL4	SUBLEVEL	7	PART	28596(精灵猎犬伙伴)
 SubElfRangerL10	SUBLEVEL	7	PART	28597(强心杀手)
-SubElfWizardL1	SUBLEVEL	10	PART	28496(通才魔法)
+SubElfWizardL1	SUBLEVEL	10	FULL	
 SubElfWizardL3	SUBLEVEL	10	PART	28598(自然连结)
 SubElfWizardL5	SUBLEVEL	10	PART	28599(额外专长)
 SubHalflingDruidL1	SUBLEVEL	3	PART	28600(自发施法)
