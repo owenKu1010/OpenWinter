@@ -229,6 +229,17 @@ public class HenchmanChoiceTests
     }
 
     [DataFact]
+    public void AScriptSwitchDoesNotCloseAClassTheHenchmanHas()
+    {
+        var s = Make();
+        Assert.True(HenchmanChoice.GoesOn(s.Hench, Fighter));
+        Assert.False(HenchmanChoice.GoesOn(s.Hench, Rogue));
+        Assert.False(HenchmanChoice.GoesOn(s.Pc, Fighter));
+        s.Hench.AssociateType = AssociateService.Summoned;
+        Assert.False(HenchmanChoice.GoesOn(s.Hench, Fighter));
+    }
+
+    [DataFact]
     public void FeatsPrcWouldTakeBackAreFoundBeforeTheLevelIsTaken()
     {
         var s = Make();
