@@ -101,6 +101,8 @@ public sealed class LevelPlan
     /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
     public int CastAdvanceDivine = -1;
     public readonly List<int> CastAdvanceDivineChoices = new();
+    /// <summary>Request 671: this dragon level raises only the level adjustment (no Hit Die, nothing to choose).</summary>
+    public bool LaOnly;
     /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
     public bool CanSwapSpells;
     public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
@@ -177,6 +179,13 @@ public static partial class ProgressionRules
         var s = Snapshot(c);
         if (!s.Template.Has(PlanOfPlayer)) CreatureRules.LevelHistory(w, s);
         plan.After = s;
+        if (cls == Rules.ForkDragons.DragonClass && Rules.ForkDragons.NextIsStar(w, c))
+        {
+            plan.LaOnly = true;
+            plan.NewClassLevel = CreatureRules.ClassLevel(c, cls);
+            plan.NewCharacterLevel = c.TotalLevel;
+            return plan;
+        }
         var cc = s.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) s.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
@@ -254,10 +263,11 @@ public static partial class ProgressionRules
             var schools = w.Resources.TwoDA("spellschools");
             if (ch.School < 0 || ch.School >= schools.RowCount || schools.Get(ch.School, "Label").Length == 0) plan.Errors.Add(new("school", "Choose a school of magic."));
             else cc.School = ch.School;
-            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School);
+            if (cc.School > 0 && ForkVariants.Mine(w, s, cls).Any(v => v.NoSpecialist)) plan.Errors.Add(new("school", "This variant can't be a school specialist."));
+            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School, s, cls);
             if (plan.BarredSchools > 0)
             {
-                if (ForkSchools.BarredError(w, cc.School, ch.Barred) is { } why) plan.Errors.Add(new("school", why));
+                if (ForkSchools.BarredError(w, cc.School, ch.Barred, plan.BarredSchools) is { } why) plan.Errors.Add(new("school", why));
                 else cc.Barred.AddRange(ch.Barred);
             }
         }

@@ -85,8 +85,8 @@ public static class ForkCheatSystems
                 break;
             }
             case "runescar":
-                for (int tier = 0; tier < ForkRunescars.SpellList.Count; tier++)
-                    foreach (int spell in ForkRunescars.SpellList[tier]) yield return new(spell, ForkRunescars.Class, tier + 1);
+                for (int tier = 1; tier <= ForkRunescars.Tiers; tier++)
+                    foreach (int spell in ForkRunescars.ListOf(w, tier)) yield return new(spell, ForkRunescars.Class, tier);
                 break;
             case "epic":
             {
@@ -278,7 +278,7 @@ public static class ForkCheatSystems
                 {
                     if (Has(w, c, system, id)) break;
                     int place = Enumerable.Range(1, ForkRunescars.Places).First(p => ForkRunescars.Scar(c, p) == null);
-                    int casterLevel = Math.Max(ForkRunescars.MinCasterLevel(ForkRunescars.TierOf(id)), Math.Min(c.TotalLevel, MostRunescarLevel));
+                    int casterLevel = Math.Max(ForkRunescars.MinCasterLevel(ForkRunescars.TierOf(w, id)), Math.Min(c.TotalLevel, MostRunescarLevel));
                     Keep(c, ForkRunescars.ScarLocal + place, id + 1);
                     Keep(c, ForkRunescars.ScarLevelLocal + place, casterLevel);
                 }

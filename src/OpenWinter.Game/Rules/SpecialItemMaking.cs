@@ -24,7 +24,7 @@ public static class SpecialItemMaking
     public const int UnlimitedValue = 7, UniquePowerRow = 335;
     public const string PoolLocal = "OW_PSI_POOL", PoolMaxLocal = "OW_PSI_POOL_MAX";
 
-    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals, bool Psionic = false, List<int[]>? Needs = null);
+    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals, bool Psionic = false, List<int[]>? Needs = null, bool Unavailable = false);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -46,16 +46,16 @@ public static class SpecialItemMaking
                     var parts = tok.Split(':');
                     int uses = parts.Length > 1 ? (parts[1] == "-" ? -1 : int.TryParse(parts[1], out var u) ? Math.Clamp(u, 0, 5) : 0) : 0;
                     var forms = parts[0].Split('|', StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out var n) ? n : spells.Find("Label", x)).ToArray();
-                    if (forms.Any(row => row < 0)) { ok = false; break; }
+                    if (forms.Any(row => row < 0)) { ok = false; continue; }
                     needs.Add(forms);
                     foreach (var row in forms) list2.Add((row, uses));
                 }
                 bool psionic = Array.IndexOf(t.Columns, "Psionic") >= 0 && t.GetInt(r, "Psionic", 0) == 1;
-                // a psionic item shows only when every power it would carry has an item property row, or it would come out empty
+                // a psionic item can be made only when every power it would carry has an item property row, or it would come out empty
                 if (psionic && list2.Any(x => x.Item2 >= 0 && ItemCreation.SpellRow(w, x.Item1, t.GetInt(r, "CL", 1)) < 0)) ok = false;
-                if (!ok || (list2.Count == 0 && !Cell(t, r, "Locals").Contains(PoolMaxLocal))) continue;
+                if (ok && list2.Count == 0 && !Cell(t, r, "Locals").Contains(PoolMaxLocal)) continue;
                 list.Add(new Recipe(label, Cell(t, r, "Name") is { Length: > 0 } nm ? nm : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", 1), list2,
-                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals"), psionic, needs));
+                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals"), psionic, needs, !ok));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -82,8 +82,6 @@ public static class SpecialItemMaking
         return !any;
     }
 
-    public static List<Recipe> Candidates(World w, Creature maker) => Recipes(w).Where(r => MayMake(w, maker, r)).ToList();
-
     /// <summary>Every feat of the recipe (<c>;</c> between them; numbers or feat.2da labels); none written = Craft Wondrous Item.</summary>
     static bool HasFeat(World w, Creature maker, Recipe rec)
     {
@@ -102,6 +100,7 @@ public static class SpecialItemMaking
         if (s.TakesTime && rec.Days >= 0) q = q with { Days = rec.Days };
         q = ItemCrafting.ForMaker(w, maker, q);
         int cl = rec.Psionic ? ItemEnchanting.MakerManifesterLevel(w, maker) : ItemEnchanting.MakerCasterLevel(w, maker);
+        if (rec.Unavailable) why.Add("Something it needs isn't in the game yet.");
         if (s.NeedFeat && !HasFeat(w, maker, rec)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < rec.CasterLevel) why.Add($"This needs caster level {rec.CasterLevel}.");
         // the Craft Psicrown feat itself asks manifester level 12, above the lesser crowns' own level
@@ -113,6 +112,7 @@ public static class SpecialItemMaking
         var known = rec.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
         var missing = groups.Where(g => !g.Any(sp => rec.Psionic ? known.Contains(sp) : w.System<ItemCreationJobs>().CanCast(maker, sp))).ToList();
         if (missing.Count > 0) why.Add(rec.Psionic ? "A power it needs isn't one you know." : "A spell it needs isn't at hand.");
+        else if (rec.Psionic && ItemCreationJobs.PowerCost(w, maker, groups) is > 0 and var points && ForkPsionics.PointsLeft(w, maker) < points) why.Add($"You need {points} power points today.");
         return new Plan(rec.Price, q.Gold, q.Xp, q.Days, rec.CasterLevel, groups, missing, why);
     }
 
@@ -121,7 +121,7 @@ public static class SpecialItemMaking
         var plan = Evaluate(w, maker, label);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
-        var groups = Recipes(w).Any(r => r.Label == label && r.Psionic) ? "" : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
+        var groups = Recipes(w).Any(r => r.Label == label && r.Psionic) ? ItemCreationJobs.PowerGroups(plan.Groups) : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell it needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);

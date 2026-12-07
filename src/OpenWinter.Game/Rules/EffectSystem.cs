@@ -455,7 +455,7 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
-        else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0);
+        else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0, e.SpellId);
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
@@ -546,6 +546,8 @@ public sealed partial class EffectSystem : IWorldSystem
 
     void OnRemoved(Effect e, GameObject target)
     {
+        ForkIncarnum.TempRemoved(_world, e, target);   // request 677
+        ForkCommands.Removed(_world, e, target);
         var k = K;
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
@@ -1441,9 +1443,9 @@ public sealed partial class EffectSystem : IWorldSystem
         }
     }
 
-    static object VfxData(Effect e, float duration, long id) => new
+    object VfxData(Effect e, float duration, long id) => new
     {
-        vfx = e.Ints[0], creator = e.Creator, miss = e.Ints[1] != 0, scale = e.Floats[0],
+        vfx = e.Ints[0], creator = e.Creator, projModel = ForkSpellThematics.Missile(_world, e.Creator),   // request 688 miss = e.Ints[1] != 0, scale = e.Floats[0],
         translate = Vec(e.Vectors[0]), rotate = Vec(e.Vectors[1]), duration, id,
     };
 

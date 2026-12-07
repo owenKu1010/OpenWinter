@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// target is flying), IgniteDc, DmgAdd ("fire:1d6": extra damage of the weapon's blows), Finesse (1: the wielder has Weapon Finesse with it), Dex (enhancement
 /// bonus to Dexterity while wielded or worn), WaterAtk and WaterDmg (a piercing weapon, while wielder and target are both in water), KeepSoul (1: whom its wielder
 /// kills can't be raised, OW_SOUL_KEPT), Dr (armour: damage reduction n/-), WaterBreath (1), SwimNoPenalty (1: the armour's check penalty doesn't count to swim),
-/// FlareDc, FlareDice, FlareRounds and FlareUses (armour: <see cref="Flare"/>), Note. The item names its property in its local string <see cref="Local"/> (a Label); <see cref="Bind"/> sets it after the checks. Tabletop
+/// FlareDc, FlareDice, FlareRounds and FlareUses (armour: <see cref="Flare"/>), WhirlRounds, WhirlUses and WhirlSize (armour: <see cref="Whirl"/>), Note. The item names its property in its local string <see cref="Local"/> (a Label); <see cref="Bind"/> sets it after the checks. Tabletop
 /// rules only. The armour's daily spells (meld into stone, quench, flight, whirlwind) are ordinary "cast spell, uses a day" item properties; the vehicles and the
 /// Charisma contest of the binding are K2's scripts.
 /// </summary>
@@ -158,6 +158,29 @@ public static class ForkElemBound
         armour.Locals.Ints[FlareDayLocal] = today;
         armour.Locals.Ints[FlareUsedLocal] = used + 1;
         armour.Locals.Floats[FlareUntilLocal] = (float)(w.GameTime + rounds * Combat.CombatSystem.RoundSeconds);
+        w.MarkChanged(armour);
+        return uses - used - 1;
+    }
+
+    public const string WhirlDayLocal = "OW_ELEMWHIRL_DAY", WhirlUsedLocal = "OW_ELEMWHIRL_USED";
+
+    /// <summary>
+    /// Request 691, whirlwind armour (ECS, armor properties): the wearer turns into a whirlwind as an air elemental of WhirlSize (empty:
+    /// 4, Large) for WhirlRounds rounds, WhirlUses a day. Said again while it lasts, it ends (no use spent). The uses left today, -1 when
+    /// it can't be done.
+    /// </summary>
+    public static int Whirl(World w, Creature c)
+    {
+        if (w.ClassicRules || !c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return -1;
+        int uses = Of(w, armour, "WhirlUses"), rounds = Of(w, armour, "WhirlRounds"), size = Of(w, armour, "WhirlSize");
+        if (uses <= 0 || rounds <= 0) return -1;
+        int today = (int)(w.Clock.TotalMs / (24 * w.Clock.HourMs));
+        int used = armour.Locals.Ints.GetValueOrDefault(WhirlDayLocal, -1) == today ? armour.Locals.Ints.GetValueOrDefault(WhirlUsedLocal) : 0;
+        var whirl = w.System<Combat.ForkWhirlwind>();
+        if (whirl.From(c, armour)) { whirl.End(c); return Math.Max(0, uses - used); }
+        if (used >= uses || whirl.Start(c, rounds, size > 0 ? size : 4, armour) != Combat.ForkWhirlwind.Done) return -1;
+        armour.Locals.Ints[WhirlDayLocal] = today;
+        armour.Locals.Ints[WhirlUsedLocal] = used + 1;
         w.MarkChanged(armour);
         return uses - used - 1;
     }

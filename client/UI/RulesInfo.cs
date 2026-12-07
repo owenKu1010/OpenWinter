@@ -29,6 +29,16 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
     /// <summary>The server runs graft workshops (request 468): the handbook's Graft Workshop card lists the grafters.</summary>
     public bool GraftShops { get; init; }
 
+    /// <summary>The level-adjustment buy-off (K3, system LABUYOFF; Unearthed Arcana): la.buyoff, null while PRC8's page does it.
+    /// La, what may be bought off now; Bought, times so far; ClassLevels, the class levels that count (racial hit dice don't);
+    /// Needed, the class levels the next one asks; Cost, its experience; Why, "" (may buy now), none, levels or xp.</summary>
+    public sealed record Buyoff(int La, int Bought, int ClassLevels, int Needed, int Cost, string Why);
+    public Buyoff? LaBuyoff { get; init; }
+
+    /// <summary>The handbook cards the server runs a script of its own for (request 679, fork_handbook.2da): the card sends
+    /// handbook-card {card} instead of picking PRC8's option. Empty on a server without it.</summary>
+    public IReadOnlyList<int> HandbookCards { get; init; } = [];
+
     public static RulesInfo? Current { get; private set; }
     public static event Action? Changed;
 
@@ -67,8 +77,17 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
                         t.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [],
                         S(t, "hit"), I(t, "can")));
             int la = 0; bool pnpLa = false;
-            if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object) { la = I(l, "total"); pnpLa = B(l, "pnp"); }
-            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops"), Catalog = catalog, FreePick = B(d, "freePick"), CanSetFree = B(d, "canSetFree") };
+            Buyoff? buyoff = null;
+            if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object)
+            {
+                la = I(l, "total"); pnpLa = B(l, "pnp");
+                if (l.TryGetProperty("buyoff", out var b) && b.ValueKind == JsonValueKind.Object)
+                    buyoff = new Buyoff(I(b, "la"), I(b, "bought"), I(b, "classLevels"), I(b, "needed"), I(b, "cost"), S(b, "why"));
+            }
+            var cards = new List<int>();
+            if (d.TryGetProperty("handbookCards", out var hc) && hc.ValueKind == JsonValueKind.Array)
+                foreach (var c in hc.EnumerateArray()) if (c.TryGetInt32(out int n)) cards.Add(n);
+            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops"), Catalog = catalog, FreePick = B(d, "freePick"), CanSetFree = B(d, "canSetFree"), LaBuyoff = buyoff, HandbookCards = cards };
         }
         catch (JsonException) { return null; }
     }

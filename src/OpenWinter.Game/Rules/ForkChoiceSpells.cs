@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// calling (which creature, p.234, 1000 XP), Blood of the Martyr (how many hit points, BoED) and Limited Wish (PHB p.248).
 /// A caster with no player, or the system off, keeps PRC8's script. The first three ask with the choice window
 /// (<see cref="ForkPrompt.Choose"/>); Limited Wish needs its own window (notify <see cref="WishNotify"/>, answered by the
-/// request <c>wish-answer</c>) and stays PRC8's until the client has it (<see cref="WishWindowReady"/>).
+/// request <c>wish-answer</c>; see <see cref="WishWindowReady"/>).
 /// </summary>
 public static class ForkChoiceSpells
 {
@@ -25,8 +25,8 @@ public static class ForkChoiceSpells
     /// <summary>The save DC of a duplicated spell is that of a 7th-level spell.</summary>
     const int WishLevel = 7;
 
-    /// <summary>Set by the client's wish window when it lands; until then Limited Wish runs PRC8's script.</summary>
-    public static bool WishWindowReady;
+    /// <summary>The client has the wish window (client/UI/WishWindow.cs); false would leave Limited Wish to PRC8's script.</summary>
+    public static bool WishWindowReady = true;
 
     /// <summary>The creatures PRC8's Gate conversation offers (blueprint, English name).</summary>
     public static readonly IReadOnlyList<(string Resref, string Name)> GateCreatures =

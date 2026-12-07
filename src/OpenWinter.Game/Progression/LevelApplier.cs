@@ -52,6 +52,7 @@ public static class LevelApplier
     public static int Apply(World w, Creature c, LevelChoice ch, LevelPlan plan, int? hitDie = null)
     {
         CreatureRules.EnsureInit(w, c);
+        if (plan.LaOnly) { Rules.ForkDragons.TakeStarStep(w, c); return 0; }   // request 671
         // A blueprint creature's history starts with its first level (CreatureRules.LevelHistory).
         CreatureRules.LevelHistory(w, c);
         var opts = w.System<ProgressionSystem>();

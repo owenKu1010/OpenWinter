@@ -11,6 +11,9 @@ namespace OpenWinter.Tests;
 [Collection("Static rule toggles")]
 public class ForkMartialTests
 {
+    [Fact]
+    public void The_native_version_is_the_default() => Assert.True(ForkSystems.BuiltIn.Single(s => s.Code == ForkMartial.System).DefaultNew);
+
     [Theory]
     [InlineData(0, 0)] [InlineData(1, 1)] [InlineData(2, 1)] [InlineData(3, 2)] [InlineData(5, 3)] [InlineData(7, 4)] [InlineData(9, 5)] [InlineData(10, 5)]
     public void Eternal_training_uses_grow_at_3_5_7_9(int level, int uses) => Assert.Equal(uses, ForkMartial.EternalUsesPerDay(level));
@@ -40,7 +43,7 @@ public class ForkMartialTests
         pc.Classes.Clear();
         CreatureRules.EnsureInit(w, pc);
         w.Module.Locals.Ints.Remove(Game.Skills.SkillSystem.ClassicRulesVariable);   // the tabletop rules
-        if (on) w.Module.Locals.Ints[ForkSystems.Variable(ForkMartial.System)] = ForkSystems.New;
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkMartial.System)] = on ? ForkSystems.New : ForkSystems.Prc;
         return (f, w, pc);
     }
 
@@ -57,6 +60,19 @@ public class ForkMartialTests
         Assert.Equal(Error.Off, ForkMartial.EternalRace(w, pc, 1));
         Assert.Equal(Error.Off, ForkMartial.JadePhoenix(w, pc, ForkMartial.JpmAbility.Wrath, 10, 1));
         Assert.False(Game.Players.ForkMartialPanel.Entered(w, pc, ForkMartial.FeatSuddenRecovery));
+    }
+
+    [DataFact]
+    public void A_warblades_level_less_two_counts_as_fighter_levels_while_the_native_version_is_played()
+    {
+        var (f, w, pc) = Join();
+        using var _ = f;
+        pc.Classes.Add(new CreatureClass { Class = ForkMartial.ClassFighter, Level = 2 });
+        pc.Classes.Add(new CreatureClass { Class = ForkMartial.ClassWarblade, Level = 4 });
+        Assert.Equal(2, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassFighter));   // fighter 2 + warblade 4 qualifies for Weapon Specialization
+        Assert.Equal(0, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassWarblade));
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkMartial.System)] = ForkSystems.Prc;
+        Assert.Equal(0, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassFighter));
     }
 
     [DataFact]

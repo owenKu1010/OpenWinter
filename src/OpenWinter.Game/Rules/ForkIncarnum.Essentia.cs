@@ -111,6 +111,8 @@ public static partial class ForkIncarnum
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
             if (v > 0) c.Locals.Ints[OtherPrefix + name] = v;
         foreach (var k in changed) FeatInvested(w, c, k, others?.GetValueOrDefault(k) ?? 0);
+        foreach (var k in changed)
+            if (k[0] == 'I' && int.TryParse(k[1..], out int spell) && InvocationInvest.TryGetValue(spell, out var does)) does(w, c, others?.GetValueOrDefault(k) ?? 0);
         ApplyBonuses(w, c);
         w.MarkChanged(c);
         return r;
@@ -119,7 +121,7 @@ public static partial class ForkIncarnum
     /// <summary>Creature local int (prefix, then the receptacle's name): the incarnum feat took its essentia today.</summary>
     public const string FeatLockPrefix = "OW_INC_FLOCK_";
 
-    static bool IsFeatContainer(string name) => name.Length > 1 && name[0] == 'F' && name[1..].All(char.IsAsciiDigit);
+    static bool IsFeatContainer(string name) => name.Length > 1 && name[0] is 'F' or 'I' && name[1..].All(char.IsAsciiDigit);   // 'I': an invocation (request 677)
 
     // ------------------------------------------------------------------ losing essentia
 

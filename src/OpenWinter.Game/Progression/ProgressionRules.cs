@@ -101,6 +101,19 @@ public static partial class ProgressionRules
     }
 
     /// <summary>
+    /// Whether <paramref name="cls"/> is the race's own class with racial Hit Dice still owed (request 347). Such a class is
+    /// open to a player whatever its table says, as with forced racial Hit Dice: Monstrous, Humanoid and the other racial
+    /// classes aren't player classes, and an Arkamoi (4 Hit Dice of Monstrous) was refused every class at its second level.
+    /// </summary>
+    public static bool RacialClassOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return false;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        return hd > 0 && cls == rc && CreatureRules.ClassLevel(c, rc) < hd;
+    }
+
+    /// <summary>
     /// cls_pres_* prerequisites: FEAT, FEATOR (any one; <see cref="HasPrerequisiteFeat"/>), SKILL (ranks), RACE (any one), BAB, VAR
     /// (local int on the character equals the value; modules set e.g. X1_AllowShadow to bar a class),
     /// ARCSPELL / SPELL (highest castable arcane / any spell level), CLASSOR (any one), CLASSNOT, and
@@ -513,7 +526,7 @@ public static partial class ProgressionRules
             int min = t.GetInt(feat, "MinLevel");
             int cls = t.GetInt(feat, "MinLevelClass", -1);
             if (min >= NeverLevel) Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
-            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) < min : after.TotalLevel < min)
+            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) + Rules.ForkMartial.FighterLevelsFor(w, after, cls) < min : after.TotalLevel < min)
                 Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
@@ -533,6 +546,10 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 686, both rule sets: ForkMinArcaneCasterLevel, the same for the arcane casting classes only.
+        if (t.GetInt(feat, "ForkMinArcaneCasterLevel") is > 0 and var arcaneMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && ForkVariantEffects.IsArcane(w, after, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= arcaneMin))
+            Fail($"requires arcane caster level {arcaneMin}.");
         // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
         if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
             Fail($"requires a spell-like ability of caster level {slaMin}.");

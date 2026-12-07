@@ -169,6 +169,79 @@ public class MundaneCraftTests
     }
 
     [Fact]
+    public void OnlyTheTwoMagicalDrugsAreListedAsTheOldVersion()
+    {
+        Assert.Equal(["prc_agony", "prc_terran_brndy"], MundaneCraft.OldAlchemical.Select(a => a.Resref));
+        Assert.DoesNotContain(MundaneCraft.Alchemical, a => MundaneCraft.OldAlchemical.Any(o => o.Resref == a.Resref));
+        Assert.True(MundaneCraft.IsOld(new MundaneCraft.Option(-1, "", MundaneCraft.Part.Alchemical, 200, 0, 25, "prc_agony")));
+    }
+
+    [Fact]
+    public void ThrownWeaponsAreMadeInTheirOwnBatches()
+    {
+        var w = Make();
+        var maker = Maker(w, 40); maker.Gold = 5000;
+        w.Module.Locals.Ints[ItemCrafting.VarTime] = 0;
+        foreach (var (baseItem, count) in new[] { (MundaneCraft.Dart, 10), (MundaneCraft.Shuriken, 5), (MundaneCraft.ThrowingAxe, 1) })
+        {
+            var option = MundaneCraft.AmmoOptions(w).Single(o => o.BaseItem == baseItem);
+            Assert.True(MundaneCraft.Finish(w, maker, option.Key, "", false));
+            Assert.Equal(count, w.Inventory.AllItems(maker).Where(i => i.BaseItem == baseItem).Sum(i => i.StackSize));
+        }
+        Assert.Equal(30, MundaneCraft.BatchMasterworkGp(MundaneCraft.Shuriken));
+        Assert.Equal(300, MundaneCraft.BatchMasterworkGp(MundaneCraft.ThrowingAxe));
+        Assert.Equal(120, MundaneCraft.BatchMasterworkGp(MundaneCraft.Arrow));
+    }
+
+    [Fact]
+    public void TheCraftingTokenCountsInAnNpcsHandsNearbyAndNotInTheMakersOwn()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var token = new Item { Tag = ForkCraftToken.Tag, BaseItem = 24 };
+        w.Register(token);
+        var keeper = new Creature();
+        w.Register(keeper);
+        w.AddToArea(keeper, maker.Area!, maker.Position + new System.Numerics.Vector3(3, 0, 0), 0, exact: true, enterEvent: false);
+        w.Module.Locals.Ints[ItemCrafting.VarFeat] = 1;
+        const string NoFeat = "You don't have the feat to make this.";
+        Assert.False(ForkCraftToken.Near(w, maker));
+        Assert.False(ItemEnchanting.HasMakingFeat(w, maker, CraftKind.Wondrous));
+        Assert.Contains(NoFeat, ItemCreation.Evaluate(w, maker, CraftKind.Wand, 0, 255, 1).Problems);
+        Assert.NotNull(w.Inventory.CreateOn(token, keeper, 1, ForkCraftToken.Tag));
+        Assert.True(ForkCraftToken.Near(w, maker));
+        Assert.True(ItemEnchanting.HasMakingFeat(w, maker, CraftKind.Wondrous));
+        Assert.DoesNotContain(NoFeat, ItemCreation.Evaluate(w, maker, CraftKind.Wand, 0, 255, 1).Problems);
+        keeper.Position = maker.Position + new System.Numerics.Vector3(ForkCraftToken.Reach + 1, 0, 0);
+        Assert.False(ForkCraftToken.Near(w, maker));
+    }
+
+    [Fact]
+    public void BlanksHaveTheirOwnKeys()
+    {
+        var o = new MundaneCraft.Option(-1, "Blank wand", MundaneCraft.Part.Misc, 1, 0, MundaneCraft.MiscDc, "x2_it_cfm_wand");
+        Assert.Equal("blank:x2_it_cfm_wand", o.Key);
+    }
+
+    [Fact]
+    public void PlainAccessoriesAreDc12ItemsMadeWithTheGeneralCraftSkill()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 500;
+        var options = MundaneCraft.MiscOptions(w).ToList();
+        var ring = options.Single(o => o.BaseItem == 52);
+        Assert.Equal(MundaneCraft.MiscDc, ring.Dc);
+        Assert.Contains(options, o => o.BaseItem == 17);   // helmet
+        Assert.Contains(MundaneCraft.Options(w), o => o.Key == ring.Key);
+        var plan = MundaneCraft.Evaluate(w, maker, ring.Key, "", true, false);
+        Assert.False(plan.Masterwork);
+        Assert.Equal(ring.Price, plan.PriceGp);
+        if (MundaneCraft.SkillRows(w, "CraftGeneral").Length == 0) Assert.Contains("This module has no general Craft skill.", plan.Problems);
+        Assert.True(MundaneCraft.Finish(w, maker, ring.Key, "", false));
+        Assert.Contains(w.Inventory.AllItems(maker), i => i.BaseItem == 52);
+    }
+
+    [Fact]
     public void ACopyBuysAPlainItemAndEnchantsItLikeTheTemplateWithoutItsQualityOrMaterial()
     {
         var w = Make();

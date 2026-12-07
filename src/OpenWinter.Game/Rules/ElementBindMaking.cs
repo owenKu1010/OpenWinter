@@ -13,14 +13,18 @@ namespace OpenWinter.Game.Rules;
 /// each 1,000 gp. Wants the feat Bind Elemental, the caster level of the property (9 or 11), and the spell Lesser Planar Binding for a weapon or Planar
 /// Binding for armour. K2 columns besides: Light (1 = light weapons, rapiers and whips only), MakeSpells and MakeFeat (when the property is not made the usual way, Keeper's Fang), ItemSpells
 /// (<c>label:uses</c> a day, put on the item), Locals (<c>NAME:int</c> on the item, whirlwind armour's flight). A row naming a spell the game has none of is not offered. When the work is
-/// done the maker wins the elemental over with a Charisma check against its (d20 + Charisma modifier against d20); losing it costs another day (only where making takes time). Not done: the vehicles, becoming a whirlwind.
+/// done the maker wins the elemental over with a Charisma check against its (d20 + Charisma modifier against d20); losing it costs another day (only where making takes time). The three vessels are listed but can't be made (the game has no vehicles, interface 692); whirlwind armour's turning into a whirlwind is interface 691 (request "elem-whirl").
 /// </summary>
 public static class ElementBindMaking
 {
     public const string FeatLabel = "ZH_BindElemental";
     public const int WeaponBonusGold = 2000;
 
-    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals);
+    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals, bool Unavailable = false, bool Vessel = false);
+
+    /// <summary>The elemental vessels (ECS ch.10 "元素载具"): listed with their price so players know of them; the game has no vehicles yet (interface 692), so none can be made.</summary>
+    public static readonly (string Label, string Name, int Price)[] Vessels = [("vessel_airship", "飞空艇", 92000), ("vessel_galleon", "元素帆船", 64000), ("vessel_rail", "闪电列车", 58000)];
+    public const int VesselCasterLevel = 15;
 
     public sealed record Plan(decimal Market, int MasterworkGold, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -41,12 +45,13 @@ public static class ElementBindMaking
                 var make = Cell(t, r, "MakeSpells") is { Length: > 0 } ms ? ms.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Known).ToArray() : null;
                 var onItem = Cell(t, r, "ItemSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split(':'))
                     .Select(x => (Known(x[0]), x.Length > 1 && int.TryParse(x[1], out var u) ? Math.Clamp(u, 1, 5) : 1)).ToList();
-                if (!known) continue;
                 list.Add(new Property(label, Cell(t, r, "Name") is { Length: > 0 } n ? n : label, armor, price, t.GetInt(r, "CL", armor ? 11 : 9),
-                    t.GetInt(r, "Light", 0) != 0, make, Cell(t, r, "MakeFeat"), onItem, Cell(t, r, "Locals")));
+                    t.GetInt(r, "Light", 0) != 0, make?.Where(x => x >= 0).ToArray(), Cell(t, r, "MakeFeat"), onItem.Where(x => x.Item1 >= 0).ToList(), Cell(t, r, "Locals"), !known));
             }
         }
         catch (Exception) { list.Clear(); }
+        if (list.Count > 0)
+            list.AddRange(Vessels.Select(v => new Property(v.Label, v.Name, false, v.Price, VesselCasterLevel, false, null, "", [], "", Unavailable: true, Vessel: true)));
         return list;
     }
 
@@ -73,6 +78,14 @@ public static class ElementBindMaking
         var s = ItemCrafting.Current(w);
         var why = new List<string>();
         var none = new List<int[]>();
+        if (Properties(w).FirstOrDefault(p => p.Label == label) is { Vessel: true } vessel)
+        {
+            var cost = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(vessel.Price, s));
+            why.Add("Something it needs isn't in the game yet.");
+            if (s.NeedFeat && !HasFeat(w, maker, "")) why.Add("You don't have the feat to make this.");
+            if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < VesselCasterLevel) why.Add($"This needs caster level {VesselCasterLevel}.");
+            return new Plan(vessel.Price, 0, cost.Gold, cost.Xp, cost.Days, VesselCasterLevel, none, none, why);
+        }
         if (w.Get<Item>(itemId) is not { } item || w.Inventory.Owner(item) != maker) { why.Add("The item has to be yours."); return new Plan(0, 0, 0, 0, 0, 0, none, none, why); }
         if (Properties(w).FirstOrDefault(p => p.Label == label) is not { } prop) { why.Add("Choose the elemental to bind."); return new Plan(0, 0, 0, 0, 0, 0, none, none, why); }
         if (Candidates(w, maker).All(i => i != item)) why.Add("That item can't have an elemental bound into it.");
@@ -82,6 +95,7 @@ public static class ElementBindMaking
         var q = ItemCrafting.Cost(prop.Price, s);
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
         int cl = ItemEnchanting.MakerCasterLevel(w, maker);
+        if (prop.Unavailable) why.Add("Something it needs isn't in the game yet.");
         if (prop.Light && !IsLight(w, item)) why.Add("Only a light weapon, a rapier or a whip can take that elemental.");
         if (s.NeedFeat && !HasFeat(w, maker, prop.MakeFeat)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < Math.Max(9, prop.CasterLevel)) why.Add($"This needs caster level {Math.Max(9, prop.CasterLevel)}.");
@@ -90,6 +104,7 @@ public static class ElementBindMaking
         var groups = new List<int[]>();
         if (prop.MakeSpells != null) groups.AddRange(prop.MakeSpells.Select(x => new[] { x }));
         else if (SpellRowOf(w, prop.Armor ? "Planar_Binding" : "Lesser_Planar_Binding") is >= 0 and var sp) groups.Add([sp]);
+        else why.Add("Something it needs isn't in the game yet.");
         var missing = groups.Where(g => !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
         if (missing.Count > 0) why.Add("A spell it needs isn't at hand.");
         return new Plan(prop.Price, mw, q.Gold, q.Xp, q.Days, prop.CasterLevel, groups, missing, why);

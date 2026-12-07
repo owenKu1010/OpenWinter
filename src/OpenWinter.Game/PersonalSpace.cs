@@ -122,7 +122,7 @@ namespace OpenWinter.Game
         /// <summary>Whether <paramref name="c"/> collides with <paramref name="other"/> (it has to perceive it).</summary>
         static bool Bumps(World world, Creature c, Creature other) =>
             other != c && !other.IsDestroyed && !other.IsDead && other.Area == c.Area && Rules.ForkPlaneLayer.Touches(world, c, other)   // 接口 330
-            && (c.Society.Seen.Contains(other.Id) || c.Society.Heard.Contains(other.Id)) && !IsGhost(other);
+            && (c.Society.Seen.Contains(other.Id) || c.Society.Heard.Contains(other.Id)) && !IsGhost(other) && !Rules.ForkSqueeze.Is(world, c);   // 564-10
 
         // ---- Free spots -------------------------------------------------------------------------------------
 
@@ -165,6 +165,7 @@ namespace OpenWinter.Game
         /// <summary>The ground of <paramref name="area"/> (which may not be the creature's own yet) as it can use it.</summary>
         static Walkmesh View(World world, Area area, Creature c) =>
             Rules.ForkPlaneLayer.CrossesWalls(world, c) ? Rules.ForkPlaneLayer.EtherealGround(world, area) :   // 接口 330
+            Rules.ForkSqueeze.Is(world, c) ? Rules.ForkSqueeze.Ground(world, area) :   // 564-10
             Rules.ForkWaterWalk.Crosses(world, c) ? area.Walkmesh.Swimming : area.Walkmesh;
 
         static float? Ground(Walkmesh wm, float x, float y, float nearZ) =>

@@ -154,7 +154,7 @@ public sealed partial class ForkTemplates
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
-            speed += Int(w, row, "SpeedAdd");
+            speed += Int(w, row, "SpeedAdd") + SizeSpeed(w, c, label, row);
             if (Cell(w, row, "Rend") is { Length: > 0 } dice) { rend = BySizeText(dice, c.Size); rendStr = Int(w, row, "RendStr"); }
             foreach (var name in List(Cell(w, row, "Immune")))
                 if (string.Equals(name, "petrify", StringComparison.OrdinalIgnoreCase)) keep = 2;
@@ -190,6 +190,7 @@ public sealed partial class ForkTemplates
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
+            if (!WingsGrow(w, c, row)) continue;   // request 672: WingsMinSize
             string fly = Cell(w, row, "FlySpeed");
             speed = Math.Max(speed, string.Equals(fly, "land", StringComparison.OrdinalIgnoreCase) ? CreatureRules.LandSpeedFeet(w, c) : int.TryParse(fly, out int f) ? f : 0);
             string m = Cell(w, row, "FlyManeuver");

@@ -59,9 +59,13 @@ public class ForkChoiceSpellsTests
     }
 
     [DataFact]
-    public void LimitedWishStaysWithTheScriptUntilTheClientHasItsWindow()
+    public void LimitedWishOpensItsOwnWindow()
     {
         using var s = new ForkManeuversTests.Scene(false);
+        int before = ForkChoiceSpells.LastWishId;
+        Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
+        Assert.True(ForkChoiceSpells.LastWishId > before);
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.ChoiceSpells)] = ForkSystems.Prc;
         Assert.False(ForkNativeSpells.Handle(s.W, s.Pc, new SpellCastInfo { SpellId = ForkChoiceSpells.LimitedWish, CasterLevel = 13 }, 0));
     }
 

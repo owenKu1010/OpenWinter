@@ -313,6 +313,7 @@ public sealed partial class CombatSystem
                 if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
+                OpenWinter.Game.Rules.ForkMaterialMore.Landed(_world, o);   // request 581: stygian ice, thinaun
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
@@ -353,10 +354,15 @@ public sealed partial class CombatSystem
             WorldObjects.VoiceService.Play(_world, tc, 13 + VoiceDice.Roll(3), caption: false);
 
         o.Landed = true;
+        _world.System<Rules.ForkRollLog>().Attacked(o);   // 689
         Report(o);
         AttackResolved?.Invoke(o);
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
+        if (o.Hit && !a.Ranged && (a.CreatureWeapon || a.Weapon == null) && tc is { IsDead: false, IsDestroyed: false })
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenStruck, o.Dealt, o.Critical, HitSlot(att, a));   // request 685
+        if (o.Hit && (o.Critical || o.CriticalImmune) && tc is { IsDead: false, IsDestroyed: false } && Creature is { } blows)
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenCritStruck, o.Dealt, o.Critical, HitSlot(att, a), blows.PhysicalType(a, blows.Stats(a.Weapon)), o.CriticalImmune);   // request 685
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
@@ -696,7 +702,9 @@ public sealed partial class CombatSystem
         }
         int bonus = CreatureRules.SavingThrow(_world, target, save, saveType, versus) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);   // versus: the source of the save (a trap, a hazard, an enemy)
         int roll = Dice.Roll(20);
-        return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
+        bool made = roll == 20 || (roll != 1 && roll + bonus >= dc);
+        _world.System<Rules.ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, made);   // 689
+        return made ? 1 : 0;
     }
 
     /// <summary>A skill check on the combat dice (d20 + rank against a DC).</summary>

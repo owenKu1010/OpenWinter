@@ -23,6 +23,9 @@ public static class ForkInvocations
     /// <summary>What an invocation does to the eldritch blast (CAr p.130): an essence changes its damage or adds an effect, a shape its reach or targets.</summary>
     public enum Kind { Other = 0, Essence = 1, Shape = 2 }
 
+    /// <summary>The spell an invocation row is known and cast as: PRC8's real spell, else our own (a row PRC8 does not have).</summary>
+    public static int SpellOfRow(Aurora.Formats.TwoDA t, int row) => t.GetInt(row, "PrcSpell", -1) is > 0 and var prc ? prc : t.GetInt(row, "Spell", -1);
+
     /// <summary>Whether the native version is played in this game.</summary>
     public static bool On(World w) => ForkSystems.On(w, System);
 

@@ -377,4 +377,44 @@ public partial class SpellbookPanel
         }
         box.AddChild(flow);
     }
+
+    /// <summary>
+    /// A16's card fields (zh-truename 58e2e259; PrcKnownControls.CardOf), null under PRC8: resist, an utterance's Law of
+    /// Resistance successes today (its DC +2 each); uses / usesMax, a mystery's uses spent and allowed today (-1 at will);
+    /// mode, how the mystery is used (1 arcane, 2 spell-like, 3 supernatural). Badge null: none of them came.
+    /// </summary>
+    static (bool Ready, string? Badge, string? Tip) NativeKnownCard(JsonElement s)
+    {
+        static int? N(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
+        int? resist = N(s, "resist"), uses = N(s, "uses"), max = N(s, "usesMax"), mode = N(s, "mode");
+        if (resist == null && max == null && mode == null) return (true, null, null);
+        var tip = new List<string>();
+        string badge = "";
+        bool ready = true;
+        if (max is int m)
+        {
+            if (m < 0) { badge = "∞"; tip.Add(UiLanguage.T("At will.")); }
+            else
+            {
+                int left = Math.Max(0, m - (uses ?? 0));
+                badge = $"{left}/{m}";
+                ready = left > 0;
+                tip.Add(UiLanguage.F("Uses left today: {0} of {1}.", left, m));
+            }
+        }
+        if (mode is int md and >= 1 and <= 3)
+            tip.Add(UiLanguage.T(md switch
+            {
+                1 => "Used as an arcane spell (with somatic components).",
+                2 => "Used as a spell-like ability.",
+                _ => "Used as a supernatural ability.",
+            }));
+        if (resist is int r and > 0)
+        {
+            if (badge.Length == 0) badge = UiLanguage.F("DC+{0}", 2 * r);
+            tip.Add(UiLanguage.F("Law of Resistance: spoken successfully {0} times today, so its DC is {1} higher (until you rest).", r, 2 * r));
+        }
+        tip.Add(UiLanguage.T(ready ? "Click to cast  ·  drag to the action bar  ·  right-click: description" : "No uses left before resting."));
+        return (ready, badge, string.Join("\n", tip));
+    }
 }

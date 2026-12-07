@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Players;
 /// casterLevel} scribes; "runescar-use" {place, form, item} sets a scar off through the place's feat, so it takes the
 /// action it takes from the radial; "runescar-preset" {op: "save" | "scribe" | "clear"}. Each is answered with
 /// "runescar-result" {op, code, place} (code: the number of <see cref="ForkRunescars.Error"/>, 0 done; text: the
-/// English sentence) and a fresh state.
+/// English sentence) and a fresh state; the release itself, when the queued action runs, answers once more with op
+/// "release".
 /// </para>
 /// </summary>
 public sealed class ForkRunescarPanel : IWorldSystem
@@ -50,6 +51,23 @@ public sealed class ForkRunescarPanel : IWorldSystem
 
     static void Send(World w, Creature pc) => w.Output?.Notify("runescar-state", pc, State(w, pc), pc);
 
+    /// <summary>What the place's feat did once its action ran: "runescar-result" with op "release", and a fresh state.</summary>
+    public static void Released(World w, Creature pc, ForkRunescars.Error error, int place)
+    {
+        w.Output?.Notify("runescar-result", pc, new { op = "release", code = (int)error, place, text = ForkRunescars.Text(error) }, pc);
+        Send(w, pc);
+    }
+
+    /// <summary>The weapons the character carries, for the scars that go onto one.</summary>
+    static object[] Weapons(World w, Creature c) => w.Inventory.AllItems(c)
+        .Where(i => !i.IsDestroyed && w.Inventory.Rules.IsWeapon(i.BaseItem))
+        .Select(i => (object)new
+        {
+            item = i.Id,
+            name = i.Name.Resolve(w.Resources.Talk),
+            equipped = c.Equipment.ContainsValue(i),
+        }).ToArray();
+
     static string Name(World w, int spell) => Progression.ProgressionRules.SpellName(w, spell);
 
     /// <summary>What the "runescar-state" notify carries.</summary>
@@ -64,6 +82,7 @@ public sealed class ForkRunescarPanel : IWorldSystem
             level,
             gold = c.Gold,
             xpSpare = Math.Max(0, c.Experience - ItemCrafting.XpFloor(w, c)),
+            weapons = enabled ? Weapons(w, c) : [],
             places = enabled ? Enumerable.Range(1, ForkRunescars.Places).Select(place =>
             {
                 var scar = ForkRunescars.Scar(c, place);
@@ -91,7 +110,7 @@ public sealed class ForkRunescarPanel : IWorldSystem
                 wisdomOk = wisdom >= 10 + tier,
                 minCasterLevel = ForkRunescars.MinCasterLevel(tier),
                 maxCasterLevel = level,
-                spells = ForkRunescars.SpellList[tier - 1].Select(x => new { spell = x, name = Name(w, x) }).ToArray(),
+                spells = ForkRunescars.ListOf(w, tier).Select(x => new { spell = x, name = Name(w, x) }).ToArray(),
             }).ToArray() : [],
         };
     }
@@ -114,7 +133,7 @@ public sealed class ForkRunescarPanel : IWorldSystem
     }
 
     [ClientRequest("runescar-use")]
-    static void OnUse(Request r) => Use(r.World, r.Player, r.Int("place"), r.Int("form"), unchecked((uint)r.Int("item")),
+    static void OnUse(Request r) => Use(r.World, r.Player, r.Int("place"), r.Int("form"), r.Obj<Item>("item")?.Id ?? 0,
         (error, place) => Answer(r, "use", error, place));
 
     /// <summary>Queues the place's feat with the form and item picked; the scar goes off when that action does.</summary>

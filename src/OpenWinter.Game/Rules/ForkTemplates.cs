@@ -269,8 +269,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (!creatureWeapon) return false;
         if (hit is "" or "natural") return true;
         if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
-        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
-        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+        int b = weapon?.BaseItem ?? -1;                                // baseitems.2da: 69 slashing, 70 piercing, 71 bludgeoning, 72 slashing and piercing
+        return hit == "bite" ? b is 70 or 72 : hit == "claw" && b is 69 or 72;
     }
 
     /// <summary>
@@ -292,9 +292,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            bool bound = MaySpawn(w, att, target, row);    // request 672: SpawnMax; one over it rises free-willed (MM p.253)
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            if (bound) target.Locals.Objects[SpawnMasterLocal] = att.Id; else target.Locals.Objects.Remove(SpawnMasterLocal);
+            target.Locals.Touch(SpawnMasterLocal);
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
-            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            if (hours <= 0) { if (Apply(w, target, spread, bound ? att : null) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
             pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
@@ -304,6 +307,19 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         return given;
     }
 
+    /// <summary>Creature local object: whose blow gave it a spreading template (a vampire's spawn).</summary>
+    public const string SpawnMasterLocal = "OW_SPAWN_MASTER";
+
+    /// <summary>SpawnMax: "4", no more spawn than that at a time; "1HD" or "2HD", their Hit Dice together no more than that many times its own.</summary>
+    static bool MaySpawn(World w, Creature att, Creature target, int row)
+    {
+        if (w.Resources.TwoDA(Table).ColumnIndex("SpawnMax") < 0 || Cell(w, row, "SpawnMax").ToUpperInvariant() is not { Length: > 0 } cell) return true;
+        bool perDie = cell.EndsWith("HD");
+        if (!int.TryParse(perDie ? cell[..^2] : cell, out int n)) return true;
+        var spawn = w.AllObjects.OfType<Creature>().Where(o => o != target && !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id);
+        return perDie ? spawn.Sum(o => o.TotalLevel) + target.TotalLevel <= n * att.TotalLevel : spawn.Count() < n;
+    }
+
     static void CatchPending(World w, Creature c)
     {
         var keep = new List<string>();
@@ -311,7 +327,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         {
             int at = p.IndexOf('@');
             if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
-            if (at > 0) Apply(w, c, p[..at]);
+            if (at > 0) Apply(w, c, p[..at], w.Get<Creature>(c.Locals.Objects.GetValueOrDefault(SpawnMasterLocal, GameObject.InvalidId)));
         }
         if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
         else c.Locals.Strings.Remove(PendingLocal);
@@ -331,6 +347,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
+    /// <summary>WingsMinSize (a creature size): the row's wings carry only a creature at least that big (the half-dragon's: 4, Large).</summary>
+    static bool WingsGrow(World w, Creature c, int row) => Int(w, row, "WingsMinSize") is not (> 0 and var size) || CreatureRules.CreatureSize(w, c) >= size;
+
     static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
     static IEnumerable<string> List(string cell) => cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -389,7 +408,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
-            if (List(Cell(w, row, "Feats")).Any(s => int.TryParse(s, out int own) && own == feat)) return false;
+            if (List(Cell(w, row, "Feats")).Concat(List(Cell(w, row, "StripKeep"))).Any(s => int.TryParse(s, out int own) && own == feat)) return false;   // StripKeep: request 663
             kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
             for (int r = 0; r < kinds.RowCount; r++)
                 if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;
@@ -429,8 +448,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>The level adjustment of the creature's templates.</summary>
     public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)) + LaIfOf(c, l));   // a template class's levels are its adjustment (request 549)
 
-    /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
-    public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
+    /// <summary>The creature's whole level adjustment: its race's and its templates', less what it bought off.</summary>
+    public static int TotalLA(World w, Creature c) => Math.Max(0, ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c) - ForkLaBuyoff.Bought(w, c));
 
     /// <summary>
     /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
@@ -621,6 +640,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
+        GrowOnLay(w, c, own, row);                                // request 685: SizeAdd
         Refresh(w, c);
         LayLaIf(w, c, row, own);                                  // request 622: the score-dependent part of the level adjustment, measured with the template on
     }
@@ -732,6 +752,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         // The type: the one before the first template that changed it, once no template left changes it.
         ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
         ForgetInt(c, LaIfPrefix + own.ToUpperInvariant());        // request 622
+        ForgetSize(w, c, own);                                    // request 685
         int stillTyped = list.Where(l => !c.Locals.Ints.ContainsKey(TypeKeptPrefix + l.ToUpperInvariant())).Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
         else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
@@ -771,8 +792,11 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// </summary>
     public static int AbilityBonus(World w, Creature c, int ability)
     {
+        int sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
+        // No template effect, nothing to add: leave the script constants (nwscript.nss) unread.
+        if (!c.Effects.Any(e => e.Tag?.StartsWith(EffectTagPrefix, StringComparison.Ordinal) == true)) return sum;
         var k = EffectConstants.Of(w);
-        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
+        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"];
         foreach (var e in c.Effects)
             if (e.Tag is { } tag && tag.StartsWith(EffectTagPrefix, StringComparison.Ordinal) && e.Ints.Length > 1 && e.Ints[0] == ability)
                 sum += e.Type == inc ? e.Ints[1] : e.Type == dec ? -e.Ints[1] : 0;
@@ -798,8 +822,11 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
         // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
         if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
+        // NatACMul (request 663): the base natural armour counts that percent, rounded down
+        if (Int(w, row, "NatACMul") is > 0 and < 100 and var part && c.NaturalAC > 0 && Int(w, row, "NatACClear") != 1)
+            New("AC_DECREASE", c.NaturalAC - c.NaturalAC * part / 100, NwRules.AcNatural);
         if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
-        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
+        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size) + Growth(c, label).Natural;
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
         if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
         foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
@@ -844,6 +871,14 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
+
+        // request 685: UndeadTraits "all" (or ForkUndeadTraits' part bits); the other undead immunities are the Immune column's
+        if (Cell(w, row, "UndeadTraits") is { Length: > 0 } undead)
+        {
+            var e = ForkUndeadTraits.Make(w, int.TryParse(undead, out int parts) ? parts : ForkUndeadTraits.All | ForkUndeadTraits.PhysicalAbility);
+            e.SubType = k.Supernatural; e.Creator = c.Id; e.SpellId = -1; e.Tag = tag;
+            want.Add(e);
+        }
 
         // Keep what is there and still wanted; put back what is missing; take away what is no longer wanted.
         var have = c.Effects.Where(e => e.Tag == tag).ToList();
@@ -946,6 +981,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static int ReadPrc(World w, Creature c, string name = PrcLaName)
     {
         if (!InDb(c)) return c.Locals.Ints.GetValueOrDefault(name);
+        // Reading must not give a character a database it has none of: that would change what a save carries.
+        if (c.Database is not { IsOpen: true } && c.Template.GetStruct("SQLite")?.GetBytes("Data") is not { Length: > 0 }) return 0;
         if (w.System<PersistenceSystem>().ObjectDb(c) is not { } db) return 0;
         using var q = db.Prepare("SELECT value FROM sqlocalsplayer_table WHERE type = 1 AND varname = @name;", out _);
         if (q == null) return 0;

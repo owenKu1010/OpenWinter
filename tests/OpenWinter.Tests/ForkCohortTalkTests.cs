@@ -67,8 +67,7 @@ public class ForkCohortTalkTests
         }
         var pc = Add("pc", 10);
         pc.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
-        var cohort = Add("prc_cohort", 12);
-        cohort.Scripts["ScriptDialogue"] = ForkCohortTalk.Script;
+        var cohort = Add(ForkCohortTalk.CohortTag, 12);
         AssociateService.Add(w, pc, cohort, AssociateService.Henchman);
         w.Module.Locals.Ints[ForkSystems.Variable(ForkCohortTalk.System)] = ForkSystems.New;
         return (w, output, pc, cohort);

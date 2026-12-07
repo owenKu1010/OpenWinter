@@ -1,3 +1,7 @@
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Requests;
@@ -40,8 +44,30 @@ public class ForkRunescarTests
         Assert.Equal(5 * 3 * 7, ForkRunescars.GoldCost(3, 7));
         Assert.Equal(4, ForkRunescars.XpCost(3, 7));
         Assert.Equal(32, ForkRunescars.SpellList.Sum(t => t.Length));
-        Assert.Equal(3, ForkRunescars.TierOf(545));
-        Assert.Equal(0, ForkRunescars.TierOf(0));
+    }
+
+    [DataFact]
+    public void TheBooksSpellsJoinTheListOnceTheDataHasThem()
+    {
+        var (f, w, pc) = Setup(7); using var _ = f;
+        Assert.Equal(3, ForkRunescars.TierOf(w, 545));
+        Assert.Equal(0, ForkRunescars.TierOf(w, 0));
+        var spells = w.Resources.TwoDA("spells");
+        Assert.Equal(-1, spells.Find("Label", "ZH_AirWalk"));
+        Assert.Equal(6, ForkRunescars.ListOf(w, 3).Count());
+        Assert.Equal("Label", spells.Columns[0]);
+        int row = spells.RowCount;
+        // A copy of an existing row after the last one, under the label the data will give the book's spell.
+        var lines = Encoding.Latin1.GetString(TwoDA.Fill(spells, row, row, 545)).TrimEnd().Split('\n');
+        var cells = lines[^1].Split(' ', 3);
+        lines[^1] = $"{cells[0]} ZH_AirWalk {cells[2]}";
+        var source = new MemorySource("runescar");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join('\n', lines) + "\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(7, ForkRunescars.ListOf(w, 3).Count());
+        Assert.Equal(3, ForkRunescars.TierOf(w, row));
+        Assert.Equal(Error.None, ForkRunescars.Check(w, pc, 1, row, 5));
     }
 
     [DataFact]
@@ -95,6 +121,9 @@ public class ForkRunescarTests
 
         Assert.Equal(Error.None, ForkRunescars.Scribe(w, pc, 2, 545, 5));         // greater magic weapon, no weapon in hand
         Assert.Equal(Error.Item, ForkRunescars.Release(w, pc, 2));
+        Assert.NotNull(ForkRunescars.Scar(pc, 2));
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        Assert.Contains(sword.Id.ToString(), System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Players.ForkRunescarPanel.State(w, pc)));
         Assert.NotNull(ForkRunescars.Scar(pc, 2));
 
         Assert.Equal(Error.None, ForkRunescars.Scribe(w, pc, 3, 130, 9));         // polymorph self has several forms

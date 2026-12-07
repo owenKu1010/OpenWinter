@@ -126,6 +126,14 @@ public static class ForkArmor
     /// <summary>The feat an exotic armour asks for besides its weight class's (optional column <c>ExoticFeat</c>, a feat number), or <see cref="Unknown"/> (request 586 item 1).</summary>
     public static int ExoticFeat(World w, Item item) => Exotic(w, item) ? Cell(w, Row(w, item), "ExoticFeat") : Unknown;
 
+    /// <summary>
+    /// What exotic armour costs a wearer without its Exotic Armor Proficiency (Races of Stone; tabletop rules): its check penalty, as a positive
+    /// number, off attack rolls and Strength and Dexterity skills. It can still be worn. 0 for everything else.
+    /// </summary>
+    public static int UnfamiliarPenalty(World w, Creature c) =>
+        !w.ClassicRules && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ExoticFeat(w, armour) is >= 0 and var feat
+            && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true) ? CreatureRules.ArmourCheck(w, armour) : 0;
+
     /// <summary>light, medium or heavy; empty when the table does not say.</summary>
     public static string Kind(World w, Item item)
     {

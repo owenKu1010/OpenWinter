@@ -261,6 +261,7 @@ public static partial class CreatureRules
             + (save == NwRules.SaveReflex ? Combat.ForkShooting.CoverSave(w, c, versus, cast) : 0);   // cover, PHB p.151
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
+        w.System<ForkRollLog>().Against(target, spell);   // 689
         // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.
         if (result == SaveSucceeded && ForkSpellthief.Absorb(w, c, CasterOf(w, versus), spell, cast)) return SaveImmune;
         if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);
@@ -353,6 +354,7 @@ public static partial class CreatureRules
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         if (saveType == NwRules.SaveTypeFear && target is Creature tested) ForkRelicEffects.FearSave(w, tested, ok);   // request 651
+        w.System<ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, ok);   // 689
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
         if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;

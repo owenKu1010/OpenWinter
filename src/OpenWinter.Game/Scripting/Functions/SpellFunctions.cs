@@ -40,7 +40,8 @@ static class SpellFunctions
     internal static int CasterLevelBonus(Call c, Objects.Creature caster) =>
         Info(c)?.CastItem is uint item && item != Objects.GameObject.InvalidId
             ? 0 : Rules.CreatureRules.ForkMagicBonus(c.World, caster, Rules.CreatureRules.MagicCasterLevel, CurrentSpell(c),
-                casterLevel: Info(c)?.CasterLevel ?? 0);
+                casterLevel: Info(c)?.CasterLevel ?? 0)
+                + Rules.ForkSpellThematics.Bonus(c.World, caster, CurrentSpell(c));   // request 686: PRC scripts work out their own level
 
     [NwFunc("GetSpellTargetObject")]
     static object? SpellTarget(Call c)

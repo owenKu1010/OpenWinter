@@ -322,6 +322,7 @@ public partial class Main
         if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
         if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
         if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
+        if (_args.ContainsKey("verify-native")) await VerifyNativeWindows(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -702,6 +703,23 @@ public partial class Main
             await Shot(dir, "51_prcopt_rules");
             pages.ScrollVertical = 0;
         }
+        // C 12-07: the switch card opens our rules page (the options' Rules) instead of PRC8's switch pages.
+        string rulesCard = UI.Kit.UiLanguage.T("Game rules");
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == rulesCard) is Label rl)
+        {
+            Node? b = rl;
+            while (b != null && b is not Godot.Button) b = b.GetParent();
+            if (b is Godot.Button card)
+            {
+                card.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.2);
+                await Shot(dir, "51_prcopt_gamerules");
+                GD.Print($"[verify] prcopt: game rules card opened options {(_options?.Visible == true)}");
+                if (_options != null) _options.Visible = false;
+                await Wait(0.3);
+            }
+        }
+        else GD.Print("[verify] prcopt: no game rules card");
         GD.Print($"[verify] prcopt: rules-info {(UI.RulesInfo.Current is { } ri ? $"classic {ri.Classic}, {ri.Systems.Count} systems, {ri.Templates.Count} templates, LA {ri.La}" : "none")}");
         var cards = Find(GetTree().Root, n => n is UI.OptionEmblem) != null;
         GD.Print($"[verify] prcopt: handbook cards shown {cards}");
@@ -1135,6 +1153,10 @@ public partial class Main
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).Skip(4).FirstOrDefault() is { } ware) { ware.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
         GD.Print($"[verify] bazaar: shelf {bazaar?.Shelf} chosen {bazaar?.Chosen}");
         await Shot(dir, "a1_bazaar_weapon");
+        // Every ware in 3D (the user, 12-07): armour is worn by a plain body; the shelf opens with its first ware chosen.
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfARMOR") is { } armour) { armour.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
+        GD.Print($"[verify] bazaar: armour shelf chosen {bazaar?.Chosen}");
+        await Shot(dir, "a1b_bazaar_armour");
         if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSYSTEM") is { } sys) { sys.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).LastOrDefault() is { } dear) { dear.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.2); }
         await Shot(dir, "a2_bazaar_dear");

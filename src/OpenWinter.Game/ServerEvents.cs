@@ -78,6 +78,17 @@ public sealed class ServerEvents
         Raise(e, h => ((Action<Creature>)h)(pc));
     }
 
+    /// <summary>677 C: someone is trying a shut door: the door, who (null unknown), how, and the spells.2da row for
+    /// <see cref="DoorAttempt.Spell"/> (-1 otherwise). A handler answering true stops an Open or Unlock; a spell has already landed.</summary>
+    public event Func<GameObject, GameObject?, DoorAttempt, int, bool>? DoorTried;
+
+    internal bool Tried(GameObject door, GameObject? by, DoorAttempt how, int spell = -1)
+    {
+        bool stop = false;
+        Raise(DoorTried, h => stop |= ((Func<GameObject, GameObject?, DoorAttempt, int, bool>)h)(door, by, how, spell));
+        return stop;
+    }
+
     internal void Died(Creature dead, uint killer) =>
         Raise(CreatureDied, h => ((Action<Creature, GameObject?>)h)(dead, _world.Get(killer)));
 
@@ -155,6 +166,9 @@ public sealed class ServerEvents
             catch (Exception ex) { Console.Error.WriteLine($"[events] a handler failed: {ex}"); }
     }
 }
+
+/// <summary>677 C: the ways of <see cref="ServerEvents.DoorTried"/>.</summary>
+public enum DoorAttempt { Open, Unlock, Spell }
 
 public sealed partial class World
 {

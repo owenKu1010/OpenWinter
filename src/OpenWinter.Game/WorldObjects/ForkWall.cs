@@ -30,7 +30,30 @@ public sealed class ForkWall : IWorldSystem
     readonly HashSet<uint> _walls = [];
     float _wait, _find;
 
-    public ForkWall(World world) => _world = world;
+    /// <summary>677 C: how a wall ended.</summary>
+    public enum End { Destroyed, Broken, Expired }
+
+    /// <summary>677 C: a wall left the world: the wall, why, and the spells.2da row that did it (-1 none).
+    /// Broken is one of its breakers (<see cref="BreakBy"/>: dispelled, disintegrated); Destroyed is anything else, a spell's damage included.</summary>
+    public event Action<Placeable, End, int>? Ended;
+
+    End _why;
+    int _spell = -1;
+
+    public ForkWall(World world)
+    {
+        _world = world;
+        world.ObjectRemoved += o =>
+        {
+            if (o is not Placeable p || !p.Locals.Strings.ContainsKey(Local)) return;
+            var why = _why;
+            int spell = why == End.Destroyed ? Rules.HitPoints.KillingSpell(p) : _spell;
+            _why = End.Destroyed;
+            _spell = -1;
+            _walls.Remove(p.Id);
+            Ended?.Invoke(p, why, spell);
+        };
+    }
 
     public readonly record struct Shape(float Length, float Height, float Thickness, float Left, int Open = 0)
     {
@@ -146,6 +169,8 @@ public sealed class ForkWall : IWorldSystem
     {
         if (spellId < 0 || p.IsDestroyed || Of(p) == null || !Breakers(p).Contains(spellId)) return false;
         _walls.Remove(p.Id);
+        _why = End.Broken;
+        _spell = spellId;
         _world.Destroy(p);
         return true;
     }
@@ -215,6 +240,7 @@ public sealed class ForkWall : IWorldSystem
             if (left <= 0)
             {
                 _walls.Remove(id);
+                _why = End.Expired;
                 _world.Destroy(p);
                 continue;
             }

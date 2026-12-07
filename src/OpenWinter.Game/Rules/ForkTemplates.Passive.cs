@@ -16,12 +16,27 @@ namespace OpenWinter.Game.Rules;
 /// <item>BabProg ("full", "3/4", "1/2") and GoodSaves ("Fort;Ref;Will", or "none"; empty: unchanged): the base attack bonus and saves
 /// of the Hit Dice the creature had from monster classes (classes.2da PlayerClass 0) are worked out by these instead; its levels in
 /// player classes and the Hit Dice the template itself adds keep their own tables.</item>
+/// <item>Request 663: StripKeep (feat rows StripKind leaves), NatACMul (percent of the base natural armour), FlyManeuverStep (-1: one
+/// step worse, never worse than clumsy), BreathDmgPct (percent of breath weapon damage).</item>
 /// </list>
 /// </summary>
 public sealed partial class ForkTemplates
 {
     /// <summary>The start of the sources of the typed bonuses (<see cref="ForkBonuses"/>) a template's AC and Init give.</summary>
     public const string BonusSourcePrefix = "template/";
+
+    /// <summary>Creature local int: the steps its templates move its maneuverability (FlyManeuverStep, request 663; negative is worse).</summary>
+    public const string FlyStepLocal = "OW_TEMPLATE_FLYSTEP";
+
+    /// <summary>BreathDmgPct (request 663): the percent of a breath weapon's damage the creature's templates leave (spells.2da ForkBreath); 100 with none.</summary>
+    public static int BreathPercent(World w, GameObject? creator, int spell)
+    {
+        if (creator is not Creature c || spell < 0 || Spells.SpellTable.Table(w).GetInt(spell, ForkQuickBreath.Column, 0) == 0) return 100;
+        int percent = 100;
+        foreach (int row in Rows(w, c))
+            if (Int(w, row, "BreathDmgPct") is > 0 and var of) percent = percent * of / 100;
+        return percent;
+    }
 
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
@@ -78,13 +93,15 @@ public sealed partial class ForkTemplates
         return sum;
     }
 
-    /// <summary>Immune "enchantment" or "web" and this is such a spell.</summary>
+    /// <summary>Immune "enchantment" or "web" and this is such a spell, or "choice:Label" and it is the spell picked in that fork_choice row (request 685).</summary>
     public static bool ImmuneToSpell(World w, Creature c, int spell)
     {
         if (spell < 0) return false;
         foreach (int row in Rows(w, c))
             foreach (var name in List(Cell(w, row, "Immune")))
-                if (name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
+                if (name.StartsWith("choice:", StringComparison.OrdinalIgnoreCase) && Progression.ForkChoice.Values(c, name[7..].Trim()) is var picked
+                        && (picked.Contains(spell) || picked.Contains(w.Resources.TwoDA("spells").GetInt(spell, "Master", -1)))
+                    || name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("web", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase))
                     return true;
         return false;
