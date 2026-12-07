@@ -205,27 +205,24 @@ static class ObjectFunctions
     // Shape iteration (spheres, cubes, cones, cylinders) keeps one cursor per script.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptThread, System.Runtime.CompilerServices.StrongBox<(List<uint> List, int Index)>> _shapeCursors = new();
 
-    [NwFunc("GetFirstObjectInShape")]
-    static object? FirstInShape(Call c)
+    /// <summary>The objects a spell shape reaches (what GetFirstObjectInShape walks), with Sculpt, Widen, emitter and plane-layer rules; used by native spell handlers too.</summary>
+    internal static List<uint> ShapeList(World w, GameObject? self, int shape, float size, Location loc, int filter, Vector3 origin)
     {
-        // int nShape, float fSize, location lTarget, int bLineOfSight, int nObjectFilter, vector vOrigin
-        var loc = c.L(2);
-        var area = c.World.Get(loc.Area) as Area;
-        int filter = c.I(4, 1);
-        int impact = c.World.System<Spells.SpellSystem>().ImpactMeta;
-        var (shape, size, aim, origin) = (c.I(0), c.F(1), loc.Position, c.V(5));
+        var area = w.Get(loc.Area) as Area;
+        int impact = w.System<Spells.SpellSystem>().ImpactMeta;
+        var aim = loc.Position;
         if (Rules.ForkMetaMagic.Sculpted(impact) is { } cut)
         {
             // Sculpt Spell: cones and lines start at the caster and point where the spell was aimed.
             (shape, size) = (cut.Shape, cut.Size);
-            if (c.Self is { } from) origin = from.Position;
+            if (self is { } from) origin = from.Position;
         }
         size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
         // A spell that came out of another creature or object: shapes that start at the caster start there.
-        var apex = c.Self;
-        if (c.World.Get(c.World.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && c.Self is { } self && emitter.Area == self.Area)
+        var apex = self;
+        if (w.Get(w.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && self is { } at && emitter.Area == at.Area)
         {
-            if (origin == self.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
+            if (origin == at.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
             apex = emitter;
         }
         var test = ShapeTest(shape, size, aim, origin, apex);
@@ -233,8 +230,15 @@ static class ObjectFunctions
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
                 // total cover: no shape reaches a creature under the ground (but its own)
-                if (Matches(o, filter) && test(o.Position) && !(o is Creature under && under != c.Self && Rules.CreatureRules.IsBurrowing(under))
-                    && (c.Self is not Creature caster || Rules.ForkPlaneLayer.SpellReaches(c.World, caster, o, caster.LastSpell?.SpellId ?? -1))) list.Add(o.Id);   // 接口 330
+                if (Matches(o, filter) && test(o.Position) && !(o is Creature under && under != self && Rules.CreatureRules.IsBurrowing(under))
+                    && (self is not Creature caster || Rules.ForkPlaneLayer.SpellReaches(w, caster, o, caster.LastSpell?.SpellId ?? -1))) list.Add(o.Id);   // 接口 330
+        return list;
+    }
+
+    [NwFunc("GetFirstObjectInShape")]
+    static object? FirstInShape(Call c)
+    {
+        var list = ShapeList(c.World, c.Self, c.I(0), c.F(1), c.L(2), c.I(4, 1), c.V(5));
         _shapeCursors.GetValue(c.Thread, _ => new()).Value = (list, 0);
         return list.Count > 0 ? list[0] : GameObject.InvalidId;
     }

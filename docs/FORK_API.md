@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 321 | 需求 621（原生法术效果）：C# 登记 `ForkNativeSpells.Register(系统代码, 处理器, 法术号…)`；对应的系统新版开着时，`RunImpactScript` 先把这次施放交给处理器，处理器返回 false 才跑原脚本。处理器拿到 `NativeSpell`（施法者、施法信息、超魔、豁免难度、抗性、豁免、接触攻击、伤害、锥／线／爆／连锁选目标）。没有新脚本函数；见「原生法术处理器能用的函数」一节。 |
 | 320 | 需求 619（做手艺的工具，PHB 第 70 页）：新 PnP 子规则 `PnpRule.CraftTools`（第 67 位，预设开，经典规则不影响；选项在客户端「Item creation」组）。U 线的 `MundaneCraft.ToolMod` 用 `w.Pnp(PnpRule.CraftTools)` 判断。没有新脚本函数。需求 619 |
 | 315 | 需求 613（专长给的移动，只 PnP）：新表 `fork_feat_move`（Feat Kind Feet Cond）：有这个专长的生物，Kind＝Swim／Climb／Burrow 把对应速度（`OW_SWIM`、攀爬、掘地变量）加上 Feet 尺，Kind＝Land 加陆地速度；Feet 写数字、`land`（陆地速度）、`half`；Cond（`;` 全要符合）：`armor:light`／`armor:medium`（胸甲不超过）、`load:light`（负重在 encumbrance 的 Normal 以内）、`swimmer`（本来就有该速度才加，如水生快速移动）、`terrain:Frozen`（站在那种地面）。不符合就收回。每约 3 秒看一次。飞檐走壁、水上行走、立定跳远、屋顶跳跃是新动作，没做。需求 613 |
 | 314 | 需求 610（光环并进 588）：`fork_auraeffect` 加选填列 `Variant`（拿了这个职业变体才有，任何职业）；Effect 的 `save:类型`（对心灵、恐惧、毒……的豁免加值，类型名同 SaveType 栏）与 `skill:技能名` 加值（吟游诗人歌曲等）。歌曲的持续表演、驱散疲劳等没做，走 `script:`。需求 610 |
@@ -3484,6 +3485,27 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 建角「模版」步骤（W007）：`PackIcons.Template(代号, 像素)`＝`tm_<代号>`，代号 celestial、fiendish、halfcelestial、halffiend、halfdragon、lycan、vampire。
 - 试新图不用重建：放在 `<OpenWinter.exe 所在资料夹>/ui/template/<名>.png` 的优先于内建的（启动后第一次读到的会留着，换图要重开）。
 - 现有用法：模版天生武器专长 ICON 填 `tm_claws`、`tm_bite`、`tm_slam`。
+
+## 原生法术处理器能用的函数（需求 621）
+
+不是脚本函数，是 C# 里登记法术用的。登记：`ForkNativeSpells.Register("系统代码", n => { …; return true; }, 法术号1, 法术号2)`（`Unregister` 取消，`Has(法术号)` 查）。该系统的新版开着（`ForkSystems.On`）而且只在 PnP 规则下，`SpellSystem.RunImpactScript` 在跑脚本前把施放交给处理器：返回 true 表示处理完，不再跑脚本；返回 false 就照旧跑原脚本（所以没做完的法术可以退回 PRC）。处理器造出的效果、伤害都走正常的效果系统，所以持续（Persist）、延长（Extend）、扩大（Widen）、斩击（Smite）、ForkTraces 都照常生效。
+
+`NativeSpell`（处理器的参数）：
+
+| 成员 | 说明 |
+|---|---|
+| `World`、`Caster`、`Info`、`Meta` | 世界、施法者、`SpellCastInfo`、超魔位（`ForkMetaMagic`） |
+| `SpellId`、`CasterLevel`、`Dc` | 法术号、施法者等级、豁免难度（同脚本里的 `GetSpellSaveDC`，含 PRC 难度调整） |
+| `Target`、`TargetLocation`、`Targets()` | 第一目标／目标位置／第一目标加施法者另选的额外目标 |
+| `Hostile(o)` | o 是施法者的敌人 |
+| `Resisted(o)` | 法术抗力、免疫、护罩、法术斗篷：true 表示对 o 无效（会发提示，同 `ResistSpell`） |
+| `Save(o, 豁免, 类型, dc)` | 豁免检定：0 失败、1 成功、2 免疫。豁免用 `NativeSpell.Fortitude`／`Reflex`／`Will`；类型为 `SAVING_THROW_TYPE_*` |
+| `Touch(o, 远程)` | 接触攻击：0 未中、1 命中、2 重击 |
+| `Damage(o, 点数, 伤害类型, 威力)` | 走完整伤害流程（抗性、免疫、减免）；返回实际伤害 |
+| `Burst(半径)` | 以目标位置为中心的爆（球形），扩大（Widen）加倍 |
+| `Cone(长度)`、`Line(长度)` | 从施法者朝目标位置的锥形、线形（法术圆柱）；塑形（Sculpt）、扩大、平面层、钻地掩体都照脚本里 `GetFirstObjectInShape` 同样处理 |
+| `Creatures(形状, 大小, 位置, 起点)` | 以上的通用版 |
+| `Chain(再几个, 距离)` | 第一目标加最多「再几个」个离第一目标不超过「距离」米的生物，由近到远，不重复 |
 
 ## 引擎代码接口（C#）
 
