@@ -10551,6 +10551,8 @@ Blank staff	空白法杖
 Blank scepter	空白短杖
 Empty vial	空小瓶
 Herb	药草
+Crafting is turned off.	制作已被关闭。
+Crafting is turned off in this area.	这个区域禁止制作。
 Your armour can't turn you into a whirlwind now.	现在无法借盔甲化为旋风。
 You become a whirlwind ({0} uses left today).	你化为旋风（今天还能用 {0} 次）。
 You are no longer a whirlwind.	你恢复了原形。
@@ -10602,8 +10604,6 @@ Class this level raises	本级提升的职业
 This level raises no class of your choice.	这一级不能选择提升职业。
 Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
-Crafting is turned off.	制作已被关闭。
-Crafting is turned off in this area.	这个区域禁止制作。
 Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
 The powers of your class are yours again.	你的职业能力恢复了。
 Effective bonus {0}	有效加值 {0}
