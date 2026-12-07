@@ -43,7 +43,7 @@ public partial class IncarnumWindow : Control
     readonly List<(string Name, string Label, int Essentia, int Capacity)> _others = new();
     string[] _linkable = [];
     int _pool, _free, _totalMelds, _rapidLeft, _rebindLeft, _rapidIndex = -1;
-    bool _canShape, _enabled;
+    bool _canShape, _enabled, _detect;
 
     static readonly string[] ShapeText =
     [
@@ -192,6 +192,7 @@ public partial class IncarnumWindow : Control
                 foreach (var x in acts.EnumerateArray())
                     _activated.Add((x.GetProperty("kind").GetString() ?? "", x.GetProperty("left").GetInt32(), x.GetProperty("active").GetBoolean()));
             _rebindLeft = s.TryGetProperty("rebindLeft", out var bl) ? bl.GetInt32() : 0;
+            _detect = s.TryGetProperty("detect", out var dt) && dt.ValueKind == System.Text.Json.JsonValueKind.True;
             var linkable = new HashSet<string>();
             foreach (var c in s.GetProperty("classes").EnumerateArray())
                 foreach (var k in c.GetProperty("chakras").EnumerateArray()) linkable.Add(k.GetString() ?? "");
@@ -243,12 +244,13 @@ public partial class IncarnumWindow : Control
         {
             string name = UiLanguage.T(kind switch
             {
-                "Radiance" => "Incarnum radiance", "Perfect" => "Perfect meldshaper", "Embodiment" => "Totem embodiment", _ => "Share incarnum defense",
+                "Radiance" => "Incarnum radiance", "Perfect" => "Perfect meldshaper", "Embodiment" => "Totem embodiment", "Smite" => "Smite opposition", _ => "Share incarnum defense",
             });
             var b = Ui.Ghost(active ? UiLanguage.F("{0} (active)", name) : UiLanguage.F("{0} ({1} left)", name, usesLeft),
                 () => { _message.Text = ""; Session.Request("incarnum-activate", new { kind, share = _share }); });
             b.Disabled = active || usesLeft <= 0;
             _abilities.AddChild(b);
+            if (kind == "Smite") b.TooltipText = UiLanguage.T("Smites the creature you are fighting.");
             if (kind == "Radiance")
             {
                 var box = new CheckBox { Text = UiLanguage.T("Share with allies"), ButtonPressed = _share };
@@ -256,6 +258,8 @@ public partial class IncarnumWindow : Control
                 _abilities.AddChild(box);
             }
         }
+        if (_detect)
+            _abilities.AddChild(Ui.Ghost(UiLanguage.T("Detect opposition"), () => { _message.Text = ""; Session.Request("incarnum-detect", new { }); }));
         foreach (var (label, name, aimed, cooling) in _acts)
         {
             string shown = UiLanguage.T(name.Length > 0 ? name : label);
