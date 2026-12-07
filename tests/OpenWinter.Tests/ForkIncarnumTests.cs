@@ -208,7 +208,8 @@ public class ForkIncarnumTests
 19 SkarnShape 28228 SHAPE List:77;Level:5;Ability:WIS **** **** 0 0
 20 Share 28229 SHARE **** **** **** 0 0
 21 Talent 28216 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
-22 Meta 28217 CONTAINER **** **** **** 0 0");
+22 Meta 28217 CONTAINER **** **** **** 0 0
+23 Crystal 28218 CRYSTAL **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -1034,6 +1035,32 @@ public class ForkIncarnumTests
         links.Reconcile(pc);
         Assert.Equal(2, ForkBonuses.ToSkill(w, beast, tumble));
         Assert.Equal(2, ForkBonuses.ToSkill(w, pc, tumble));                             // the master keeps them too
+    }
+
+    [DataFact]
+    public void PsycarnumCrystalGivesOneEssentiaWhileThePsicrystalIsWithinReach()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var crystal = new Creature { RulesInitialised = true, BaseHitPoints = 10 };
+        w.Register(crystal);
+        w.AddToArea(crystal, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0, exact: true);
+        ForkPsicrystal.Bond(w, crystal, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Boots, Incarnate, Chakra.Feet)]).Ok);
+        int pool = ForkIncarnum.Pool(w, pc);
+        pc.Feats.Add(28218);
+        Assert.Equal(pool + 1, ForkIncarnum.Pool(w, pc));
+        Assert.True(ForkIncarnum.CrystalNear(w, pc));
+        int room = ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]);
+        pc.Locals.Ints[ForkIncarnum.LocalDamage] = ForkIncarnum.Pool(w, pc) - room;      // the whole pool fits in the boots
+        Assert.Equal(room, ForkIncarnum.Pool(w, pc));
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [room], null, spend: false).Error);
+        crystal.Position = pc.Position + new System.Numerics.Vector3(6, 0, 0);
+        Assert.Equal(room - 1, ForkIncarnum.Pool(w, pc));                                // out of reach: the point is gone
+        w.System<ForkIncarnumLinks>().Reconcile(pc);
+        Assert.Equal(room - 1, ForkIncarnum.Invested(pc));                               // and what was in it with it
+        crystal.Position = pc.Position + new System.Numerics.Vector3(1, 0, 0);
+        Assert.Equal(room, ForkIncarnum.Pool(w, pc));
     }
 
     [DataFact]
