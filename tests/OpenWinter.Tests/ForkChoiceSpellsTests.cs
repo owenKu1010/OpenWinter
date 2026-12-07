@@ -66,6 +66,17 @@ public class ForkChoiceSpellsTests
     }
 
     [DataFact]
+    public void AGrantedWishCannotBeAnsweredAgain()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.Components)] = ForkSystems.Prc;   // no XP bill for the new character
+        ForkChoiceSpells.Ask(s.W, s.Pc, -1, 13);
+        int id = ForkChoiceSpells.LastWishId;
+        Assert.True(ForkChoiceSpells.Answer(s.W, s.Pc, id, -1, s.Pc, null, cancel: false));
+        Assert.False(ForkChoiceSpells.Answer(s.W, s.Pc, id, -1, null, null, cancel: true));
+    }
+
+    [DataFact]
     public void AStaleOrUnknownWishAnswerDoesNothing()
     {
         using var s = new ForkManeuversTests.Scene(false);
