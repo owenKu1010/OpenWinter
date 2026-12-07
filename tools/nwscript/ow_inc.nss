@@ -7183,3 +7183,46 @@ int OW_BindElemental(object oItem, string sLabel, int nCasterLevel)
     NWNXCall("NWNX_OpenWinter", "BindElemental");
     return NWNXPopInt();
 }
+
+// Request 589: whether oCreature has met the need sName (fork_template_cond.2da, Kind need) since it last came due: TRUE fed. A script
+// calls it when the creature eats, rests and the like; the clock starts again. ApiLevel 305.
+int OW_TemplateFed(object oCreature, string sName)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "TemplateFed");
+    int nStatus = NWNXPopInt();
+    int nFed = NWNXPopInt();
+    return nStatus == 1 && nFed;
+}
+
+// Request 591: the picks a template leaves to the player (fork_race_choice.2da rows with a Template). OW_TemplatePick picks sOption
+// (a Row label or a feat number; "" finishes the group with what is picked) in sGroup for oCreature: 1 done, 2 no such group or
+// option, 3 already finished, 4 as many picked as allowed, 5 classic rules, 6 too few to finish. A creature that is not a player's
+// and picks nothing takes the first options by itself. OW_TemplatePicked: what it picked there ("option,option"; "" nothing). ApiLevel 307.
+int OW_TemplatePick(object oCreature, string sGroup, string sOption)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sGroup);
+    NWNXPushString(sOption);
+    NWNXCall("NWNX_OpenWinter", "TemplatePick");
+    return NWNXPopInt();
+}
+
+string OW_TemplatePicked(object oCreature, string sGroup)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sGroup);
+    NWNXCall("NWNX_OpenWinter", "TemplatePicked");
+    return NWNXPopString();
+}
+
+// Request 594: a creature of a template with CommandLimit (words) is told something of nWords words. TRUE it understands it (always, up to
+// the limit); FALSE it does not (10 in 100 for each word over, at most 90; it is confused for a round). ApiLevel 308.
+int OW_TemplateCommand(object oCreature, int nWords)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nWords);
+    NWNXCall("NWNX_OpenWinter", "TemplateCommand");
+    return NWNXPopInt();
+}

@@ -143,6 +143,7 @@ public sealed partial class ForkTemplates
         Put(c, SingleActionLocal, single ? 1 : 0);
         if (changed) CreatureRules.SyncHitPoints(w, c);
         SyncRequest536(w, c);
+        SyncMore(w, c);                                           // requests 550, 571
     }
 
     /// <summary>SpeedAdd, Rend and the polymorph and petrification immunities, from the creature's templates.</summary>

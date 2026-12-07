@@ -91,7 +91,8 @@ public sealed partial class ForkFlight : IWorldSystem
     /// One of the creature's flight numbers, from its locals (a monster gets them from fork_monster.2da when it enters the
     /// world, or from its script). The world is kept for callers that may later want rules of their own.
     /// </summary>
-    public static int Stat(World? w, Creature c, string local, string column, int fallback = 0) => Int(c, local, fallback);
+    public static int Stat(World? w, Creature c, string local, string column, int fallback = 0) =>
+        local == SpeedLocal && Int(c, local, fallback) is > 0 and var feet ? ForkTemplates.FlySpeedMul(c, feet) : Int(c, local, fallback);   // request 590: FlySpeedMul
 
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
     /// <summary>接口 503: the creature is diving at something now.</summary>
