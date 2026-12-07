@@ -40,6 +40,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 538 | 需求 768 第 1、2、4、5 项（只 PnP）：`OW_NEXT_IGNORE_RESIST`（下一个法术无视抗力）、`OW_SCHOOL_META`（限学派的免费超魔）、`OW_SpendPreparedTotal`／`…Ask` 与 `OW_SPONT_DISPEL`（自发解除）、`fork_spont` 栏 `ToDomain` |
 | 537 | 需求 766 第 3 项（只 PnP）：长时间工作 `OW_StartWork`／`OW_WorkLeft`：可被打断、安全时可跳时间，做完或被打断都回呼脚本 |
 | 536 | 需求 767 第 4–6 项（只 PnP）：后天兽化症的治疗（`OW_LycanCure`／`OW_LycanHoursSince`；移除疾病、医疗术、移除诅咒、破除结界直接生效）；兽化诅咒只经啮咬、体型差超过一级不传；`fork_disease` 的 `Dc` 可写 `10+HD/2+Cha`、`Incu` 可写 `1d3d` |
 | 535 | 需求 763（只 PnP）：所有模组的传说地点入口：请求 `legend-travel`／`legend-return`／`legend-travel-state`，引擎自带场景与固定试炼（`fork_legendloc` 选填 `Scene`、`Trial`）。见《传说地点通用入口》。 |
@@ -927,6 +928,7 @@
 | `OpenWinter.Taint` | 生物、轨道、动作（0 问、1 得、2 减）、点数、豁免 DC 或减法 | 回点数、阶段、变化量。ow_inc 的 `OW_GainTaint` 一组（需求 731） |
 | `OpenWinter.Work` | 生物、标记、秒数、脚本、目标、旗标 | 开始长时间工作（需求 766）。ow_inc 的 `OW_StartWork`（见“长时间工作”） |
 | `OpenWinter.WorkLeft` | 生物、是否跳过 | 还剩几秒，-1 没在工作。ow_inc 的 `OW_WorkLeft` |
+| `OpenWinter.SpendPreparedTotal` | 生物、职业、合计环数、标题、回呼脚本 | 一起放弃多个已准备法术（需求 768）。ow_inc 的 `OW_SpendPreparedTotal`、`OW_SpendPreparedTotalAsk` |
 | `OpenWinter.LycanCure` | 病人、医者、方式（0 问、1 颠茄、2 治疗、3 满月、4 直接解除） | 兽化症治疗（需求 767）。ow_inc 的 `OW_LycanCure`、`OW_LycanHoursSince`（见“后天兽化症的治疗”） |
 | `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
@@ -3410,6 +3412,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGEND_TRAVEL` | 模块整数 -1：不许从手册前往传说地点（需求 763） |
 | `OW_ON_FIRE_OUT` | 事件：场景火熄灭（事件资料 CAUSE＝water／fuel／script，需求 735） |
 | `OW_WORK_RESULT`、`OW_WORK_TAG`、`OW_WORK_TARGET`、`OW_WORK_SPENT` | 生物：长时间工作回呼时可读：1 做完 0 被打断、标记、目标、做了几秒（需求 766） |
+| `OW_NEXT_IGNORE_RESIST` | 生物：下一个用法术位施的法术无视这么多点能量抗力（需求 768） |
+| `OW_SCHOOL_META`、`OW_SCHOOL_META_SCHOOL` | 生物：限学派的免费超魔位与学派字母（需求 768） |
+| `OW_SPONT_DISPEL` | 生物：非 0 时准备反制可放弃已准备法术当解除魔法（需求 768） |
 | `OW_LYCAN_INFECTED` | 生物字串：被咬时的模组日历毫秒，试过颠茄后接 `|1`（需求 767） |
 | `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
 | `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
@@ -4526,7 +4531,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feataction` | Feat Sub Cost Local LocalCost LocalFeat PerRound | 使用专长花什么动作（只在 PnP 读）。Sub＝子选项（`****`＝专长本身，或没有自己那一行的子选项）；Cost＝Standard、Move、Swift、Immediate、Free、FullRound；Local、LocalCost 可不填：使用者身上这个整数变量不为 0 时改用 LocalCost（按下去那一刻读，在专长脚本跑之前）。LocalFeat 可不填：使用者有这个专长（专长编号）时也改用 LocalCost，不看变量。PerRound 可不填：Free、Swift、Immediate 时每轮最多用几次（`****`＝不限），用满了就拒绝、不扣次数，新一轮重算（计数在使用者变量 OW_FEAT_ROUND_＋专长编号）。Free、Swift、Immediate 的专长不排队、不打断正在做的事：先记掉本轮的动作再当场生效（附带的法术瞬发、不走近目标），玩家点、快捷栏、`ActionUseFeat` 都一样；本轮那种动作已用掉就拒绝，不扣次数；回合制里别人的回合只有 Immediate 能用。其余消耗照旧排队，开始时记那种动作。近战攻击类专长不受这张表影响。脚本里不要再自己记 OW_SwiftActionUsed 等，否则会算两次 |
 | `OW_FEAT_ROUND_` | 整数（使用者） | 引擎：本轮已当场用了几次某专长（后接专长编号，配 `fork_feataction` 的 PerRound），新一轮清掉；脚本只读 |
 | `fork_reflect` | Feat Chance | 专长给的法术反弹（需求 615）：见 ApiLevel 337 行。 |
-| `fork_spont` | Feat Class From To Level（选填 ToSchool ToDescriptor ToList） | 专长给的自发转换（需求 380 E41）：有 Feat 的准备型施法者可以把已准备的法术换成法术 To 当场施放，像牧师转换成疗伤术。Class（选填）限这个职业（classes.2da 行号），空＝任一准备型职业；From（选填）只能牺牲这个已准备的法术，空＝任何同环或更高环的已准备法术（照牧师的转换）；Level（选填）该转换占的法术环，给 To 不在职业法术表上的法术用，空＝To 在该职业的环位。只在 PnP「转换」子规则开着时读。5 版准备时扣一个同环位的位。需求 604：To 留空时可用 ToSchool（spells.2da 的 School 字母，逗号分隔）、ToDescriptor（prc_spells.2da 的描述语位，十六进制）、ToList（spells.2da 的法术表栏名，只取该表上的法术；本职业表里没有时按那张表的环阶）指一组法术，给出的条件都要成立。 |
+| `fork_spont` | Feat Class From To Level（选填 ToSchool ToDescriptor ToList） | 专长给的自发转换（需求 380 E41）：有 Feat 的准备型施法者可以把已准备的法术换成法术 To 当场施放，像牧师转换成疗伤术。Class（选填）限这个职业（classes.2da 行号），空＝任一准备型职业；From（选填）只能牺牲这个已准备的法术，空＝任何同环或更高环的已准备法术（照牧师的转换）；Level（选填）该转换占的法术环，给 To 不在职业法术表上的法术用，空＝To 在该职业的环位。只在 PnP「转换」子规则开着时读。5 版准备时扣一个同环位的位。需求 604：To 留空时可用 ToSchool（spells.2da 的 School 字母，逗号分隔）、ToDescriptor（prc_spells.2da 的描述语位，十六进制）、ToList（spells.2da 的法术表栏名，只取该表上的法术；本职业表里没有时按那张表的环阶）指一组法术，给出的条件都要成立。。需求 768：`To` 空且 `ToDomain`＝1 时，换成施法者自己领域的法术（各按领域环级） |
 | `fork_spellac` | Feat Bonus | 专长只对法术的接触攻击（TouchAttackMelee／TouchAttackRanged、射线）加的 AC（需求 380 E58）：有 Feat 的生物被法术接触攻击时 AC 加 Bonus，多列相加；武器攻击不受影响；经典规则无效 |
 | `fork_spellschool` | Spell School Feat | 把法术当成另一个学派（需求 380 E67）：Spell＝spells.2da 行，School＝学派字母（A C D E V I N T），Feat 选填：有这个专长的施法者施放时它算那个学派，空＝对所有人。影响：法术专攻加值、fork_magic 的 School 行（CL／DC／DURATION／SAVE）、专精学派的禁学与法术位限制、法术防御（免疫、吸收）的学派。别处读 spells.2da 的 School 的地方不变（法术书的显示、PRC 清单等）；经典规则无效 |
 | `fork_spellaction` | Feat Spell School Cost Uses Local | 专长把施法改成另一种动作（需求 380 E57，只在 PnP 读）：施法者有 Feat 时，施放（玩家点法术）改占 Cost 这种动作：Standard、Move、Swift、Immediate、Free、FullRound（同 fork_feataction），取代标准动作与迅捷（迅捷超魔）。Spell（spells.2da 行）、School（字母）选填，都空＝所有法术，取第一列符合的。鉴定时间没有这个入口，仍用 fork_casttime；需求 429：Feat 空（****、-1）的行不要专长，所有施法者都吃，当作这个法术本来的施放动作（直觉动作的羽落术用 Immediate、迅捷法术用 Swift、整轮法术用 FullRound）。有专长的行放前面，取第一列符合的。需求 471（选填，旧资料照读）：Uses（大于 0）＝这列只在 Feat 当天还剩这么多次时才算，照这列施放（法术真的放出时）扣这么多次（次数照 feats.2da USESPERDAY 与 fork_levelUses 等，休息恢复）；Local＝施法者的整数局部变量名，不为 0 才算。符合的行对异能也算：取代 fork_powers 的 Action（整轮异能遇 Standard 行就是标准动作，显能时间也跟着缩短）。 |

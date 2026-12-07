@@ -634,6 +634,7 @@ public sealed partial class CastSpellAction : GameAction
         int held = Held(world);
         int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta | held, SlotLevel(world, sc)) : 0;   // the Sudden ... feats
         meta |= sudden;
+        int overcome = !Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature evoker ? Rules.ForkMetaMagic.TakeNextIgnoreResist(world, evoker) : 0;   // request 768
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
         {
             int own = OwnLevel(world, incant);
@@ -690,6 +691,7 @@ public sealed partial class CastSpellAction : GameAction
             SpellLike = spellLike,
             SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
+            IgnoreResist = overcome,
             CasterLevel = Math.Max(1, casterLevel),
             ThematicAdded = thematic != 0,
             MetaMagic = slotMeta,

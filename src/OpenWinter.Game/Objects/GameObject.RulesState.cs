@@ -5,6 +5,8 @@ public sealed partial class SpellCastInfo
 {
     public int SpellId = -1;
     public int CasterLevel;
+    /// <summary>Request 768: energy resistance this one cast gets past (OW_NEXT_IGNORE_RESIST, taken as it was cast).</summary>
+    public int IgnoreResist;
     /// <summary>The fork_magic caster level bonus is in <see cref="CasterLevel"/> already (request 637, a natively handled cast).</summary>
     public bool NativeLevelAdded;
     /// <summary>Spell Thematics' +1 is in <see cref="CasterLevel"/> already (request 686, a slot cast).</summary>

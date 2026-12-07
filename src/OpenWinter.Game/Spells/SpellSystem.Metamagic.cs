@@ -39,21 +39,36 @@ public sealed partial class SpellSystem
         public uint EnergyOnly;            // request 624: the swap is for this creature only (0: all)
         public int Exalted;                // request 566: 1 Consecrate Spell, 2 Purify Spell
         public bool? Saved;
+        public int IgnoreResist;           // request 768
         public double Until;
     }
     public const double ContextSeconds = 12;
     readonly List<ImpactCtx> _ctx = new();
     ImpactCtx? _running;                   // the cast whose impact script is running
 
+    // request 768: the resistance the damage now being dealt gets past, whose it is
+    (uint Source, int Points) _pierce;
+
+    internal int ResistPierce(uint source) => _pierce.Source == source ? _pierce.Points : 0;
+
+    /// <summary>Runs the dealing of a damage effect with its cast's own resistance piercing in force.</summary>
+    internal void Piercing(Effect e, GameObject target, Action deal)
+    {
+        var outer = _pierce;
+        _pierce = (e.Creator, ContextFor(e, target)?.IgnoreResist ?? 0);
+        try { deal(); }
+        finally { _pierce = outer; }
+    }
+
     /// <summary>The spell the creature is casting right now (its impact script is running), or -1.</summary>
     public int RunningSpell(uint creator) => _running is { } now && now.Creator == creator ? now.Spell : -1;
 
-    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0)
+    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0, int ignoreResist = 0)
     {
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
         _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
-        if (!empower && !critical && exalted == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
-        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
+        if (!empower && !critical && exalted == 0 && ignoreResist == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
+        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, IgnoreResist = ignoreResist, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
         _ctx.Add(made);
         return made;
     }

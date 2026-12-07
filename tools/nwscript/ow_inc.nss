@@ -7367,6 +7367,26 @@ int OW_WorkLeft(object oWorker, int bHurry = FALSE)
     return NWNXPopInt();
 }
 
+// Request 768. Overcome resistance: SetLocalInt(oCaster, "OW_NEXT_IGNORE_RESIST", n) lets the next spell cast from a slot (and
+// only it, its delayed damage too) get past n points of energy resistance. A specialist's free metamagic: local int
+// "OW_SCHOOL_META" (METAMAGIC bits) with local string "OW_SCHOOL_META_SCHOOL" (school letters, "E") waits for such a spell.
+// Spontaneous dispelling: local int "OW_SPONT_DISPEL" 1 lets a readied counterspell give up prepared levels (4, or 7 at 11th).
+// OW_SpendPreparedTotal gives up prepared spells (never level 0) adding to nTotal, lowest first: the sum, -1 none spent.
+// OW_SpendPreparedTotalAsk lets the player pick them; nothing is spent until enough are chosen; sCallback then runs on the
+// player and reads OW_SPENT_LEVEL (the sum, -1 cancelled). 1 asked.
+int OW_SpendPreparedTotal_(object o, int nClass, int nTotal, string sTitle, string sCallback)
+{
+    NWNXPushObject(o);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nTotal);
+    NWNXPushString(sTitle);
+    NWNXPushString(sCallback);
+    NWNXCall("NWNX_OpenWinter", "SpendPreparedTotal");
+    return NWNXPopInt();
+}
+int OW_SpendPreparedTotal(object oCreature, int nTotal, int nClass = -1) { return OW_SpendPreparedTotal_(oCreature, nClass, nTotal, "", ""); }
+int OW_SpendPreparedTotalAsk(object oPlayer, string sTitle, string sCallback, int nTotal, int nClass = -1) { return OW_SpendPreparedTotal_(oPlayer, nClass, nTotal, sTitle, sCallback); }
+
 // Request 735 item 1 (an illusion it believes). A creature no player drives takes the circle of fRadius metres at lWhere for
 // dangerous ground for fSeconds: it paths round it and won't step in. fRadius 0 forgets all. Tabletop rules.
 // For someone it mistakes for a friend use SetIsTemporaryFriend; for a false sound have it walk there.

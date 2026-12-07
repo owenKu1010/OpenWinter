@@ -12,6 +12,7 @@ namespace OpenWinter.Game.Spells;
 /// is not on the class's own list; empty: its level in the class). Tabletop rules only. Request 604: To may be left empty for a
 /// set of spells, named by ToSchool (spells.2da School letters, joined by commas), ToDescriptor (prc_spells.2da Descriptor bits, hex)
 /// and ToList (a spells.2da column: only the spells on that list, at its level when the class has none of its own); all given must hold.
+/// Request 768: To empty and ToDomain 1 means the spells of the caster's own domains, each at its domain level.
 /// </summary>
 public static class ForkSpont
 {
@@ -25,16 +26,25 @@ public static class ForkSpont
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
         {
-            if (!Takes(w, t, i, spell)) continue;
+            bool ofDomain = t.GetInt(i, "To", -1) < 0 && t.GetInt(i, "ToDomain", 0) == 1;
+            int domain = ofDomain ? DomainLevel(w, c, cc, spell) : -1;
+            if (ofDomain ? domain < 0 : !Takes(w, t, i, spell)) continue;
             if (t.GetInt(i, "Class", -1) is int k and >= 0 && k != cc.Class) continue;
             if (!CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
-            int level = t.GetInt(i, "Level", -1);
+            int level = ofDomain ? domain : t.GetInt(i, "Level", -1);
             if (level < 0) level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
             if (level < 0 && Cell(t, i, "ToList") is { Length: > 0 } list && int.TryParse(w.Resources.TwoDA("spells").Get(spell, list), out int listed)) level = listed;
             if (level < 0 || level > 9) continue;
             from = t.GetInt(i, "From", -1);
             return level;
         }
+        return -1;
+    }
+
+    static int DomainLevel(World w, Creature c, CreatureClass cc, int spell)
+    {
+        for (int level = 1; level <= 9; level++)
+            if (ForkDomainSpells.Grants(w, c, cc, level, spell)) return level;
         return -1;
     }
 
@@ -70,6 +80,15 @@ public static class ForkSpont
             if (spell >= 0) { if (Level(w, c, cc, spell, out int from) is >= 0 and int level) list.Add((spell, level, from)); continue; }
             // a set (request 604): the spells of the class's own list and of the named list it takes
             if (!CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
+            if (t.GetInt(i, "ToDomain", 0) == 1)
+            {
+                var domains = new List<int> { cc.Domain1, cc.Domain2 };
+                domains.AddRange(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class));
+                for (int l = 1; l <= 9; l++)
+                    foreach (int d in domains)
+                        if (ForkDomainSpells.Raw(w, d, l) is >= 0 and var granted && Level(w, c, cc, granted, out int given) is >= 0 and int at && !list.Any(x => x.Item1 == granted)) list.Add((granted, at, given));
+                continue;
+            }
             var candidates = new HashSet<int>();
             for (int l = 0; l <= 9; l++) foreach (var sp in Progression.ProgressionRules.ClassSpells(w, cc.Class, l, cc.School)) candidates.Add(sp);
             if (Cell(t, i, "ToList") is { Length: > 0 } col)

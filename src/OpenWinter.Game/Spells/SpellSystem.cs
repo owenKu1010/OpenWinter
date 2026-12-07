@@ -158,7 +158,7 @@ public sealed partial class SpellSystem : IWorldSystem
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         var outerCast = _running;
-        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full));
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full), info.IgnoreResist);
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try
         {
@@ -305,6 +305,16 @@ public sealed partial class SpellSystem : IWorldSystem
                 SpellSlots.Spend(_world, c, slot);
                 cs.Countered = true;
                 Notify("spell-countered", caster, new { spell = info.SpellId, counter, by = c.Id });
+                _world.Output?.PlayAnimationClip(c, "castout", 1, 1f);
+                return c;
+            }
+            // Request 768 (spontaneous dispelling): prepared levels of 4 make a dispel magic, of 7 a greater one for a caster of 11th level.
+            if (c.Locals.Ints.GetValueOrDefault(SpellSlots.SpontDispelLocal) != 0
+                && (level <= Ruleset.Int(_world, DispelThresholds[1], DispelDefaults[1]) && SpellSlots.SpendPreparedTotal(_world, c, -1, 4) > 0
+                    || c.Classes.Any(cc => cc.Level >= 11) && level <= Ruleset.Int(_world, DispelThresholds[2], DispelDefaults[2]) && SpellSlots.SpendPreparedTotal(_world, c, -1, 7) > 0))
+            {
+                cs.Countered = true;
+                Notify("spell-countered", caster, new { spell = info.SpellId, counter = DispelLadder[1], by = c.Id });
                 _world.Output?.PlayAnimationClip(c, "castout", 1, 1f);
                 return c;
             }

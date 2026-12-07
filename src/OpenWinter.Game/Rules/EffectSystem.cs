@@ -464,7 +464,12 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k.Heal && e.Ints[0] > 0 && ForkWound.Total(target) > 0) ForkWound.Stop(_world, target);   // request 557: any healing stops the bleeding
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
-        else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
+        else if (e.Type == k.Damage)
+        {
+            var casts = _world.System<Spells.SpellSystem>();
+            var dealt = casts.AdjustDamage(e, target);
+            casts.Piercing(e, target, () => ApplyDamage(dealt, target));
+        }
         else if (e.Type == k.Death)
         {
             bool lived = target is Creature { IsDead: false };
