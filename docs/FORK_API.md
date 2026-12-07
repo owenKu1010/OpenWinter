@@ -3465,6 +3465,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TS_LINKED` | 试金石：是否已付过第一次连结的费用（1 天、10 经验、250 金币）。 |
 | `OW_TOUCHSTONE` | 试金石地点给的效果标签。 |
 | `OW_EPIC_UNDEAD` | 自创传奇法术的死灵种子召起的亡灵随从的标签（Tag），用来数现有的随从。 |
+| `OW_EPIC_BOOK` | 现成传奇法术照原书效果时用的效果标签。 |
+| `OW_EPIC_BOOK_MINION` | 现成传奇法术召来的随从的标签（Tag）。 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
