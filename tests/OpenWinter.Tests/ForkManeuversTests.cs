@@ -623,7 +623,7 @@ public class ForkManeuversTests
         var plain = rules.Context(s.Pc, foe, lance, false, s.Combat.Dice);
         int once = rules.Damage(plain, false).ByType.Values.Sum();
         var charge = rules.Context(s.Pc, foe, lance, false, s.Combat.Dice);
-        charge.LanceCharge = true;
+        charge.MountedCharge = 1;
         Assert.Equal(2 * once, rules.Damage(charge, false).ByType.Values.Sum());          // PHB p.157: double damage
 
         // A target two sizes larger is too much for the rider alone, not for a Large mount under it.
@@ -641,6 +641,66 @@ public class ForkManeuversTests
         foe.Size = horse.Size;
         Assert.Equal(0, ForkMountSystem.HigherGround(s.W, rules.Context(s.Pc, foe, lance, false, s.Combat.Dice)));
     }
+
+    [DataFact]
+    public void AMountThatGoesDownThrowsItsRiderWhoLandsSoftlyOnARideCheck()
+    {
+        using var s = Strikes();
+        var foe = s.Foe(1.2f, 0);
+        var horse = s.Spawn(0, -1.2f);
+        var mounts = s.W.System<ForkMountSystem>();
+        CreatureRules.CreatureSize(s.W, s.Pc);
+        CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+
+        Assert.Equal(ForkMountSystem.Mounted, mounts.Mount(s.Pc, horse));
+        s.Combat.Dice = new ScriptedDice(1, 20);                                          // the Ride check made: on its feet
+        s.Combat.Knockdown(foe, horse);
+        Assert.Null(mounts.MountOf(s.Pc));
+        Assert.True(Down(horse));
+        Assert.False(Down(s.Pc));
+        Assert.Equal(s.Pc.MaxHitPoints, s.Pc.CurrentHitPoints);
+
+        horse.Effects.Clear();
+        Assert.Equal(ForkMountSystem.Mounted, mounts.Mount(s.Pc, horse));
+        s.Combat.Dice = new ScriptedDice(1, 1);                                           // failed: falls and lies there
+        s.Combat.Knockdown(foe, horse);
+        Assert.Null(mounts.MountOf(s.Pc));
+        Assert.True(Down(s.Pc));
+        Assert.True(s.Pc.CurrentHitPoints < s.Pc.MaxHitPoints);
+    }
+
+    [DataFact]
+    public void MountedCombatTurnsAsideAHitOnTheMountOnceARoundAndShotsFromAMovingSaddleSuffer()
+    {
+        using var s = Strikes();
+        var foe = s.Foe(1.2f, -1.2f);
+        var horse = s.Spawn(0, -1.2f);
+        Enemies(s, foe, horse);
+        var mounts = s.W.System<ForkMountSystem>();
+        CreatureRules.CreatureSize(s.W, s.Pc);
+        CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+        Assert.Equal(ForkMountSystem.Mounted, mounts.Mount(s.Pc, horse));
+        s.Pc.Feats.Add(CombatSystem.FeatMountedCombat);
+        s.Combat.Dice = new ScriptedDice(1, 19, 20, 19);                                  // the blow lands; the Ride check beats it
+        var first = s.Combat.Resolve(s.Combat.Rules.Context(foe, horse, null, false, s.Combat.Dice));
+        Assert.Contains("Mounted Combat", first.Feedback);
+        Assert.False(first.Hit);
+        var second = s.Combat.Resolve(s.Combat.Rules.Context(foe, horse, null, false, s.Combat.Dice));   // once a round
+        Assert.DoesNotContain("Mounted Combat", second.Feedback);
+
+        var bow = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longbow));
+        var shot = s.Combat.Rules.Context(s.Pc, foe, bow, false, s.Combat.Dice);
+        Assert.Equal(0, ForkMountSystem.ShotFromSaddle(s.W, shot));                       // standing still
+        s.Pc.MoveDirection = new Vector3(1, 0, 0);
+        Assert.Equal(-4, ForkMountSystem.ShotFromSaddle(s.W, shot));
+        s.Pc.Feats.Add(ForkMountSystem.FeatMountedArchery);
+        Assert.Equal(-2, ForkMountSystem.ShotFromSaddle(s.W, shot));
+        s.Pc.MoveDirection = Vector3.Zero;
+    }
+
+    static void Enemies(Scene s, Creature a, Creature b) => s.Enemies(a, b);
 
     [DataFact]
     public void TrippingBareHandedDrawsAnAttackAndAWeaponThatTripsDoesNot()
