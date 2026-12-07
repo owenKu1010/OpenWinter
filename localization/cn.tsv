@@ -10928,3 +10928,5 @@ You put the boat away.	你把船收起来了。
 You have no boat. Build one first.	你还没有船，先造一艘。
 Your boat is launched: you can cross deep water in it.	船放好了：可以乘着它过深水。
 You can't put the boat away over deep water.	船还在深水上，靠岸才能收。
+Move to an item	转移到物品
+Move {0} to {1} for a day?	把{0}转移到{1}，持续一天？

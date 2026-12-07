@@ -87,6 +87,7 @@ public partial class LegacyWindow : UiTheme.Window
     {
         if (m.Kind == "identify-all") { Native = true; return; }
         if (m.Kind == "legacy-swap-list") { using var list = JsonDocument.Parse(m.Json); SwapListed(list.RootElement); return; }
+        if (m.Kind == "legacy-transfer-list") { using var items = JsonDocument.Parse(m.Json); MoveListed(items.RootElement); return; }
         if (m.Kind != "legacy-open") return;
         using var doc = JsonDocument.Parse(m.Json);
         Native = true;
