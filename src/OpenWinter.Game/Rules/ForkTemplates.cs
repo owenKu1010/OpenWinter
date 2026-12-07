@@ -266,7 +266,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public const string HitKindLocal = "OW_NATURAL_KIND";
 
     /// <summary>Does a blow with this weapon count for a Spread row's SpreadHit: "natural" (a creature weapon; empty means this), "bite", "claw", a word the weapon's OW_NATURAL_KIND carries ("drain"), or "any" (every melee blow).</summary>
-    public static bool SpreadHitMatches(string hit, Item? weapon, bool creatureWeapon)
+    public static bool SpreadHitMatches(string hit, Item? weapon, bool creatureWeapon, Creature? striker = null)
     {
         hit = hit.Trim().ToLowerInvariant();
         if (hit == "any") return true;
@@ -274,6 +274,16 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (hit is "" or "natural") return true;
         if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
         int b = weapon?.BaseItem ?? -1;                                // baseitems.2da: 69 slashing, 70 piercing, 71 bludgeoning, 72 slashing and piercing
+        // Request 767 item 5: claws are often the 72 that bites are too. Whose it is tells them apart: the bite slot is a bite; a claw
+        // slot beside a filled bite slot, or a 72 that is a natural weapon the engine gave (a template's claws), is not.
+        if (striker != null && weapon != null)
+        {
+            var bite = striker.Equipment.GetValueOrDefault(EquipSlot.CreatureBite);
+            if (bite == weapon) return hit == "bite";
+            bool claw = bite != null && (striker.Equipment.GetValueOrDefault(EquipSlot.CreatureLeft) == weapon || striker.Equipment.GetValueOrDefault(EquipSlot.CreatureRight) == weapon)
+                || b == 72 && Combat.NaturalWeapons.Is(weapon);
+            if (claw) return hit == "claw";
+        }
         return hit == "bite" ? b is 70 or 72 : hit == "claw" && b is 69 or 72;
     }
 
@@ -289,9 +299,11 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(att))
         {
             if (SpreadRules(w, label).FirstOrDefault(r => !r.Hit.StartsWith("killed_by_drain", StringComparison.OrdinalIgnoreCase)
-                    && SpreadHitMatches(r.Hit, weapon, creatureWeapon) && SpreadFits(w, target, r) && CanTake(w, target, r.Spread) == Done) is not { } rule) continue;
+                    && SpreadHitMatches(r.Hit, weapon, creatureWeapon, att) && SpreadFits(w, target, r) && CanTake(w, target, r.Spread) == Done) is not { } rule) continue;
             string spread = rule.Spread;
             if (Has(target, spread)) continue;
+            // Request 767 item 5 (MM): the curse of lycanthropy does not cross more than one size.
+            if (ForkLycanCure.IsLycanthropy(spread) && Math.Abs(CreatureRules.CreatureSize(w, att) - CreatureRules.CreatureSize(w, target)) > 1) continue;
             string dc = rule.Dc.Replace(" ", "").ToLowerInvariant();
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
@@ -301,11 +313,18 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (bound) target.Locals.Objects[SpawnMasterLocal] = att.Id; else target.Locals.Objects.Remove(SpawnMasterLocal);
             target.Locals.Touch(SpawnMasterLocal);
             double hours = double.TryParse(rule.Delay, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
-            if (hours <= 0) { if (Apply(w, target, spread, bound ? att : null) == Done) given.Add(spread); continue; }
+            if (hours <= 0)
+            {
+                if (Apply(w, target, spread, bound ? att : null) != Done) continue;
+                if (ForkLycanCure.IsLycanthropy(spread)) ForkLycanCure.Bitten(w, target);
+                given.Add(spread);
+                continue;
+            }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
-            pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            pending.Add(spread + "@" + (w.GameTime + hours * w.Clock.HourMs / 1000.0).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             target.Locals.Strings[PendingLocal] = string.Join(";", pending); target.Locals.Touch(PendingLocal);
+            if (ForkLycanCure.IsLycanthropy(spread)) ForkLycanCure.Bitten(w, target);
             given.Add(spread);
         }
         return given;

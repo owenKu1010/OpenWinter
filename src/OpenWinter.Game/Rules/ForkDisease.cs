@@ -18,7 +18,13 @@ namespace OpenWinter.Game.Rules;
 /// the save (PHB, Heal: the patient takes the higher of the two).</para>
 /// </summary>
 public sealed record DiseaseDef(int Id, string Name, int Dc, int DcSub, int IncuHours, int IntervalHours, int Cures,
-    (int Ability, int Count, int Sides)[] Damage, string Script, string ScriptIncu, string Zero);
+    (int Ability, int Count, int Sides)[] Damage, string Script, string ScriptIncu, string Zero)
+{
+    /// <summary>Request 767 item 6: a Dc cell like "10+HD/2+Cha", worked out from whoever gives the disease.</summary>
+    public string DcFormula { get; init; } = "";
+    /// <summary>An Incu cell like "1d3d" (days), "2d6h" (hours) or "1m" (minutes), rolled as it takes hold; empty: <see cref="IncuHours"/>.</summary>
+    public string IncuRoll { get; init; } = "";
+}
 
 public static class ForkDisease
 {
@@ -34,9 +40,14 @@ public static class ForkDisease
         {
             if (f.GetInt(r, "Id", -1) != id) continue;
             int dc = Math.Max(0, f.GetInt(r, "Dc", 0));
+            string dcCell = f.Get(r, "Dc").Trim(), incu = f.Get(r, "Incu").Trim();
             return new DiseaseDef(id, f.Get(r, "Name"), dc, f.IsEmpty(r, "DcSub") ? dc : Math.Max(0, f.GetInt(r, "DcSub", 0)),
                 Math.Max(0, f.GetInt(r, "Incu", 0)), Math.Max(1, f.IsEmpty(r, "Interval") ? 24 : f.GetInt(r, "Interval", 24)),
-                f.IsEmpty(r, "Cures") ? 2 : Math.Max(0, f.GetInt(r, "Cures", 2)), Dice(f, r), f.Get(r, "Script"), f.Get(r, "ScriptIncu"), f.Get(r, "Zero"));
+                f.IsEmpty(r, "Cures") ? 2 : Math.Max(0, f.GetInt(r, "Cures", 2)), Dice(f, r), f.Get(r, "Script"), f.Get(r, "ScriptIncu"), f.Get(r, "Zero"))
+            {
+                DcFormula = dcCell.Length > 0 && !int.TryParse(dcCell, out _) && dcCell != "****" ? dcCell : "",
+                IncuRoll = incu.Length > 0 && !int.TryParse(incu, out _) && incu != "****" ? incu : "",
+            };
         }
         var t = w.Resources.TwoDA("disease");
         if (id >= t.RowCount) return null;
@@ -52,6 +63,39 @@ public static class ForkDisease
             if (!t.IsEmpty(r, "Type_" + n) && t.GetInt(r, "Type_" + n, -1) is >= 0 and <= 5 and var ab)
                 list.Add((ab, t.GetInt(r, "Dam_" + n, 0), t.GetInt(r, "Dice_" + n, 0)));
         return [.. list];
+    }
+
+    /// <summary>The DC of a formula for the one who gives the disease: numbers, HD, HD/2 and the ability modifiers Str..Cha, added.</summary>
+    public static int SourceDc(World w, DiseaseDef d, Creature source)
+    {
+        int total = 0;
+        foreach (var term in d.DcFormula.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int ability = Array.IndexOf(new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }, term.ToUpperInvariant());
+            total += term.ToUpperInvariant() switch
+            {
+                "HD" => source.TotalLevel,
+                "HD/2" => source.TotalLevel / 2,
+                _ when ability >= 0 => CreatureRules.AbilityModifier(w, source, ability),
+                _ => int.TryParse(term, out int n) ? n : 0,
+            };
+        }
+        return total;
+    }
+
+    /// <summary>The incubation in calendar milliseconds; <paramref name="random"/> gives 0..n-1.</summary>
+    public static long IncuMs(World w, DiseaseDef d, Func<int, int> random)
+    {
+        string cell = d.IncuRoll.ToLowerInvariant();
+        if (cell.Length == 0) return d.IncuHours * w.Clock.HourMs;
+        long unit = w.Clock.HourMs;
+        if (cell.EndsWith('d')) { unit *= 24; cell = cell[..^1]; }
+        else if (cell.EndsWith('h')) cell = cell[..^1];
+        else if (cell.EndsWith('m')) { unit = 60_000; cell = cell[..^1]; }
+        int amount = 0;
+        if (ForkAging.Dice(cell) is { } dice) for (int i = 0; i < dice.Count; i++) amount += random(dice.Faces) + 1;
+        else int.TryParse(cell, out amount);
+        return amount * unit;
     }
 
     /// <summary>The save DC a disease first asks for.</summary>

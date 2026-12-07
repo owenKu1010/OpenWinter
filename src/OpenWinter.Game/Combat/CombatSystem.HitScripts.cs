@@ -30,7 +30,7 @@ public sealed partial class CombatSystem
     {
         string kind = (a.Attacker.Locals.Strings.GetValueOrDefault(NextHitKindLocal) ?? "").Split(';')[0].Trim().ToLowerInvariant();
         if (kind == "unarmed") return !a.CreatureWeapon && !a.Ranged && (a.Weapon == null || Creature?.Stats(a.Weapon).Unarmed == true);
-        return OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(kind.Length == 0 ? "any" : kind, a.Weapon, a.CreatureWeapon);
+        return OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(kind.Length == 0 ? "any" : kind, a.Weapon, a.CreatureWeapon, a.Attacker);
     }
 
     /// <summary>Request 765: a matching attack that missed (or did nothing) uses a ";spend" next-hit script up.</summary>

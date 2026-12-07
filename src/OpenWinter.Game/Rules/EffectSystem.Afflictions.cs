@@ -43,6 +43,9 @@ public sealed partial class EffectSystem
         if (poison ? row < 0 || row >= table.RowCount : def == null) return false;
         // A poisoned creature can't be poisoned again, nor a diseased one diseased.
         if (c.Effects.Any(x => x.Type == e.Type && !x.Hidden)) return false;
+        // Request 767 item 6: a disease whose DC goes by its source keeps that number for the later saves too.
+        if (!poison && e.Ints[5] <= 0 && def!.DcFormula.Length > 0 && _world.Get<Creature>(e.Creator) is { } giver)
+            e.Ints[5] = ForkDisease.SourceDc(_world, def, giver);
         int dc = poison ? (e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, "Save_DC", 10)) :   // request 696: a DC of its own
              ForkDisease.FirstDc(def!, e.Ints[5]);
         int saveType = poison ? NwRules.SaveTypePoison : NwRules.SaveTypeDisease;
@@ -51,7 +54,7 @@ public sealed partial class EffectSystem
         {
             e.Ints[1] = 0;
             e.Ints[2] = 0;
-            ScheduleDisease(e, _world.Clock.TotalMs + def!.IncuHours * _world.Clock.HourMs);
+            ScheduleDisease(e, _world.Clock.TotalMs + ForkDisease.IncuMs(_world, def!, Dice));
             return true;
         }
 

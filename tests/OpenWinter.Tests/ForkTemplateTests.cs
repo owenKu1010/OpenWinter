@@ -278,6 +278,8 @@ public class ForkTemplateTests
         Assert.False(ForkTemplates.SpreadHitMatches("bite", weapon, true));
         Assert.Equal(new[] { "Drained" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
         Assert.False(ForkTemplates.Has(victim, "Drained"));                                                           // two game hours later
+        double due = double.Parse(victim.Locals.Strings[ForkTemplates.PendingLocal].Split('@')[1], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(due - w.GameTime, 2 * w.Clock.HourMs / 1000.0 - 1, 2 * w.Clock.HourMs / 1000.0);               // game hours, not hours of 3600 seconds
         victim.Locals.Strings[ForkTemplates.PendingLocal] = "Drained@0";
         w.System<ForkTemplates>().Step(10f);
         Assert.True(ForkTemplates.Has(victim, "Drained"));

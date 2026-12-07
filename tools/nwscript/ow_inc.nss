@@ -7321,6 +7321,25 @@ int OW_ReduceTaint(object oCreature, int nTrack, int nPoints, int nHow = 0) { re
 int OW_TaintStage(object oCreature, int nTrack) { return OW_Taint_(oCreature, nTrack, 0, 0, 0, 1); }
 int OW_TaintPoints(object oCreature, int nTrack) { return OW_Taint_(oCreature, nTrack, 0, 0, 0, 2); }
 
+// Request 767 item 4 (Monster Manual, curing lycanthropy; afflicted templates "LycanAcq...", tabletop rules). nWay: 1 belladonna
+// (call this from the herb; within an hour of the bite, one try; it also poisons), 2 a cleric's treatment (within three days),
+// 3 a full-moon rite (Will DC 20), 4 lift it outright. Returns 1 cured, 0 the save failed, -1 not afflicted, -2 wrong time,
+// -3 the herb was already tried. Remove disease, heal, remove curse and break enchantment cast as spells work by themselves.
+const int OW_LYCAN_BELLADONNA = 1;
+const int OW_LYCAN_TREATMENT  = 2;
+const int OW_LYCAN_FULL_MOON  = 3;
+const int OW_LYCAN_LIFT       = 4;
+int OW_LycanCure(object oPatient, int nWay, object oHealer = OBJECT_INVALID)
+{
+    NWNXPushObject(oPatient);
+    NWNXPushObject(oHealer);
+    NWNXPushInt(nWay);
+    NWNXCall("NWNX_OpenWinter", "LycanCure");
+    return NWNXPopInt();
+}
+// Game hours since the bite that gave it; -1 unknown, -2 it has no afflicted lycanthropy.
+int OW_LycanHoursSince(object oPatient) { return OW_LycanCure(oPatient, 0); }
+
 // Request 735 item 1 (an illusion it believes). A creature no player drives takes the circle of fRadius metres at lWhere for
 // dangerous ground for fSeconds: it paths round it and won't step in. fRadius 0 forgets all. Tabletop rules.
 // For someone it mistakes for a friend use SetIsTemporaryFriend; for a false sound have it walk there.

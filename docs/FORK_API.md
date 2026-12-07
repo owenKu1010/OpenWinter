@@ -40,6 +40,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 536 | 需求 767 第 4–6 项（只 PnP）：后天兽化症的治疗（`OW_LycanCure`／`OW_LycanHoursSince`；移除疾病、医疗术、移除诅咒、破除结界直接生效）；兽化诅咒只经啮咬、体型差超过一级不传；`fork_disease` 的 `Dc` 可写 `10+HD/2+Cha`、`Incu` 可写 `1d3d` |
 | 535 | 需求 763（只 PnP）：所有模组的传说地点入口：请求 `legend-travel`／`legend-return`／`legend-travel-state`，引擎自带场景与固定试炼（`fork_legendloc` 选填 `Scene`、`Trial`）。见《传说地点通用入口》。 |
 | 534 | 需求 731 第 11 项（只 PnP）：污化（惊骇英雄）：肉体腐败与精神堕落两轨、门槛、24 小时后出症状、净化法术；`OW_GainTaint`／`OW_ReduceTaint`／`OW_TaintPoints`／`OW_TaintStage`；专长表 `ForkReqCorruption`／`ForkReqDepravity`。见《污化》。 |
 | 533 | 需求 735 第 1、2、6 项：`OW_BelieveHazard`（电脑生物绕开它信以为真的危险）；下一个可变效果取最小扩到脚本自己乘的强效、属性伤害、负向等级、临时生命；场景的火 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`，水与燃料会让它熄灭。见《假象、取最小与场景火》。 |
@@ -913,6 +914,7 @@
 | `OpenWinter.BelieveHazard` | 生物、位置、半径米、秒 | 它信以为真的危险。ow_inc 的 `OW_BelieveHazard`（需求 735） |
 | `OpenWinter.SceneFire` | 物件、动作（-1 问、0 灭、1 点）、燃料秒 | 回剩余秒、是否在烧。ow_inc 的 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`（需求 735） |
 | `OpenWinter.Taint` | 生物、轨道、动作（0 问、1 得、2 减）、点数、豁免 DC 或减法 | 回点数、阶段、变化量。ow_inc 的 `OW_GainTaint` 一组（需求 731） |
+| `OpenWinter.LycanCure` | 病人、医者、方式（0 问、1 颠茄、2 治疗、3 满月、4 直接解除） | 兽化症治疗（需求 767）。ow_inc 的 `OW_LycanCure`、`OW_LycanHoursSince`（见“后天兽化症的治疗”） |
 | `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
 | `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
@@ -3393,6 +3395,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGEND_SCENE_` `OW_LEGEND_ENTRY` `OW_LEGEND_CHAMPION` | 引擎场景区域的标签前缀；入口路点标签；决斗对手的标签（需求 763） |
 | `OW_LEGEND_TRAVEL` | 模块整数 -1：不许从手册前往传说地点（需求 763） |
 | `OW_ON_FIRE_OUT` | 事件：场景火熄灭（事件资料 CAUSE＝water／fuel／script，需求 735） |
+| `OW_LYCAN_INFECTED` | 生物字串：被咬时的模组日历毫秒，试过颠茄后接 `|1`（需求 767） |
 | `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
 | `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
 | `OW_LINK_` | 物品整数，后接生物的标签／名字：脚本指定的联系物种类（需求 734） |
@@ -4541,7 +4544,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_elempref` | Class Level P0 … P9 | 需求 554：每个职业等级、每个法术环，已知法术里（教团法术之外）至少几个属于偏爱元素（书里 o+a+b 的 a）。A7 填 |
 | `fork_sect` | Class Label Name Elements S0 … S9 | 需求 554：教团。Label＝识别字；Name＝显示名；Elements＝这个教团让人偏爱的元素（空＝职业的）；S0–S9＝教团每环固定法术（spells.2da 行，-1＝没有）。A7 填 |
 | `fork_spellelem` | Spell Element | 需求 554：法术的元素（spells.2da 行；air earth fire water，其它或没列＝无元素，不受限）。A7 填 |
-| `fork_disease` | Id Name Dc DcSub Incu Interval Cures Type_1 Dam_1 Dice_1 Type_2 Dam_2 Dice_2 Type_3 Dam_3 Dice_3 Script ScriptIncu Zero | 需求 557：疾病。Id＝疾病编号（建议 1000 起，不与 disease.2da 行相撞）；Dc＝第一次豁免难度（0＝用效果带的，没带用 10）；DcSub＝每日豁免难度（空＝Dc）；Incu＝潜伏小时；Interval＝两次豁免相隔小时（默认 24）；Cures＝连续成功几次痊癒（默认 2，0＝豁免治不好）；Type_n＝能力（0–5，同 disease.2da）、Dam_n 个 Dice_n 面骰＝每次豁免失败扣多少；Script＝每次失败跑；ScriptIncu＝潜伏期结束那次失败跑；Zero＝能力降到最低（3）时疾病结束并跑的脚本（转化）。K3 填 |
+| `fork_disease` | Id Name Dc DcSub Incu Interval Cures Type_1 Dam_1 Dice_1 Type_2 Dam_2 Dice_2 Type_3 Dam_3 Dice_3 Script ScriptIncu Zero | 需求 557：疾病。Id＝疾病编号（建议 1000 起，不与 disease.2da 行相撞）；Dc＝第一次豁免难度（0＝用效果带的，没带用 10）；DcSub＝每日豁免难度（空＝Dc）；Incu＝潜伏小时；Interval＝两次豁免相隔小时（默认 24）；Cures＝连续成功几次痊癒（默认 2，0＝豁免治不好）；Type_n＝能力（0–5，同 disease.2da）、Dam_n 个 Dice_n 面骰＝每次豁免失败扣多少；Script＝每次失败跑；ScriptIncu＝潜伏期结束那次失败跑；Zero＝能力降到最低（3）时疾病结束并跑的脚本（转化）。K3 填。需求 767：`Dc` 也可写按来源算的式子（`10+HD/2+Cha`；项目：数字、HD、HD/2、Str…Cha 调整值），得病时算一次、之后每日豁免同值，来源不在时按 10；`Incu` 也可写 `1d3d`（天）、`2d6h`（小时）、`1m`（分钟） |
 | `fork_relic` | Relic Name Deity BaseItem Blueprint BaseProps Price MakeSpells MakeFeat Lore Source MaxCount | 需求 568：圣物清单（K2 的资料线写）；引擎只读 Relic（代号）与 Deity（神祇，没有物品本地 OW_RELIC_DEITY 时用）|
 | `fork_relicpower` | Relic Tier SlotLevel MinHD Props Effect Text | 需求 568：圣物能力每层一行；引擎读 Relic、Tier、SlotLevel（要牺牲的神术环数）、MinHD（真实信者要的角色等级，空＝2×环数−1）|
 | `fork_deity` | Deity Align Pantheon Name Weapon | 需求 569：神祇与阵营。`Weapon`（需求 670，选填）＝偏好武器的 baseitems 行，多把用 `|`。Deity＝角色身上的神祇名（别名 `\|`，不分大小写，同 fork_deitydomain）；Align＝LG LN LE NG N NE CG CN CE；Pantheon＝神系（Core、Faerun…）；Name＝显示名（简体）。一次补全 PHB 与 FRCS 全部神祇，资料线写、A 併 |
@@ -4926,3 +4929,11 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 试炼（原本等模组脚本的地点）：`Trial` 欄或内建值，步骤用 `|` 隔开：`skill:技能Label:DC`（没有这个技能时用力量）、`ability:0-5:DC`、`chance:面:坏点`、`fight:champion`（与挑战者同样的对手）、`item:标签`。抵达时自动开始，`legend-loc {action:"trial"}` 重试，失败要过一天。
 - 食腐兽洞穴：`legend-loc {action:"endure"}` 一次熬过剩下的时间（推进游戏日历）。`legend-loc` 通知里 `trial`／`endure` 为真时可显示按钮。
 
+
+## 后天兽化症的治疗与传染（需求 767 第 4、5 项）
+
+只 PnP。依据《怪物图鉴》兽化人条。“后天”＝标签以 `LycanAcq` 开头的模版。
+
+- 治疗（取下还在等待生效的与已套上的模版）：①咬后 1 小时内服颠茄（脚本 `OW_LycanCure(病人, OW_LYCAN_BELLADONNA, 医者)`）：只有一次机会，强韧 DC 20，医者的医疗技能比病人强韧高时取医疗；颠茄本身有毒（强韧 DC 13，失败力量伤害 1d6）。②咬后三天内，12 级以上牧师以牧师法术施展移除疾病或医疗术（引擎自动）。③满月日施展移除诅咒或破除结界（引擎自动），意志 DC 20。
+- 传染：`SpreadHit`＝bite 时，咬槽的天生武器才算；爪槽（咬槽另有武器时）与引擎给的 72 号天生武器（模版的双爪）不算。传的是 `LycanAcq…` 时，双方体型差超过一级不传。
+- 返回值：1 治好、0 豁免失败、-1 没有后天兽化症、-2 时机不对、-3 颠茄已试过。
