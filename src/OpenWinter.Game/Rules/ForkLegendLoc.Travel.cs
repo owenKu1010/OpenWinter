@@ -59,10 +59,34 @@ public sealed partial class ForkLegendLoc
         return "";
     }
 
+    /// <summary>
+    /// The engine's own nine scenes (K's, original tiles and static placeables), at the bottom of the resource stack as the home
+    /// template is: a module with an area of the same name keeps its own.
+    /// </summary>
+    public static void EnsureScenes(World w)
+    {
+        const string Name = "engine legendary location scenes";
+        if (w.Resources.Sources.Any(s => s.Description == Name)) return;
+        var src = new MemorySource(Name);
+        var asm = typeof(ForkLegendLoc).Assembly;
+        foreach (var file in asm.GetManifestResourceNames().Where(n => n.StartsWith("ow_legend/", StringComparison.Ordinal)))
+        {
+            ushort? type = Path.GetExtension(file) switch { ".are" => ResType.Are, ".git" => ResType.Git, ".gic" => ResType.Gic, _ => null };
+            if (type is not { } t) continue;
+            using var stream = asm.GetManifestResourceStream(file)!;
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            src.Set(ResKey.Of(Path.GetFileNameWithoutExtension(file), t), copy.ToArray());
+        }
+        w.Resources.Add(src);
+        w.Resources.ClearCaches();
+    }
+
     Area? Scene(Row row)
     {
         string tag = SceneTag + row.Id;
         if (_world.Areas.FirstOrDefault(a => !a.IsDestroyed && a.Tag == tag) is { } standing) return standing;
+        EnsureScenes(_world);
         string resref = Column(row, "Scene") is { Length: > 0 } own ? own : Defaults.GetValueOrDefault(row.Id).Scene ?? "";
         var area = resref.Length > 0 && _world.Resources.Contains(resref, ResType.Are) ? AreaInstancing.Create(_world, resref, tag, NameOf(row)) : null;
         area ??= AreaInstancing.CreateTerrain(_world, DefaultTileset, 6, 6, "", tag, NameOf(row));

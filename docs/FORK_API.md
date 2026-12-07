@@ -4862,7 +4862,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 只 PnP。模组不用放任何东西。
 
 - 请求 `legend-travel {id}`、`legend-return {}`、`legend-travel-state {id}`（只查）；通知 `legend-travel-state {inside, id, canTravel, why}`。why＝空｜classic｜unknown｜dead｜inside｜combat｜enemies｜forbidden｜not-inside。模块整数 `OW_LEGEND_TRAVEL`＝-1 关闭；出发区域禁传送（`PRC_DISABLE_TELEPORTATION_IN_AREA` 的离开位）或被锚住时 forbidden。
-- 场景：`fork_legendloc` 的 `Scene`（区域 resref，缺省 ow_leg_buss／crown／thief／frog／heward／spire／wyrm／shell／otyugh）；资源里没有就由引擎铺一块空地。入口路点标签 `OW_LEGEND_ENTRY`。返回时回出发点（出发区域不在了回模组入口），场景没人就销毁；跟随者随主人走。
+- 场景：`fork_legendloc` 的 `Scene`（区域 resref，缺省 ow_leg_buss／crown／thief／frog／heward／spire／wyrm／shell／otyugh）；这九个缺省场景引擎自带（模组有同名区域则用模组的）；`Scene` 指的资源不存在时由引擎铺一块空地。入口路点标签 `OW_LEGEND_ENTRY`。返回时回出发点（出发区域不在了回模组入口），场景没人就销毁；跟随者随主人走。
 - 试炼（原本等模组脚本的地点）：`Trial` 欄或内建值，步骤用 `|` 隔开：`skill:技能Label:DC`（没有这个技能时用力量）、`ability:0-5:DC`、`chance:面:坏点`、`fight:champion`（与挑战者同样的对手）、`item:标签`。抵达时自动开始，`legend-loc {action:"trial"}` 重试，失败要过一天。
 - 食腐兽洞穴：`legend-loc {action:"endure"}` 一次熬过剩下的时间（推进游戏日历）。`legend-loc` 通知里 `trial`／`endure` 为真时可显示按钮。
 

@@ -606,6 +606,8 @@ public sealed partial class ForkLegendLoc : IWorldSystem
             if (here.Length > 0 && Find(_world, here) is { Method: "imprison" } cell && Checks(c, cell).All(k => k.Ok)) Begin(c, false);
             Send(_world, c);
         }
+        // the engine's scene offers its trial again after a day: the page follows
+        else if (here.Length > 0 && Inside(c).Length > 0 && JsonSerializer.Serialize(Describe(_world, c)) != s.Json) Send(_world, c);
     }
 
     // ---------------------------------------------------------------------------------------------------- requests

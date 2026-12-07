@@ -2,6 +2,7 @@ using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.WorldObjects;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -36,5 +37,20 @@ public class ForkLegendTravelTests
         Assert.Equal("", legends.Return(pc));
         Assert.Equal("", ForkLegendLoc.Inside(pc));
         Assert.Same(home, pc.Area);
+    }
+
+    [DataFact]
+    public void TheEnginesNineScenesLoadWithTheirEntry()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        ForkLegendLoc.EnsureScenes(w);
+        foreach (var name in new[] { "buss", "crown", "thief", "frog", "heward", "spire", "wyrm", "shell", "otyugh" })
+        {
+            var area = AreaInstancing.Create(w, "ow_leg_" + name, "T_" + name, name);
+            Assert.NotNull(area);
+            Assert.Contains(area!.Objects, o => o.Tag == ForkLegendLoc.EntryTag);
+            AreaInstancing.Destroy(w, area);
+        }
     }
 }
