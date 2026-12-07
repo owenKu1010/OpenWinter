@@ -148,6 +148,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 364 | 需求 696 第三批：fork_template `Immune` 可写 `spell:行`；生物整数 `OW_PP_BONUS` 额外灵能点；模版 `BloodDrain` 吸到血时算喂过 `need:blood` |
 | 363 | 需求 696 第二批：fork_template `SaveMod` 可写 `fort`/`ref`/`will`，`SaveAbility`、`SRAdd`、`SRMin`、`SRVsSpells`、`StrikeAs`，`ClassBan`=`all`；fork_template_cond `near:种族[,尺]` 与 Kind `regen`；fork_onhit Effect `POISON:行`（DC 取本行）；事件 `OW_ON_SR_RESIST` |
 | 362 | 需求 696 第一批：模版职业换阶段时，下一阶段同一 Group 沿用已选（fork_race_choice 的模版行）；fork_template `BreathDCAbility`（Str…Cha，吐息 DC 改用该属性）；模版的伤害减免为 /magic 时天生武器破减伤算魔法 |
 | 361 | 需求 692 元素载具（ECS 第十章，最小版）：物品字串 `OW_VEHICLE`＝`airship`／`galleon`／`rail`，使用时开已知地点清单旅行；区域标记 `OW_WATER_ROUTE`／`OW_RAIL_STATION`，里程 `OW_MILES_X`／`OW_MILES_Y`（模块 `OW_VEHICLE_MILES` 缺省 100） |\n| 360 | 需求 672 其余：玩家角色也走返魂／棺中复生（`fork_rebirth` 选填 `PCHours`；`OW_SetRebirth`／`OW_SetRevenant` 不再拒绝玩家角色）；`fork_template` 的 `GhostGear`（鬼魂装备随身体虚体）；超过 `SpawnMax` 的衍体照常转化但不受奴役，受奴役的记下造主（模版 `Master`＝`creator`）；物品字串 `OW_WARD` 出示圣徽／大蒜／镜子；触发器或区域的 `OW_RUNNING_WATER` 标记流水 |
@@ -3440,6 +3441,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MILES_Y` | 区域 int | 同上 |
 | `OW_VEHICLE_MILES` | 模块 int | 区域没标位置时的里程（缺省 100）|
 | `OW_ON_SR_RESIST` | 事件（需求 696）：自身法术抗力挡下法术时在该生物上发出；`SPELL`、`SPELL_LEVEL`、`CASTER` |
+| `OW_PP_BONUS` | 生物整数（需求 696）：职业与专长之外的额外灵能点，可由模版 `Locals` 给 |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

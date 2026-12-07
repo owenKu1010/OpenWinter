@@ -179,6 +179,7 @@ public sealed partial class ForkTemplates
             foreach (var name in List(Cell(w, row, "Immune")))
                 if (name.StartsWith("choice:", StringComparison.OrdinalIgnoreCase) && Progression.ForkChoice.Values(c, name[7..].Trim()) is var picked
                         && (picked.Contains(spell) || picked.Contains(w.Resources.TwoDA("spells").GetInt(spell, "Master", -1)))
+                    || name.StartsWith("spell:", StringComparison.OrdinalIgnoreCase) && int.TryParse(name[6..], out int one) && (one == spell || one == w.Resources.TwoDA("spells").GetInt(spell, "Master", -1))   // request 696
                     || name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("web", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase))
                     return true;
