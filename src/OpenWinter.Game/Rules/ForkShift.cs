@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Rules;
 /// <summary>One row of fork_shiftprofile.2da: what a creature gains, keeps and loses when it changes shape this way.</summary>
 public sealed record ShiftProfile(string Label, int Row, bool ReplaceAbilities, string Gear, bool Natural, bool NatAC, bool Move,
     int SpeedCap, int FlyCap, bool ExQualities, bool NoSpeech, int Heal, bool Stays, int SkillId, int SkillBonus,
-    bool ExAttacks, bool SuSp, bool Feats);
+    bool ExAttacks, bool SuSp, bool Feats, bool Object = false);
 
 /// <summary>What a shape change (<see cref="ForkShift"/>) put on a creature beyond what a polymorph does, and what it had before.</summary>
 public sealed class ShiftState
@@ -17,6 +17,8 @@ public sealed class ShiftState
     public string Profile = "", Form = "";
     /// <summary>The blueprint's racial type, whose adjustments go with its scores.</summary>
     public int FormRace;
+    /// <summary>The shape is a thing (fork_shiftprofile Object, request 706): it neither moves nor attacks.</summary>
+    public bool Object;
     /// <summary>The equipment stayed on (and may be changed).</summary>
     public bool GearKept;
     /// <summary>No speech and no hands fit for gestures (Natural Spell makes up for both).</summary>
@@ -115,7 +117,7 @@ public static class ForkShift
                 Text("Gear") is { Length: > 0 } gear ? gear : "meld", Flag("Natural"), Flag("NatAC"), Flag("Move"),
                 t.GetInt(r, "SpeedCap", 0), t.GetInt(r, "FlyCap", 0), Flag("ExQualities"), Text("Cast") == "nospeech",
                 t.GetInt(r, "Heal", 0), Text("Rest") == "stay", t.GetInt(r, "SkillId", -1), t.GetInt(r, "SkillBonus", 0),
-                Flag("ExAttacks"), Flag("SuSp"), Flag("Feats"));
+                Flag("ExAttacks"), Flag("SuSp"), Flag("Feats"), Flag("Object"));
         }
         return null;
     }
@@ -155,6 +157,8 @@ public static class ForkShift
             bonus.Ints[1] = rules.SkillBonus;
             effects.Apply(bonus, k.Permanent, c, 0);
         }
+        if (rules.Object)
+            effects.Apply(new Effect { Type = k["EFFECT_TYPE_CUTSCENEIMMOBILIZE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = Tag + "_STILL" }, k.Permanent, c, 0);
         // PHB p.37: changing shape restores hit points as a night's rest does.
         if (rules.Heal > 0 && !c.IsDead && c.CurrentHitPoints < c.MaxHitPoints)
             c.CurrentHitPoints = Math.Min(c.MaxHitPoints, c.CurrentHitPoints + rules.Heal * Math.Max(1, c.TotalLevel));
@@ -193,7 +197,7 @@ public static class ForkShift
         var state = new ShiftState
         {
             Profile = rules.Label, Form = parts[2], GearKept = keep && Upright.Contains((int)N("Race")),
-            NoSpeech = rules.NoSpeech, FormRace = (int)N("Race"),
+            Object = rules.Object, NoSpeech = rules.NoSpeech, FormRace = (int)N("Race"),
         };
         return (TwoDA.Parse(Encoding.ASCII.GetBytes(text)), state, rules, utc);
     }
@@ -353,7 +357,7 @@ public static class ForkShift
         }
         state.TakeBack(c);
         state.Before.PutOn(c);
-        w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == Tag + "_SKILL", includeHidden: true);
+        w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == Tag + "_SKILL" || e.Tag == Tag + "_STILL", includeHidden: true);
     }
 
     /// <summary>

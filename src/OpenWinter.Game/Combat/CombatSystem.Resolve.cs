@@ -38,7 +38,7 @@ public sealed partial class CombatSystem
             OutOfAmmo(att);
             return o;
         }
-        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
+        if (a.Ranged) a.LivingArrow = TakeLivingArrow(att, a.Weapon, a.Ammo);   // request 243
         // A shot into a grapple strikes one of those in it at random (PHB p.156), unless the shooter is one of them.
         if (a.Ranged && a.Kind == AttackKind.Normal && tc != null && InGrapple(tc) && att is Creature shooter && !GrapplingWith(shooter, tc)
             && ForkClassRules.Pnp(_world) && _world.Pnp(PnpRule.Grapple))

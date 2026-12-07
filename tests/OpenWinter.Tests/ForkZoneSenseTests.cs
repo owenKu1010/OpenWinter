@@ -61,7 +61,7 @@ public class ForkZoneSenseTests
         Assert.Equal("腐肉味", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Smell));
         Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Touch));
         Assert.Equal("", ForkSeenAs.Sense(w, thing.Id, observer.Id, ForkSeenAs.Hearing));              // only for that observer
-        Assert.False(ForkSeenAs.SetSense(w, observer, thing, 4, "x"));                                  // no such sense
+        Assert.False(ForkSeenAs.SetSense(w, observer, thing, 5, "x"));                                  // no such sense
         Assert.False(ForkSeenAs.SetSense(w, observer, observer, ForkSeenAs.Hearing, "x"));             // not itself
         Assert.True(ForkSeenAs.SetSense(w, observer, thing, ForkSeenAs.Smell, ""));                     // "" takes it away
         Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Smell));
