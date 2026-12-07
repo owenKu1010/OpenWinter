@@ -229,4 +229,18 @@ public class ForkMiscApi393Tests
         Assert.True(glyph.Locals.Floats.GetValueOrDefault(ForkAbolethGlyph.ReadyLocal) > 0);
         Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
     }
+
+    [DataFact]
+    public void ArmourSpikesTakeTheirOwnEnchantment()
+    {
+        using var s = new Scene();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(16));
+        armour.Template.SetInt(ForkGear.SpikesField, 1);
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Plus() => rules.Enhancement(rules.Context(s.Pc, foe, armour, true, new HighDice()));
+        Assert.Equal(0, Plus());
+        armour.Locals.Ints[ForkArmorSpikes.EnhanceLocal] = 2;
+        Assert.Equal(2, Plus());
+    }
 }

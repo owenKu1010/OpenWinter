@@ -2353,6 +2353,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
 | `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击）。需求 345：标签后可接 `|NOT:Good`（Good、Evil、Lawful、Chaotic，`;` 隔开多个，可跟在 `:<ObjectToString>` 后），只对不是这些阵营的目标算，打到那些阵营的目标既不用也不扣。需求 596-1：标签再加条件 `|TOUCH`（`OW_NEXT_ATTACK|TOUCH`，可与 `|NOT:Evil` 并用）＝那一击算接触攻击，无视护甲、盾牌、天生护甲、强化加值（灵能锤击术） |
 | `OW_ARMOR_SPIKES` | 生物整数（需求 632，PnP，PHB p.123）：非 0 且穿着尖刺盔甲时，甲刺作副手攻击（军用轻武器、穿刺 1d6／小型 1d4、×2、照双武器减值；不占手，持盾照用；副手有武器或在盾击时以它们为先；护甲的增强不加到这一击） |
+| `OW_SPIKE_ENHANCE` | 护甲物品的整数（需求 632）：甲刺自己附魔的增强值，只加到甲刺攻击的命中与伤害；打造脚本写 |
 | `OW_CONFUSION_IGNORE` | 生物整数（需求 597 第 7 项）：非 0＝混乱（精神崩溃）的人选「最近的生物」时不选它（灵晶仆） |
 | `OW_DOUBLE_DAMAGE` | **效果标签**（`TagEffect`，需求 606）：带着它的期间每一击多一倍伤害倍数（与重击相加，PHB p.304；精准伤害等额外骰不乘）。只要那一击就用 `OW_NEXT_ATTACK\|DOUBLE`（打完就没）。整轮单击：脚本先挂标签，再 `OW_FreeAttack`（躲闪攻击另挂一轮的闪避 AC，反击在 `OW_ON_ALLY_ATTACKED`／被打事件里 `OW_FreeAttack`） |
 | `OW_ONHURT_SCRIPT` | 字符串：这个生物被攻击打出伤害时跑这个脚本。OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者。照专长挂的用 `fork_onhurt` |
