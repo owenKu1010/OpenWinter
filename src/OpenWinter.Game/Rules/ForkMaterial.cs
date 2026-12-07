@@ -365,6 +365,20 @@ public static class ForkMaterial
         return best;
     }
 
+    /// <summary>
+    /// What working the material adds to the Craft DC (columns <c>CraftDcAdd</c>, for weapons and other items, and <c>CraftDcAddArmor</c>, for armour and shields;
+    /// empty = 0; Eberron Campaign Setting ch.3 "Skills": byeshk +5 weapons and other items, +8 armour and shields). 0 under the classic rules or for a material the table doesn't list.
+    /// For the crafting flows that roll a Craft check (mundane work, U); magic item making (ItemMaterials.Apply) has no such check.
+    /// </summary>
+    public static int CraftDcAdd(World w, string label, bool armorOrShield)
+    {
+        if (w.ClassicRules || Sheet(w) is not { } table) return 0;
+        for (int row = 0; row < table.RowCount; row++)
+            if (string.Equals(table.Get(row, "Label").Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase))
+                return Number(table, row, armorOrShield ? "CraftDcAddArmor" : "CraftDcAdd");
+        return 0;
+    }
+
     static int Number(TwoDA table, int row, string column, int fallback = 0)
     {
         if (Array.IndexOf(table.Columns, column) < 0) return fallback;
