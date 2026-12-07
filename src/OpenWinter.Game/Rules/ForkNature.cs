@@ -116,14 +116,15 @@ public static class ForkNature
     {
         if (!Tabletop(w) || user == target) return new(0);
         var (level, bonus) = Empathy(w, user);
-        if (level <= 0 || TargetModifier(w, target) is not int mod) return new(0);
+        int kin = ForkTemplates.KinBonus(w, user, target);   // request 719, 10
+        if (level <= 0 && kin == 0 || TargetModifier(w, target) is not int mod) return new(0);
         string key = TriedLocal + user.Id;
         int today = unchecked((int)w.Clock.DayNumber) + 1;
         if (target.Locals.Ints.GetValueOrDefault(key) == today) return new(-1);
         target.Locals.Ints[key] = today;
 
         int from = Attitude(w, target, user), roll = Roll();
-        int total = roll + level + bonus + CreatureRules.AbilityModifier(w, user, Ability(w, user)) + mod - (rushed ? 10 : 0);
+        int total = roll + level + bonus + kin + CreatureRules.AbilityModifier(w, user, Ability(w, user)) + mod - (rushed ? 10 : 0);
         int to = NewAttitude(from, total);
         target.Locals.Ints[AttitudeLocal] = to;
         if (to != from)

@@ -133,6 +133,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 573 | 719 (1, 4, 10): fork_template_spread (several spreading rules for a template); OW_ATTACKED_MORALE; fork_template Kin, KinBonus and OW_SPECIES |
 | 572 | 需求 705：`mount-owned`／`mount-state` 每匹多 `trickNames`、`taskName`，`training` 多 `name` |
 | 571 | 需求 707 补遗：fork_template `SpreadTypes`（生物类型名或种族行号，被害者须属其一；命中传染与吸取致死起身都看） |
 | 570 | 需求 705（只 PnP）：购买坐骑（隨从类型 6，不占伙伴／魔宠／雇佣兵名额），寄放（每日 5 银、领回结清）、四格装备与行李负重、指令与工作训练、幼兽饲养、下命令与骑乘战斗检定；表 `fork_mountshop`、`fork_animaltrick`、`fork_animaltask`、`fork_saddle`；客户端请求 `mount-shop/-buy/-owned/-stable/-retrieve/-follow/-train/-train-cancel/-command/-gear/-gear-buy/-bag`，通知 `mount-state`；`OW_MountBuy` 等七个函数；事件 `OW_ON_MOUNT_EVENT`；驯养动物（skills 0）经典规则下仍视为不是人人可学，PnP 下对生物主动使用只给野性共感 |
@@ -3407,6 +3408,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_OWNED_MOUNT`、`OW_MOUNT_OWNER` | 坐骑生物：编号（整数）与主人（对象）（需求 705） |
 | `OW_MOUNT_GEAR`、`OW_MOUNT_LOAD` | 效果标签：马铠加值与超载减速（需求 705） |
 | `OW_ON_MOUNT_EVENT` | 事件（需求 705），在主人上发出：`KIND`=bought/trained/failed/died/thrown、`ID`、`ROW` |
+| `OW_ATTACKED_MORALE` | creature int (a fork_form Specials or a script) | attack rolls against it take this morale penalty; not the undead or constructs; tabletop rules |
+| `OW_SPECIES` | creature string | names its species for a template's Kin |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
@@ -4034,6 +4037,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_animaltrick` | Label Name DC Slots Req Command Weeks | 需求 705：指令；Command＝ATTACK/FOLLOW/STAY/GUARD/STOP |
 | `fork_animaltask` | Label Name DC Weeks Tricks MinInt Upgrade UpgradeWeeks | 需求 705：一般工作 |
 | `fork_saddle` | Label Name Price RideBonus StayChance Bags Exotic Pack Weight Slot | 需求 705：鞍座、鞍囊、马辔 |
+| `fork_template_spread` | Template, Spread, SpreadHit, SpreadTypes, SpreadDC, SpreadDelay, SpawnMax (as in fork_template), MinHD, MaxHD, MinAge, MaxAge (of the one struck down; age 0 wyrmling .. 11) | tried in order before the template row's own Spread; the first that fits is the only one that works |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |

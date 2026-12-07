@@ -287,19 +287,19 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (!On(w) || att == target || dealt <= 0) return given;
         foreach (var label in Of(att))
         {
-            int row = Row(w, label);
-            string spread = row < 0 ? "" : Cell(w, row, "Spread");
-            if (spread == "" || !SpreadHitMatches(Cell(w, row, "SpreadHit"), weapon, creatureWeapon)) continue;
-            if (Has(target, spread) || !SpreadFits(w, target, row) || CanTake(w, target, spread) != Done) continue;
-            string dc = Cell(w, row, "SpreadDC").Replace(" ", "").ToLowerInvariant();
+            if (SpreadRules(w, label).FirstOrDefault(r => !r.Hit.StartsWith("killed_by_drain", StringComparison.OrdinalIgnoreCase)
+                    && SpreadHitMatches(r.Hit, weapon, creatureWeapon) && SpreadFits(w, target, r) && CanTake(w, target, r.Spread) == Done) is not { } rule) continue;
+            string spread = rule.Spread;
+            if (Has(target, spread)) continue;
+            string dc = rule.Dc.Replace(" ", "").ToLowerInvariant();
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
-            bool bound = MaySpawn(w, att, target, row);    // request 672: SpawnMax; one over it rises free-willed (MM p.253)
+            bool bound = MaySpawn(w, att, target, rule.SpawnMax);    // request 672: SpawnMax; one over it rises free-willed (MM p.253)
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
             if (bound) target.Locals.Objects[SpawnMasterLocal] = att.Id; else target.Locals.Objects.Remove(SpawnMasterLocal);
             target.Locals.Touch(SpawnMasterLocal);
-            double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
+            double hours = double.TryParse(rule.Delay, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
             if (hours <= 0) { if (Apply(w, target, spread, bound ? att : null) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
@@ -314,9 +314,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public const string SpawnMasterLocal = "OW_SPAWN_MASTER";
 
     /// <summary>SpawnMax: "4", no more spawn than that at a time; "1HD" or "2HD", their Hit Dice together no more than that many times its own.</summary>
-    static bool MaySpawn(World w, Creature att, Creature target, int row)
+    static bool MaySpawn(World w, Creature att, Creature target, string spawnMax)
     {
-        if (w.Resources.TwoDA(Table).ColumnIndex("SpawnMax") < 0 || Cell(w, row, "SpawnMax").ToUpperInvariant() is not { Length: > 0 } cell) return true;
+        if (spawnMax.ToUpperInvariant() is not { Length: > 0 } cell) return true;
         bool perDie = cell.EndsWith("HD");
         if (!int.TryParse(perDie ? cell[..^2] : cell, out int n)) return true;
         var spawn = w.AllObjects.OfType<Creature>().Where(o => o != target && !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id);
@@ -467,11 +467,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         var t = w.Resources.TwoDA(Table);
         var from = new Dictionary<string, List<(string Name, string Hit)>>(StringComparer.OrdinalIgnoreCase);
         for (int r = 0; r < t.RowCount; r++)
-            if (Cell(w, r, "Spread") is { Length: > 0 } spread && Kind(w, r) != KindEvent)
-            {
-                if (!from.TryGetValue(spread, out var list)) from[spread] = list = [];
-                if (!list.Any(x => x.Name == Name(w, r))) list.Add((Name(w, r), Cell(w, r, "SpreadHit").ToLowerInvariant()));
-            }
+            if (Kind(w, r) != KindEvent)
+                foreach (var rule in SpreadRules(w, Label(w, r)))
+                {
+                    if (!from.TryGetValue(rule.Spread, out var list)) from[rule.Spread] = list = [];
+                    if (!list.Any(x => x.Name == Name(w, r))) list.Add((Name(w, r), rule.Hit.ToLowerInvariant()));
+                }
         var all = new List<object>();
         for (int r = 0; r < t.RowCount; r++)
         {

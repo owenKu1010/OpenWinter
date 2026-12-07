@@ -256,12 +256,21 @@ public sealed partial class CreatureCombatRules
                 m += a.Ranged ? RI("PRONE_RANGED_TARGET_BONUS", -4) : RI("PRONE_MELEE_TARGET_BONUS", 4);
             if (HasEffect(t, CombatK.EffectBlindness) && !a.AttackerUnseen) m += RI("BLIND_TARGET_BONUS", 2);
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
+            m -= AttackedMorale(a.Attacker, t);
         }
         m += ForkProne.AttackerPenalty(_w, a) + ForkProne.DefenderBonus(_w, a);
         m += ForkMountSystem.HigherGround(_w, a) + ForkMountSystem.ShotFromSaddle(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }
+
+    /// <summary>Creature int a form's Specials or a script sets: attack rolls against it take that much as a morale penalty (a pseudonatural creature's tentacled shape, request 719, 4).</summary>
+    public const string AttackedMoraleLocal = "OW_ATTACKED_MORALE";
+
+    /// <summary>The morale penalty of an attacker against that target; the undead and constructs have no morale to lose.</summary>
+    public int AttackedMorale(Creature attacker, Creature target) =>
+        !ForkClassRules.Pnp(_w) || attacker.Race == NwRules.RacialTypeUndead || attacker.Race == CombatK.RaceConstruct ? 0
+            : Math.Max(0, target.Locals.Ints.GetValueOrDefault(AttackedMoraleLocal));
 
     /// <summary>The attack roll modifier of a special attack (knockdown, disarm, called shot, sap, stunning fist, smite).</summary>
     public int SpecialAttackModifier(AttackContext a)
