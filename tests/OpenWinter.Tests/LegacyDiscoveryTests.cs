@@ -73,7 +73,8 @@ public class LegacyDiscoveryTests
         Table(s, LegacyDiscovery.AbilityTable, "   Label Name List Kind Param1 Param2 UsesPerDay CL DC Desc Prop\r\n" +
             "0  Enh Enh A PROP enh_weapon 1/1 **** 5 **** **** ****\r\n" +
             "1  Resist Resist D PROP save_resist 1/5 **** 10 **** **** ****\r\n" +
-            "2  Speed Speed A SCRIPT speed 5 **** 5 **** **** ****\r\n");
+            "2  Speed Speed A SCRIPT speed 5 **** 5 **** **** ****\r\n" +
+            "3  Mind Mind A SCRIPT sentient 13 **** 5 **** **** ****\r\n");
         string rows = "";
         for (int level = 5; level <= 20; level++)
             rows += $"{level - 5}  T1 T1 1500 11000 39000 {level} {(level == 5 ? "1" : "****")} **** **** **** **** **** {(level == 11 ? "4" : "****")} **** **** ****\r\n";
@@ -82,7 +83,7 @@ public class LegacyDiscoveryTests
         var pc = s.Pc;
         pc.Classes[0].Level = 12;
         var sword = s.W.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
-        List<(int, int)> picks = [(0, -1), (2, 0), (1, -1)];
+        List<(int, int)> picks = [(0, -1), (2, 0), (3, -1), (1, -1)];
         Assert.True(s.W.Inventory.Equip(pc, sword, OpenWinter.Game.Objects.EquipSlot.RightHand, force: true));
 
         pc.Gold = 100;
@@ -93,7 +94,8 @@ public class LegacyDiscoveryTests
         Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
         Assert.Equal(48500, pc.Gold);
         Assert.Contains(LegacyWeapons.FeatLeast, pc.Feats);
-        Assert.Equal([(1, 0, 5), (2, 2, 6), (3, 1, 11)], LegacyAbilities.Slots(s.W, sword));
+        Assert.Equal([(1, 0, 5), (2, 2, 6), (3, 3, 7), (4, 1, 11)], LegacyAbilities.Slots(s.W, sword));
+        Assert.True(sword.Locals.Ints.GetValueOrDefault(LegacyAbilities.ItemIntLocal) > 0);
         Assert.Equal(5, LegacyAbilities.Speed(pc, 0));
         Assert.Equal(1, ForkLegacyCost.Attack(pc));
         Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
@@ -108,7 +110,12 @@ public class LegacyDiscoveryTests
         Assert.Equal(4, ForkLegacyCost.HitPoints(pc));
         Assert.Null(LegacyDiscovery.Next(s.W, pc));                       // nothing of the greater tier was planned
 
+        var companion = s.Spawn(2, 0);
+        companion.Master = pc.Id;
+        companion.Locals.Ints[LegacyAbilities.CompanionLocal] = 1;
         Assert.Equal("", LegacyDiscovery.Abandon(s.W, pc));
+        Assert.True(companion.IsDestroyed || companion.Destroying);
+        Assert.False(sword.Locals.Ints.ContainsKey(LegacyAbilities.ItemIntLocal));
         Assert.Equal(36500, pc.Gold);
         Assert.False(ForkLegacyCost.Has(pc));
         Assert.Equal(0, ForkLegacyCost.Attack(pc));
