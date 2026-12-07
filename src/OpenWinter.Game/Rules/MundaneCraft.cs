@@ -206,6 +206,7 @@ public static class MundaneCraft
         bool ammo = option.Part == Part.Ammo;
         if (ammo) material = "";
         int surcharge = 0;
+        if (material.Length > 0 && MundaneDragoncraft.IsOwnMaterial(material)) { why.Add("This item can't be made of that material."); material = ""; }
         if (material.Length > 0)
         {
             var plain = ItemMaterials.PlainItem(w, option.BaseItem);

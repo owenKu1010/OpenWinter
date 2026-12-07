@@ -19,6 +19,9 @@ public static class MundaneDragoncraft
     public const string Table = "fork_dragoncraft", FeatLabel = "ZH_Dragoncrafter";
     public const string ArmorMaterial = "dragoncraft_armor", FangMaterial = "dragonfang";
 
+    /// <summary>The materials only dragoncraft work gives (it needs the feat and the component): not to be picked as an ordinary special material.</summary>
+    public static bool IsOwnMaterial(string label) => label.Equals(ArmorMaterial, StringComparison.OrdinalIgnoreCase) || label.Equals(FangMaterial, StringComparison.OrdinalIgnoreCase);
+
     public sealed record Entry(string Label, string Name, string Part, int Price, int Dc, string Kind, string Note);
 
     public static IReadOnlyList<Entry> Entries(World w)

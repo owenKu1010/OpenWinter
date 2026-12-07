@@ -300,4 +300,14 @@ public class MundaneCraftTests
         Assert.Same(blue, MundaneDragoncraft.BestParts([plain, red, blue], "blue")[0]);
         Assert.DoesNotContain(red, MundaneDragoncraft.BestParts([plain, red, blue], "blue"));
     }
+
+    [Fact]
+    public void ADragoncraftMaterialIsNotAnOrdinaryOne()
+    {
+        var w = Make();
+        var maker = Maker(w, 10); maker.Gold = 100000;
+        var plan = MundaneCraft.Evaluate(w, maker, "item:1", MundaneDragoncraft.FangMaterial, false, false);
+        Assert.Equal("", plan.Material);
+        Assert.Contains("This item can't be made of that material.", plan.Problems);
+    }
 }
