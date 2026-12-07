@@ -354,6 +354,24 @@ public class ForkEpicSpellTests
             ForkEpicBookSpells.Run(w, pc, book, foe.IsDead || foe.IsDestroyed ? pc : foe, pc.Location);
     }
 
+    [Fact]
+    public void RitualHelpersAndContingencyChangeTheDc()
+    {
+        var d = ForkEpicDesign.Parse("""{"name":"a","parts":[{"seed":12,"choice":"fire"}],"factors":{"helpers":[10,9,1],"material":true,"contingent":true}}""")!;
+        Assert.Equal(Math.Max(0, 19 + 25 - 19 - 17 - 1 - 4), ForkEpicDesign.Dc(d));
+        Assert.Equal(2, ForkEpicRitual.Book("DRG_KNI").Length);
+        Assert.Equal(20, ForkEpicRitual.Book("ISLAND").Length);
+        Assert.Equal(-1, ForkEpicDesign.Dc(ForkEpicDesign.Parse("""{"name":"a","parts":[{"seed":12,"choice":"fire"}],"factors":{"helpers":[11]}}""")!));
+    }
+
+    [DataFact]
+    public void RitualsNeedCastersCloseBy()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Assert.NotNull(ForkEpicRitual.Gather(w, pc, []));
+        Assert.Null(ForkEpicRitual.Gather(w, pc, [9]));
+    }
+
     [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {

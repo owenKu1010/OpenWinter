@@ -15,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkEpicCasting
 {
-    public enum Error { None, Off, NotCaster, NoDesign, NoSlot, Experience, Target, Range, Busy, StandIn }
+    public enum Error { None, Off, NotCaster, NoDesign, NoSlot, Experience, Target, Range, Busy, StandIn, Helpers, Material }
 
     public static string Text(Error e) => e switch
     {
@@ -27,6 +27,8 @@ public static class ForkEpicCasting
         Error.Target => "That is no target for this spell.",
         Error.Range => "The target is too far away.",
         Error.Busy => "You are already casting.",
+        Error.Helpers => "The ritual needs more casters close by, each with an unused slot to give.",
+        Error.Material => "You can't pay for the material component.",
         Error.StandIn => "The game can only act that spell out in part, and the rules page has that switched off.",
         _ => "",
     };
@@ -60,6 +62,12 @@ public static class ForkEpicCasting
 
     static int Burnt(Design d) => ForkEpicBookSpells.Get(d.Book)?.Xp ?? (d.Factors?.BurnXp ?? 0) * BurnStep;
 
+    public const int MaterialGold = 10_000;
+
+    /// <summary>The slot levels the casting asks of other casters.</summary>
+    static int[] Helpers(World w, Design d) =>
+        ForkEpicBookSpells.Get(d.Book) is { } book ? ForkEpicRitual.Strict(w) ? ForkEpicRitual.Book(book.Id) : [] : d.Factors?.Helpers ?? [];
+
     public static Error Check(World w, Creature c, int slot, GameObject? target)
     {
         if (!ForkEpicSpells.Enabled(w)) return Error.Off;
@@ -70,6 +78,8 @@ public static class ForkEpicCasting
         int burn = Burnt(d);
         if (burn > 0 && c.Experience - burn < ItemCrafting.XpFloor(w, c)) return Error.Experience;
         if (c.Actions.Any(a => a is EpicCastAction)) return Error.Busy;
+        if (d.Factors?.Material == true && c.Gold < MaterialGold) return Error.Material;
+        if (ForkEpicRitual.Gather(w, c, Helpers(w, d)) == null) return Error.Helpers;
         if (Personal(d)) return Error.None;
         if (target == null || target.Area != c.Area) return Error.Target;
         // The life seed wants a dead creature; the animate dead seed takes either.
@@ -124,6 +134,9 @@ public static class ForkEpicCasting
         var f = d.Factors ?? new Factors();
         int left = ClassResources.EpicSlotsLeft(w, c);
         if (left < 1) return false;
+        if (ForkEpicRitual.Gather(w, c, Helpers(w, d)) is not { } seated) return false;
+        if (f.Material && !w.Inventory.ChangeGold(c, -MaterialGold)) return false;
+        ForkEpicRitual.Spend(w, seated);
         c.Locals.Ints[ClassResources.EpicSlotsLocal] = left - 1;
         var book = ForkEpicBookSpells.Get(d.Book);
         if (Burnt(d) > 0) CreatureRules.SetXP(w, c, c.Experience - Burnt(d));
@@ -145,9 +158,13 @@ public static class ForkEpicCasting
         }
         w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {dc}.");
         if (book != null) ForkEpicBookSpells.Run(w, c, book, aim, aim.Location);
+        else if (f.Contingent) ForkEpicShields.Await(w, c, d);
         else new Casting(w, c, d, aim).Run();
         return true;
     }
+
+    /// <summary>A contingent spell goes off: on the creature that hurt the caster, or the caster when the spell is personal.</summary>
+    public static void Loose(World w, Creature c, Design d, GameObject aim) => new Casting(w, c, d, Personal(d) ? c : aim).Run();
 
     /// <summary>The book's save DC of an epic spell: 20 + the modifier of the casting ability.</summary>
     public static int BookSaveDc(World w, Creature c)

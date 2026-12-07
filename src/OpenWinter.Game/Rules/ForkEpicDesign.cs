@@ -56,7 +56,9 @@ public static class ForkEpicDesign
         int SpellResistance = 0, int DispelCheck = 0, int DieUp = 0,
         bool NoVerbal = false, bool NoSomatic = false,
         // mitigating
-        int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0, int Days = 0);
+        int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0, int Days = 0,
+        // slot levels of the other casters (10: an epic slot); a costly material component; goes off when the caster is badly hurt
+        int[]? Helpers = null, bool Material = false, bool Contingent = false);
 
     /// <summary>A design with <paramref name="Book"/> set is one of <see cref="ForkEpicBookSpells"/>: no parts or factors.</summary>
     public sealed record Design(string Name, Part[] Parts, Factors? Factors = null, string Book = "");
@@ -159,6 +161,7 @@ public static class ForkEpicDesign
         int[] counts = [f.FasterRounds, f.Duration, f.Range, f.ExtraTargets, f.AreaSize, f.SaveDc, f.SpellResistance, f.DispelCheck,
             f.DieUp, f.Backlash, f.BurnXp, f.SlowerMinutes, f.DieDown, f.Days];
         if (counts.Any(n => n < 0 || n > MaxCount)) return -1;
+        if (f.Helpers is { } helpers && (helpers.Length > ForkEpicRitual.MostHelpers || helpers.Any(h => h is < 1 or > ForkEpicRitual.Epic))) return -1;
         if (f.FasterRounds > 9 || f.SlowerMinutes > 10 || f.BurnXp > 200 || f.Backlash > 2 * casterHitDice) return -1;
         // one casting time, one die step each way (d20 at most, d4 at least), and a permanent spell has no duration to double
         if ((f.OneAction || f.Quickened) && (f.FasterRounds > 0 || f.SlowerMinutes > 0 || f.Days > 0) || f.OneAction && f.Quickened) return -1;
@@ -178,11 +181,12 @@ public static class ForkEpicDesign
         }
         dc += 2 * f.FasterRounds + (f.OneAction ? 20 : 0) + (f.Quickened ? 28 : 0) + 2 * f.Duration + (f.Dismissible ? 2 : 0)
             + 2 * f.Range + 10 * f.ExtraTargets + 4 * f.AreaSize + 2 * f.SaveDc + 2 * f.SpellResistance + 2 * f.DispelCheck + 10 * f.DieUp
-            + (f.NoVerbal ? 2 : 0) + (f.NoSomatic ? 2 : 0);
+            + (f.NoVerbal ? 2 : 0) + (f.NoSomatic ? 2 : 0) + (f.Contingent ? 25 : 0);
         // An area: turning a targeted seed into one costs 10; reshaping an energy seed's own area costs 2.
         if (f.Area != "") dc += d.Parts[0].Seed == Energy ? 2 : 10;
         if (f.Permanent) dc *= 5;
-        dc -= f.Backlash + f.BurnXp + 2 * f.SlowerMinutes + 2 * f.Days + (f.Personal ? 2 : 0) + 5 * f.DieDown;
+        dc -= f.Backlash + f.BurnXp + 2 * f.SlowerMinutes + 2 * f.Days + (f.Personal ? 2 : 0) + 5 * f.DieDown
+            + (f.Material ? 4 : 0) + (f.Helpers?.Sum(ForkEpicRitual.Discount) ?? 0);
         return (int)Math.Clamp(dc, 0, 100_000);
     }
 
