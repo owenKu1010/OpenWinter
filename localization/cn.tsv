@@ -1145,6 +1145,8 @@ Level up  —  level {0}	升级  —  {0} 级
 Character level {0}	角色等级 {0}
 Level {0}  →  {1}	{0} 级  →  {1} 级
 New class  ·  d{0} hit die	新职业  ·  生命骰 d{0}
+Level adjustment +1 only (no Hit Die)	只增加等级调整 +1（不加生命骰）
+This dragon level raises only your level adjustment.	这一级龙类等级只增加你的等级调整。
 Requirements not met	不符合条件
 Character level {0}   ·   hit points up to +{1} plus Constitution	角色等级 {0}   ·   生命值最多 +{1}，另加体质调整值
 {0}: colour {1} of {2}	{0}：颜色 {1} / {2}
@@ -1248,6 +1250,7 @@ Save	保存
 Original	原版
 Monster	怪物
 Spellcasting	施法
+Template classes	模板职业
 PRC8	PRC8
 PRC Classic	PRC Classic
 Source books	来源书籍
@@ -6496,7 +6499,7 @@ You have no room for another henchman: the construct stands free.	你的随从�
 The item could not be finished.	物品没能完成。
 Item work begun: {0} gold, {1} experience; it takes {2} days.	已开工：{0} 金币、{1} 经验值，要做 {2} 天。
 Item created: {0} gold, {1} experience.	物品已制成：{0} 金币、{1} 经验值。
-Not asked yet (the game has no such spell): {0}	暂不要求（游戏里还没有这些法术）：{0} 个
+Not in the game yet: {0}	游戏里还没有：{0}
 Make a rod	制作权杖
 No rods can be made yet.	暂时没有可以制作的权杖。
 A rod is made like a magic item. What it does comes from the game's rod table.	权杖的制作和魔法物品一样；它的效果由游戏的权杖表决定。
@@ -9462,7 +9465,6 @@ Psionic tattoo: {0}	灵能纹身：{0}
 That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
 Cut a rune circle	刻制符文环
 A circle cut into the ground that helps whoever stands in it	刻在地上的魔法圆，站在里面的生物得到它的效果
-You know no rune circle you can cut.	你没有能刻制的符文环。
 {0} ft	{0} 尺
 Choose the rune circle to make.	请选择要制作的符文环。
 This rune circle can only be cut by those of its people.	这种符文环只有它的族裔才能刻制。
@@ -9517,7 +9519,6 @@ That soulmeld is not shaped or not linked.	那个灵魂融合没有塑造，或�
 It needs essentia invested.	需要先投入魂能点。
 Still recharging.	还在冷却中。
 Choose a creature.	请选择一个生物。
-Missed.	没有命中。
 That ability does not work on this creature.	这项能力对这个生物无效。
 Suggestion	暗示术
 Blink	闪现术
@@ -9525,6 +9526,23 @@ Charm animal	魅惑动物
 Detect magic	侦测魔法
 That incarnum feat already took its essentia today.	这个魂能专长今天已经注入过魂能点了。
 Healing soul	治愈之魂
+Divine soultouch	圣力魂抚
+Midnight augmentation	午夜强效
+Psycarnum blade	念能之刃
+Psycarnum infusion	念能灌注
+Midnight empower	午夜超魔：法术强效
+Midnight extend	午夜超魔：法术延时
+Midnight maximize	午夜超魔：法术极效
+Midnight quicken	午夜超魔：法术瞬发
+Midnight silent	午夜超魔：法术默发
+Midnight still	午夜超魔：法术定身
+Midnight enlarge	午夜超魔：法术扩大
+Midnight widen	午夜超魔：法术加宽
+Midnight persist	午夜超魔：法术持久
+Midnight chain	午夜超魔：法术连锁
+Midnight twin	午夜超魔：法术双生
+Midnight repeat	午夜超魔：法术重复
+Midnight split ray	午夜超魔：分裂射线
 You choke and cough on the smoke!	你被烟呛得咳个不停！
 You struggle in the quicksand.	你在流沙中挣扎。
 The quicksand pulls you under!	流沙把你拖了下去！
@@ -9546,7 +9564,6 @@ Share soulmelds with companion	与伙伴共享灵魂融合
 Share Soulmeld	共享灵魂融合
 Make a special item	制作特定奇物
 Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
-You know no special item you can make.	你没有能制作的特定奇物。
 Choose the item to make.	请选择要制作的物品。
 Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
 Lesser iceheart	次级冰心
@@ -9555,10 +9572,19 @@ Metamagic armed: click a shape to throw it, or the feat again to put it away	超
 Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
 {0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
 Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
-The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多是等级的一半减 2，瞬发减 4）。
 {0} ({1}/{2})	{0}（{1}/{2}）
 This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
-The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
+Severed Part	分离部位
+Control the Eye	操控眼睛
+Rejoin the Eye	接回眼睛
+Control the Hand	操控手
+Rejoin the Hand	接回手
+only	最多选
+Make your choice	做出选择
+Already chosen	已经选过
+Skip	跳过
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多是祈唤者等级的一半减 2，瞬发减 4），或这一轮已经瞬发过。
 Choose the kind of dragon.	请选择是哪一种龙。
 Which dragon	龙的种类
 Temples identify relics	神殿代鉴定圣物
@@ -9596,6 +9622,34 @@ Krau (magic)	魔法 Krau
 Naen (mind)	意志 Naen
 Uur (grace)	优雅 Uur
 Vaul (soul)	心灵 Vaul
+This rune circle needs another feat of you.	刻制这个符文环还需要你具备另一项专长。
+New cohort window	新追随者窗口
+Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.	和追随者对话时打开游戏自己的窗口（鉴定、战术、分别），不再用 PRC8 的对话。施法、专长、物品从它的环形菜单下令。关闭：用 PRC8 的对话。
+You have no room for what your cohort carries.	你装不下追随者身上的东西。
+# 原生法术抉择（K，2026-12-07）
+New spell choices	原生法术抉择
+True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.	完全复活术、异界之门、殉道者之血与有限愿望术改用引擎自己的窗口询问，并照 3.5 原书运作（异界之门耗费 1000 点经验）。关闭：沿用 PRC8 的对话。
+There is no dead ally to resurrect.	没有可以复活的阵亡同伴。
+Which creature do you call through the gate? (1000 XP)	要从异界之门召来哪个生物？（耗费 1000 点经验）
+You are under a Dimensional Anchor. Gate fails.	你被次元锚定住了，异界之门失败。
+Blood of the Martyr needs an ally as its target.	殉道者之血必须以一位盟友为目标。
+You need at least 20 hit points to give.	你至少要有 20 点生命值才能转移。
+How many of your hit points do you give?	要转移多少点自己的生命值？
+Out of range.	超出射程。
+You lack the material this spell needs: {0} gold.	你缺少这个法术需要的材料：{0} 金币。
+Word Archon	真言执政官
+Red Slaad	红蛙怪
+Death Slaad	死蛙怪
+Psion killer	心灵术士杀手
+Scouring slinger	木贼投掷者
+Hellfire engine	狱火战械
+Walking statue of Waterdeep	深水城自走雕像
+Silver eye marauder	银眼掠夺者
+Effigy dire lion	凶暴狮雕像
+Eidolon (deep squid)	远古幻影（深海乌贼型）
+Only a lawful evil maker can make this.	只有守序邪恶的制作者能做这个。
+A power the construct needs isn't one you know.	构装体需要的某个异能你还不会。
+A power it needs isn't one you know.	需要的某个异能你还不会。
 Limited wish	有限祈愿术
 All circles	全部环数
 Undo harmful magic	解除有害魔法
@@ -9630,7 +9684,28 @@ Spells, feats and gear: right-click your cohort, or take control of it.	施法�
 Dismiss for good? It hands you what it carries and leaves.	确定永久解散？它会把身上的物品交给你后离开。
 Dismiss	解散
 Dismiss cohort	解散追随者
-You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
+Open the runescars	打开符纹
+Left arm	左上臂
+Left chest	左胸
+Right arm	右上臂
+Right chest	右胸
+New runescars	新版符纹
+The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.	符痕狂战士的符纹改由引擎按《Unapproachable East》原书运作。关闭：使用 PRC8 脚本。
+The new runescars are not in play.	这一局没有使用新版符纹。
+Only a runescarred berserker can scribe runescars.	只有符痕狂战士能刻写符纹。
+There is no such place on the body.	身上没有这个部位。
+That place already carries a runescar.	这个部位已经有符纹。
+That spell can't be scribed as a runescar.	这个法术不能刻成符纹。
+You can't scribe runescars of that spell level yet.	你还不能刻写这一环的符纹。
+You have no runescar of that spell level left to scribe until you rest.	这一环今天的符纹刻写次数用完了，休息后恢复。
+Your Wisdom is too low for that spell level.	你的感知不足以刻写这一环。
+That caster level is not possible for this runescar.	这个符纹不能用这个施法者等级。
+You don't have the gold for the materials.	你没有足够的金币购买材料。
+Scribing it would cost you a level.	刻写它需要的经验会让你掉级。
+You can't scribe a runescar while fighting.	战斗中不能刻写符纹。
+You don't have a runescar there.	那个部位没有符纹。
+Choose which form of the spell the runescar releases.	请选择这个符纹要释放哪一种形式。
+The runescar needs a weapon you carry.	这个符纹需要一件你携带的武器。
 Runescarred berserker level {0}  ·  {1} gold  ·  {2} experience to spare	符纹狂战士 {0} 级  ·  {1} 金币  ·  可花费 {2} 点经验
 Your runescars	你的符纹
 {0} (caster level {1})	{0}（施法者等级 {1}）
@@ -9655,6 +9730,252 @@ The runescar is released as your next action.	符纹会在你的下一个动作�
 These seven places are saved as your set.	七个部位已存为你的组合。
 Your set is scribed.	组合已刻写完成。
 Your saved set is cleared.	已清除存下的组合。
+New martial choices	新版武术选项
+Tome of Battle's choices that PRC8 asked in conversations, by the engine: Sudden Recovery, Psychic Renewal, the warblade's Weapon Aptitude, the eternal blade's Eternal Training and the jade phoenix mage's Arcane Wrath and turned stances. Off: PRC8's conversations.	《战斗卷册》里原本由 PRC8 对话询问的选择改由引擎照原书处理：快速恢复、灵魂复苏、军道之剑的适应武器、永恒之刃的永恒训练，以及玉凤法师的奥术之怒与转化步法。关：PRC8 的对话。只在 PnP 有效。
+Draw an aboleth glyph	刻画底栖魔鱼符印
+An aboleth only: a spell or a master glyph drawn where you stand	仅限底栖魔鱼：在站立处刻下法术符印或大师符印
+Choose the glyph to draw.	请选择要刻画的符印。
+Only an aboleth can draw these glyphs.	只有底栖魔鱼能刻画这种符印。
+Needs: an aboleth, the Craft Aboleth Glyph feat, caster level 5.	需要：底栖魔鱼、“制造底栖魔鱼符印”专长、施法者等级 5。
+Needs the Craft Rune Circle feat and caster level 5; some circles only their own people can cut.	需要“制作符文环”专长与施法者等级 5；有些符文环只有它的族裔能刻制。
+There is no glyph to draw.	没有可刻画的符印。
+There is no rune circle to cut.	没有可刻制的符文环。
+There is no special item to make.	没有可制作的特定奇物。
+You need the Craft Aboleth Glyph feat.	需要“制造底栖魔鱼符印”专长。
+Base effect:	基础效果：
+
+# A14 契约师（契约魔法，ForkBinding）
+New pact magic	新契约魔法系统
+Tome of Magic pact magic in the engine: binding vestiges, pact augmentation, the vestiges' powers and the binding feats. Off: PRC8's binder.	引擎内的契约魔法（《魔法卷册》）：与契灵立契、契约强身、契灵能力与契约专长。关闭：用 PRC8 的灵契师。
+Pacts	契约
+Open the pacts	打开契约
+Amon	阿蒙
+Aym	埃姆
+Leraje	列娜金
+Naberius	纳贝琉斯
+Ronove	罗诺芙
+Dahlver Nar	达文-纳
+Haagenti	哈詹提
+Malphas	玛尔法斯
+Savnok	沙佛诺克
+Andromalius	安卓梅利斯
+Focalor	佛卡洛
+Karsus	卡苏斯
+Paimon	派蒙
+Agares	阿加雷斯
+Andras	安卓斯
+Buer	布尔
+Eurynome	欧律诺墨
+Tenebrous	阴晦
+Acererak	艾瑟瑞克
+Balam	巴拉姆
+Dantalion	但塔利恩
+Geryon	格殷永
+Otiax	奥提喀斯
+Chupoclops	楚玻克劳珀斯
+Haures	荷瑞斯
+Ipos	艾珀斯
+Shax	纱克丝
+Zagan	泽伽
+Vanus	瓦努斯
+The Triad	三位一体
+Desharis	德莎莱斯
+Zceryll	赞西莉亚
+Eligor	艾力格
+Marchosias	玛刻煞斯
+Ansitif	安斯蒂弗
+Ashardalon	阿莎德隆
+Halphax	哈法克斯
+Orthos	奥瑟斯
+Abysm	阿比斯
+Darkvision	黑暗视觉
+Fire Breath	火焰喷吐
+Ram Attack	公羊之击
+Dwarven Step	矮人步伐
+Halo Of Fire	火焰光环
+Improved Sunder	精通击破武器
+Medium Armor Proficiency	擅长中甲
+Resistance To Fire	火焰抗力
+Ruinous Attack	毁灭攻击
+Hide Bonus	躲藏奖励
+Low Light Vision	昏暗视觉
+Point Blank Shot	精准射击
+Ricochet	弹跳射击
+Weapon Proficiency	擅长武器
+Disguise Self	变颜术
+Fast Ability Healing	快速恢复
+Naberius Skills	纳贝琉斯技能
+Persuasive Words	劝诱言语
+Silver Tongue	白银之舌
+Cold Iron And Magic Attacks	强化攻击
+Far Hand	无形手臂
+Feather Fall	羽落术
+Ronoves Fist	罗诺芙之拳
+Mad Soul	疯狂灵魂
+Maddening Moan	狂躁哀号
+Natural Armor	天生护甲
+Shield Self	自私护盾
+Confusing Touch	困惑之触
+Immunity To Transformation	免疫变形
+Shield Proficiency	擅长盾牌
+Birds Eye Viewing	飞鸟视觉
+Invisibility	隐形术
+Poison Use	使用毒素
+Sudden Strike	突袭
+Call Armor	召唤盔甲
+Heavy Armor Proficiency	擅长重型盔甲
+Move Ally	斗转星移
+Savnoks Armor	沙佛诺克之甲
+Jesters Mirth	小丑的狂笑
+Locate Item	定位物品
+See The Unseen	洞烛虚无
+Sense Trickery	识破诡计
+Aura Of Sadness	悲伤灵光
+Focalors Breath	佛卡洛之息
+Lightning Strike	闪电击
+Water Breathing	水中呼吸
+Heavy Magic	重魔法
+Karsus Senses	卡苏斯的知觉
+Karsus Touch	卡苏斯之触
+Karsus Will	卡苏斯的意志
+Dance Of Death	死亡之舞
+Paimons Blade	派蒙之刃
+Paimons Dexterity	派蒙之敏捷
+Paimons Skills	派蒙之技巧
+Uncanny Dodge	直觉闪避
+Whirlwind Attack	旋风攻击
+Earth And Air Mastery	陆空掌控
+Earthshaking Step	撼地脚步
+Elemental Companion	元素伙伴
+Immunity To Fear	恐惧免疫
+True Speech	精确言谈
+Saddle Sure	鞍具掌握
+Smite Good Or Evil	破邪斩／破善斩
+Sow Discord	挑拨离间
+Sure Blows	击打掌握
+Buers Knowledge	布尔之识
+Buers Purity	布尔之洁净
+Delay Diseases And Poison	延缓发作
+Fast Healing	快速医疗
+Healing Gift	治愈之礼
+Track	追踪
+Animal Friend	动物之友
+Eurynomes Maul	欧律诺墨之锤
+Poison Blood	剧毒血液
+Water Dancing	水面起舞
+Deeper Darkness	深幽黑暗
+See In Darkness	黑暗之视
+Touch Of The Void	虚空之触
+Turn Undead	驱散/斥喝不死生物
+Vessel Of Emptiness	虚无化身
+Hide From Undead	对死灵隐形
+Lichs Energy Immunities	巫妖元素免疫
+Paralyzing Touch	麻痹之触
+Speak With Dead	死者交谈
+Undead Healing	亡灵治疗
+Balams Cunning	巴拉姆之狡诈
+Icy Glare	冻寒凝视
+Prescience	预知未来
+Weapon Finesse	武器娴熟
+Awe Of Dantalion	望而生畏
+Dantalion Knows	但塔利恩学识
+Read Thoughts	阅读思想
+Thought Travel	意念旅行
+Acidic Gaze	强酸凝视
+All Around Vision	全景视觉
+Swift Flight	迅捷飞行
+Air Blast	气浪冲击
+Combat Reflexes	战斗反射
+Concealing Mist	掩蔽之雾
+Open Portal	打通入口
+Aura Of Despair	绝望灵光
+Ethereal Watcher	观望之灵
+Ghost Touch	幽灵之触
+Poison Bite	剧毒啮咬
+Pounce	猛扑
+Soulsense	灵魂感知
+Inaccessible Mind	屏蔽意识
+Incorporeal Movement	虚体移动
+Major Image	高等幻影
+Phantasmal Killer	魅影杀手
+Cold Iron Claws	寒铁之爪
+Flash Of Insight	瞬间洞察
+Ipos Influence	艾珀斯的影响
+Planar Attenuation	位面削弱
+Rend	撕裂打击
+Freedom Of Movement	行动自如
+Immunity To Electricity	免疫闪电
+Storm Strike	风暴打击
+Swim Speed	游泳速度
+Aversion	憎恶情绪
+Improved Grapple	精通擒抱
+Scent	灵敏嗅觉
+Constrict	紧勒
+Snake Bane	蛇之梦魇
+Chromatic Strike	五彩打击
+Eligors Skill In The Saddle	艾力格的骑术
+Eligors Strength	艾力格的力量
+Eligors Resilience	艾力格的防御
+Fiery Retribution	烈火之罚
+Smoke Form	如烟似雾
+Silent And Sure	绝对沉默
+Halphaxs Knowledge	哈法克斯的知识
+Imprison	禁锢术
+Iron Wall	铁墙术
+Secure Shelter	庇护所
+Blindsight	盲视
+Displacement	位移效应
+Whirlwind Breath	旋风吐息
+Whispering Wind	风讯术
+Ashardalons Creed	阿莎德隆的贪婪
+Ashardalons Presence	阿莎德隆的气势
+Ashardalons Vigor	阿莎德隆的活力
+Fiends Heart	魔鬼的心脏
+Psionic Boon	灵能恩惠
+Overpower	过载
+Blasphemy	渎神之语
+Divine Resistance	预言抗力
+Fire Immunity	火焰免疫
+Thrall To Demon	恶魔仆役
+Fear Aura	恐惧灵光
+Free Ally	释放盟友
+Noble Disdain	贵族轻蔑
+Vanus Ears	瓦努斯之耳
+Gorn Call To Mind	戈恩的知识：回想术
+Gorn Psicraft	戈恩的知识：辨识灵能
+Gorn Bardic Knowledge	戈恩的知识：逸闻知识
+Rujsha Empathy	尤纱的正义：感受情绪
+Rujsha Diplomacy	尤纱的正义：交涉加值
+Rujsha Smite Evil	尤纱的正义：破邪斩
+Mintar Detect Hostile Intent	闵塔的荣耀：侦测敌意
+Mintar Sense Motive	闵塔的荣耀：察言观色加值
+Mintar Weapon Proficiency	闵塔的荣耀：武器擅长
+City Dweller	城市行者
+Infinite Doors	无尽之门
+Language Of The City	城市通用语
+Smite Natural Soul	破野斩
+Spirits Of The City	城市之魂
+Alien Form	异界生物
+True Strike	克敌机先
+Alien Mind	异界心智
+Bolts Of Madness	癫狂箭
+Summon Alien	召唤异型
+Telepathy	心灵感应
++5 hit points	+5 生命值
+Resistance to acid 5	强酸抗力 5
+Resistance to cold 5	寒冷抗力 5
+Resistance to electricity 5	闪电抗力 5
+Resistance to fire 5	火焰抗力 5
+Resistance to sonic 5	音波抗力 5
++1 insight bonus on saving throws	豁免检定 +1 洞察加值
+Damage reduction 1/-	伤害减免 1/—
++1 insight bonus to Armor Class	防御等级 +1 洞察加值
++1 insight bonus on attack rolls	攻击检定 +1 洞察加值
++1 insight bonus on damage rolls	伤害检定 +1 洞察加值
++2 insight bonus on initiative	先攻检定 +2 洞察加值
+New crafting windows	新制作窗口
+PRC8's crafting power opens the game's own windows: the craftsman's window (used on yourself) and the enchanting page (used on an item). Off: PRC8's conversation.	PRC8 的制作能力改开游戏自己的窗口：对自己用打开工匠工坊，对物品用打开该物品的附魔页。关闭：用 PRC8 的对话。
+You can only work on an item you carry.	只能对自己携带的物品动手。
 Martial options	武术选项
 The new martial options are not in play.	新版武术选项没有启用。
 You don't have that feat, or are not high enough level.	你没有这个专长，或等级不够。
@@ -9787,6 +10108,26 @@ You hold no pact.	你没有任何契约。
 Suppress my signs (a poor pact's sign still shows)	压制我的表征（有害契约的表征仍会显示）
 Vestige abilities	契灵能力
 ({0} rounds)	（{0} 轮）
+Law of Sequence: this utterance is still in effect.	序列法则：这条言灵还在生效中。
+The silence garbles the truename: the utterance fails.	寂静让真名念不准：言灵失败。
+Truespeak check failed (DC {0}).	真名咏唱检定失败（DC {0}）。
+Your Intelligence is too low to use this mystery.	你的智力太低，不能使用这个秘术。
+You have used this mystery as many times as you can today.	这个秘术今天的使用次数已经用完了。
+Imbue Item is done in the crafting window: Use Magic Device stands in for a spell you lack.	点化物品改在打造窗口里做：缺的法术可以用使用魔法装置检定代替。
+No invocations to learn now. An invocation may be exchanged on the levels that teach a new one.	现在没有要学的邪术。在学到新邪术的等级可以换掉一个已知的邪术。
+New level adjustment buy-off	原生等级调整买断
+Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count) lower it by one; no experience is paid. Off: PRC8's page.	照《破译奥秘》在引擎里买断等级调整：职业等级（种族生命骰不算）达到等级调整的三倍就能降 1，不扣经验。关闭：沿用 PRC8 的页面。
+Your level adjustment is one lower. No experience is spent; what you gain from now on is cut less.	你的等级调整降低了 1。不扣经验；以后获得的经验打折会变少。
+You don't have the class levels to buy off level adjustment yet.	你的职业等级还不够买断等级调整。
+You don't have the experience to buy off level adjustment.	你的经验不够买断等级调整。
+You have no level adjustment to buy off.	你没有可以买断的等级调整。
+Legacy weapons can't be gained in this game.	本游戏不开放传古武器。
+You already have a legacy item.	你已经拥有一件传古物品。
+You don't meet this weapon's requirements.	你不符合这件武器的要求。
+This server can't hand out legacy weapons yet.	本服务器暂时无法发放传古武器。
+You have nothing to identify.	你没有需要鉴定的物品。
+Identified {0} items; {1} still unknown.	鉴定出 {0} 件物品；还有 {1} 件未能识别。
+Something it needs isn't in the game yet.	它需要的东西游戏里还没有。
 Reset spellbook	重设法术书
 Choose spells	补选法术
 Clear this class's spells and choose them again (out of combat).	清掉这个职业的法术重新选择（非战斗中）。
@@ -9862,7 +10203,44 @@ CON	体质
 No forms yet.	还没有形态。
 No one stands in another word circle.	没有人站在另一个话语之环里。
 No creature in reach.	射程内没有生物。
+Quest steps	任务步数
+Class Deeds	职业事迹
+Deed asked	条件
+Deed progress	进度
+Not done yet	尚未完成
+Still holds	仍然符合
+No longer possible	已无法达成
+Underground experience this week	本周地下经验
+Days without sunlight	不见阳光天数
+Underground	地下
+With companions or summons about, the underground tally starts over.	身边有同伴或召唤物，地下累积会归零。
+Pass the trial or win the approval the class asks for.	通过这个职业要求的试炼或认可。
+Slay a creature of the kind the class asks for.	杀死这个职业指定种类的生物。
+Slay a foe strong enough for the class.	杀死一名强度达到要求的敌人。
+Fight a creature of the kind the class asks for.	与这个职业指定种类的生物交战。
+Fail a saving throw of the kind the class asks for.	在指定种类的豁免检定中失败一次。
+Die as the class asks.	按这个职业的要求死亡一次。
+Make the item the class asks for.	制作这个职业要求的物品。
+Carry the wealth the class asks for.	身上财物达到这个职业要求的价值。
+Do the deed the class asks for.	完成这个职业要求的事迹。
+New epic spell development	新版传奇法术研发
+The handbook's epic spell page in the engine, by the Epic Level Handbook: a spell whose seeds you have is developed for its gold, experience and time, with no roll and no book. Casting is unchanged. Off: PRC8's page.	手册的传奇法术页改由引擎处理，照《传奇等级手册》：会齐种子的法术，付金币、经验和时间即研发成功，不掷骰、不用法术书。施放方式不变。关闭＝PRC8 原页面。
+The engine's epic spell development is switched off.	引擎版传奇法术研发已关闭。
+You need Epic Spellcasting to develop epic spells.	要有传奇施法专长才能研发传奇法术。
+There is no such epic spell.	没有这个传奇法术。
+You have already developed that spell.	你已经研发过这个法术。
+You don't have all of the spell's seeds.	这个法术的种子你还没有学全。
+You lack something the spell requires.	你缺少这个法术要求的条件。
+You don't have the gold to develop it.	研发费用的金币不够。
+Developing it would cost you a level.	研发它需要的经验会让你掉级。
+You can't do that while fighting.	战斗中不能这么做。
+You haven't developed that spell.	你还没有研发这个法术。
+Only seven epic spells can be on the radial menu.	放射选单上最多放七个传奇法术。
+That spell isn't on the radial menu.	这个法术不在放射选单上。
+You have no contingent resurrection to release.	你没有可以解除的应急复生。
+This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
 Those spells don't fit what this class is owed.	这些法术不符合这个职业还能选的数量或清单。
+Nothing to show yet.	还没有可展示的东西。
 A contingent resurrection is waiting on you.	你身上有一个应急复生正在等待。
 Beyond you: Spellcraft + 20 is under this spell's DC, so casting it would fail (the book's rule; not enforced here).	超出能力：法术辨识 +20 低于这个法术的 DC，施放会失败（原书规则；这里只提示不阻挡）。
 Can develop now	现在可研发
@@ -9908,3 +10286,10 @@ Two-handed swings	双手挥动
 How you hold your weapon. This changes only how the swings look.	你怎样持用武器。只改变挥动的动作。
 Weapon grip set.	握法已设置。
 Change into a form you know, set your quick slots, or turn back.	变成你会的形态、设定快捷格，或变回原形。
+You can't cut a seal there.	那里不能刻灵印。
+This power can't be cut into a seal on an object.	这道异能不能刻在物体上。
+The seal is cut.	灵印刻好了。
+The seal couldn't be cut there; you keep it as a carried seal.	灵印没能刻在那里；改为随身带着的灵印。
+Where it goes	刻在哪里
+Keep it on you	随身带着
+Stand by a door or a chest to cut the seal on it.	站在门或箱子旁，才能把灵印刻上去。

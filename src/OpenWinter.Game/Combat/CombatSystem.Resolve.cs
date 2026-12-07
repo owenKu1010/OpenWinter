@@ -84,6 +84,7 @@ public sealed partial class CombatSystem
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
+        if (!warded && a.FixedRoll == 0) o.AttackBonus += ForkOnceEffect.TakeAlways(_world, att, ForkOnceBonus.Attack);   // request 642: a bonus used at once
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
             || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293
@@ -312,6 +313,7 @@ public sealed partial class CombatSystem
                 if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
+                OpenWinter.Game.Rules.ForkMaterialMore.Landed(_world, o);   // request 581: stygian ice, thinaun
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
@@ -335,6 +337,7 @@ public sealed partial class CombatSystem
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
+        if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
             if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
@@ -901,7 +904,8 @@ public sealed partial class CombatSystem
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
             monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
-            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row));   // request 631
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row,   // request 631
+                c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held ? OpenWinter.Game.Rules.ForkWeaponKind.Row(_world, held) : -1));
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

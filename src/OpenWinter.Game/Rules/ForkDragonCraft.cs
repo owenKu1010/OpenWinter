@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// hit; the mantle's wearer has +2 on Intimidate against dragons; the blood elixir is drunk for ten minutes of +2 Strength (a chromatic dragon) or Charisma (a
 /// metallic one). A black dragon's elixir adds darkvision and a bronze one's water breathing; for any other extra of a kind a script <c>zh_elix_&lt;kind&gt;</c>
 /// (kind in lower case), if there is one, runs on the drinker. Tabletop rules only. (The armour being lighter and its smaller check penalty are fork_material's
-/// Lighter and CheckCut; the engine has no range increments, so a dragonbone bow's longer one isn't here.)
+/// Lighter and CheckCut. A dragonbone bow's range increment is 20 feet longer: <see cref="RangeAddFeet"/>, in ForkWeaponRange.)
 /// </summary>
 public static class ForkDragonCraft
 {
@@ -53,6 +53,9 @@ public static class ForkDragonCraft
         return c.Equipment.Values.Any(i => What(i) == Mantle) ? 2 : 0;
     }
 
+    /// <summary>Feet a dragonbone bow adds to its range increment (Dra p.116: 20).</summary>
+    public static int RangeAddFeet(World w, Item weapon) => !w.ClassicRules && What(weapon) == "dragonbonebow" ? 20 : 0;
+
     static bool Metallic(string kind) => new[] { "brass", "bronze", "copper", "gold", "silver" }.Any(m => kind.Contains(m, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Gives a blood elixir the "use" it needs to be drunk (a single-use unique power), when it has none.</summary>
@@ -75,6 +78,7 @@ public static class ForkDragonCraft
         var effects = w.System<EffectSystem>();
         string kind = item.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "").Trim().ToLowerInvariant();
         foreach (var old in c.Effects.Where(e => e.Tag == ElixirTag).ToList()) effects.Remove(c, old);
+        ForkTempSpellLike.End(w, c, ElixirTag);   // request 656: the old elixir's unused power goes with it
         void Give(Effect e)
         {
             e.SubType = k["SUBTYPE_EXTRAORDINARY"];

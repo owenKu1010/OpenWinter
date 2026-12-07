@@ -497,7 +497,10 @@ public partial class Main : Node3D
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
         hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
-        hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
+        // request 462: a script asks for a line or a creature. On a layer of its own (request 666): cutscene mode hides the HUD, and a script may ask during one.
+        var promptLayer = new CanvasLayer { Layer = 7, Name = "Prompt" };
+        AddChild(promptLayer);
+        promptLayer.AddChild(new PromptWindow { Session = _session });
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -653,6 +656,7 @@ public partial class Main : Node3D
         hud.AddChild(levelUp);
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
+        UI.ChoiceWindow.Watch(_session, hud);   // request 654: the picks a class or feat asks for
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.HomeGuideNotice.Watch(_session, hud);

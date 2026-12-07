@@ -190,6 +190,7 @@ public sealed partial class ForkTemplates
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
+            if (!WingsGrow(w, c, row)) continue;   // request 672: WingsMinSize
             string fly = Cell(w, row, "FlySpeed");
             speed = Math.Max(speed, string.Equals(fly, "land", StringComparison.OrdinalIgnoreCase) ? CreatureRules.LandSpeedFeet(w, c) : int.TryParse(fly, out int f) ? f : 0);
             string m = Cell(w, row, "FlyManeuver");

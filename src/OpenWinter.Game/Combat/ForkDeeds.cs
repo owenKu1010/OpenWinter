@@ -127,12 +127,32 @@ public static class ForkDeeds
         Tick(w, c);
         if (Has(c, Ordeal) || !Alone(w, c)) return;
         var ints = c.Locals.Ints;
-        int today = (int)w.Clock.DayNumber, slot = today % ExpeditionDays, sum = 0;
+        int today = (int)w.Clock.DayNumber, slot = today % ExpeditionDays;
         if (ints.GetValueOrDefault(DiveDay + slot, -1) != today) (ints[DiveDay + slot], ints[DiveXP + slot]) = (today, 0);
         ints[DiveXP + slot] = ints.GetValueOrDefault(DiveXP + slot) + after - before;
+        if (2 * WeekOfDelving(c, today) >= NextLevelXP(w, c)) Done(c, Ordeal);
+    }
+
+    static int WeekOfDelving(Creature c, int today)
+    {
+        var ints = c.Locals.Ints;
+        int sum = 0;
         for (int i = 0; i < ExpeditionDays; i++)
             if (today - ints.GetValueOrDefault(DiveDay + i, -ExpeditionDays) < ExpeditionDays) sum += ints.GetValueOrDefault(DiveXP + i);
-        int level = c.TotalLevel;
-        if (2 * sum >= CreatureRules.XPForLevel(w, level + 1) - CreatureRules.XPForLevel(w, level)) Done(c, Ordeal);
+        return sum;
+    }
+
+    static int NextLevelXP(World w, Creature c) => CreatureRules.XPForLevel(w, c.TotalLevel + 1) - CreatureRules.XPForLevel(w, c.TotalLevel);
+
+    /// <summary>
+    /// How far the Dungeon Delver's ordeal has come, for the class panel (nothing is changed): the week's experience alone
+    /// underground and what it must come to, the days without the sun, and whether company keeps the tally from growing.
+    /// </summary>
+    public static (int Experience, int Needed, int SunlessDays, bool Accompanied) OrdealProgress(World w, Creature c)
+    {
+        var ints = c.Locals.Ints;
+        int today = (int)w.Clock.DayNumber, sun = ints.GetValueOrDefault(SunDay);
+        bool ours = ints.GetValueOrDefault(Calendar) == CalendarOf(w) && sun <= today;
+        return (ours ? WeekOfDelving(c, today) : 0, (NextLevelXP(w, c) + 1) / 2, ours ? today - sun : 0, !Alone(w, c));
     }
 }

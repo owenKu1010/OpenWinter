@@ -48,7 +48,7 @@ public static class ItemEnchanting
         CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind);
 
     /// <summary>The best manifester level, 0 without psionic classes.</summary>
-    static int MakerManifesterLevel(World w, Creature maker) =>
+    public static int MakerManifesterLevel(World w, Creature maker) =>
         ForkPsionics.On(w) ? ForkPsionics.ClassesOf(w, maker).Select(c => ForkPsionics.ManifesterLevel(w, maker, c)).DefaultIfEmpty(0).Max() : 0;
 
     public static bool NeedsMasterwork(World w, Item item) =>

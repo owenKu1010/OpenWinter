@@ -45,6 +45,8 @@ public sealed class SpellSlot
     public int Surge;
     /// <summary>A power an OW_POWER_LENT effect lends (接口 239): the power, whose effect goes when it is manifested; -1 otherwise.</summary>
     public int LentPower = -1;
+    /// <summary>A power priced against a cognizance crystal (request 650): the crystal that pays, else InvalidId (the manifester's points).</summary>
+    public uint PoolItem = GameObject.InvalidId;
     /// <summary>A Spellthief pays for this spell with the energy of a stolen one instead of a slot.</summary>
     public Rules.ForkSpellthief.Stolen? Stolen;
 }
@@ -136,6 +138,9 @@ public static partial class SpellSlots
         // A creature treated as having a manifesting class it has no levels in (gem dragons).
         if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
             && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
+        // Request 667: a talent's power of a creature with no manifesting class.
+        if (Rules.ForkPsionics.TalentOnly(w, c) is int talent && talent != NwRules.ClassInvalid && (cls < 0 || cls == talent) && meta is MetaAny or NwRules.MetaNone
+            && Rules.ForkPsionics.FindPowerOf(w, c, talent, spell) is { } talentPower) return talentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 
@@ -300,7 +305,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.Spend(w, c, slot.Points);
+                Rules.ForkPsiPool.Pay(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
@@ -335,7 +340,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.GiveBack(c, slot.Points);
+                Rules.ForkPsiPool.Refund(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;

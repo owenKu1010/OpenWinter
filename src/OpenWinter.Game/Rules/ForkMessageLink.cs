@@ -76,18 +76,19 @@ public static class ForkMessageLink
     /// <summary>
     /// A line whispered by the speaker: when it has a link, it goes to those linked to it and to nobody else, and this answers true.
     /// </summary>
-    public static bool Relay(World w, Creature speaker, string text)
+    public static bool Relay(World w, Creature speaker, string text, string prefix = "传讯术", Func<Creature, bool>? accepts = null)
     {
         if (!ForkRaceGaps.Tabletop(w) || !speaker.Locals.Strings.ContainsKey(Local)) return false;
         var to = Linked(w, speaker);
         if (to.Count == 0) return false;
-        string line = $"〔传讯术〕{Name(w, speaker)}：{text}";
+        string line = $"〔{prefix}〕{Name(w, speaker)}：{text}";
         foreach (var member in to)
         {
+            if (accepts != null && !accepts(member)) continue;   // 677 G: refused; the callback does the rebound
             if (Told(member) is { } pc) w.Output?.SendMessage(pc, line);
             else Society.SocietyService.Hear(w, speaker, member, text);
         }
-        if (Told(speaker) is { } own) w.Output?.SendMessage(own, $"〔传讯术〕你：{text}");
+        if (Told(speaker) is { } own) w.Output?.SendMessage(own, $"〔{prefix}〕你：{text}");
         return true;
     }
 

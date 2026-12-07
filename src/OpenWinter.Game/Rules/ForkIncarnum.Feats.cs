@@ -48,13 +48,21 @@ public static partial class ForkIncarnum
 
     static int Owned(World w, Creature c, string kind) => OwnedFeats(w, c).Count(f => f.Kind == kind);
 
-    /// <summary>The essentia the feats give: one each for the incarnum feats, and Bonus Essentia's one or two.</summary>
+    /// <summary>The essentia the feats give: one each for the incarnum feats, Bonus Essentia's one or two, and Psycarnum Crystal's one.</summary>
     static int FeatEssentia(World w, Creature c)
     {
         int n = Owned(w, c, "CONTAINER");
         int bonus = Owned(w, c, "ESSENTIA");
-        return n + bonus * (ClassesOf(w, c).Any() ? 2 : 1);
+        return n + bonus * (ClassesOf(w, c).Any() ? 2 : 1) + (CrystalNear(w, c) ? 1 : 0);
     }
+
+    /// <summary>
+    /// Psycarnum Crystal (Kind CRYSTAL): one essentia more while the creature's psicrystal is alive, in its area and within reach (5 feet).
+    /// When the psicrystal moves away, what is invested past the pool is trimmed (ForkIncarnumLinks.Reconcile).
+    /// </summary>
+    public static bool CrystalNear(World w, Creature c) =>
+        Owned(w, c, "CRYSTAL") > 0 && ForkPsicrystal.Of(w, c) is { } crystal && crystal.Area != null && crystal.Area == c.Area
+        && System.Numerics.Vector3.Distance(crystal.Position, c.Position) <= ForkCompanion.Touch;
 
     /// <summary>
     /// What Expanded Soulmeld Capacity adds to a soulmeld of the list (+1, up to the Constitution modifier): on the soulmelds chosen at
@@ -221,6 +229,7 @@ public static partial class ForkIncarnum
             .DistinctBy(x => x.Item1).ToList();   // a feat with several rows (616) is one receptacle
         // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
         if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
+        list.AddRange(InvocationContainers(w, c));   // request 677
         return list;
     }
 

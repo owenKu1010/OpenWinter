@@ -204,6 +204,7 @@ public static partial class ObjectSerializer
         if (c.Description != t.GetLocString("Description").FirstString) s.SetLocString("Description", new LocString(c.Description));
 
         // Effects aren't saved, so a polymorphed creature is saved in its own form.
+        using var unshifted = Rules.ForkShift.Unshifted(c);   // request 657: its own body parts, wings, speed too
         var poly = Rules.EffectSystem.Polymorph(c);
         Sync(s, "Appearance_Type", GffType.Word, poly?.OldAppearance ?? c.AppearanceType, 0);
         Sync(s, "Gender", GffType.Byte, c.Gender, 0);

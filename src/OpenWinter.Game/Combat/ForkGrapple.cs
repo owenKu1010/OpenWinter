@@ -147,7 +147,7 @@ public sealed partial class CombatSystem
         int m = CreatureRules.BaseAttackBonus(_world, c) + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr)
             + Math.Clamp(4 * (GrappleSize(c) + GrappleStep(c) - MediumSize), -16, 16) + (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) ? 4 : 0)
             + ForkClassRules.AbilityCheckPenalty(c) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Grapple, resisting)
-            + (resisting ? ShieldWard(c) : 0);
+            + (resisting ? ShieldWard(c) : 0) + OpenWinter.Game.Rules.ForkRelicEffects.Grapple(_world, c);   // request 651
         var locals = c.Locals.Ints;
         m += locals.GetValueOrDefault(BonusLocal) + (escaping ? locals.GetValueOrDefault(EscapeLocal) : 0) + (resisting ? locals.GetValueOrDefault(ResistLocal) : 0);
         var t = _world.Resources.TwoDA("fork_grapplemod");

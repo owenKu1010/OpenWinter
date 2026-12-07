@@ -141,4 +141,29 @@ public class ForkWallTests
         f.Server.Tick(.01f);
         Assert.Equal("{\"wall\":[3,2.5,0.5,1]}", Assert.Single(Spawns()).Extra);
     }
+
+    /// <summary>677 C: whatever takes a wall away is told, with why.</summary>
+    [Fact]
+    public void AWallSaysHowItEnded()
+    {
+        var (w, area) = Make();
+        var rule = w.System<ForkWall>();
+        var seen = new List<(ForkWall.End, int)>();
+        rule.Ended += (_, why, spell) => seen.Add((why, spell));
+        Placeable Wall(float seconds)
+        {
+            var p = new Placeable();
+            w.Register(p);
+            w.AddToArea(p, area, new Vector3(20, 10, 0), 0);
+            Assert.True(rule.Make(p, 6, 3, 0.05f, 30, seconds));
+            return p;
+        }
+        var broken = Wall(0);
+        Assert.True(rule.SetBreakers(broken, "41"));
+        Assert.True(rule.BreakBy(broken, 41));
+        w.Destroy(Wall(0));
+        Wall(1);
+        for (int i = 0; i < 10; i++) rule.Step(0.5f);
+        Assert.Equal([(ForkWall.End.Broken, 41), (ForkWall.End.Destroyed, -1), (ForkWall.End.Expired, -1)], seen);
+    }
 }

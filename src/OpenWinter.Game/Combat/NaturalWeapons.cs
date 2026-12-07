@@ -157,6 +157,11 @@ public static class NaturalWeapons
             if (cls >= 0 && t.ColumnIndex("MaxLevel") >= 0 && !t.IsEmpty(r, "MaxLevel") && CreatureRules.ClassLevel(c, cls) > t.GetInt(r, "MaxLevel", int.MaxValue)) continue;   // request 560: MinLevel to MaxLevel is a range
             kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, Steps(w, t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         }
+        // Request 651: a relic's claws, the rows whose Relic column names a code the creature has.
+        if (c.Equipment.Count > 0 && tabletop && Array.IndexOf(t.Columns, "Relic") >= 0)
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Relic") is { Length: > 0 } code && code != "****" && Rules.ForkRelicEffects.Has(w, c, code))
+                    kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Spec is { } spec)
@@ -258,7 +263,7 @@ public static class NaturalWeapons
     /// <summary>Creature local string such as 1d4 (request 340): the damage of each of its two rake attacks while it grapples.</summary>
     public const string RakeLocal = "OW_RAKE";
     /// <summary>Base item of a creature slashing weapon (baseitems.2da).</summary>
-    const int SlashingCreatureWeapon = 71;
+    const int SlashingCreatureWeapon = 69;
     /// <summary>Item local int on the rake's claw: it is no weapon of the creature's own (no grab or rend from it).</summary>
     public const string RakeMark = "OW_RAKE_CLAW";
     static readonly ConditionalWeakTable<World, Dictionary<(int, int, int), Item>> Raked = new();
@@ -340,6 +345,9 @@ public static class NaturalWeapons
     /// <summary>Item local string NdM (request 409): the dice a natural weapon strikes with, read before its monster damage property (which only has the dice iprp_monstcost lists).</summary>
     public const string DiceLocal = "OW_NATURAL_DICE";
 
+    /// <summary>Item local int (fork_natural SaveHalf Will): a Will save (10 + half Hit Dice + Charisma) halves its damage.</summary>
+    public const string SaveHalfLocal = "OW_NATURAL_SAVEHALF";
+
     // Not in the world: a creature weapon with the row's dice as its monster damage.
     static Item Make(World w, int row, int strength, int extra = 0, int steps = 0, int fixedDice = 0)
     {
@@ -352,6 +360,8 @@ public static class NaturalWeapons
         item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
+        if (Array.IndexOf(t.Columns, "Relic") >= 0 && t.Get(row, "Relic") is { Length: > 0 } relic && relic != "****") item.Locals.Ints[Rules.ForkRelicEffects.ClawLocal] = 1;
+        if (t.ColumnIndex("SaveHalf") >= 0 && t.Get(row, "SaveHalf").Trim().Equals("Will", StringComparison.OrdinalIgnoreCase)) item.Locals.Ints[SaveHalfLocal] = 1;   // request 672: the lich's damaging touch
         // Request 470 item 4: Poison, a poison.2da row the bite carries (a viper's); each hit poisons as an on hit poison property does.
         if (t.GetInt(row, "Poison", -1) is >= 0 and var poison) item.Properties.Add(new ItemProperty { Type = CombatK.IpOnHit, SubType = PoisonOnHit, Param1Value = poison });
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)

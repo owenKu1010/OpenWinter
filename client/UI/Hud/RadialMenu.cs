@@ -1139,6 +1139,8 @@ public partial class RadialMenu : Control
                 list[4] = FamiliarEntry(false);
             else if (Fact("canLeavePossession"))
                 list[4] = new RadialEntry { Label = "Leave Body", Glyph = "eye", Act = () => Session.Request("possession-leave") };
+            else if (Fact("severedEye") || Fact("severedHand"))
+                list[4] = Category("Severed Part", "eye", SeveredRing);
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
             // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
@@ -1420,6 +1422,20 @@ public partial class RadialMenu : Control
     /// The setting belongs to the server (requests/HomeRequests.cs); each entry sends the level it wants, and the
     /// ring is rebuilt from the answer, so the level in force reads "As it is now" and cannot be pressed again.
     /// </summary>
+    /// <summary>Request 677: take control of an eye or hand that is out, or take it back.</summary>
+    List<RadialEntry> SeveredRing()
+    {
+        var ring = new List<RadialEntry>();
+        void Part(int kind, string control, string rejoin)
+        {
+            ring.Add(new RadialEntry { Label = control, Glyph = "eye", Act = () => Session.Request("part-control", new { kind }) });
+            ring.Add(new RadialEntry { Label = rejoin, Glyph = "exit", Act = () => Session.Request("part-rejoin", new { kind }) });
+        }
+        if (Fact("severedEye")) Part(0, "Control the Eye", "Rejoin the Eye");
+        if (Fact("severedHand")) Part(1, "Control the Hand", "Rejoin the Hand");
+        return ring;
+    }
+
     List<RadialEntry> HomeRing()
     {
         var ring = new List<RadialEntry>

@@ -240,6 +240,10 @@ public sealed class ItemVisual
     /// </summary>
     public ushort[] VisualEffects = Array.Empty<ushort>();
     public const byte NoLight = 255;
+    /// <summary>A weapon of fork_weapons.2da carries its row + 1 after the armour parts (index <see cref="WeaponRowAt"/>; weapons have no parts of their own to draw there).</summary>
+    public const int WeaponRowAt = 20;
+    /// <summary>The fork_weapons.2da row of the item, or -1.</summary>
+    public int WeaponRow => ArmorParts.Length > WeaponRowAt ? ArmorParts[WeaponRowAt] - 1 : -1;
     /// <summary>Bit 7 of <see cref="LightLevel"/>: the carrier's light reaches twice as far (a fork race's torchlight).</summary>
     public const byte DoubleLightFlag = 0x80;
     /// <summary>The iprp_lightcost.2da row without the flag.</summary>

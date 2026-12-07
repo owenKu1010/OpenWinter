@@ -61,7 +61,9 @@ public static class NetWeapon
     /// <summary>One try to get out: Escape Artist (int.MinValue without the skill) or bursting the net, whichever is likelier. A roll of 0 is rolled here.</summary>
     public static bool TryFree(World w, Creature c, int escapeBonus, int roll = 0)
     {
-        int burst = CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr);
+        int cutter = ForkGear.EntangleBonus(w, c);                      // 586-8
+        int burst = CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr) + cutter;
+        if (escapeBonus != int.MinValue) escapeBonus += cutter;
         bool escape = escapeBonus != int.MinValue && escapeBonus - EscapeDc >= burst - BurstDc;
         if ((roll > 0 ? roll : Random.Shared.Next(1, 21)) + (escape ? escapeBonus : burst) < (escape ? EscapeDc : BurstDc)) return false;
         w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == Tag);

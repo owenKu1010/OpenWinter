@@ -203,6 +203,20 @@ public partial class DmBlueprintPreview : VBoxContainer
         Frame(root, standing);
     }
 
+    /// <summary>A placeable by its placeables.2da row alone (a rune circle has no blueprint).</summary>
+    public void ShowPlaceable(int appearance)
+    {
+        Clear();
+        _frame.Visible = true;
+        _creatureBox.Visible = false;
+        string model = _content.Resources.TwoDA("placeables").Get(appearance, "ModelName");
+        if (string.IsNullOrEmpty(model) || _content.Models.Get(model) is not { } data) return;
+        var turn = new Node3D { Rotation = new Vector3(0, 0, Mathf.DegToRad(-30)) };
+        turn.AddChild(ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root);
+        _pivot.AddChild(turn);
+        Frame(turn, standing: true);
+    }
+
     /// <summary>A creature by its look alone (no blueprint), e.g. an appearance.2da row.</summary>
     public void ShowLook(Appearance look, string key, bool standing = false)
     {
@@ -350,7 +364,9 @@ public partial class DmBlueprintPreview : VBoxContainer
             return;
         }
 
-        _pivot.Position = -b.GetCenter();
+        // A turning stand turns about the model's middle, not its own origin (a sword's grip), or it swings out of the frame.
+        if (Spin) { _pivot.Position = Vector3.Zero; root.Position -= b.GetCenter(); }
+        else _pivot.Position = -b.GetCenter();
         var size = b.Size;
 
         // Fit each axis on its own. Taking the diagonal — what this used to do — pushes a long model back by

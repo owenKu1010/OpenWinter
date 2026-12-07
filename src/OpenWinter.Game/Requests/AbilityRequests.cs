@@ -184,6 +184,7 @@ public static class AbilityRequests
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
         if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
+        if (CreatureRules.OwnsFeat(w, pc, feat) && Players.ForkMartialPanel.Entered(w, pc, feat)) return;   // A15: the native martial choices' panel instead of PRC8's conversation
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
@@ -847,6 +848,9 @@ public static class AbilityRequests
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
             canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
+            // request 677: an eye or a hand of one's own that is out
+            severedEye = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Eye) != null,
+            severedHand = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Hand) != null,
         };
     }
 

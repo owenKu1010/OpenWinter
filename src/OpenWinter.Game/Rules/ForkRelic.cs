@@ -142,6 +142,7 @@ public static class ForkRelic
     public static int OpenTier(World w, Creature c, Item item)
     {
         if (!Worships(w, c, item)) return 0;
+        if (item.Locals.Ints.GetValueOrDefault(ForkRelicEffects.ShutLocal) > w.GameTime) return 0;   // request 651: shut for a while
         var tiers = Tiers(w, item);
         var kept = Reservations(c).Where(r => r.Item == item.Id).ToList();
         bool believer = tiers.Count > 0 && TrueBeliever(w, c);

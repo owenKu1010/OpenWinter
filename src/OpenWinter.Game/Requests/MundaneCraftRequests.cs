@@ -56,6 +56,14 @@ static class MundaneCraftRequests
         return MundaneClone.PlainResref(w, o.BaseItem) ?? "";
     }
 
+    /// <summary>What the stand falls back to when a thing's own blueprint is missing or has no model: a plain one of its base item, else something of its kind.</summary>
+    static string StandIn(World w, int baseItem, string key = "")
+    {
+        if (baseItem >= 0 && MundaneClone.PlainResref(w, baseItem) is { } plain) return plain;
+        if (key.Contains("mantle") && MundaneClone.PlainResref(w, 80) is { } cloak) return cloak;   // 80: cloak
+        return w.Resources.Contains("nw_it_mpotion001", OpenWinter.Aurora.Resources.ResType.Uti) ? "nw_it_mpotion001" : "";
+    }
+
     static void Send(Request r)
     {
         var w = r.World;
@@ -63,7 +71,7 @@ static class MundaneCraftRequests
             .OrderBy(o => o.Part).ThenBy(o => o.Name, StringComparer.Ordinal)
             .Select(o => new
             {
-                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
+                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), standIn = StandIn(w, o.BaseItem, o.Key), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
                 rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
                 dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();
@@ -126,7 +134,7 @@ static class MundaneCraftRequests
             var q = MundaneClone.Evaluate(w, r.Player, i);
             return new
             {
-                id = i.Id, model = MundaneClone.PlainResref(w, i.BaseItem) ?? "", name = ItemName(w, i), gold = q.PlainGold + q.Plan.Quote.Gold, xp = q.Plan.Quote.Xp, days = q.Plan.Quote.Days,
+                id = i.Id, model = MundaneClone.PlainResref(w, i.BaseItem) ?? i.ResRef, standIn = StandIn(w, i.BaseItem), name = ItemName(w, i), gold = q.PlainGold + q.Plan.Quote.Gold, xp = q.Plan.Quote.Xp, days = q.Plan.Quote.Days,
                 have = i.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(), problems = q.Problems,
             };
         }).ToArray();
@@ -158,7 +166,7 @@ static class MundaneCraftRequests
             if (r.Player.Gold < cost) problems.Add($"You need {cost} gold.");
             return new
             {
-                id = i.Id, model = i.ResRef, name = ItemName(w, i), gold = cost, dc, skill, skillName = SkillName(w, skill), rank,
+                id = i.Id, model = i.ResRef, standIn = StandIn(w, i.BaseItem), name = ItemName(w, i), gold = cost, dc, skill, skillName = SkillName(w, skill), rank,
                 have = new[] { $"{ForkSunder.DamageTaken(i)} / {ForkSunder.Of(w, i)!.Value.HitPoints}" }, problems,
             };
         }).ToArray();

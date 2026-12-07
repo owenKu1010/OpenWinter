@@ -273,7 +273,8 @@ public static class HitPoints
         bool noDamage = TakesNoDamage(target);
         if (!noDamage && hpLoss > 0)
         {
-            int after = before - hpLoss;
+            // Request 665: creatures that share a life pool split the damage.
+            int after = target is Creature shares ? ForkConstructTricks.Share(world, shares, hpLoss, damager) : before - hpLoss;
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
@@ -310,7 +311,7 @@ public static class HitPoints
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
         Damaged?.Invoke(target, damager, dealt, total);
 
-        CheckDeath(world, target, damager, before);
+        CheckDeath(world, target, damager, before, spellId);
         return before - Current(target);
     }
 
@@ -415,7 +416,8 @@ public static class HitPoints
                 int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
                     if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
-                int absorbed = Math.Min(physical, soak);
+                int lowered = target is Creature worn ? ForkLowerReduction.Of(worn) : 0;   // 677 B: off every reduction it has
+                int absorbed = Math.Min(physical, Math.Max(0, soak - lowered));
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
                     absorbed = Math.Min(absorbed, bestEffect.Ints[2]);
@@ -425,7 +427,7 @@ public static class HitPoints
                         if (bestEffect.Ints[2] <= 0) effects.Remove(target, bestEffect);
                     }
                 }
-                absorbed += Math.Min(physical - absorbed, ForkFeatGifts.StackedReduction(world, target));   // feats' x/–, on top
+                absorbed += Math.Min(physical - absorbed, Math.Max(0, ForkFeatGifts.StackedReduction(world, target) - lowered));   // feats' x/–, on top
                 if (breakdown != null) breakdown.Reduction += absorbed;
                 foreach (var type in dealt.Keys.Where(t => (t & PhysicalTypes) != 0).ToList())
                 {
@@ -443,7 +445,7 @@ public static class HitPoints
     }
 
     /// <summary>After hit points dropped from <paramref name="before"/>: dying for PCs, death for everything at its threshold.</summary>
-    public static void CheckDeath(World world, GameObject target, uint killer, int before)
+    public static void CheckDeath(World world, GameObject target, uint killer, int before, int spellId = -1)
     {
         int hp = Current(target);
         if (hp > 0 || IsDead(target)) return;
@@ -468,7 +470,7 @@ public static class HitPoints
         // A blow that leaves -11 or fewer hit points ends the body as a spectacular death does: it lasts three
         // seconds, not its decay time (nwserver corpse_drops dmgover5..12: -10 lasts 5 s, -11 3 s).
         if (target is Creature { IsDead: false } overkilled && hp <= DeathThreshold(world, overkilled) - 1) overkilled.SpectacularDeath = true;
-        Die(world, target, killer);
+        Die(world, target, killer, spellId);
     }
 
     /// <summary>EffectDeath: kills outright unless plot or immortal.</summary>
@@ -482,7 +484,7 @@ public static class HitPoints
     public static int DeadRounds(World world, Creature c) =>
         !c.IsDead || !c.Locals.Floats.TryGetValue(DiedAt, out float at) ? -1 : (int)Math.Max(0, Math.Floor((world.GameTime - at) / 6.0));
 
-    public static void Kill(World world, GameObject target, uint killer, bool spectacular = false)
+    public static void Kill(World world, GameObject target, uint killer, bool spectacular = false, int spellId = -1)
     {
         if (IsDead(target) || target.Plot || target is Creature { IsImmortal: true } or Creature { Player.IsAreaLoading: true }) return;
         if (target is not (Creature or Placeable or Door)) return;
@@ -495,13 +497,20 @@ public static class HitPoints
         if (target is Creature dying) dying.SpectacularDeath = spectacular;
         // A door keeps its hit points (nwserver, parity suite door_bashed: EK_0.now.hp).
         if (target is not Door) Set(target, Math.Min(Current(target), (target is Creature killed ? DeathThreshold(world, killed) : PlayerDeathThreshold) - 1));
-        Die(world, target, killer);
+        Die(world, target, killer, spellId);
     }
 
+    /// <summary>677 G: int local of the dead: spells.2da row + 1 of the spell or invocation that killed it.</summary>
+    public const string KillSpellLocal = "OW_KILL_SPELL";
+
+    /// <summary>677 G: the spell that killed it, or -1. Already set when OnDeath and <see cref="ServerEvents.CreatureDied"/> run.</summary>
+    public static int KillingSpell(GameObject o) => o.Locals.Ints.GetValueOrDefault(KillSpellLocal) - 1;
+
     /// <summary>Marks the object dead and runs its death events (creature OnDeath, module OnPlayerDeath for PCs).</summary>
-    public static void Die(World world, GameObject target, uint killer)
+    public static void Die(World world, GameObject target, uint killer, int spellId = -1)
     {
         if (IsDead(target)) return;
+        if (spellId >= 0) target.Locals.Ints[KillSpellLocal] = spellId + 1; else target.Locals.Ints.Remove(KillSpellLocal);
         if (target is Creature c)
         {
             c.IsDead = true;

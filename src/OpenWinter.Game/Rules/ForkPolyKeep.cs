@@ -13,7 +13,7 @@ public static class ForkPolyKeep
 {
     public const string Local = "OW_POLY_KEEPS";
 
-    public static bool Keeps(Creature c) => c.Locals.Ints.GetValueOrDefault(Local) > 0;
+    public static bool Keeps(Creature c) => c.Locals.Ints.GetValueOrDefault(Local) > 0 || c.PolymorphForm?.Shift != null;   // request 657
 
     /// <summary>PolymorphKeepsPowers (push the creature, 1 or 0 or -1 to ask; pops 1 while it keeps them).</summary>
     [NwnxFunc("OpenWinter", "PolymorphKeepsPowers")]

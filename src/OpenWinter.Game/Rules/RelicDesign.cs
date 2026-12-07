@@ -15,7 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// nothing of holds nothing back) and spells the maker has to be able to cast. Her item's own properties are the base effect, paid for when it was made;
 /// the relic step costs half the price of the abilities as ordinary properties (the design's own figure, 12.4, to be confirmed), a day for each 1,000 gp,
 /// the cost halved in gold and 1/25 in XP. Caster level is fixed at 20. Marked OW_RELIC = "Custom", OW_RELIC_DEITY the god, for the relic interface
-/// (接口 568). Not done: the kinds E, G, I and J (接口 598), blindsense for kind H (no property for it), the theme data.
+/// (接口 568). Rows of kinds E (a fear aura), G (levels of a class ability), and H and I carry no property but an effect code (column Effect, "{0}" = the value; ForkRelicEffects, 接口 598)
+/// and a price of their own for each point (column Price). Kinds H (blindsense), I (what a save or a coup de grace sets off) and F (energy resistance) are rows too. Not done: kind J, the theme data.
 /// </summary>
 public static class RelicDesign
 {
@@ -28,7 +29,7 @@ public static class RelicDesign
 
     /// <summary>A row of fork_relicability: Ability, Name, Kind (A B C H), PropType (itempropdef row), SubType (or ****), CostTable (itempropdef's when ****), Max3..Max8
     /// (the largest value at that slot, 0 = not at that slot), Budget (B only: points a value of 1 takes), Weapon (1 = weapons only), Theme (domain labels, '|'), MakeSpells (';'), Text.</summary>
-    public sealed record Ability(string Code, string Name, string Kind, int PropType, int SubType, int CostTable, int[] MaxBySlot, int Budget, bool WeaponOnly, string Theme, int[] MakeSpells, string Text);
+    public sealed record Ability(string Code, string Name, string Kind, int PropType, int SubType, int CostTable, int[] MaxBySlot, int Budget, bool WeaponOnly, string Theme, int[] MakeSpells, string Text, string Effect = "", int Price = 0, bool Unavailable = false);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -45,16 +46,18 @@ public static class RelicDesign
             var t = w.Resources.TwoDA(Table);
             for (int r = 0; r < t.RowCount; r++)
             {
-                if (t.Get(r, "Ability") is not { Length: > 0 } code || t.GetInt(r, "PropType", -1) < 0) continue;
+                string effect = Array.IndexOf(t.Columns, "Effect") >= 0 && t.Get(r, "Effect") is { } e && e != "****" ? e.Trim() : "";
+                if (t.Get(r, "Ability") is not { Length: > 0 } code || (t.GetInt(r, "PropType", -1) < 0 && effect.Length == 0)) continue;
                 int type = t.GetInt(r, "PropType", -1);
                 int cost = t.GetInt(r, "CostTable", -1);
-                if (cost < 0) cost = w.Resources.TwoDA("itempropdef").GetInt(type, "CostTableResRef", 0);
+                if (cost < 0 && type >= 0) cost = w.Resources.TwoDA("itempropdef").GetInt(type, "CostTableResRef", 0);
                 var max = new int[9];
                 for (int s = MinSlot; s <= MaxSlot; s++) max[s] = t.GetInt(r, $"Max{s}", 0);
                 var spells = t.Get(r, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(x => int.TryParse(x, out var n) ? n : -1).Where(n => n >= 0).ToArray();
+                    .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).ToArray();
                 list.Add(new Ability(code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Kind"), type, t.GetInt(r, "SubType", 0), cost, max,
-                    Math.Max(1, t.GetInt(r, "Budget", 1)), t.GetInt(r, "Weapon", 0) != 0, t.Get(r, "Theme"), spells, t.Get(r, "Text")));
+                    Math.Max(1, t.GetInt(r, "Budget", 1)), t.GetInt(r, "Weapon", 0) != 0, t.Get(r, "Theme"), spells.Where(n => n >= 0).ToArray(), t.Get(r, "Text"),
+                    effect, Array.IndexOf(t.Columns, "Price") >= 0 ? t.GetInt(r, "Price", 0) : 0, spells.Any(n => n < 0)));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -62,7 +65,7 @@ public static class RelicDesign
     }
 
     /// <summary>The domains of the god the maker follows (empty = the table says nothing, any theme).</summary>
-    static bool ThemeFits(World w, string deity, string theme)
+    internal static bool ThemeFits(World w, string deity, string theme)
     {
         if (string.IsNullOrWhiteSpace(theme) || theme == "****") return true;
         var held = ForkRaceDomain.OfDeity(w, deity);
@@ -73,9 +76,9 @@ public static class RelicDesign
         return false;
     }
 
-    /// <summary>The abilities the maker could put at this slot: rows with a value at the slot and a theme the god allows.</summary>
-    public static List<Ability> For(World w, Creature maker, int slot) =>
-        Catalog(w).Where(a => slot is >= MinSlot and <= MaxSlot && a.MaxBySlot[slot] > 0 && ThemeFits(w, maker.Deity, a.Theme)).ToList();
+    /// <summary>The abilities that go at this slot, all of them: the page lists them for everyone, and <see cref="Evaluate"/> refuses what the maker's god doesn't allow.</summary>
+    public static List<Ability> For(World w, int slot) =>
+        Catalog(w).Where(a => slot is >= MinSlot and <= MaxSlot && a.MaxBySlot[slot] > 0).ToList();
 
     /// <summary>Her own items the maker could sanctify: not already a relic, not locked.</summary>
     public static List<Item> Candidates(World w, Creature maker) =>
@@ -117,7 +120,7 @@ public static class RelicDesign
     /// <summary>The properties of the tiers, each tagged with its group for the relic interface (OW_RELIC_T1, OW_RELIC_T2).</summary>
     static List<ItemProperty> PropsOf(World w, IEnumerable<Tier> tiers, List<Ability> catalog) =>
         tiers.SelectMany((t, i) => t.Spells.Select(p => MakeSpell(w, p))
-            .Concat(t.Abilities.Select(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { } row ? MakeAbility(row, a.Value) : null).Where(p => p != null).Select(p => p!))
+            .Concat(t.Abilities.Select(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { PropType: >= 0 } row ? MakeAbility(row, a.Value) : null).Where(p => p != null).Select(p => p!))
             .Select(p => { p.Tag = i == 0 ? "OW_RELIC_T1" : "OW_RELIC_T2"; return p; })).ToList();
 
     public static Plan Evaluate(World w, Creature maker, uint itemId, IReadOnlyList<Tier> tiers)
@@ -159,6 +162,7 @@ public static class RelicDesign
                 if (max <= 0) why.Add("An ability you chose can't go in that slot.");
                 else if (a.Value < 1 || a.Value > max) why.Add($"An ability's value has to be from 1 to {max} at that slot.");
                 if (row.WeaponOnly && !weapon) why.Add("An ability you chose is for weapons only.");
+                if (row.Unavailable) why.Add("Something it needs isn't in the game yet.");
                 if (!ThemeFits(w, maker.Deity, row.Theme)) why.Add("Your god doesn't allow an ability you chose.");
                 if (row.Kind == "B") points += row.Budget * Math.Max(1, a.Value);
                 foreach (var sp in row.MakeSpells) groups.Add([sp]);
@@ -174,7 +178,8 @@ public static class RelicDesign
         var now = item.Properties.Where(p => p.Valid).ToList();
         // the design's price (12.4, the user's yes): the lowest tier's abilities as ordinary properties, times one half; the second tier is free
         var lowest = added.Where(p => p.Tag == "OW_RELIC_T1").ToList();
-        decimal market = Math.Max(0, ItemPricing.Price(w, item.BaseItem, now.Concat(lowest)).Gold - ItemPricing.Price(w, item.BaseItem, now).Gold) / 2m;
+        long programmed = tiers[0].Abilities.Sum(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { } row ? (long)row.Price * Math.Max(1, a.Value) : 0);
+        decimal market = (Math.Max(0, ItemPricing.Price(w, item.BaseItem, now.Concat(lowest)).Gold - ItemPricing.Price(w, item.BaseItem, now).Gold) + programmed) / 2m;
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(market, s));
         var kind = ItemEnchanting.KindOf(w, item) ?? CraftKind.Wondrous;
         if (s.NeedFeat)
@@ -230,7 +235,15 @@ public static class RelicDesign
         // what the item had is the base effect (OW_RELIC_BASE); the tiers' slots and character levels (MinHD = 2 x slot - 1) are the interface's (接口 568)
         foreach (var p in item.Properties.Where(p => p.Tag.Length == 0)) p.Tag = "OW_RELIC_BASE";
         var tiers = FromWire(f.Length > 1 ? f[1] : "");
-        foreach (var p in PropsOf(w, tiers, Catalog(w))) item.Properties.Add(p);
+        var catalog = Catalog(w);
+        foreach (var p in PropsOf(w, tiers, catalog)) item.Properties.Add(p);
+        for (int i = 0; i < tiers.Count; i++)
+        {
+            var codes = string.Join(';', tiers[i].Abilities.Select(a => catalog.FirstOrDefault(c => c.Code == a.Code) is { Effect.Length: > 0 } row ? row.Effect.Replace("{0}", a.Value.ToString()) : "").Where(x => x.Length > 0));
+            if (codes.Length == 0) continue;
+            item.Locals.Strings[ForkRelicEffects.EffectLocal + (i + 1)] = codes;
+            item.Locals.Touch(ForkRelicEffects.EffectLocal + (i + 1));
+        }
         for (int i = 0; i < tiers.Count; i++)
         {
             item.Locals.Ints[$"OW_RELIC_SLOT{i + 1}"] = tiers[i].Slot;

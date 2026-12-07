@@ -19,7 +19,7 @@ public partial class SpellFx
         bool offHand = d.TryGetProperty("offHand", out var off) && off.GetBoolean();
         int slot = offHand ? PartBasedBuilder.SlotLeft : PartBasedBuilder.SlotRight;
         if (look.Equipment.FirstOrDefault(e => e.Slot == slot) is not { } held) return;
-        if (ForkGunFx.Find(content.Resources.TwoDA(ForkGunFx.Table), held.BaseItem) is not { } gun) return;
+        if (ForkGunFx.Find(content.Resources.TwoDA(ForkGunFx.Table), held.BaseItem, held.WeaponRow) is not { } gun) return;
         if (gun.Sound.Length == 0 && gun.Muzzle.Length == 0 && gun.Projectile.Length == 0 && gun.Beam.Length == 0) return;
         GetTree().CreateTimer(Math.Max(0.01, gun.Delay)).Timeout += () => Fire(gun, shooter, attacker, target, offHand);
     }

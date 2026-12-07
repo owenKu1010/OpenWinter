@@ -170,6 +170,9 @@ public static class ForkSongs
         return (has, bonus);
     }
 
+    public const string HarmonizeLocal = "OW_HARMONIZE";
+    static int Harmony(Creature c) => c.Locals.Ints.GetValueOrDefault(HarmonizeLocal);
+
     static bool Silent(Creature c) => c.Effects.Any(e => e.Type == CombatK.EffectSilence);
     static bool Deaf(Creature c) => c.Effects.Any(e => e.Type == CombatK.EffectDeaf);
 
@@ -195,7 +198,8 @@ public static class ForkSongs
         int cost = Math.Max(1, t.GetInt(row, "Cost", 1));   // request 456, 3: uses one start spends
         if (Uses(w, c, pool) < cost) return NoUses;
         bool second = Songs(w, c).Count == 1;   // request 456: the quick prelude starts a second song while one plays (CAr), not the first
-        TurnEconomy.Note(w, c, second && HasKind(w, c, KindSubvocalize) ? TurnEconomy.Swift : TurnEconomy.Standard);
+        // request 664 (Greater Harmonize): OW_HARMONIZE 1 or 2 makes starting a move action
+        TurnEconomy.Note(w, c, second && HasKind(w, c, KindSubvocalize) ? TurnEconomy.Swift : Harmony(c) >= 1 ? TurnEconomy.Move : TurnEconomy.Standard);
         for (int i = 0; i < cost; i++) Spend(w, c, pool);
         // A deaf bard has a 20% chance to fail when he tries to use bardic music (PHB p.30); the use is spent.
         if (Deaf(c) && (Percent?.Invoke() ?? Random.Shared.Next(1, 101)) <= 20) return DeafFailed;
@@ -347,7 +351,7 @@ public static class ForkSongs
                 s.Round++;
                 if (s.MaxRounds > 0 && s.Round > s.MaxRounds) { Stop(w, c, s.Row, ReasonRounds); continue; }
                 // Combine songs: one standard action keeps both up.
-                if (s.Concentrate && !paid) { TurnEconomy.Note(w, c, TurnEconomy.Standard); paid = true; }
+                if (s.Concentrate && !paid) { TurnEconomy.Note(w, c, Harmony(c) >= 2 ? TurnEconomy.Move : TurnEconomy.Standard); paid = true; }
                 Run(w, c, s, EventRound);
             }
         }

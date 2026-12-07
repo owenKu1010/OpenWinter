@@ -1,4 +1,4 @@
-using OpenWinter.Aurora.Formats;
+﻿using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
@@ -111,7 +111,7 @@ public class ForkMiscApi393Tests
         Table(s, "fork_precision", "   Feat Dice Cond Energy\n0  9504 1d6 Melee,VsAttacker ****\n1  9505 2d6 Unarmed,Align:Evil Fire\n");
         var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
         var foe = s.Foe(1.2f, 0);
-        var rules = s.Combat.Rules;
+        var rules = (CreatureCombatRules)s.Combat.Rules;
         var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
         s.Pc.Feats.Add(9504); s.Pc.Feats.Add(9505);
         Assert.Empty(ForkPrecision.Dice(s.W, (CreatureCombatRules)rules, a));                                 // the foe has not struck at me, the blow is armed
@@ -182,5 +182,246 @@ public class ForkMiscApi393Tests
         Assert.Equal(skills.Bonus(s.Pc, Spot), skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);   // Spot's modifier in place of Listen's
         s.Classic();
         Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
+    }
+
+    [DataFact]
+    public void BoltedOnGearCountsOnlyWhereItsRowSaysItWorks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_gear", "   Label Name SkillBonus ArmourOnly Terrain EntangleEscape HiddenDC\n0  camo c hide:2 **** ITEM **** ****\n1  keel k swim:2 1 **** **** ****\n2  cutter n **** **** **** 4 15\n");
+        const int Hide = SkillIds.Hide, Swim = 20;
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(56));
+        shield.Template.SetString(ForkGear.GearField, "keel");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Swim));                      // a keel does a shield no good
+        shield.Template.SetString(ForkGear.GearField, "camo");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Hide));                      // no ground painted on it
+        shield.Locals.Strings[ForkGear.CamouflageLocal] = ForkTerrain.Of(s.W, s.Pc).ToString();
+        Assert.Equal(2, ForkGear.SkillBonus(s.W, s.Pc, Hide));
+        shield.Template.SetString(ForkGear.GearField, "cutter");
+        Assert.Equal(15, ForkGear.HiddenDC(s.W, s.Pc));
+        Assert.Equal(0, ForkGear.EntangleBonus(s.W, s.Pc));                         // only the body armour's spikes cut a net
+    }
+
+    [DataFact]
+    public void AMasterGlyphWorksOnThoseInsideAndLetsThemGo()
+    {
+        using var s = new Scene();
+        Table(s, "fork_abolethglyph", "   Label Name Radius Effect\n0  LAW law 30 LAW\n");
+        s.Pc.LawfulChaotic = 15;
+        var at = new Location(s.Pc.Area!.Id, s.Pc.Position, 0);
+        var glyph = ForkAbolethGlyph.CreateMaster(s.W, at, null, "LAW")!;
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Contains(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.Suppress(s.W, glyph);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.SpellLanded(s.W, glyph, ForkAbolethGlyph.Disjunction);
+        Assert.True(glyph.IsDestroyed || !ForkAbolethGlyph.Glyphs(s.Pc.Area!).Any());
+    }
+
+    [DataFact]
+    public void APlainGlyphCastsItsSpellOnTheEnemyThatComesToIt()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(6f, 0);
+        var glyph = ForkAbolethGlyph.Create(s.W, new Location(foe.Area!.Id, foe.Position, 0), s.Pc, 107, 9)!;   // magic missile
+        for (int i = 0; i < 80; i++) s.F.Server.Tick(.1f);
+        Assert.True(glyph.Locals.Floats.GetValueOrDefault(ForkAbolethGlyph.ReadyLocal) > 0);
+        Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
+    }
+
+    [DataFact]
+    public void ArmourSpikesTakeTheirOwnEnchantment()
+    {
+        using var s = new Scene();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(16));
+        armour.Template.SetInt(ForkGear.SpikesField, 1);
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Plus() => rules.Enhancement(rules.Context(s.Pc, foe, armour, true, new HighDice()));
+        Assert.Equal(0, Plus());
+        armour.Locals.Ints[ForkArmorSpikes.EnhanceLocal] = 2;
+        Assert.Equal(2, Plus());
+    }
+
+    [DataFact]
+    public void AWallWalkerGoesAtHalfSpeedOnTheCeiling()
+    {
+        using var s = new Scene();
+        s.Pc.Locals.Ints[CreatureRules.ClimbLocal] = 1;
+        s.Pc.Locals.Ints[CreatureRules.ClimbHalfLocal] = 1;
+        Assert.Equal(1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));                 // on the floor
+        s.Pc.Locals.Ints["OW_CLINGING"] = 1;
+        Assert.Equal(CreatureRules.IsClinging(s.Pc) ? 0.5f : 1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));
+        Assert.True(CreatureRules.IsClinging(s.Pc));
+        Assert.NotNull(ForkRun.Refusal(s.W, s.Pc));
+    }
+
+    [DataFact]
+    public void ExoticArmourWithoutItsFeatIsWornButCostsItsCheckPenaltyOnAttacks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_armor", "   Label AC CheckPenalty Exotic ExoticFeat\n0  odd 5 -4 1 9520\n");
+        var armour = s.Make(16);
+        armour.Template.SetString(ForkArmor.KindField, "odd");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        s.Give(s.Pc, EquipSlot.Chest, armour);
+        int Attack() => rules.AttackBonus(rules.Context(s.Pc, foe, sword, false, new HighDice()));
+        int penalty = ForkArmor.UnfamiliarPenalty(s.W, s.Pc);
+        Assert.True(penalty > 0);
+        int without = Attack();
+        s.Pc.Feats.Add(9520);
+        Assert.Equal(0, ForkArmor.UnfamiliarPenalty(s.W, s.Pc));
+        Assert.Equal(without + penalty, Attack());
+    }
+
+    [DataFact]
+    public void OneThatSqueezesGoesThroughCracksButNotWhatIsAirtight()
+    {
+        using var s = new Scene();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkSqueeze.Mark] = 1;
+        Assert.True(ForkSqueeze.Is(s.W, s.Pc));
+        Assert.Same(s.Pc.Area!.Walkmesh.Squeezing, CreatureRules.GroundFor(s.W, s.Pc));
+        var door = new Door();
+        Assert.True(ForkSqueeze.Leaves(door));
+        door.Locals.Ints[ForkSqueeze.AirtightLocal] = 1;
+        Assert.False(ForkSqueeze.Leaves(door));
+        var thing = new Placeable();
+        Assert.False(ForkSqueeze.Leaves(thing));
+        thing.Locals.Ints[ForkSqueeze.BarsLocal] = 1;
+        Assert.True(ForkSqueeze.Leaves(thing));
+        s.Classic();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+    }
+
+    [DataFact]
+    public void AnEffectGivesMovementModesAndTakesThemBackWhenItEnds()
+    {
+        using var s = new Scene();
+        var k = EffectConstants.Of(s.W);
+        var effects = s.W.System<EffectSystem>();
+        var wings = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFeatGifts.MoveTag + "fly=60,man=4" };
+        effects.Apply(wings, k.Permanent, s.Pc, 0);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(60, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+        Assert.Equal(4, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.ManeuverLocal));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFlight.NoFlyTag }, k.Permanent, s.Pc, 0);
+        Assert.NotNull(ForkFlight.Hindrance(s.W, s.Pc));
+        effects.RemoveWhere(s.Pc, e => e.Tag.StartsWith(ForkFeatGifts.MoveTag, StringComparison.Ordinal));
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+    }
+
+    [DataFact]
+    public void LoweredReductionTakesTheLargestOffWhatTheCreatureHas()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Equal(5, ForkLowerReduction.Of(foe));
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Single(foe.Effects.Where(e => e.Tag == "OW_LOWERDR:5"));
+    }
+
+    [DataFact]
+    public void APsionicSealOnAChestGoesOffOnceAndIsGone()
+    {
+        using var s = new Scene();
+        var chest = new Placeable { Tag = "chest" };
+        s.W.Register(chest);
+        s.W.AddToArea(chest, s.Pc.Area!, s.Pc.Position, 0, exact: true, enterEvent: false);
+        Assert.True(ForkPsiSeal.Place(s.W, null, chest, 107, 5));
+        Assert.False(ForkPsiSeal.Place(s.W, null, chest, 107, 5));      // one to an object
+        var foe = s.Foe(1.2f, 0);
+        Assert.True(ForkPsiSeal.Fire(s.W, chest, foe));
+        Assert.False(ForkPsiSeal.Fire(s.W, chest, foe));
+    }
+
+    [DataFact]
+    public void TheGreaterIceHeartFreezesItsBearer()
+    {
+        using var s = new Scene();
+        var heart = s.Make(Longsword);
+        heart.Locals.Strings[ForkIceHeart.SpecialLocal] = ForkIceHeart.Greater;
+        s.Give(s.Pc, EquipSlot.RightHand, heart);
+        int before = s.Pc.CurrentHitPoints;
+        for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
+        Assert.True(s.Pc.CurrentHitPoints < before);
+    }
+
+    /// <summary>677 C: a handler hears an open or unlock attempt on a shut door and may stop it.</summary>
+    [Fact]
+    public void ADoorTellsWhoTriesItAndMayRefuse()
+    {
+        using var s = new Scene();
+        var door = new Door();
+        var locked = (ILockable)door;
+        locked.IsLocked = true;
+        s.W.Register(door);
+        s.W.AddToArea(door, s.Pc.Area!, s.Pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
+        var seen = new List<(GameObject?, DoorAttempt, int)>();
+        bool stop = true;
+        s.W.Events.DoorTried += (_, by, how, spell) => { seen.Add((by, how, spell)); return stop; };
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Unlock(s.W, door, s.Pc));
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Open(s.W, door, s.Pc));
+        s.W.System<OpenWinter.Game.Spells.SpellSystem>().Landed(door, s.Pc.Id, 41, false);
+        Assert.Equal([(s.Pc, DoorAttempt.Unlock, -1), (s.Pc, DoorAttempt.Open, -1), (s.Pc, DoorAttempt.Spell, 41)], seen);
+        Assert.True(locked.IsLocked);
+        stop = false;
+        locked.IsLocked = false;
+        Assert.True(OpenWinter.Game.WorldObjects.DoorService.Open(s.W, door, s.Pc));
+    }
+
+    /// <summary>677 G: the dead keep which spell killed them; a shove says what stopped it.</summary>
+    [Fact]
+    public void KillingSpellAndShoveBlocker()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.5f, 0);
+        var to = new System.Numerics.Vector2(s.Pc.Position.X - foe.Position.X, s.Pc.Position.Y - foe.Position.Y);
+        float went = Movement.Push(s.W, foe, to, 6, out var blocker);
+        Assert.True(went < 6);
+        Assert.Same(s.Pc, blocker);
+        float away = Movement.Push(s.W, foe, -to, 1, out blocker);
+        Assert.Equal(1, away, 2);
+        Assert.Null(blocker);
+        int told = -2;
+        s.W.Events.CreatureDied += (c, _) => told = HitPoints.KillingSpell(c);
+        HitPoints.Kill(s.W, foe, s.Pc.Id, spellId: 41);
+        Assert.Equal(41, told);
+    }
+
+    /// <summary>680 (PHB p.113): Strength x1.5 on a one-handed weapon in two hands; not light ones, a rapier, or with a shield.</summary>
+    [Theory]
+    [InlineData(1, false, 6)]      // longsword
+    [InlineData(1, true, 4)]       // longsword and a shield
+    [InlineData(22, false, 4)]     // dagger
+    [InlineData(51, false, 4)]     // rapier
+    [InlineData(13, false, 6)]     // greatsword
+    public void StrengthOnAWeaponHeldInBothHands(int baseItem, bool shield, int expected)
+    {
+        using var s = new Scene();
+        s.Pc.Abilities[NwRules.AbilityStr] = 18;
+        var weapon = s.Make(baseItem);
+        s.Give(s.Pc, EquipSlot.RightHand, weapon);
+        if (shield) s.Give(s.Pc, EquipSlot.LeftHand, s.Make(57));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.Equal(expected, rules.StrengthDamage(rules.Context(s.Pc, s.Foe(1, 0), weapon, false, new HighDice()), rules.Stats(weapon)));
+    }
+
+    /// <summary>679: only a card with a row runs, and rules-info lists them.</summary>
+    [Fact]
+    public void HandbookCardsComeFromTheTable()
+    {
+        using var s = new Scene();
+        Assert.Empty(ForkHandbook.Cards(s.W));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 5));
+        Table(s, "fork_handbook", "Label Card Script\n0 Area 42 zh_hb_area\n1 Shadow 5 zh_hb_shadow");
+        Assert.Equal([5, 42], ForkHandbook.Cards(s.W));
+        Assert.True(ForkHandbook.Use(s.W, s.Pc, 42));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 8));
     }
 }

@@ -28,7 +28,7 @@ public sealed partial class CombatSystem
         string Either(string a0, string a1) => Random.Shared.Next(2) == 0 ? Cell(a0) : Cell(a1);
         var played = new List<string>();
         // request 631: a firearm with a report of its own is heard from the shooter (the client plays it), not as a bow shot
-        bool report = a.Ranged && a.Weapon != null && ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), a.Weapon.BaseItem) is { Sound.Length: > 0 };
+        bool report = a.Ranged && a.Weapon != null && ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), a.Weapon.BaseItem, OpenWinter.Game.Rules.ForkWeaponKind.Row(_world, a.Weapon)) is { Sound.Length: > 0 };
         if (a.Ranged && !report) played.Add(Either("Miss0", "Miss1"));
         if (o.Hit)
         {

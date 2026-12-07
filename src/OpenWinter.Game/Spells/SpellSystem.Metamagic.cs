@@ -112,6 +112,7 @@ public sealed partial class SpellSystem
                 _world.After(0, () => { if (!other.IsDestroyed) _world.System<EffectSystem>().Apply(rest, EffectConstants.Of(_world).Instant, other, 0); }, persist: false);
             }
         }
+        if (e.SpellId >= 0 && ForkTemplates.BreathPercent(_world, _world.Get(e.Creator), e.SpellId) is var breath and not 100) { e = e.Clone(); e.Ints[0] = Math.Max(1, e.Ints[0] * breath / 100); }   // request 663
         // Nonlethal Substitution: a spell's energy damage counts as nonlethal (marked here, counted when it lands).
         if (e.SpellId >= 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && ForkMetaMagic.CastsNonlethal(_world, _world.Get(e.Creator)))
         {

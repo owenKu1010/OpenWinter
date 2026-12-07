@@ -127,6 +127,7 @@ public static class ManeuverRecovery
             ints.Remove("ETBL_Island_In_Time_Expended");
             // 永恒训练给的对某族加值同时拿掉（PRC：PRCRemoveEffectsFromSpell(ETBL_RACIAL_TYPE)）
             w.System<EffectSystem>().RemoveWhere(c, e => e.SpellId == SpellEternalTrainingRace);
+            ForkMartial.ForgetLent(w, c);   // A15：永恒训练借来的招式到这场遭遇为止
         }
     }
 

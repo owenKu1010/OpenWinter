@@ -129,7 +129,7 @@ public sealed partial class ForkFlight : IWorldSystem
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
     static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);
-    public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average), Clumsy, Perfect);
+    public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average) + Int(c, ForkTemplates.FlyStepLocal), Clumsy, Perfect);
     /// <summary>Good maneuverability or better, or the Hover feat (OW_FLY_HOVER, the table's Hover).</summary>
     public static bool CanHover(World? w, Creature c) => Maneuver(w, c) >= Good || Stat(w, c, HoverLocal, "Hover") > 0;
     public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c) && !SavantForm.Flies(c);
@@ -142,7 +142,7 @@ public sealed partial class ForkFlight : IWorldSystem
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
 
     /// <summary>Medium armour starts at a base AC of 4.</summary>
-    public static bool SlowedByArmour(World w, Creature c) => c.PolymorphForm == null && CreatureRules.ArmourBaseAC(w, c) >= 4;
+    public static bool SlowedByArmour(World w, Creature c) => c.PolymorphForm is not { GearLocked: true } && CreatureRules.ArmourBaseAC(w, c) >= 4;
 
     public static int SpeedFeet(World w, Creature c)
     {
@@ -163,6 +163,10 @@ public sealed partial class ForkFlight : IWorldSystem
 
     static bool IsOut(Creature c) => c.IsDead || c.IsDying || CombatVision.Helpless(c);
 
+    /// <summary>An effect with this tag keeps the creature on the ground for as long as it lasts, and drops one in the air (request 677 A).</summary>
+    public const string NoFlyTag = "OW_NOFLY";
+    public static bool Grounded(Creature c) => c.Effects.Any(e => e.Tag == NoFlyTag);
+
     /// <summary>Why the creature can't fly now (a message for its player), or null. Being in the air already is not asked.</summary>
     public static string? Hindrance(World w, Creature c)
     {
@@ -171,6 +175,7 @@ public sealed partial class ForkFlight : IWorldSystem
         if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
+        if (Grounded(c)) return "Something keeps you from flying.";
         return null;
     }
 
@@ -348,7 +353,7 @@ public sealed partial class ForkFlight : IWorldSystem
             return;
         }
         // Helpless in the air, or wings held fast: a creature that can't hover drops.
-        if (IsOut(c) || IsBound(c) && !CanHover(_world, c)) { Fall(c, f); return; }
+        if (IsOut(c) || Grounded(c) || IsBound(c) && !CanHover(_world, c)) { Fall(c, f); return; }
         if (Int(c, StateLocal) == Sinking) { if (Down(c)) Settle(c); return; }
         if (IsBound(c) || TooYoung(c) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
         if (!CanCarry(c)) { Say(c, "You carry too much to fly."); ComeDown(c); return; }

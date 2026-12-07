@@ -205,6 +205,9 @@ public static class ItemMaterials
     sealed class CatalogBox { public Dictionary<int, string>? Plain; }
     static readonly ConditionalWeakTable<ResMan, CatalogBox> Catalogs = new();
 
+    // the rod and staff bases hold only magic items (PRC8 gives them blank "crafted rod / staff" blueprints): nothing to smith
+    const int MagicRod = 44, MagicStaff = 45;
+
     /// <summary>
     /// One plain blueprint for each armor, shield and weapon base item: the first (by resref, stock "nw_" ones before others) with no item properties,
     /// not plot, not a stack. This is what the page's "make a new one" list offers; read from the resources once.
@@ -220,7 +223,7 @@ public static class ItemMaterials
         {
             if (w.Resources.ReadGff(key.ResRef, ResType.Uti) is not { } uti) continue;
             int baseItem = (int)uti.GetInt("BaseItem", -1);
-            if (best.ContainsKey(baseItem) || baseItem < 0 || baseItem >= baseItems.RowCount || rules.MaxStack(baseItem) > 1 || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
+            if (best.ContainsKey(baseItem) || baseItem is MagicRod or MagicStaff || baseItem < 0 || baseItem >= baseItems.RowCount || rules.MaxStack(baseItem) > 1 || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
             if (ItemPricing.KindOf(w, baseItem) is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) continue;
             best[baseItem] = key.ResRef;
         }
