@@ -330,6 +330,23 @@ public class ClericPreparationTests
     }
 
     [Fact]
+    public void ALegacysLostSlotComesOutOfAPrcPreparedBook()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        c.Locals.Strings["Spellbook1_2_0"] = "7";
+        c.Locals.Strings["Spellbook1_2_1"] = "9";
+        c.Locals.Strings["Spellbook1_2_2"] = "7";
+        c.Locals.Strings["NewSpellbookMem_2_7"] = "2";
+        c.Locals.Strings["NewSpellbookMem_2_9"] = "1";
+        ForkLegacyCost.TakeFromPrepared(w, c);
+        Assert.Equal("2", c.Locals.Strings["NewSpellbookMem_2_7"]);     // nothing lost
+        c.Locals.Ints[ForkLegacyCost.SlotLocal + 1] = Cleric + 1;
+        ForkLegacyCost.TakeFromPrepared(w, c);
+        Assert.Equal(("1", "1"), (c.Locals.Strings["NewSpellbookMem_2_7"], c.Locals.Strings["NewSpellbookMem_2_9"]));
+    }
+
+    [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {
         var w = Make();

@@ -120,13 +120,44 @@ public static class ForkLegacyCost
 
     /// <summary>The class that loses the slot: the one with most slots of that spell level; -1 when none has one.</summary>
     static int SlotClass(World w, Creature c, int level) =>
-        c.Classes.Select((k, i) => (k.Class, Slots: Math.Max(CreatureRules.SpellSlots(w, c, k.Class, level),
+        c.Classes.Select((k, i) => (k.Class, Slots: Math.Max(Math.Max(CreatureRules.SpellSlots(w, c, k.Class, level), Prepared(w, c, k.Class, level).Count),
                 ForkRaceWords.NewBook(w, c, k.Class) != null ? ForkRaceWords.FreeSlots(w, c, i, level) : 0))).Where(x => x.Slots > 0)
             .OrderByDescending(x => x.Slots).Select(x => x.Class).DefaultIfEmpty(-1).First();
 
+    /// <summary>What a PRC8 prepared book of the class has put in its slots of the level (its spellbook ids), in slot order.</summary>
+    static List<int> Prepared(World w, Creature c, int cls, int level)
+    {
+        var ids = new List<int>();
+        if (level < 1 || !CreatureRules.MemorizesSpells(w, cls)) return ids;
+        for (int slot = 0; slot < PreparedSlotsRead; slot++)
+            if (int.TryParse(PrcPsionics.ReadText(w, c, $"Spellbook{level}_{cls}_{slot}"), out int id) && id > 0) ids.Add(id);
+        return ids;
+    }
+
+    /// <summary>More than any book has slots of one level.</summary>
+    const int PreparedSlotsRead = 32;
+
+    /// <summary>
+    /// Request 775 (2): a PRC8 prepared book counts casts by spell (NewSpellbookMem_class_id), so the slot lost to a legacy comes
+    /// out of the prepared spell of that level with the most casts left (of equals, the one in the later slot).
+    /// </summary>
+    public static void TakeFromPrepared(World w, Creature c)
+    {
+        foreach (var cl in c.Classes)
+            for (int level = 1; level <= 9; level++)
+            {
+                if (SlotsLost(c, cl.Class, level) <= 0) continue;
+                int best = 0, most = 0;
+                foreach (int id in Prepared(w, c, cl.Class, level))
+                    if (int.TryParse(PrcPsionics.ReadText(w, c, $"NewSpellbookMem_{cl.Class}_{id}"), out int left) && left > 0 && left >= most)
+                        (best, most) = (id, left);
+                if (best > 0) PrcPsionics.WriteText(w, c, $"NewSpellbookMem_{cl.Class}_{best}", (most - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+    }
+
     /// <summary>
     /// Request 760: PRC8 keeps a spontaneous book's casts left itself and fills them at a rest, so the slot lost to a legacy is taken
-    /// from them a little after the rest. (A PRC8 prepared book keeps counts by spell and is left alone.)
+    /// from them a little after the rest. A PRC8 prepared book: <see cref="TakeFromPrepared"/>.
     /// </summary>
     public static void Rested(World w, Creature c)
     {
@@ -134,6 +165,7 @@ public static class ForkLegacyCost
         w.After(RestDelay, () =>
         {
             if (c.IsDestroyed) return;
+            TakeFromPrepared(w, c);
             for (int level = 1; level <= 9; level++)
             {
                 int ci = -1;
