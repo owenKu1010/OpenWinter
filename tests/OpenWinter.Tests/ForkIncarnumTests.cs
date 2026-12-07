@@ -167,7 +167,8 @@ public class ForkIncarnumTests
 18 TestGauntlets ALWAYS Conceal untyped 20 0
 19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10
 20 TestHelm ALWAYS Spec:Claw:2:1d6:EAcid4 untyped 1 1
-21 TestHelm ALWAYS Local:OW_DEATH_LOWER untyped 0 3");
+21 TestHelm ALWAYS Local:OW_DEATH_LOWER untyped 0 3
+22 TestHelm ALWAYS DR untyped 0 1");
         Table("fork_meld_act", @"2DA V2.0
 
   Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds
@@ -195,7 +196,8 @@ public class ForkIncarnumTests
 12 Resist 28212 RESIST **** **** **** 0 0
 13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
 14 Swiftness 28214 RECEPTACLE **** Reflex insight 0 1
-15 Insight 28215 PERMELD **** Will insight 0 1");
+15 Swiftness2 28214 RECEPTACLE **** Will insight 0 1
+16 Insight 28215 PERMELD **** Fortitude insight 0 1");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -752,7 +754,7 @@ public class ForkIncarnumTests
         Assert.Equal(2, ForkInitiative.Bonus(w, pc));
         Assert.True(CreatureRules.IsImmune(w, pc, NwRules.ImmunityDisease));
         Assert.Equal(5 + 5 * 3, pc.Effects.Single(e => e.Tag == ForkIncarnum.EffectTag && e.Type == OpenWinter.Game.Scripting.EffectConstants.Of(w).DamageResistance).Ints[1]);
-        Assert.Equal(5, pc.Effects.Count(e => e.Tag == ForkIncarnum.EffectTag));
+        Assert.Equal(6, pc.Effects.Count(e => e.Tag == ForkIncarnum.EffectTag));                   // with the test helm's DR
         ForkIncarnum.Rested(w, pc);
         Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
         Assert.Equal(before, Deflection());
@@ -887,6 +889,8 @@ public class ForkIncarnumTests
         var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 2 };
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
         Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
+        Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveWill));                       // a second row of the same feat
+        Assert.Single(ForkIncarnum.FeatContainers(w, pc), o => o.Container == ForkIncarnum.ContainerOf(28214));
         others[ForkIncarnum.ContainerOf(28214)] = 1;
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
         Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
@@ -894,7 +898,7 @@ public class ForkIncarnumTests
         pc.Feats.Add(28215);
         Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
         ForkIncarnum.ApplyBonuses(w, pc);
-        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveWill));
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
         // A radiance row with a Feat counts only with that feat.
         int listen = ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0;
         Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
@@ -1043,6 +1047,8 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
         claw = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.NaturalsOf(pc)).Spec!;
         Assert.Equal((2, 4, 6), (claw.EnergyDice, claw.EnergyDie, claw.EnergyType));             // 2d4 acid for 2 essentia
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag && e.Type == k.DamageReduction && e.Ints[0] == 2 && e.Strings[ForkReduction.BypassString] == "-");
         // Incorporeal for 1 + essentia rounds, no more rounds a day than the meldshaper level.
         int level = ForkIncarnum.MeldshaperLevel(w, pc, Incarnate);
         int uses = 0;

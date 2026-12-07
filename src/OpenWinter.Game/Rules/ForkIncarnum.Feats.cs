@@ -100,7 +100,8 @@ public static partial class ForkIncarnum
     {
         var t = w.Resources.TwoDA(FeatTable);
         var list = OwnedFeats(w, c).Where(f => f.Kind is "CONTAINER" or "RECEPTACLE")
-            .Select(f => (ContainerOf(f.Feat), t.Get(f.Row, "Name") is { Length: > 0 } n and not "****" ? n : t.Get(f.Row, "Label"), OtherCapacity(w, c))).ToList();
+            .Select(f => (ContainerOf(f.Feat), t.Get(f.Row, "Name") is { Length: > 0 } n and not "****" ? n : t.Get(f.Row, "Label"), OtherCapacity(w, c)))
+            .DistinctBy(x => x.Item1).ToList();   // a feat with several rows (616) is one receptacle
         // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
         if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
         return list;
@@ -132,7 +133,7 @@ public static partial class ForkIncarnum
             if (value == 0) continue;
             int n = 0;
             foreach (var name in Items(t.Get(f.Row, "Items")))
-                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}/{n++}", item, t.Get(f.Row, "Type"), value);
+                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/{n++}", item, t.Get(f.Row, "Type"), value);
         }
     }
 }
