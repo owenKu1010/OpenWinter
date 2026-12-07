@@ -39,6 +39,15 @@ public static class SpellTable
     /// </summary>
     public static float Range(World w, int spell, GameObject? caster, int casterLevel)
     {
+        float range = RangeUnmodified(w, spell, caster, casterLevel);
+        // Request 611: fork_magic Kind RANGE, a percent added to the range of the spells a creature with the feat casts (Bonus 50: half again as far).
+        if (caster is Creature mage && range > 0 && w.Pnp(PnpRule.SpellRange) && CreatureRules.ForkMagicBonus(w, mage, CreatureRules.MagicRange, spell) is not 0 and var percent)
+            range *= Math.Max(0f, 1f + percent / 100f);
+        return range;
+    }
+
+    static float RangeUnmodified(World w, int spell, GameObject? caster, int casterLevel)
+    {
         if (caster is not Creature c || !w.Pnp(PnpRule.SpellRange)) return Range(w, spell);
         var table = w.Resources.TwoDA(RangeTable);
         var rows = RangeRows.GetValue(table, t =>
