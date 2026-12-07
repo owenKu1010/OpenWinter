@@ -28,6 +28,28 @@ public static class ForkRelic
 
     public static bool IsRelic(Item item) => item.Locals.Strings.GetValueOrDefault(RelicLocal, "").Length > 0;
 
+    // ---- the True Believer's daily bonus
+
+    public const string DayLocal = "OW_TB_DAY", BonusMark = "OW_TRUE_BELIEVER";
+
+    /// <summary>
+    /// A True Believer's boon (Complete Divine, Perfect Divine Power; MIC): once a day +2 insight on one saving throw. Gives the day's
+    /// one-time save bonus (ForkOnceEffect.SaveOnce, spent on the first save it turns into a success) unless today's was given; yesterday's unused one goes.
+    /// Returns whether a new one was given.
+    /// </summary>
+    public static bool GrantDaily(World w, Creature c)
+    {
+        int today = (int)(w.Clock.TotalMs / (24 * w.Clock.HourMs));
+        if (c.Locals.Ints.TryGetValue(DayLocal, out int day) && day == today) return false;
+        var fx = w.System<EffectSystem>();
+        foreach (var old in c.Effects.Where(e => e.Strings.Length > 2 && e.Strings[2] == BonusMark).ToList()) fx.Remove(c, old);
+        var e = ForkOnceEffect.SaveOnce(w, 2);
+        e.Strings[2] = BonusMark;
+        fx.Apply(e, EffectConstants.Of(w).Permanent, c, 0);
+        c.Locals.Ints[DayLocal] = today;
+        return true;
+    }
+
     // ---- reservations
 
     public static List<(int Ci, int Level, uint Item)> Reservations(Creature c)
@@ -110,7 +132,7 @@ public static class ForkRelic
     /// <summary>Whether the base effect works for the creature: its alignment is the god's or one step from it.</summary>
     public static bool BaseWorks(World w, Creature c, Item item) => ForkDeity.Near(w, c, DeityOf(w, item));
 
-    static bool TrueBeliever(World w, Creature c)
+    public static bool TrueBeliever(World w, Creature c)
     {
         int feat = w.Resources.TwoDA("feat").Find("LABEL", TrueBelieverLabel);
         return feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
@@ -255,7 +277,7 @@ public sealed class ForkRelicSystem : IWorldSystem
 {
     readonly World _world;
     readonly HashSet<uint> _items = new();
-    float _tick, _rescan = 30f;
+    float _tick, _belief, _rescan = 30f;
 
     public ForkRelicSystem(World world) { _world = world; }
     public int Order => 57;
@@ -266,6 +288,13 @@ public sealed class ForkRelicSystem : IWorldSystem
         {
             _rescan = 0;
             foreach (var o in _world.AllObjects) if (o is Item i && ForkRelic.IsRelic(i)) _items.Add(i.Id);
+        }
+        if ((_belief += dt) >= 6f)
+        {
+            _belief = 0;
+            if (ForkRelic.Pnp(_world))
+                foreach (var o in _world.AllObjects)
+                    if (o is Creature c && c.IsPC && !c.IsDead && ForkRelic.TrueBeliever(_world, c)) ForkRelic.GrantDaily(_world, c);
         }
         if (_items.Count == 0 || (_tick += dt) < 1f) return;
         _tick = 0;

@@ -68,4 +68,25 @@ public class ForkRelicTests
         Assert.False(ItemPropertyEffects.Active(power));
         Assert.True(ItemPropertyEffects.Active(baseP));
     }
+
+    [DataFact]
+    public void ATrueBelieverGetsOneSaveBonusADayAndUnusedOnesDoNotPileUp()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Believer");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        int Count() => pc.Effects.Count(e => e.Strings.Length > 2 && e.Strings[2] == ForkRelic.BonusMark);
+        Assert.True(ForkRelic.GrantDaily(w, pc));
+        Assert.False(ForkRelic.GrantDaily(w, pc));                              // once a day
+        Assert.Equal(1, Count());
+        Assert.Equal(2, ForkOnceEffect.TakeSave(w, pc, 2));                     // spent on a save it turns into a success
+        Assert.Equal(0, Count());
+        Assert.False(ForkRelic.GrantDaily(w, pc));                              // and not again today
+        w.Clock.AddHours(25);
+        Assert.True(ForkRelic.GrantDaily(w, pc));
+        w.Clock.AddHours(25);
+        Assert.True(ForkRelic.GrantDaily(w, pc));
+        Assert.Equal(1, Count());                                               // yesterday's unused one went
+    }
 }
