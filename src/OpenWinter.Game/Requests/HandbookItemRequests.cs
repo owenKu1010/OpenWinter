@@ -29,6 +29,35 @@ public static class HandbookItemRequests
         if (LegacyWeapons.Perform(r.World, r.Player)) Send(r);
     }
 
+    /// <summary>Activates a legacy ability (request 694): {i, target?, pos?: [x,y,z]}.</summary>
+    [ClientRequest("legacy-use")]
+    static void LegacyUse(Request r) =>
+        Answer(r, LegacyAbilities.Use(r.World, r.Player, r.Int("i", 0), r.Id("target"), r.Element("pos") == null ? null : r.Vec("pos")));
+
+    /// <summary>The legacy champion exchanges an ability for good: {i, row}.</summary>
+    [ClientRequest("legacy-swap")]
+    static void LegacySwap(Request r) => Answer(r, LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), r.Int("row", -1)));
+
+    /// <summary>The legacy champion gives an ability one more use a day for good: {i}.</summary>
+    [ClientRequest("legacy-extra")]
+    static void LegacyExtra(Request r) => Answer(r, LegacyAbilities.AddUse(r.World, r.Player, r.Int("i", 0)));
+
+    /// <summary>The abilities one of the holder's may be exchanged for: {i}; answers legacy-swap-list {i, rows[]}.</summary>
+    [ClientRequest("legacy-swap-list")]
+    static void LegacySwapList(Request r)
+    {
+        var w = r.World;
+        int i = r.Int("i", 0);
+        var rows = LegacyAbilities.Choices(w, r.Player, i).Select(a => new { row = a.Row, name = a.Name, kind = a.Kind.ToLowerInvariant(), uses = a.PerDay, desc = a.Desc }).ToArray();
+        w.Output?.Notify("legacy-swap-list", r.Player, new { i, rows }, r.Player);
+    }
+
+    static void Answer(Request r, string why)
+    {
+        if (why.Length > 0) r.World.Output?.SendMessage(r.Player, why);
+        else Send(r);
+    }
+
     static void Send(Request r)
     {
         var w = r.World;
@@ -46,6 +75,13 @@ public static class HandbookItemRequests
             enabled = LegacyWeapons.Enabled(w), owned, ownedName = all.FirstOrDefault(x => x.Row == owned)?.Name ?? "",
             ritual = next == null ? null : new { tier = next.Tier, cost = next.Cost, can = next.Problems.Count == 0, why = next.Problems },
             weapons,
+            // uses / max: -1 always on, 0 at will, else a day's
+            abilities = LegacyAbilities.List(w, pc).Select(e => new
+            {
+                i = e.Index, row = e.Ability.Row, name = e.Ability.Name, level = e.Level, tier = LegacyAbilities.Tier(e.Level), unlocked = e.Open,
+                uses = e.Left, max = e.Max, list = e.Ability.List, kind = e.Ability.Kind.ToLowerInvariant(), desc = e.Ability.Desc,
+                swapped = e.Swapped, extra = e.Extra, canSwap = LegacyAbilities.CanSwap(w, pc, e), canAdd = LegacyAbilities.CanAddUse(w, pc, e),
+            }).ToArray(),
         }, pc);
     }
 }
