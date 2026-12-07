@@ -10601,7 +10601,6 @@ Only a weapon can take that ability.	只有武器能放这项能力。
 Only armour or a shield can take that ability.	只有护甲或盾牌能放这项能力。
 Armour and shields can't take that ability.	护甲和盾牌不能放这项能力。
 That ability can only be chosen once.	这项能力只能选一次。
-The game can't apply a legacy's abilities and costs yet, so the ritual can't be done.	游戏还不能套用传古能力和代价，暂时无法完成仪式。
 Class this level raises	本级提升的职业
 This level raises no class of your choice.	这一级不能选择提升职业。
 Requires character level {0}.	需要角色等级 {0}。
@@ -10673,3 +10672,18 @@ Choose to quicken	指定用于瞬发
 Choose the saving throw the cost falls on.	选择代价落在哪项豁免上。
 You can't pay your legacy's next price: it wakes no further until you can.	你付不出传古的下一项个人代价：付清之前它不会再苏醒更多力量。
 Your legacy item is destroyed: what you paid for it comes back to you.	你的传古物品被毁了：为它付出的个人代价都还给了你。
+That item can't become a legacy item.	这件物品不能成为传古物品。
+That item is a legacy item already.	这件物品已经是传古物品。
+You are carrying another legacy item.	你身上带着另一件传古物品。
+You need your legacy item with you.	传古物品必须带在身上。
+You have no such legacy to give up.	你没有可以放弃的自制传古。
+You can't do that now.	现在不能这么做。
+A legacy item can't be enchanted.	传古物品不能再附魔。
+{0} is your legacy now.	{0}现在是你的传古物品。
+Its later rituals, and giving it up, are in the Weapons of Legacy window of your handbook.	之后的仪式和放弃传古，在冒险者手册的“传古武器”窗口里做。
+This table lowers one saving throw:	这张表会降低一项豁免：
+Perform the least ritual	举行初级仪式
+Pay {0} gold? The abilities can't be changed afterwards, and the personal costs stay until you give the legacy up.	支付 {0} 金币？之后能力不能再改，个人代价一直存在，直到你放弃这件传古。
+Your legacy item: {0}	你的传古物品：{0}
+Give up the legacy	放弃传古
+Pay 1000 gold and spend 24 hours? The legacy abilities end and your personal costs come back; the rituals' prices don't.	支付 1000 金币并花 24 小时？传古能力消失，个人代价全部归还；仪式费用不退。

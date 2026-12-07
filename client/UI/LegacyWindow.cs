@@ -18,7 +18,7 @@ public partial class LegacyWindow : UiTheme.Window
 {
     public sealed record Weapon(int Row, string Name, string Text, int Cost, bool Can, IReadOnlyList<string> Why, string ResRef = "");
     public sealed record RitualInfo(int Tier, int Cost, bool Can, IReadOnlyList<string> Why);
-    public sealed record State(bool Enabled, int Owned, string OwnedName, RitualInfo? Ritual, IReadOnlyList<Weapon> Weapons);
+    public sealed record State(bool Enabled, int Owned, string OwnedName, RitualInfo? Ritual, IReadOnlyList<Weapon> Weapons, bool Custom = false);
 
     /// <summary>The server answers legacy-open (and so identify-all): learned from its first answer.</summary>
     public static bool Native { get; private set; }
@@ -110,7 +110,7 @@ public partial class LegacyWindow : UiTheme.Window
         if (r.TryGetProperty("weapons", out var ws) && ws.ValueKind == JsonValueKind.Array)
             foreach (var x in ws.EnumerateArray())
                 weapons.Add(new Weapon(I(x, "row"), S(x, "name"), S(x, "text"), I(x, "cost"), B(x, "can"), Why(x), S(x, "resref")));
-        return new State(B(r, "enabled"), I(r, "owned"), S(r, "ownedName"), ritual, weapons);
+        return new State(B(r, "enabled"), I(r, "owned"), S(r, "ownedName"), ritual, weapons, B(r, "custom"));
     }
 
     /// <summary>A reason from the server, in the player's language ("You need 5000 gold." is formatted there).</summary>
@@ -131,7 +131,7 @@ public partial class LegacyWindow : UiTheme.Window
             var row = Ui.HBox(Palette.Space2);
             var words = Ui.VBox(0);
             words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            words.AddChild(Ui.Text(UiLanguage.F("Your legacy weapon: {0}", st.OwnedName), Ui.TextStyle.Strong, Palette.Accent));
+            words.AddChild(Ui.Text(UiLanguage.F(st.Custom ? "Your legacy item: {0}" : "Your legacy weapon: {0}", st.OwnedName), Ui.TextStyle.Strong, Palette.Accent));
             if (st.Ritual is { } rt)
             {
                 words.AddChild(Ui.Text(UiLanguage.F("Next: {0}, {1} gold.", UiLanguage.T(TierName(rt.Tier)), rt.Cost), Ui.TextStyle.Caption));
@@ -148,6 +148,15 @@ public partial class LegacyWindow : UiTheme.Window
             {
                 words.AddChild(Ui.Text(UiLanguage.T("Every ritual of this weapon is done."), Ui.TextStyle.Caption, Palette.TextMuted));
                 row.AddChild(words);
+            }
+            if (st.Custom)
+            {
+                var drop = Ui.Ghost(UiLanguage.T("Give up the legacy"), () =>
+                    Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Give up the legacy"),
+                        UiLanguage.T("Pay 1000 gold and spend 24 hours? The legacy abilities end and your personal costs come back; the rituals' prices don't."),
+                        UiLanguage.T("Give up the legacy"), () => _session.Request("legacy-abandon", new { })));
+                drop.Name = "LegacyAbandon";
+                row.AddChild(drop);
             }
             box.AddChild(row);
             _own.AddChild(box);

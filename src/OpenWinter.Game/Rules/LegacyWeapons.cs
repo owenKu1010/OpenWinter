@@ -52,7 +52,7 @@ public static class LegacyWeapons
     {
         var why = new List<string>();
         if (!Enabled(w)) why.Add("Legacy weapons can't be gained in this game.");
-        if (Owned(w, pc) != 0) why.Add("You already have a legacy item.");
+        if (LegacyDiscovery.Has(w, pc)) why.Add("You already have a legacy item.");
         if (w.Scripts?.Has(weapon.Test) != true || w.Scripts.Run(weapon.Test, pc.Id) != 0 || w.Scripts.LastRunFailed) why.Add("You don't meet this weapon's requirements.");
         if (pc.Gold < weapon.Cost) why.Add($"You need {weapon.Cost} gold.");
         return why;

@@ -17,6 +17,7 @@ public partial class EnchantWindow
     readonly List<(int Row, int Choice)> _legacyPicks = new();
     Dictionary<string, List<(int Value, string Name)>> _legacyChoices = new();
     uint _legacyItem;
+    int _legacySave;
     string _legacyTable = "", _legacyList = "A";
     VBoxContainer? _legacyLeft, _legacyMiddle;
     JsonElement? _legacyQuote;
@@ -25,7 +26,7 @@ public partial class EnchantWindow
 
     void ShowLegacyForge(JsonElement d)
     {
-        _mode = "legacy"; _item = 0; _quote = null; _legacyQuote = null; _legacyItem = 0; _legacyTable = ""; _legacyList = "A"; _legacyPicks.Clear();
+        _mode = "legacy"; _item = 0; _quote = null; _legacyQuote = null; _legacyItem = 0; _legacyTable = ""; _legacyList = "A"; _legacyPicks.Clear(); _legacySave = 0;
         _legacyItems = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), Str(x, "name"), Str(x, "resref"))).ToList();
         _legacyTables = d.GetProperty("tables").EnumerateArray().Select(x => new LegacyTable(Str(x, "code"), Str(x, "name"), x.GetProperty("least").GetInt32(), x.GetProperty("lesser").GetInt32(),
             x.GetProperty("greater").GetInt32(), x.GetProperty("levels").EnumerateArray().Select(l => l.EnumerateArray().Select(v => v.GetInt32()).ToArray()).ToArray())).ToList();
@@ -98,8 +99,23 @@ public partial class EnchantWindow
     void AskLegacy()
     {
         _legacyQuote = null;
-        Session.Request("legacyforge-quote", new { item = _legacyItem, table = _legacyTable, picks = string.Join(',', _legacyPicks.Select(p => $"{p.Row}:{p.Choice}")) });
+        Session.Request("legacyforge-quote", LegacyAsk());
         FillLegacySlip();
+    }
+
+    object LegacyAsk() => new { item = _legacyItem, table = _legacyTable, picks = string.Join(',', _legacyPicks.Select(p => $"{p.Row}:{p.Choice}")), save = _legacySave };
+
+    static readonly string[] LegacySaves = ["Fortitude", "Reflex", "Will"];
+
+    void LegacyDone(JsonElement d)
+    {
+        if (_mode != "legacy") return;
+        ClearSlip();
+        SlipHead(UiLanguage.T("Legacy item"));
+        _right.AddChild(CraftArt.InkText(UiLanguage.F("{0} is your legacy now.", Str(d, "item")), CraftArt.Ink, 15));
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("Its later rituals, and giving it up, are in the Weapons of Legacy window of your handbook."), CraftArt.InkMuted, 13));
+        _legacyPicks.Clear(); _legacyQuote = null; _legacyItem = 0;
+        FillLegacyLeft();
     }
 
     void LegacyQuoted(JsonElement d)
@@ -139,9 +155,27 @@ public partial class EnchantWindow
             }
         }
         if (_legacyQuote is not { } quote) return;
+        if (_legacyTables.FirstOrDefault(t => t.Code == _legacyTable) is { } table && table.Levels.Any(l => l[3] > 0))
+        {
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("This table lowers one saving throw:"), CraftArt.Ink, 14));
+            var save = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            save.AddItem(UiLanguage.T("Choose which one"));
+            foreach (var name in LegacySaves) save.AddItem(UiLanguage.T(name));
+            save.Selected = _legacySave;
+            save.ItemSelected += index => { _legacySave = (int)index; AskLegacy(); };
+            _right.AddChild(save);
+        }
         _right.AddChild(CraftArt.Rule());
         _right.AddChild(CraftArt.InkText(UiLanguage.F("Rituals: {0} / {1} / {2} gp", quote.GetProperty("least").GetInt32(), quote.GetProperty("lesser").GetInt32(), quote.GetProperty("greater").GetInt32())));
         foreach (var p in quote.GetProperty("problems").EnumerateArray())
             _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p.GetString() ?? ""), CraftArt.InkRed, 14));
+        int price = quote.GetProperty("least").GetInt32();
+        var go = Ui.Primary(UiLanguage.T("Perform the least ritual"), () =>
+            Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Least ritual"),
+                UiLanguage.F("Pay {0} gold? The abilities can't be changed afterwards, and the personal costs stay until you give the legacy up.", price),
+                UiLanguage.T("Perform the least ritual"), () => Session.Request("legacyforge-perform", LegacyAsk())));
+        go.Name = "LegacyForgeRitual";
+        go.Disabled = quote.GetProperty("problems").GetArrayLength() > 0;
+        _right.AddChild(go);
     }
 }

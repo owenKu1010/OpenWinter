@@ -26,8 +26,13 @@ public static class HandbookItemRequests
     [ClientRequest("legacy-ritual")]
     static void LegacyRitual(Request r)
     {
-        if (LegacyWeapons.Perform(r.World, r.Player)) Send(r);
+        if (ForkLegacyCost.Has(r.Player)) Answer(r, LegacyDiscovery.PerformNext(r.World, r.Player));
+        else if (LegacyWeapons.Perform(r.World, r.Player)) Send(r);
     }
+
+    /// <summary>Gives up a legacy one unearthed: {}.</summary>
+    [ClientRequest("legacy-abandon")]
+    static void LegacyAbandon(Request r) => Answer(r, LegacyDiscovery.Abandon(r.World, r.Player));
 
     /// <summary>Activates a legacy ability (request 694): {i, target?, pos?: [x,y,z], empower?, quicken?}.</summary>
     [ClientRequest("legacy-use")]
@@ -85,10 +90,12 @@ public static class HandbookItemRequests
             var why = LegacyWeapons.Problems(w, pc, x);
             return new { row = x.Row, name = x.Name, resref = x.ResRef, text = x.Text, cost = x.Cost, can = why.Count == 0, why };
         }).ToArray();
-        var next = LegacyWeapons.Next(w, pc);
+        bool custom = ForkLegacyCost.Has(pc);   // one's own legacy: owned = -1
+        var next = custom ? LegacyDiscovery.Next(w, pc) : LegacyWeapons.Next(w, pc);
         w.Output?.Notify("legacy-open", pc, new
         {
-            enabled = LegacyWeapons.Enabled(w), owned, ownedName = all.FirstOrDefault(x => x.Row == owned)?.Name ?? "",
+            enabled = custom || LegacyWeapons.Enabled(w), owned = custom ? -1 : owned, custom,
+            ownedName = custom ? LegacyDiscovery.ItemOf(w, pc)?.Name.Resolve(w.Resources.Talk) ?? "" : all.FirstOrDefault(x => x.Row == owned)?.Name ?? "",
             ritual = next == null ? null : new { tier = next.Tier, cost = next.Cost, can = next.Problems.Count == 0, why = next.Problems },
             weapons,
             // uses / max: -1 always on, 0 at will, else a day's
