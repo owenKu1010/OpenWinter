@@ -487,7 +487,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static string AxisName(int goodEvil) => CreatureRules.GoodEvil(goodEvil) switch { NwRules.AlignGood => "Good", NwRules.AlignEvil => "Evil", _ => "Neutral" };
 
     /// <summary>Lays the template on the creature (tabletop rules); <see cref="Done"/> or why not.</summary>
-    public static int Apply(World w, Creature c, string label)
+    public static int Apply(World w, Creature c, string label, Creature? by = null)
     {
         int can = CanTake(w, c, label);
         if (can != Done) return can;
@@ -495,6 +495,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
         if (ev != null && ev.Before()) return Skipped;
         Lay(w, c, row);
+        if (c.IsPC && ForkTemplatePick.Open(w, c)) Requests.RacePickRequests.Notify(w, c);   // request 591: asks which
+        if (by != null && by != c) { string byKey = ByPrefix + Label(w, row).ToUpperInvariant(); c.Locals.Objects[byKey] = by.Id; c.Locals.Touch(byKey); }   // request 594: who laid it on
         ev?.After();
         Skin(w, c);
         return Done;
@@ -637,6 +639,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
+        ReleaseMaster(w, c, own);                                 // request 594
+        ForkTemplatePick.Release(w, c, own);                      // request 591
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
@@ -732,6 +736,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         {
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
+        }
+        if (Int(w, row, "SpeedMul") is > 0 and var mul && mul != 100) New(mul > 100 ? "MOVEMENT_SPEED_INCREASE" : "MOVEMENT_SPEED_DECREASE", Math.Abs(mul - 100));   // request 590
+        foreach (var pair in List(Cell(w, row, "Vuln")))        // request 550: damage taken more of, "fire:50"
+        {
+            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && int.TryParse(parts[1], out int more) && more > 0 && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } kind) New("DAMAGE_IMMUNITY_DECREASE", kind, more);
         }
         if (RegenAt(w, row, hd, c) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
