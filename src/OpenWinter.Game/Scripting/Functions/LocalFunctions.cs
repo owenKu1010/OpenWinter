@@ -52,7 +52,7 @@ static class LocalFunctions
         && Rules.ForkCheat.NoCost(who) && c.I(2) < who.Locals.Ints.GetValueOrDefault(c.S(1));
 
     [NwFunc("SetLocalFloat")] static object? SetFloat(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Float(c.F(2)))) return null; if (Vars(c, 0) is { } v) { v.Floats[c.S(1)] = c.F(2) == 0 ? 0f : c.F(2); v.Touch(c.S(1)); Rules.ForkHeight.LocalChanged(c.World, c.Obj(0), c.S(1)); } return null; } // -0 reads back as 0
-    [NwFunc("SetLocalString")] static object? SetString(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.String(c.S(2)))) return null; if (Vars(c, 0) is { } v) { v.Strings[c.S(1)] = c.S(2); v.Touch(c.S(1)); Rules.ForkHeight.LocalChanged(c.World, c.Obj(0), c.S(1)); } return null; }
+    [NwFunc("SetLocalString")] static object? SetString(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.String(c.S(2)))) return null; if (Vars(c, 0) is { } v) { v.Strings[c.S(1)] = Rules.ForkCheat.CastsLeft(c.World, c.Obj(0), c.S(1), c.S(2)); v.Touch(c.S(1)); Rules.ForkHeight.LocalChanged(c.World, c.Obj(0), c.S(1)); } return null; }
     [NwFunc("SetLocalObject")] static object? SetObject(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Object(c.O(2)))) return null; if (Vars(c, 0) is { } v) { v.Objects[c.S(1)] = c.O(2); v.Touch(c.S(1)); } return null; }
     [NwFunc("SetLocalLocation")] static object? SetLocation(Call c) { if (NwnxPush(c, new Nwnx.NwnxValue(Nwnx.NwnxType.Location, c.L(2)))) return null; if (Vars(c, 0) is { } v) { v.Locations[c.S(1)] = c.L(2); v.Touch(c.S(1)); } return null; }
     [NwFunc("SetLocalJson")] static object? SetJson(Call c) { if (NwnxPush(c, new Nwnx.NwnxValue(Nwnx.NwnxType.Json, c.J(2)))) return null; if (Vars(c, 0) is { } v) { v.Jsons.SetValue(c.S(1), c.J(2)); v.Touch(c.S(1)); } return null; } // shared, not copied

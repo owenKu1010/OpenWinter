@@ -231,4 +231,42 @@ public class ForkRequest694Tests
         Assert.Equal(slots, CreatureRules.SpellSlots(w, pc, 10, 1));
         Assert.DoesNotContain(pc.Effects, e => e.Tag == LegacyAbilities.ReductionTag);
     }
+
+    [DataFact]
+    public void AMadeItemsEnhancementStandsWhereItSaysAndEnhancedMovementGoesToTheChosenWay()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var src = new MemorySource("legacy712");
+        src.Set(ResKey.Of(LegacyDiscovery.AbilityTable, ResType.TwoDA), Ascii(
+            "2DA V2.0\n\n  Label Name List Kind Param1 Param2 UsesPerDay CL DC Desc Prop\n"
+            + "0 Edge Edge A PROP enh_weapon table **** **** **** **** ****\n"
+            + "1 Stride Stride A SCRIPT speed 10 **** **** **** **** ****\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var pc = f.Join("Smith").Item1.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 8 });
+        pc.Feats.Add(LegacyWeapons.FeatLeast);
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        sword.Locals.Ints[LegacyAbilities.CountLocal] = 3;
+        for (int i = 1; i <= 3; i++)
+        {
+            sword.Locals.Ints[LegacyAbilities.AbilityLocal + i] = i == 3 ? 1 : 0;
+            sword.Locals.Ints[LegacyAbilities.LevelLocal + i] = 5;
+        }
+        sword.Locals.Ints[LegacyAbilities.ChoiceLocal + 1] = 2;
+        sword.Locals.Ints[LegacyAbilities.ChoiceLocal + 2] = 4;        // a list that raises the bonus by two at once
+        sword.Locals.Ints[LegacyAbilities.ChoiceLocal + 3] = 0;        // on land
+        int land = ForkFeatGifts.Land(w, pc), swim = ForkFeatGifts.Swim(w, pc);
+        Assert.True(w.Inventory.Equip(pc, sword, 4, force: true));
+        LegacyAbilities.Apply(w, pc);
+        Assert.Contains(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag && p.CostTableValue == 4);
+        Assert.Equal(land + 10, ForkFeatGifts.Land(w, pc));
+        Assert.Equal(swim, ForkFeatGifts.Swim(w, pc));
+
+        Assert.True(w.Inventory.Unequip(pc, sword, force: true));
+        Run(f, 2);
+        Assert.Equal(land, ForkFeatGifts.Land(w, pc));
+    }
 }

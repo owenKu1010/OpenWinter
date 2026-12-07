@@ -92,6 +92,21 @@ public class ForkRequest687Tests
     }
 
     [DataFact]
+    public void WithNoCostPrcsNewSpellbookKeepsItsCasts()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Bookman").Item1.Creature!;
+        var w = f.Server.World;
+        const string slot = "NewSpellbookMem_53_3";
+        PrcPsionics.WriteText(w, pc, slot, "4");
+        Assert.Equal("3", ForkCheat.CastsLeft(w, pc, slot, "3"));
+        pc.Locals.Ints[ForkCheat.NoCostLocal] = 1;
+        Assert.Equal("4", ForkCheat.CastsLeft(w, pc, slot, "3"));
+        Assert.Equal("6", ForkCheat.CastsLeft(w, pc, slot, "6"));                 // a rest still fills it
+        Assert.Equal("3", ForkCheat.CastsLeft(w, pc, "OtherArray_3", "3"));
+    }
+
+    [DataFact]
     public void ALanguageIsGivenAndTakenBackThroughTheLogAndEverySystemIsListed()
     {
         using var f = new ModuleTransitionTests.Fixture();
