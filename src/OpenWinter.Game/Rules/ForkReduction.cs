@@ -290,7 +290,7 @@ public static partial class ForkReduction
     static BlowTraits KiStrike(World w, Creature c)
     {
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         bool epic = Has(CombatK.FeatEpicKiStrike4) || Has(CombatK.FeatEpicKiStrike5);
         bool adamantine = monk >= KiAdamantineLevel || Has(CombatK.FeatKiStrike3);
         bool lawful = adamantine || monk >= KiLawfulLevel || Has(CombatK.FeatKiStrike2);

@@ -956,7 +956,7 @@ public static partial class CreatureRules
         dodge += TumbleAcBonus(w, c) + ForkFeatTables.Bonus(w, c, ForkFeatTables.Dodge);
         dodge += Combat.ManAtArmsRules.ArmorClass(w, c);   // Legendary Prowess
         dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
-        int monk = ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + (Progression.ForkVariantEffects.MonkAcScaleLost(w, c) ? 0 : monk / 5);   // 453 (2b): a variant may give up the part that grows with levels
 

@@ -52,7 +52,7 @@ public static partial class CreatureRules
         if (byClass && armour < HeavyArmour && c.LoadStage < 2 && HasFeat(world, c, FeatBarbarianSpeed, ignoreUses: true)
             && !Progression.ForkVariants.ReplacesKind(world, c, NwRules.ClassBarbarian, "SPEED")) feet += 10;   // request 416 (6): a variant took the fast movement
         if (byClass && armour == 0 && c.LoadStage == 0 && HasFeat(world, c, FeatMonkSpeed, ignoreUses: true) && !Progression.ForkVariants.ReplacesKind(world, c, NwRules.ClassMonk, "SPEED"))
-            feet += Math.Min(60, ClassLevel(c, NwRules.ClassMonk) / 3 * 10) + ForkClassCounts.MonkSpeed(world, c);   // past the table: MONK_SPEED (request 251)
+            feet += Math.Min(60, ForkRelicEffects.AbilityLevel(world, c, NwRules.ClassMonk) / 3 * 10) + ForkClassCounts.MonkSpeed(world, c);   // past the table: MONK_SPEED (request 251)
         if (armour < MediumArmour || !world.Pnp(PnpRule.ArmourSpeed) || !ArmourSlows(world, c, armour)) return feet;
         return (feet * 2 + 14) / 15 * 5;   // two thirds, up to the next 5: 30 becomes 20, 20 becomes 15
     }

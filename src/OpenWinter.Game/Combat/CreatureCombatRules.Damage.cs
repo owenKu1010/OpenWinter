@@ -183,7 +183,7 @@ public sealed partial class CreatureCombatRules
         {
             if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
-            int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+            int monk = ForkRelicEffects.AbilityLevel(_w, c, NwRules.ClassMonk);   // request 598
             if (monk > 0)
             {
                 string[] tiers = { "ZERO", "ONE", "TWO", "THREE", "FOUR" };
