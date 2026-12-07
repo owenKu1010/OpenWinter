@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// Tome of Battle (2006) — Sudden Recovery (p.33), Psychic Renewal (p.31), the warblade's Weapon Aptitude (p.24), the
 /// eternal blade's Eternal Training (p.69) and the jade phoenix mage's spell-fuelled abilities (Arcane Wrath, the
 /// augmented Mystic Phoenix and Firebird stances, p.75–76). The system is chosen by itself (<see cref="ForkSystems"/> code
-/// <see cref="System"/>, tabletop rules only, PRC8's conversations by default); while PRC8's is played nothing here is used.
+/// <see cref="System"/>, tabletop rules only, the native version by default since C's panel, zh-modern db03d0ed); while PRC8's is played nothing here is used.
 /// Readying, learning, the warblade's and swordsage's recovery and Adaptive Style were native before (PrcManeuvers,
 /// ManeuverRecovery, ManeuverPlanner) and stay as they are.
 /// </summary>
@@ -106,6 +106,16 @@ public static class ForkMartial
     }
 
     // ------------------------------------------------------------------ Weapon Aptitude
+
+    public const int ClassFighter = 4;
+
+    /// <summary>
+    /// Weapon Aptitude's first half (ToB p.24): for feats that ask for fighter levels (Weapon Specialization...) the warblade's
+    /// level minus 2 counts as fighter levels, stacking with real ones. The extra fighter levels a feat's MinLevelClass check
+    /// adds for <paramref name="cls"/> (0 unless it is the fighter and the native version is played).
+    /// </summary>
+    public static int FighterLevelsFor(World w, Creature c, int cls) =>
+        cls == ClassFighter && On(w) ? Math.Max(0, CreatureRules.ClassLevel(c, ClassWarblade) - 2) : 0;
 
     /// <summary>The base item columns of feats that are taken for one weapon (Weapon Focus and its kin).</summary>
     public static readonly string[] WeaponFeatColumns =
