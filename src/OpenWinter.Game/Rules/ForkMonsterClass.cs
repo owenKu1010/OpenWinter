@@ -164,7 +164,7 @@ public static class ForkMonsterClass
         return ValidBypass(text) ? text : null;
     }
 
-    static readonly HashSet<string> BypassNames = new() { "magic", "epic", "good", "evil", "lawful", "chaotic", "silver", "coldiron", "adamantine", "bludgeoning", "piercing", "slashing" };
+    static readonly HashSet<string> BypassNames = new() { "magic", "epic", "psionic", "good", "evil", "lawful", "chaotic", "silver", "coldiron", "adamantine", "bludgeoning", "piercing", "slashing" };
 
     /// <summary>"-", or names joined by "+" and "|".</summary>
     public static bool ValidBypass(string text) =>

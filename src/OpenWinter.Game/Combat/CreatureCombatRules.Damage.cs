@@ -25,6 +25,8 @@ public sealed partial class CreatureCombatRules
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
             baseType = CombatK.DamagePiercing;
+        // Request 565 item 4: ammunition marked OW_FORCE_AMMO turns into pure force when it is loosed (Ethereal Volley), tabletop rules only.
+        if (a.Ranged && !a.Thrown && a.Ammo != null && ForkClassRules.Pnp(_w) && a.Ammo.Locals.Ints.GetValueOrDefault(ForkWeaponMarks.ForceAmmoLocal) != 0) baseType = CombatK.DamageMagical;
         var source = DamageSource(a);
 
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
@@ -42,7 +44,9 @@ public sealed partial class CreatureCombatRules
         bool pnp = ForkClassRules.Pnp(_w);
         for (int m = 0; m < mult; m++)
         {
-            d.Add(baseType, DifficultyDice(a, s) + perRoll);
+            int rolled = DifficultyDice(a, s);
+            d.WeaponRoll += rolled;
+            d.Add(baseType, rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.

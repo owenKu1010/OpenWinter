@@ -462,6 +462,7 @@
 | `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
 | `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
+| `OpenWinter.GrantSwiftStep` | 生物 | 需求 563 第 4 条：本轮多一次 5 尺步伐（迅捷动作，不引发借机攻击、不算本轮的移动）。1 做了，0 不是生物。ow_inc：`OW_GrantSwiftStep` |
 | `OpenWinter.Fall` | 生物、浮点数 米、整数 来源 | 统一坠落入口（需求 541，PnP；PHB p.303 每 10 尺 1d6、最多 20d6，骰面照重力）：来源 1 攀爬失手、2 飞行结束、3 推落（击退、陷阱门、悬崖）、4 解除或松手（效果解除、天花板攀附松手、悬吊放下、坐骑甩落）。先减免：羽落（标签 OW_FEATHER_FALL 的效果）、无重力、职业的缓落、FallReduce 加值、OW_FALL_REDUCE 百分比、C# 的 `ForkFall.Absorb` 处理者（接住、水面缓冲）；再扣伤害（钝击，无视减伤）。返回伤害：0 没有或经典规则、−1 没有生物、−2 来源错。ow_inc：OW_Fall、常数 OW_FALL_CLIMB／FLIGHT／PUSH／RELEASED。C#：`ForkFall.Fall(世界, 生物, 米, 来源, minDice, wingsHold, roll)`、`ForkFall.Absorb` 事件（返回 true＝这次摔落被接住、不扣伤害）。攀爬失手、飞行落地、悬吊放下、天花板松手都已走这个入口。 |
 | `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.MakeWall` | 放置物、长、高、厚（米）、生命值（0＝用它自己的）、秒数（0＝到被打破或移除为止） | 1；0 尺寸不对；-1 不是放置物。接口 241（XPH 星质墙）：把放置物变成一段直墙，见“脚本造的墙” |
@@ -2292,6 +2293,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ONATTACK_CRIT`、`OW_ONATTACK_SLOT` | 生物整数（需求 557-1）：跑 When 8 的脚本时，这一击是不是重击、打中的是哪件武器（1 主手、2 副手、3 起天生武器） |
 | `OW_ARMS` | 生物整数（需求 553，螳螂人四臂，CPsi p.149）：4 以上＝四臂，1～3＝照常两只手；没设就看种族 `racialtypes.2da` 的 `ForkArms` 栏（4＝四臂，空＝2）。四臂多两个武器栏：槽 20 `RightHand2`（0x100000）、21 `LeftHand2`（0x200000），只放武器；双手武器占一整对手（放右手 2，左手 2 腾空）。存档格式不变（`Equip_ItemList` 的 StructType 就是槽位元，旧存档照读；新存档里这两格的角色在旧版本上读不到那两件武器）。每件额外武器一轮打一次，当副手攻击；没有专长附送。库存视图 JSON 有布尔 `fourArms`；外观里的装备清单本来就含所有槽，槽 20、21 的武器 `Slot`＝0x100000／0x200000。C#：`ForkArms`（`Count`、`Four`、`Held`）、`CreatureCombatRules.Extras`。 |
 | `OW_MULTIWEAPON` | 生物整数：非 0＝有多武器战斗（MM p.304）：三件以上武器时每一击都 −2（否则主手 −6、副手 −10 照双武器算）；也认 feat.2da `LABEL` 为 `ZH_MultiweaponFighting` 的专长 |
+| `OW_MAGIC_WEAPON` | 物品整数（需求 563 第 6 条，召唤武器等）：非 0＝这把武器对伤害减免算魔法武器（不用有强化）。只 PnP。C#：`ForkWeaponMarks.Magic` |
+| `OW_PSIONIC_WEAPON` | 物品整数（需求 564 第 9 条）：非 0＝这把武器的打击算灵能（`10/psionic` 的减免被它克服；`ReductionBypass` 的特征名 `psionic`，`OW_COUNTS_AS` 字串也认）。只 PnP |
+| `OW_EXTRA_NONLETHAL` | 物品字串（或生物字串，给天生武器与徒手）：如 `1d6`（需求 563 第 7 条，痛苦打击）：每次打中另加这么多非致命伤害，不被伤害减免削。只 PnP |
+| `OW_VAMPIRIC` | 物品整数（需求 563 第 5 条，吸血之刃／吸血鬼之爪）：打中造成伤害时，持有者回复武器自己骰出的基础伤害（不含力量、强化、额外伤害）的这个百分比（50＝一半）；致死那击、非致命、没造成伤害都不回复。只 PnP |
+| `OW_FORCE_AMMO` | 物品整数（弹药，需求 565 第 4 条，灵界截击）：非 0＝射出时伤害改成力场（DAMAGE_TYPE_MAGICAL）。只 PnP |
+| `OW_EXTRA_MOVE`、`OW_EXTRA_STANDARD` | 生物整数（需求 563 第 4 条）：这一轮多这么多个移动／标准动作（和 `OW_EXTRA_SWIFT` 一样，轮末清掉；用掉时 `OW_EXTRA_SWIFT_USED`＝1）。`OW_GrantSwiftStep(生物)`：本轮多一次 5 尺步伐（不引发借机攻击、不算本轮的移动） |
+| `OW_LIVING_ARROW` | 生物整数（需求 243，565 第 5 条改）：每轮前这么多发远程攻击无视掩蔽与隐蔽（1＝只第一发，和以前一样）。射出时发事件 `OW_ON_LIVING_ARROW`（`TARGET`），命中或落空时发 `OW_ON_LIVING_ARROW_END`（`TARGET`、`HIT`），脚本据此开箭矢视点（`OW_ViewFrom`） |
+| `OW_ON_LIVING_ARROW`、`OW_ON_LIVING_ARROW_END` | NWNX 事件（需求 578 第 1 条）：活化箭矢射出时（`TARGET`）、命中或落空时（`TARGET`、`HIT`），事件的主体是射手 |
 | `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
 | `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
 | `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |

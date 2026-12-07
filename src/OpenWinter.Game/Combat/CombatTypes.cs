@@ -174,6 +174,8 @@ public sealed class DamageRoll
     public bool Bleed;
     /// <summary>The sneak attack gave up dice for a Spellthief's steal (ForkSpellthief.Mode*); it happens when the blow lands.</summary>
     public int Steal;
+    /// <summary>What the weapon's own dice rolled, without Strength, enhancement and the extras (request 563 item 5: a vampiric weapon heals by it).</summary>
+    public int WeaponRoll;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

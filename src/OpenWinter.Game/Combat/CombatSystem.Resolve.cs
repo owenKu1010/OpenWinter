@@ -39,6 +39,7 @@ public sealed partial class CombatSystem
             return o;
         }
         if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEvent, att)?.Add("TARGET", a.Target).Fire();   // request 578 item 1: a living arrow leaves the bow
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         if (tc != null) ForkConfusion.NoteAttacked(_world, tc, att);
@@ -249,6 +250,7 @@ public sealed partial class CombatSystem
         var t = a.Target;
         var tc = t as Creature;
         SoulbowRules.Loosed(a, hit);
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEndEvent, att)?.Add("TARGET", t).Add("HIT", hit).Fire();   // request 578 item 1: it hit or missed
         if (hit)
         {
             if (o.Damage != null)
@@ -279,7 +281,9 @@ public sealed partial class CombatSystem
                     _world.MarkChanged(soft);
                 }
                 ForkDeeds.Blow(null);
+                if (o.Dealt > 0 && tc != null && !tc.IsDead && ForkWeaponMarks.ExtraNonlethal(_world, a) is > 0 and var more) { Nonlethal.Add(_world, tc, more); _world.MarkChanged(tc); }   // request 563 item 7
                 o.Killed = HitPoints.IsDead(t);
+                ForkWeaponMarks.Vampiric(_world, a, o);   // request 563 item 5
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
