@@ -41,6 +41,7 @@
 | 324 | 需求 626 第 6 项（融合光环给盟友，只 PnP）：`fork_auraeffect` 加选填列 `Local`（生物整数变量名）：该变量大于 0 的生物就带这个光环（可单独用，也可与 Feat／Template／Variant 并用，全部成立才算）。魂能系统塑形并链接融合时设变量、撤回时清零，光环就跟着有无；效果、半径、目标、周期同 588。没有新脚本函数。 |
 | 323 | 需求 596 第 3 项（坡度速度，只 PnP）：`ForkTerrain.Slope`（取生物面向前 1.5 米的步行网地面高度与脚下比，上坡为正）；`fork_feat_move` 的 `Cond` 加 `uphill`、`downhill`（坡度约 20° 即 0.35 以上／以下才成立，山地战士上坡加速用）；脚本函数 `OW_GroundSlope(生物)` 返回百分比。 |
 | 322 | 需求 622（模板的等级调整依属性分段，只 PnP）：`fork_template` 加选填列 `LAIf`（例 `Cha>18:+1;Str<5:+2`）：套上模板时（模板给的加值算进去之后）属性满足条件，等级调整再加后面的数；比较符 `> >= < <= =`，多项用 `;`。算出的数记在生物上，随模板取消一起去掉，总等级调整（`TemplateLA`、PRC 的 `template_LA`）自动带上。 |
+| 332 | 需求 621 第二轮：原生处理器之前先跑模块的施法钩子（模块字符串 `X2_S_UD_SPELLSCRIPT`，施法者当 OBJECT_SELF，脚本里设模块整数 `OW_SPELLHOOK_STOP` = 1 即拦下这次施放，处理器与原脚本都不跑）；`NativeSpell.PreCast()` 可手动再跑一次；`ImpactScript` 为空的法术只要登记了处理器也交给处理器。擒抱中施法的专注检定本来就是引擎原生的（`ForkPreCast`，施放开始前做完），这里不重复。 |
 | 321 | 需求 621（原生法术效果）：C# 登记 `ForkNativeSpells.Register(系统代码, 处理器, 法术号…)`；对应的系统新版开着时，`RunImpactScript` 先把这次施放交给处理器，处理器返回 false 才跑原脚本。处理器拿到 `NativeSpell`（施法者、施法信息、超魔、豁免难度、抗性、豁免、接触攻击、伤害、锥／线／爆／连锁选目标）。没有新脚本函数；见「原生法术处理器能用的函数」一节。 |
 | 320 | 需求 619（做手艺的工具，PHB 第 70 页）：新 PnP 子规则 `PnpRule.CraftTools`（第 67 位，预设开，经典规则不影响；选项在客户端「Item creation」组）。U 线的 `MundaneCraft.ToolMod` 用 `w.Pnp(PnpRule.CraftTools)` 判断。没有新脚本函数。需求 619 |
 | 315 | 需求 613（专长给的移动，只 PnP）：新表 `fork_feat_move`（Feat Kind Feet Cond）：有这个专长的生物，Kind＝Swim／Climb／Burrow 把对应速度（`OW_SWIM`、攀爬、掘地变量）加上 Feet 尺，Kind＝Land 加陆地速度；Feet 写数字、`land`（陆地速度）、`half`；Cond（`;` 全要符合）：`armor:light`／`armor:medium`（胸甲不超过）、`load:light`（负重在 encumbrance 的 Normal 以内）、`swimmer`（本来就有该速度才加，如水生快速移动）、`terrain:Frozen`（站在那种地面）。不符合就收回。每约 3 秒看一次。飞檐走壁、水上行走、立定跳远、屋顶跳跃是新动作，没做。需求 613 |
@@ -2440,7 +2441,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BREATH_DICE` | 生物（整数）：龙魔宠吐息的 d6 数 |
 | `OW_BREATH_TYPE` | 生物（字符串）：吐息的能量 |
 | `OW_BREATH_NEXT` | 生物（整数）：下次可吐的世界秒 |
-| `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610）；`OW_SONG_START`（整数）：开始的世界秒 |
+| `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
+| `OW_SONG_START` | 生物（整数）：这首歌开始的世界秒（需求 610） |
 | `OW_LAVA` | 触发区／圈／区域（整数）：1 接触熔岩、2 浸入熔岩（需求 597 第 12 项） |
 | `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
 | `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
@@ -3266,6 +3268,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_INTERFERE` | NWNX 事件（无 BEFORE／AFTER），对象＝被干扰的生物：TAG、SOURCE、KIND（1 施法、2 表演）、SPELL_ID、DC。跳过＝这次不干扰 |
 | `OW_CAST_TARGETS` | 施法者，字符串：脚本给下一次施法指定的目标（物件号用 `\|` 隔开），施法开始时引擎取走。用 `QueueCastTarget` 写 |
 | `OW_PRECAST_OFF` | 模块：1＝关掉引擎自己的施法前检查（见“施法前检查”） |
+| `OW_SPELLHOOK_STOP` | 模块：模块施法钩子（`X2_S_UD_SPELLSCRIPT`）设 1＝拦下这次原生处理的施放；引擎读后清零（需求 621） |
 | `OW_PRECAST_PAYERS` | 模块：1＝所有施法者都付成分、要法器与材料包；没设＝只有玩家、玩家操纵的、玩家随从（需求 331） |
 | `OW_PRECAST_PAYS` | 生物：1＝这个生物一定付成分，-1＝一定不付（压过 OW_PRECAST_PAYERS；需求 331） |
 | `OW_COMP_UNITS` | 生物：fork_spellcomp Per＝2 的法术算几个单位，施法前由脚本设，付完清掉（需求 331） |
@@ -3756,6 +3759,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `Cone(长度)`、`Line(长度)` | 从施法者朝目标位置的锥形、线形（法术圆柱）；塑形（Sculpt）、扩大、平面层、钻地掩体都照脚本里 `GetFirstObjectInShape` 同样处理 |
 | `Creatures(形状, 大小, 位置, 起点)` | 以上的通用版 |
 | `Chain(再几个, 距离)` | 第一目标加最多「再几个」个离第一目标不超过「距离」米的生物，由近到远，不重复 |
+
+`NativeSpell.PreCast()`：处理器调用前引擎已经先跑过模块施法钩子（见 ApiLevel 332）；处理器里再施一个法术时可手动再跑一次，返回 false＝被钩子拦下。`ImpactScript` 为空（`****`）的法术，只要登记了处理器，也会交给处理器。
 
 ## 引擎代码接口（C#）
 

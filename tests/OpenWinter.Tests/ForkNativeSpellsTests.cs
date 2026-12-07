@@ -66,4 +66,32 @@ public class ForkNativeSpellsTests
         }
         finally { ForkNativeSpells.Unregister(TestSpell); }
     }
+
+    [DataFact]
+    public void TheModulesSpellHookRunsBeforeTheHandlerAndCanStopTheCast()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.W.EnableScripts();
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(
+            "void main(){ SetLocalInt(OBJECT_SELF,\"HOOKED\",1); if (GetLocalInt(OBJECT_SELF,\"BLOCK\")) SetLocalInt(GetModule(),\"OW_SPELLHOOK_STOP\",1); }",
+            "hk_test", s.W.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        s.W.Scripts.Register("hk_test", new OpenWinter.Game.Scripting.NcsProgram("hk_test", code!));
+        int calls = 0;
+        ForkNativeSpells.Register(ForkSystems.Templates, n => { calls++; return true; }, TestSpell);
+        try
+        {
+            s.W.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.Templates)] = ForkSystems.New;
+            s.W.Module.Locals.Strings["X2_S_UD_SPELLSCRIPT"] = "hk_test";
+            var info = new SpellCastInfo { SpellId = TestSpell, CasterLevel = 5 };
+            Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, info, 0));
+            Assert.Equal(1, calls);
+            Assert.Equal(1, s.Pc.Locals.Ints["HOOKED"]);
+            s.Pc.Locals.Ints["BLOCK"] = 1;
+            Assert.True(ForkNativeSpells.Handle(s.W, s.Pc, info, 0));   // taken, but the handler never ran
+            Assert.Equal(1, calls);
+            Assert.False(ForkNativeSpells.PreCast(s.W, s.Pc, info));
+        }
+        finally { ForkNativeSpells.Unregister(TestSpell); }
+    }
 }
