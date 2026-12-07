@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 493 | 需求 597 第 2–6、8、17、22、24 项（豁免来源、种类标记、死亡来源、吸入、稳固、禁类动作、造物、变形保留灵能、能量操控即时触发）：①`OW_EffectSaveVersus` 的种类另认来源名 `SRC_POWER`（灵能，类灵能也算）、`SRC_SPELL`（既非灵能也非类法术的法术）、`SRC_SPELLLIKE`（类法术或类灵能；超自然在 `fork_spell_effect` 给 `SRC_SUPERNATURAL`）：防护灵能＝`OW_EffectSaveVersus(SAVING_THROW_ALL, 2, "SRC_POWER")`。②`OW_CreatureKind／OW_CreatureKindSet`：新表 `fork_creaturekind`（Kind Race Appearance Feat）或生物整数 `OW_KIND_<种类>`；`SUNLIGHT` 怕阳光、`UNDEADLIKE` 当不死看（软泥、霉菌）；`OW_DispelDarkness(位置, 半径, 等级)` 驱散范围内黑暗描述的法术区域。③`OW_DeathRaiseOnly／OW_SpellRaises`：生物整数 `OW_RAISE_ONLY`＝尸体只能用复生类法术救回（表 `fork_raiseclass`）。④吸入：`fork_spell_effect` 的种类 `INHALED`、`OW_SpellInhaled`、生物整数 `OW_NO_INHALE`（屏住呼吸，不受这类法术）。⑤`OW_Stability(生物, 冲越)`＝绊摔、冲撞抵抗用的稳固加值（`fork_stable`，早就在引擎里用，现在脚本能问）。⑥`OW_EffectForbidActions(位元)`／`OW_ForbiddenActions`：禁类法术能力、类灵能能力、要启动的物品、超魔、超能专长。⑦`OW_CreateCreation`／`OW_CreationCode`：造物（体积、材质、原料物品、精制品、放在近处地上）；新表 `fork_creation`。⑧`OW_PolymorphKeepsPowers`：生物整数 `OW_POLY_KEEPS`＝变形后仍能用自己的法术与灵能。⑨`OW_EffectEnergyDice` 加 `bWaiting`、`OW_EnergyDiceArm`：先不生效，即时动作脚本再启动。 |
 | 492 | 需求 596 第 2、5 项（对抗读心类的豁免加值；认出灵能物品与显能者等级）：①`OW_EffectSaveVersus(豁免, 加值, 种类)`：一个只对某些「种类」的法术／异能才算的豁免加值（豁免 SAVING_THROW_ALL／FORT／REFLEX／WILL；种类＝`fork_spell_effect` 的效果型态名，`;` 隔开，例如 `MINDREADING`）；对「有其中一种型态的法术」掷豁免时才加（同类取最高），别的豁免不加；思维隐匿（XPH）：`OW_EffectSaveVersus(SAVING_THROW_ALL, 4, "MINDREADING")`，读心法术在 `fork_spell_effect` 标 MINDREADING。②`OW_ItemPsionicLevel(物品)`＝灵能物品的显能者等级，0＝不是：物品整数 `OW_ITEM_PSIONIC`（灵能制作专长做出来的物品自动带），或新表 `fork_psiitem.2da`（Resref、Level）列的蓝图；解除灵能的难度＝11＋它。 |
 | 491 | 需求 565 第 11 项（附身者用标准动作离开）：请求 `possession-leave`（无参数，对玩家当前控制的宿主）：宿主的附身者生物整数 `OW_POSSESSION_LEAVE` 不为 0 才受理（由那个异能的脚本设，如晦暗掌控），花一个标准动作（`TurnEconomy.Spend`，PnP 下本轮没有标准动作就不行），然后 `ForkPossession.End(宿主, 0)`；检视事实 `canLeavePossession` 给客户端，放射菜单自身圈（第 5 格，排在魔宠放手之后）多一项「Leave Body」。结束时仍发原来的附身结束事件。 |
 | 490 | 需求 617（G11：医疗之池、呵斥龙类）：①医疗之池＝新表 `fork_healpool.2da`（Feat、Mult 默认 5、Plus 默认 1、Classes 职业行 `;` 分隔其等级相加＝施法者等级，空＝总等级）每日点数 ＝ Mult×(Plus＋等级)；`OW_HealPoolLeft(生物, 专长)` 看今天还剩几点，`OW_HealPoolHeal(施治者, 专长, 目标, 点数)` 花点数治疗并回传花掉的点数：活的生物只治到缺的血量、只花那么多；不死生物当正能量伤害、全花。花掉的点数记在生物整数 `OW_UNTIL_REST_HEALPOOL_<专长号>`，休息归零。触摸、谁能治、怎么启动（专长配法术脚本）归脚本；永久失去一个四环法术位用 `fork_variant` 的 SlotLoss。只 PnP。②呵斥龙类不用新引擎：驱散／震慑本来就能对别的种族用（`fork_turnkind`，需求 393）——保留 Turn Undead 专长（294），变体给标记专长 28808，`fork_turnkind` 写一行 Feat 28808、Race＝龙类的 racialtypes 行、Only 1（不再影响不死）。 |
@@ -444,6 +445,18 @@
 | `OpenWinter.HealPoolHeal` | 施治者、专长、目标、点数 | 花治疗池点数治疗目标，回传花掉的点数（活的只花到缺的血量；不死当正能量伤害全花）。包装 `OW_HealPoolHeal` |
 | `OpenWinter.EffectSaveVersus` | 豁免、加值、种类 | 只对有指定型态（`fork_spell_effect`）的法术才算的豁免加值效果，OW_YES 后接效果（需求 596，版本表 492）。包装 `OW_EffectSaveVersus` |
 | `OpenWinter.ItemPsionicLevel` | 物品 | 灵能物品的显能者等级，0＝不是（需求 596，版本表 492）。包装 `OW_ItemPsionicLevel` |
+| `OpenWinter.DeathRaiseOnly` | 生物、1／0／-1 | 把生物标成只能用复生类法术救回（-1 只问），再取 1／0＝现在有没有标（需求 597 第 4 项，版本表 493）。包装 `OW_DeathRaiseOnly` |
+| `OpenWinter.SpellRaises` | 法术 | 1＝这个法术属复生类（`fork_raiseclass`；没表时 Resurrection、True Resurrection、Miracle、Wish）（需求 597，版本表 493）。包装 `OW_SpellRaises` |
+| `OpenWinter.CreatureKind` | 生物、种类名 | 1＝生物属这个种类（`fork_creaturekind` 或 `OW_KIND_<种类>`；不死种族算 UNDEADLIKE）（需求 597 第 3 项，版本表 493）。包装 `OW_CreatureKind` |
+| `OpenWinter.CreatureKindSet` | 生物、种类名、1／-1／0 | 把生物放进（1）、排除出（-1）或交回表（0）一个种类（需求 597，版本表 493）。包装 `OW_CreatureKindSet` |
+| `OpenWinter.DispelDarkness` | 位置、半径（米）、等级 | 驱散范围内带黑暗描述的法术区域，每个先掷 d20＋等级对 11＋施法者等级（等级 0 不掷），再取消掉几个（需求 597 第 3 项，版本表 493）。包装 `OW_DispelDarkness` |
+| `OpenWinter.SpellInhaled` | 法术 | 1＝法术有种类 `INHALED`（`fork_spell_effect`）＝吸入的毒气（需求 597 第 5 项，版本表 493）。包装 `OW_SpellInhaled` |
+| `OpenWinter.Stability` | 生物、冲越 | 稳固加值（`fork_stable`），飞行中为 0（需求 597 第 6 项，版本表 493）。包装 `OW_Stability` |
+| `OpenWinter.EffectForbidActions` | 位元 | 禁类动作的效果（1 类法术、2 类灵能、4 启动物品、8 超魔、16 超能专长），OW_YES 后接效果（需求 597 第 8 项，版本表 493）。包装 `OW_EffectForbidActions` |
+| `OpenWinter.ForbiddenActions` | 生物 | 生物现在被禁的位元（需求 597，版本表 493）。包装 `OW_ForbiddenActions` |
+| `OpenWinter.CreateCreation` | 造物者、蓝图、秒数、立方尺上限、材质位元、原料物品、精制品 | 造物：OW_YES 后接物品（失败 OBJECT_INVALID），再接代码（0 成功，-1 没这物品，-2 太大，-3 材质不对，-4 原料不对）（需求 597 第 17 项，版本表 493）。包装 `OW_CreateCreation` |
+| `OpenWinter.PolymorphKeepsPowers` | 生物、1／0／-1 | 变形后仍能用自己的法术与灵能（-1 只问），再取 1／0（需求 597 第 22 项，版本表 493）。包装 `OW_PolymorphKeepsPowers` |
+| `OpenWinter.EnergyDiceArm` | 生物 | 启动生物身上先不生效的能量骰效果，取回启动了几个（需求 597 第 24 项，版本表 493）。包装 `OW_EnergyDiceArm` |
 | `OpenWinter.TerrainOf` | 对象 | 它所在地方的地形名（`Forest` `Marsh` `Hills` `Mountain` `Desert` `Frozen` `Plains` `Beach` `Rock` `Underground` `Aquatic` `City`）；没有、经典规则、不是对象＝空字符串。给区域就答区域本身（不看触发器）。跟引擎自己用的是同一个答案（需求 124）。包装 `OW_GetTerrain`。 |
 | `OpenWinter.TerrainAt` | 区域、x、y（米） | 同上，问一个位置。包装 `OW_GetTerrainAt`。 |
 | `OpenWinter.CeilingHeight` | 区域 | 天花板离地几米（浮点；需求 58）。包装 `OW_GetCeilingHeight`。 |
@@ -520,7 +533,7 @@
 | `OpenWinter.DeadSince` | 生物 | 死了几个整游戏日（死时记的 OW_DIED_AT；活着或没记＝−1） |
 | `OpenWinter.SpellLoss` | 生物、百分率 | 备妥还没用的法术、自发施法者每环剩下的次数，各以这个百分率失去（休息补回）；回失去几个。经典规则回 0 |
 | `OpenWinter.RaisedHitPoints` | 生物 | 复活术的生命值（需求 432，只 PnP）：把活着的生物的生命值设成它的生命骰数（失去一级之后的等级；至少 1，至多上限），回现在的生命值；死着或没有＝0，经典规则＝−1 什么都不动。ow_inc 的 OW_RaisedHitPoints |
-| `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
+| `OpenWinter.EffectEnergyDice` | 骰数、距离（米）、先等启动（1／0；需求 597，版本表 493） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
 | `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
 | `OpenWinter.MarkWaterWalk` | 效果、1 标记或 0 取消 | 效果改成身上带着它的生物能在水面行走，再取 1。ow_inc 的 `OW_EffectWaterWalk`（见“水面行走”） |
@@ -2267,7 +2280,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_PICKED_KEY`（玩家字串：OW_PickFromList 挑中行的键） `OW_PICKED_INDEX`（玩家整数：挑中行的行号，-1 没挑） `OW_MASTERY_`（生物字串，后接专长号：技能精纯挑的技能行，`;` 隔开，需求 605） `OW_CRAFTSKILL_FAIL_`（生物整数，后接法术号：用技能检定代替法术失败时的总等级，升级前不能重试，需求 625） `OW_ITEM_PSIONIC`（物品整数：灵能物品的显能者等级，需求 596） `OW_POSSESSION_LEAVE`（附身者生物整数：不为 0 则附身中的宿主可用标准动作离开，请求 possession-leave，需求 565-11） `OW_UNTIL_REST_HEALPOOL_`（生物整数，后接专长号：今天治疗池已花的点数，休息归零，需求 617） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_GRAFT_VIRTUAL` `OW_GRAFT_VAREA`（冒险者手册的虚拟移植师：标记、开工所在区域；需求 468） `OW_GRAFT_WS_`（玩家字串，后接 Shop 名：该移植师的委托，读档后重建；需求 468） `OW_MINERAL` `OW_MINERAL_MASS`（放置物：金属与矿物侦测权杖看得到的矿物名称、磅数；需求 397） `OW_ITEM_CL`（物品整数：取消权杖算物品豁免用的施法者等级） `OW_ROD_MINUTES` `OW_ROD_RULING`（统御权杖：已用分钟、开始统御的时间） `OW_ROD_THUNDER` `OW_ROD_SPARK` `OW_ROD_DAY_` `OW_ROD_WEEK`（雷电权杖：雷鸣／闪电备好到几秒、`OW_ROD_DAY_`后接 thunder／spark／clap 为用过的世界日、雷电齐发下次可用的世界日） `OW_ROD_SNAKE` `OW_ROD_USED` `OW_ROD_USED_DAY`（物品整数：火焰扑灭权杖今天用掉的次数与那天的世界日；需求 397） `OW_ATTUNED_`（物品整数：加上持有者编号，那个持有者拿着这把武器的游戏分钟，满 1440 就是配合完成；需求 474） `OW_ROD_FIXED` `OW_ROD_SAFE_FROM` `OW_ROD_SAFE_ROD` `OW_ROD_SAFE_UNTIL`（蟒蛇、不动、安全权杖：蛇的编号、固定标记、每个人进乐园前的位置、乐园对应的权杖与结束日；需求 397） `OW_ROD_STORED` `OW_ROD_ABSORBED`（吸收权杖：现存与累计吸收的法术环数） `OW_ROD_RELEASE`（生物整数：吸收权杖的能量付下一个法术到几秒） `OW_ROD_FORM`（物品整数：连枷、领主之力权杖现在的形态） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_PICKED_KEY`（玩家字串：OW_PickFromList 挑中行的键） `OW_PICKED_INDEX`（玩家整数：挑中行的行号，-1 没挑） `OW_MASTERY_`（生物字串，后接专长号：技能精纯挑的技能行，`;` 隔开，需求 605） `OW_CRAFTSKILL_FAIL_`（生物整数，后接法术号：用技能检定代替法术失败时的总等级，升级前不能重试，需求 625） `OW_ITEM_PSIONIC`（物品整数：灵能物品的显能者等级，需求 596） `OW_POSSESSION_LEAVE`（附身者生物整数：不为 0 则附身中的宿主可用标准动作离开，请求 possession-leave，需求 565-11） `OW_UNTIL_REST_HEALPOOL_`（生物整数，后接专长号：今天治疗池已花的点数，休息归零，需求 617） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_GRAFT_VIRTUAL` `OW_GRAFT_VAREA`（冒险者手册的虚拟移植师：标记、开工所在区域；需求 468） `OW_GRAFT_WS_`（玩家字串，后接 Shop 名：该移植师的委托，读档后重建；需求 468） `OW_MINERAL` `OW_MINERAL_MASS`（放置物：金属与矿物侦测权杖看得到的矿物名称、磅数；需求 397） `OW_ITEM_CL`（物品整数：取消权杖算物品豁免用的施法者等级） `OW_ROD_MINUTES` `OW_ROD_RULING`（统御权杖：已用分钟、开始统御的时间） `OW_ROD_THUNDER` `OW_ROD_SPARK` `OW_ROD_DAY_` `OW_ROD_WEEK`（雷电权杖：雷鸣／闪电备好到几秒、`OW_ROD_DAY_`后接 thunder／spark／clap 为用过的世界日、雷电齐发下次可用的世界日） `OW_ROD_SNAKE` `OW_ROD_USED` `OW_ROD_USED_DAY`（物品整数：火焰扑灭权杖今天用掉的次数与那天的世界日；需求 397） `OW_ATTUNED_`（物品整数：加上持有者编号，那个持有者拿着这把武器的游戏分钟，满 1440 就是配合完成；需求 474） `OW_ROD_FIXED` `OW_ROD_SAFE_FROM` `OW_ROD_SAFE_ROD` `OW_ROD_SAFE_UNTIL`（蟒蛇、不动、安全权杖：蛇的编号、固定标记、每个人进乐园前的位置、乐园对应的权杖与结束日；需求 397） `OW_ROD_STORED` `OW_ROD_ABSORBED`（吸收权杖：现存与累计吸收的法术环数） `OW_ROD_RELEASE`（生物整数：吸收权杖的能量付下一个法术到几秒） `OW_ROD_FORM`（物品整数：连枷、领主之力权杖现在的形态） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日） `OW_RAISE_ONLY`（生物整数：尸体只能用复生类法术救回，需求 597） `OW_KIND_`（生物整数前缀 + 种类名：1 属于、-1 排除，需求 597） `OW_NO_INHALE`（生物整数：屏住呼吸，不受 INHALED 种类的法术，需求 597） `OW_POLY_KEEPS`（生物整数：变形后仍能用自己的法术与灵能，需求 597） `OW_CREATION_CODE`（造物者整数：最近一次 OW_CreateCreation 的代码，需求 597） 
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
@@ -2686,6 +2699,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SOUL_WARD` | 宝石：1＝用 OW_SoulBind 困的，宝石上的效果没了就放出 |
 | `OW_SOUL_BIND` | 困魂放在宝石上的效果第四个字符串的开头（接竖线、尸体物件号） |
 | `OW_ENERGY_DICE` | 能量伤害骰增减效果第四个字符串的开头（接竖线、骰数、竖线、距离；接口 224） |
+| `OW_FORBID` | 禁类动作效果第四个字符串的开头（接位元，需求 597，`OW_EffectForbidActions`）；脚本别自己写，用函数 |
+| `OW_SAVE_KIND` | 只对某些种类／来源的法术才算的豁免加值效果第四个字符串的开头（接 `;` 隔开的种类，需求 596／597，`OW_EffectSaveVersus`）；脚本别自己写，用函数 |
 | `OW_MINIMIZE_NEXT` | 下一个可变效果取最小的效果第四个字符串（接口 236） |
 | `OW_TEMP_ITEM` | 暂时存在的物品身上效果第四个字符串的开头（接竖线、离身秒数；接口 225） |
 | `OW_TEMP_OFF` | 暂时存在的物品：引擎记脱下次数（离身计时用） |
@@ -3370,6 +3385,9 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_craftskill` | Feat Class MinLevel Skill DcArcane DcDivine ForkSystemOnly | 需求 625：打造时用技能检定代替缺的法术（CAr 点化物品）：Feat 持有或 Class＋MinLevel 达到，Skill 用哪项技能，奥术法术 DC＝DcArcane＋环级、神术＝DcDivine＋环级 |
 | `fork_healpool` | Feat Mult Plus Classes | 需求 617：每日治疗点数池，Mult（默认 5）×(Plus（默认 1）＋等级)；Classes＝职业行 `;` 分隔其等级相加，空＝总等级。只 PnP |
 | `fork_psiitem` | Resref Level | 需求 596：算灵能物品的蓝图（不是灵能制作专长做的）与它的显能者等级；物品整数 `OW_ITEM_PSIONIC` 优先 |
+| `fork_raiseclass` | Spell | 需求 597：算「复生类」的法术（只有它们救得回带 `OW_RAISE_ONLY` 的尸体）；没有表时按法术名 Resurrection、True Resurrection、Miracle、Wish |
+| `fork_creaturekind` | Kind Race Appearance Feat | 需求 597：生物种类标记（`SUNLIGHT` 怕阳光、`UNDEADLIKE` 当不死看）；一行的 Race（`racialtypes` 行）、Appearance、Feat 任一符合就属这个种类 |
+| `fork_creation` | Type Key Stuff | 需求 597：造物的物品材质；Type＝Resref（Key 是蓝图）、Base（Key 是 baseitems 行）、Material（Key 是 `fork_material` 标签）；Stuff＝VEGETABLE、MINERAL、PRECIOUS、OTHER1–3，`;` 隔开 |
 | `fork_hide_rule` | Feat Place（选填 MinHD） | 需求 609：有专长就能在 Place 处于众目下进入潜行（视线躲藏）。Place＝Any／Natural／Urban／Dim，只 PnP |
 | `fork_race_domain` | Race Must Only | 种族限制牧师的领域：Must＝两个领域里必须有一个是它（风元素裔必须选风）；Only＝两个领域都只能从这份清单里选（`;` 分隔，空＝不限）。同一种族可以多行。建角、升级选领域与套装自动补全都照它；建角数据每个种族带 `domainMust`、`domainOnly` 给客户端筛选。已经选好的角色不动（合法性重放不查）。PnP |
 | `fork_race_pact` | Race VsRace VsAppearance VsSubtype Hours Attack Save Caster Manifester LoseFeats | 种族的誓约：这个种族攻击或试图伤害（攻击、战技、有害法术）某类生物后受罚。VsRace＝对方种族行，VsAppearance＝对方外观行（`;` 分隔），VsSubtype＝对方子类；填了的都要符合。Hours＝持续游戏小时（空＝24），Attack／Save／Caster＝攻击检定、全部豁免、施法者等级各减多少，Manifester（选填，需求 452）＝显能者等级减多少，空＝跟 Caster 同数（每个显能职业都减，最低留 1 级），LoseFeats＝期间不能用的专长（`;` 分隔，GetHasFeat 为假）。再犯重新计时、不叠加。例：林君精灵打绿龙 `107 11 <绿龙外观> **** 24 1 1 1 <树行专长>`。PnP |

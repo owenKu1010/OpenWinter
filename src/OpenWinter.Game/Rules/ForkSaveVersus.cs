@@ -31,8 +31,23 @@ public static class ForkSaveVersus
         e.Type == NwRules.EffectSavingThrowIncrease && e.Strings.Length >= 4 && e.Strings[3] is { } s && s.StartsWith(Mark, StringComparison.Ordinal)
             ? s[Mark.Length..].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
 
+    /// <summary>
+    /// What a spell counts as for these effects (request 597 item 2, CPsi Shield of Thought / Spell Shield: bonus only against powers, or only against spells): the kinds of fork_spell_effect.2da plus
+    /// its source, SRC_POWER (a psionic power; a psi-like ability is one too), SRC_SPELL (a spell that is neither a power nor a spell-like ability), SRC_SPELLLIKE (a spell-like or psi-like ability, <see cref="SpellCastInfo.SpellLike"/>);
+    /// supernatural abilities are rows of that table with SRC_SUPERNATURAL.
+    /// </summary>
+    public static HashSet<string> SpellKinds(World w, int spell, SpellCastInfo? cast)
+    {
+        var has = new HashSet<string>(CreatureRules.SpellEffects(w, spell), StringComparer.OrdinalIgnoreCase);
+        bool power = Combat.SoulbowRules.IsPower(w, spell), like = cast is { SpellLike: true };
+        if (power) has.Add("SRC_POWER");
+        if (like) has.Add("SRC_SPELLLIKE");
+        if (!power && !like) has.Add("SRC_SPELL");
+        return has;
+    }
+
     /// <summary>What such effects on the creature add to a save against the spell (0 for no spell, no kinds or none of its kinds).</summary>
-    public static int Bonus(World w, Creature c, int spell, int save)
+    public static int Bonus(World w, Creature c, int spell, int save, SpellCastInfo? cast = null)
     {
         if (spell < 0) return 0;
         HashSet<string>? has = null;
@@ -40,7 +55,7 @@ public static class ForkSaveVersus
         foreach (var e in CreatureRules.Effects(c))
         {
             if (Kinds(e) is not { } kinds || e.Ints[0] != NwRules.SaveAll && e.Ints[0] != save) continue;
-            has ??= CreatureRules.SpellEffects(w, spell);
+            has ??= SpellKinds(w, spell, cast);
             if (kinds.Any(has.Contains)) best = Math.Max(best, e.Ints[1]);   // the same kind of cover does not add up with itself
         }
         return best;
