@@ -10417,3 +10417,125 @@ All as they were	全部原样
 As it was	原样
 {0}: as the spell itself shows it.	{0}：保持法术原本的样子。
 {0}: {1} (a light or sound, no model to show)	{0}：{1}（光效或声音，没有模型可预览）
+Things	物品与商店
+Game	系统与记录
+System windows	系统窗口
+Status	状态
+Search skills…	搜索技能…
+A companion's ranks cannot be read here; what you set still applies.	这里读不到伙伴的技能等级；你设定的值照样生效。
+Rest now	立即休息
+Rests by the usual rules (place and time still count): restores spells and daily uses.	按平常规则休息（地点与时间限制照算）：回复法术和每日次数。
+Asking for the feat list…	正在读取专长清单…
+Only mine	只看已有
+{0} feats, page {1} of {2}	共 {0} 个专长，第 {1}／{2} 页
+Show the description	显示说明
+Open the windows of the game's systems to try what you have just given yourself.	打开各系统的窗口，试用刚给自己的东西。
+Powers and casting	能力与施法
+Making things	制作
+Body and companions	身体与伙伴
+Game and world	游戏与世界
+Class panel	职业面板
+Resources and buttons of your classes (points, uses, stances, pacts)	各职业的资源与按钮（点数、次数、架势、契约）
+Spells, and the other books your classes use	法术，以及职业用到的其他书页
+Power points and powers	灵能点与异能
+Spells, powers and maneuvers ready to use	可直接使用的法术、异能与招式
+Essentia, soulmelds and chakras	精华、魂器与脉轮
+Active effects	身上的效果
+Everything now on you	现在作用在你身上的一切
+Enchanting, scrolls, staves, rods and relics	附魔、卷轴、法杖、权杖与圣物
+Mundane crafting	凡物打造
+Weapons, armour and gear; copying and repairing	武器、护甲与装备；仿制与修理
+Trap making	制作陷阱
+Traps from components	用材料做陷阱
+Your grafts	你身上的移植体
+Dragonblood rite	龙血仪式
+Rebirth as a dragonborn	重生为龙裔
+Kobold rite	狗头人仪式
+The kobold's draconic rite	狗头人的龙族仪式
+How your companions behave	伙伴的行为
+Ride and dismount	上马与下马
+Change how you and your things look	改变你和物品的外观
+Rules options and the guide pages	规则选项与说明页
+The shop of the new items	贩卖新物品的商店
+The places and what each gives	各个地点和它们给的东西
+The AI dungeon master's panel	AI 城主的面板
+Your character sheet	你的角色卡
+Take the levels your experience allows	按现有经验升级
+A template cannot be taken off again: try it on a copy of your character.	模版套上去就拿不掉：请用角色的副本试。
+AI on/off	AI 开关
+Add a property…	添加属性…
+Add levels	增加等级
+Add or take away a property. You pay what the item is worth more afterwards; nothing comes back for taking one off.	添加或拿掉属性。物品升值的差价由你支付；拿掉属性不退钱。
+Added by this game	本作新增
+Adds levels of a class with automatic choices (a character is given the experience first). These changes are not in the log.	按自动选择增加某职业的等级（角色会先得到经验）。这类改动不进记录。
+All categories	全部分类
+All levels	全部环级
+All sources	全部来源
+Altitude	海拔
+Apply to	套用于
+Asking about the item…	正在查询物品…
+Cast anything for free, or write it into a class's book. Spells, psionic powers, invocations, maneuvers, utterances and mysteries are all here (choose a category).	免费施放任何能力，或写进某职业的书。法术、灵能异能、祈唤、招式、言灵、秘术都在这里（用分类筛选）。
+Cast at	施放目标
+Class levels	职业等级
+Clear skies	晴
+Cold to lava mark the area you are in; 0 takes the mark off.	寒冷到熔岩是给当前区域打标记；设 0 拿掉。
+Dust	沙尘
+Every item the game can make, identified, into the target's pack.	游戏能生成的每一件物品，已鉴定，放进目标的背包。
+Finish what is being made	立即完工
+Free crafting	免费打造
+Go	前往
+Go to an area	传送到区域
+Heat	炎热
+Hour of day	几点
+Lava	熔岩
+Learn into	写入职业
+Look around again	重新查看周围
+Moon phase	月相
+Nearby	附近
+No creatures close by.	附近没有生物。
+Original game	原版
+Remove all spawned here	清除本台生成的生物
+Spawn	生成
+Summon for a test	生成测试对象
+The area's own	区域原本天气
+The target above	上方选的目标
+This module has no planes to travel to.	这个模组没有可去的位面。
+Time and weather	时间与天气
+Wait days	等待天数
+Wait rounds	等待回合
+Waiting and crafting	等待与打造
+Waiting for the server's list…	等待服务端清单…
+Weather	天气
+Class and feat prerequisites do not hold this character back at level-up.	升级时这个角色不受职业与专长先决条件限制。
+List by where they come from	按来源列出
+All a finished rest gives back, at once: spells, daily uses, power points, maneuvers.	立刻拿回一次完整休息的全部：法术、每日次数、灵能点、招式。
+Charges and flags	充能与标记
+Clear effects	清除效果
+Health and abilities	生命与属性
+Ignore prerequisites	无视先决条件
+Item catalogue	物品目录
+Not while dead.	死亡时不能这样做。
+Restore everything	全部恢复
+Sets the experience to that level's threshold. Lower takes levels away; higher, you choose the levels yourself.	把经验设到该等级的门槛。调低会降级；调高后等级由你自己选。
+Spells and powers	法术与能力
+Takes off effects, diseases, poisons and negative levels.	去掉效果、疾病、毒素与负向等级。
+Templates and classes	模版与职业
+That character has no level in that class.	这个角色没有该职业的等级。
+That template cannot be applied to this creature.	这个生物不能套用该模版。
+The server could not do that here.	服务端在这里做不到。
+There is nothing to do or undo.	没有可做或可还原的。
+World	世界
+Known: {0}	已知：{0}
+{0} ({1} areas)	{0}（{1} 个区域）
+{0} found, page {1} of {2}	找到 {0} 个，第 {1} / {2} 页
+0 = your character level	0 = 你的角色等级
+0 new, 4 full	0 朔，4 望
+Search by name, resref or number…	按名称、资源名或编号搜索…
+Worth {0} gold	价值 {0} 金币
+base score	基础值
+1 – maximum	1 – 上限
+The binder's vestiges	缚魂师的残灵
+Develop and release epic spells	研发与释放传奇法术
+Wild shape, polymorph and the like	荒野变身、变形术之类
+How your spells look	法术的外观
+Legacy weapons and their rituals	传承武器与仪式
