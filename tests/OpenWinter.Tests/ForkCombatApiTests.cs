@@ -1529,6 +1529,17 @@ public class ForkCombatApiTests
         Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
     }
 
+    [DataFact]
+    public void AConfusedCreatureDoesNotPickOneMarkedToBeLeftAlone()
+    {
+        using var s = new Scene();
+        var servant = s.Foe(0.8f, 0);
+        var other = s.Foe(2.5f, 0);
+        Assert.Equal(servant, ForkConfusion.Nearest(s.Pc));
+        servant.Locals.Ints[ForkConfusion.IgnoreLocal] = 1;
+        Assert.Equal(other, ForkConfusion.Nearest(s.Pc));
+    }
+
     // ------------------------------------------------------------------ 86: feint
 
     [DataFact]
