@@ -162,6 +162,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 571 | 需求 707 补遗：fork_template `SpreadTypes`（生物类型名或种族行号，被害者须属其一；命中传染与吸取致死起身都看） |
+| 570 | 需求 705（只 PnP）：购买坐骑（隨从类型 6，不占伙伴／魔宠／雇佣兵名额），寄放（每日 5 银、领回结清）、四格装备与行李负重、指令与工作训练、幼兽饲养、下命令与骑乘战斗检定；表 `fork_mountshop`、`fork_animaltrick`、`fork_animaltask`、`fork_saddle`；客户端请求 `mount-shop/-buy/-owned/-stable/-retrieve/-follow/-train/-train-cancel/-command/-gear/-gear-buy/-bag`，通知 `mount-state`；`OW_MountBuy` 等七个函数；事件 `OW_ON_MOUNT_EVENT`；驯养动物（skills 0）经典规则下仍视为不是人人可学，PnP 下对生物主动使用只给野性共感 |
 | 369 | 需求 707：fork_race_choice 模版行 `Count`=`HD/4`（`Min` 为下限）；fork_template `ReqClass`（`职业行:等级`，`|` 任一，`ANY:3`；CanTake 回 -8）、`OnHit`（每次近战命中造成伤害时跑的脚本，带 `OW_ONATTACK_TARGET/DAMAGE/CRIT`）、`SaveMod` 收 `spell:行号:值`、`SRMax` 也限制 `SRVsSpells`、`SpreadHit`=`killed_by_drain[:str|…|energy]` 配 `Spread`=模版名或 `bp:蓝图`、`SpreadDelay`=`1d4r`/`1d4d`/小时；fork_template_cond `need:` 的 Penalty 收 `SAVE:fort|ref|will:DC:每次增量:效果[:周期小时]`，`>` 分阶段，效果 `fatigue`/`exhaust`/`Wis=1d6`，喂食解除；fork_spelllike `EveryDays`；fork_grab `Constrict` 收按体型 `1d3/1d4/1d6/1d8/2d6`（超小→超大，行可用 `Feat` 触发）；`OW_GetLastHitWasCritical` |
 | 368 | 需求 704：fork_natural 列 `Enh`、`Keen`、`Bypass`（该件天生武器）；fork_template `SkillVs`、`Companion`、`CompanionOffset` |
 | 367 | 需求 703：表 `fork_companionfeat`（Feat、Bonus、CapCharLevel、Kind=ANIMAL）提高动物伙伴的有效德鲁伊等级 |
@@ -1162,6 +1164,13 @@
 | `OpenWinter.TemplatePicked` | 生物、组 | 选了什么，`选项,选项`，空串＝还没选（需求 591）。包装 `OW_TemplatePicked` |
 | `OpenWinter.TemplateCommand` | 生物、被告知的字数 | 1 听懂了，0 没听懂（迷惑一轮）；模板有 `CommandLimit` 才会听错（需求 594）。包装 `OW_TemplateCommand` |
 | `OpenWinter.LastHitWasCritical` | 生物 | 它上一次命中是否重击：1/0（需求 707）。包装 `OW_GetLastHitWasCritical` |
+| `OpenWinter.MountBuy` | 角色、行、价格（-1 表价） | 买坐骑；回新编号或 ≤0 的结果码（需求 705）。包装 `OW_MountBuy` |
+| `OpenWinter.MountStable` | 角色、编号 | 寄放；回结果码。包装 `OW_MountStable` |
+| `OpenWinter.MountRetrieve` | 角色、编号 | 领回跟随并收马厩费。包装 `OW_MountRetrieve` |
+| `OpenWinter.MountTrain` | 角色、编号、种类 0 指令／1 工作／2 饲养、行 | 开始训练。包装 `OW_MountTrain` |
+| `OpenWinter.MountTrainCancel` | 角色、编号 | 取消训练。包装 `OW_MountTrainCancel` |
+| `OpenWinter.MountCount` | 角色 | 拥有几匹。包装 `OW_GetMountCount` |
+| `OpenWinter.MountIdAt` | 角色、序号（从 0） | 那一匹的编号，超出回 0。包装 `OW_GetMountId` |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3500,6 +3509,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_RISE` | 模块（字符串）：等着起身的吸取致死者（需求 707，引擎写） |
 | `OW_TEMPLATE_RISING` | 生物（整数）：这具尸体已排进起身（需求 707） |
 | `OW_ON_TEMPLATE_RISE` | 事件（需求 707）：起身的生物上发出；`TEMPLATE`（Spread 格）、`MASTER` |
+| `OW_MOUNTS` | 角色（字符串，JSON）：拥有的购买坐骑，进存档、换模组带走（需求 705，引擎写） |
+| `OW_OWNED_MOUNT`、`OW_MOUNT_OWNER` | 坐骑生物：编号（整数）与主人（对象）（需求 705） |
+| `OW_MOUNT_GEAR`、`OW_MOUNT_LOAD` | 效果标签：马铠加值与超载减速（需求 705） |
+| `OW_ON_MOUNT_EVENT` | 事件（需求 705），在主人上发出：`KIND`=bought/trained/failed/died/thrown、`ID`、`ROW` |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
@@ -4165,6 +4178,10 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
 | `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic Kind SizeScale Dice7 StrHalves Grab Touch；Touch＝1：这件天生武器按接触攻击打，无视护甲，巫妖之触用） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给；SizeScale 1＝NumDice／Die 填中型的，按生物体型沿 3.5 天生攻击伤害阶梯（1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6）每大一级升一阶、每小一级降一阶（不在阶梯上的骰不动；需求 358 K 提的半龙双爪与咬）；Dice7＝七种体型（极小到超巨，CREATURE_SIZE 1 到 7）各自的骰式，用 / 隔开如 1d4/1d6/1d8/2d6/2d8/2d8/4d6（填了就盖过 NumDice／Die／SizeScale，龙表每体型是固定骰不是阶梯；单一值＝每种体型都一样，**** 或 - 空着的那格＝这个体型用 NumDice／Die；需求 409）；StrHalves＝力量调整的份数（半份为单位，1＝半、2＝全、3＝一又二分之一，尾巴拍击是 3；不填＝照攻击种类：主要全额、次要半额、唯一一击一又二分之一）；Grab 1＝这件天生武器的命中才启动擒抱（咬）：该生物只要有任一 fork_natural 行填了 Grab，就只有这些行的命中启动，爪不会（擒抱本身仍由 fork_grab 的列或 OW_GRAB 决定；需求 409）；Kind＝这件天生武器叫什么（如 drain），给生物武器物品标 OW_NATURAL_KIND，fork_template 的 SpreadHit 靠它认（需求 358）；生物武器栏里的生物武器另见「生物武器栏的天生武器：主要、次要、一件打几次」 选填栏 `MaxLevel`（需求 560）：写 Class 的列，职业等级超过它就不算（空＝不限），与 MinLevel 配成区间；同一职业两列（3–8 级 1d6、9 级起 2d6）不会同时成立。 |
 | `fork_companionfeat` | Feat Bonus CapCharLevel Kind | 需求 703（只 PnP）：有该专长的生物，动物伙伴的有效德鲁伊等级加 Bonus；CapCharLevel＝1 加值不超过人物等级（已超过的不降）；Kind 只有 ANIMAL（不算魔宠）。 |
+| `fork_mountshop` | Label Name Price Resref Size Trained Task LightLoad HeavyLoad Young AdultRow RaiseWeeks HD [Exotic NoRide] | 需求 705：坐骑商店；Price 空＝不卖；负重空＝按生物力量（四足） |
+| `fork_animaltrick` | Label Name DC Slots Req Command Weeks | 需求 705：指令；Command＝ATTACK/FOLLOW/STAY/GUARD/STOP |
+| `fork_animaltask` | Label Name DC Weeks Tricks MinInt Upgrade UpgradeWeeks | 需求 705：一般工作 |
+| `fork_saddle` | Label Name Price RideBonus StayChance Bags Exotic Pack Weight Slot | 需求 705：鞍座、鞍囊、马辔 |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |

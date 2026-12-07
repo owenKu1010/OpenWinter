@@ -565,6 +565,7 @@ public static class HitPoints
             world.System<KillRewards>().Died(c, killer);
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Combat.ForkDeeds.Died(world, c, killer);
+            ForkOwnedMounts.Died(world, c);   // request 705
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
             Died?.Invoke(c, killer);

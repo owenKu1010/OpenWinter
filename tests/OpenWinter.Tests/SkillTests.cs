@@ -1575,6 +1575,10 @@ public class SkillTests
         var wolf = f.Spawn("wolf", 12, 10, Hostile);
         wolf.Race = SkillIds.RaceAnimal;
         var guard = f.Spawn("guard", 14, 10);
+        // Request 705: the tabletop rules let only wild empathy act on a creature; ranks alone are the original's way.
+        f.UseSkill(druid, SkillIds.AnimalEmpathy, wolf);
+        Assert.Equal(GameObject.InvalidId, wolf.Master);
+        f.M.Ints["OW_RULES_CLASSIC"] = 1;
         f.UseSkill(druid, SkillIds.AnimalEmpathy, guard); // humans aren't animals
         Assert.Equal(GameObject.InvalidId, guard.Master);
 
