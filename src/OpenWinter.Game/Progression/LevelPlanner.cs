@@ -254,10 +254,11 @@ public static partial class ProgressionRules
             var schools = w.Resources.TwoDA("spellschools");
             if (ch.School < 0 || ch.School >= schools.RowCount || schools.Get(ch.School, "Label").Length == 0) plan.Errors.Add(new("school", "Choose a school of magic."));
             else cc.School = ch.School;
-            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School);
+            if (cc.School > 0 && ForkVariants.Mine(w, s, cls).Any(v => v.NoSpecialist)) plan.Errors.Add(new("school", "This variant can't be a school specialist."));
+            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School, s, cls);
             if (plan.BarredSchools > 0)
             {
-                if (ForkSchools.BarredError(w, cc.School, ch.Barred) is { } why) plan.Errors.Add(new("school", why));
+                if (ForkSchools.BarredError(w, cc.School, ch.Barred, plan.BarredSchools) is { } why) plan.Errors.Add(new("school", why));
                 else cc.Barred.AddRange(ch.Barred);
             }
         }

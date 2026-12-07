@@ -88,6 +88,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 348 | 需求 604 第二批（只在 PnP 规则、变体开着时）：`fork_variant` 新选填栏——`SpecialistSlots`（专精法师每环再多几个专精位；专攻专精法师填 2，少的普通位用 SlotLoss）、`ExtraOpposed`（多选几个禁制学派）、`TopSlots`（最高环多几个任意学派的位；精灵通才魔法填 1）、`SpecialtyDescriptor`／`SpecialtySubschool`（十六进制位：不专精学派、改专精带这些描述子或子学派的法术；卓尔专精）、`NoSpecialist`（1＝不能当学派专精师）、`SunMoon`（1＝日月法术位）、`TransmuteMemory`（1＝转换记忆）。变体 Replaces 里写了 `WIZ_SPEC_SLOT` 现在真的拿掉专精额外位。`fork_spellpick` 选填 `LevelAdd`（博学）。脚本：`OW_SunMoonAsk`／`OW_SunMoonSet`、`OW_TransmuteMemory`。日月位的两个法术记在生物字符串 `OW_SUNMOON_`（接职业行号＿环）；转换记忆多出的临时位记在 `OW_TRANSMEM`，休息时收回。 |
 | 347 | 需求 664：生物整数 `OW_HARMONIZE`（两套规则）：1＝开始吟游音乐（`OW_StartSong` 的歌曲系统）只花移动动作，2＝开始与专注都只花移动动作。 |
 | 346 | 需求 663（模版，只 PnP）：`fork_template` 新栏 `StripKeep`（StripKind 时保留的专长行号）、`NatACMul`（基础天生护甲百分比，向下取整）、`FlyManeuverStep`（-1＝飞行机动差一级）、`BreathDmgPct`（吐息伤害百分比，对 spells.2da `ForkBreath`＝1 的法术）。 |
 | 345 | 需求 662：C# `ForkPrcConvs.Register(系统, DynConv_Script 脚本名, 函数)`：该系统新版开着时，PRC8 的动态对话（dyncov_base）不打开，改调用函数；关着照旧。 |
@@ -1048,6 +1049,9 @@
 | `OpenWinter.SlaMetaChoose` | 生物、专长、法术 | 选类法术能力超魔专长对应的能力，1 选定（需求 628）。包装 `OW_SlaMetaChoose` |
 | `OpenWinter.SlaMetaCast` | 生物、专长、目标、施法者等级、法术环数 | 用超魔形式施放，1 成功。包装 `OW_SlaMetaCast` |
 | `OpenWinter.SlaMetaLeft` | 生物、专长 | 今天剩余次数。包装 `OW_SlaMetaLeft` |
+| `OpenWinter.SunMoonAsk` | 生物 | 弹出设日月法术位的窗口（需求 604）。包装 `OW_SunMoonAsk` |
+| `OpenWinter.SunMoonSet` | 生物、职业、环、槽、日法术、月法术 | 直接设好日月法术位；1＝成功。包装 `OW_SunMoonSet` |
+| `OpenWinter.TransmuteMemoryAsk` | 生物 | 弹出转换记忆的窗口（需求 604）。包装 `OW_TransmuteMemory` |
 | `OpenWinter.SlaMetaSlots` | 生物、专长 | 这个专长拿了几次＝几个选择格（需求 634）。包装 `OW_SlaMetaSlots` |
 | `OpenWinter.SlaMetaChooseSlot` | 生物、专长、格号、法术 | 指定某一格的能力，1 选定。包装 `OW_SlaMetaChooseSlot` |
 | `OpenWinter.SlaMetaChosen` | 生物、专长、格号 | 该格选的法术，没有为 -1。包装 `OW_SlaMetaChosen` |
@@ -2087,7 +2091,7 @@ PnP 子规则「法术射程」开着时（PHB 第 148 页）：近距＝25 尺�
 
 - 加进法术表：fork_spelllist 一行＝有 Feat（可空）且 Class 到 MinLevel 级（可空）时，Spell 以 SpellLevel 环进到 ToClass 的表。ToClass＝classes.2da 行号、`ARCANE`、`DIVINE`、`ADVANCED`（Class 那一行加施法等级的职业）或空（任何施法职业，显能职业除外）。同一法术有多行取最低环。选填栏 Known（需求 380 的 E43）：写 `1` 的行，升级时（等级套用之后，变体或专长给的标记专长已在身上）自动把那个法术算进施法职业的已知法术，不占该职业已知法术表的名额：对每个有已知法术表或法术书的职业（ToClass 符合的），按该行的环把法术加进它的已知法术，已经知道的不重复；没有已知法术表也没有法术书的准备型职业本来就能用整张表，不处理。不是升级时拿到的标记专长（脚本给的）要自己调 `ForkSpellLists.GrantKnown`。降级不收回。
 - 领域当法术表：classes.2da 的 ForkDomainList 写 `1` 或 `2`＝这职业的法术表就是所选领域的法术（domains.2da 的 Level_1～Level_9，按领域里的环），PickDomains 只选这么多个领域（写 `1` 时 Domain2＝−1）。神圣十字军一类。
-- 额外已知法术：fork_spellpick 一行＝升 Class 到 Level 级（Level 空＝每级），有 Feat（可空）时，多学 Count 个法术。学进 ToClass（写法同上；空＝这一级 CastAdvance 选的，否则 Class 加施法等级的，否则施法者等级最高的）。从 Lists 里挑：spells.2da 的栏名用空格或逗号隔开，`OWN` 或空＝学的职业自己的表，`*`＝所有职业的表；不超过 MaxLevel（可空）与能施展的最高环。School（学派字母，可多个）、Descriptor（prc_spells.2da 描述子，十六进制位）写了就只能挑符合其一的。职业表外的法术按它在各表里最低的环学，之后一直算在这个职业的表里（生物字符串变量 OW_SPELLPICK_ 接职业行号，`法术号:环 …`）。地狱裔、崇高秘法师一类。
+- 额外已知法术：fork_spellpick 一行＝升 Class 到 Level 级（Level 空＝每级），有 Feat（可空）时，多学 Count 个法术（选填 LevelAdd：职业表外的法术按它在 Lists 里的最低环再加这么多环学，自己表上已有的不列；需求 604 博学：LevelAdd＝1、Lists＝Wiz_Sorc）。学进 ToClass（写法同上；空＝这一级 CastAdvance 选的，否则 Class 加施法等级的，否则施法者等级最高的）。从 Lists 里挑：spells.2da 的栏名用空格或逗号隔开，`OWN` 或空＝学的职业自己的表，`*`＝所有职业的表；不超过 MaxLevel（可空）与能施展的最高环。School（学派字母，可多个）、Descriptor（prc_spells.2da 描述子，十六进制位）写了就只能挑符合其一的。职业表外的法术按它在各表里最低的环学，之后一直算在这个职业的表里（生物字符串变量 OW_SPELLPICK_ 接职业行号，`法术号:环 …`）。地狱裔、崇高秘法师一类。
 - 额外法术位：fork_extraslot 一行＝升 Class 到 Level 级时，给一个能施展 MinSpellLevel 环的施法职业 Count 个额外法术位（奥术职业有填 CountArcane 就用它），每个位放哪一环由玩家选，不超过能施展的最高环；HighestOnce＝`1` 时最高环只能放一个。第一次选定哪个职业之后就固定（整数变量 OW_EXTRASLOT_FOR_ 接 Class 行号）；选的环记在字符串变量 OW_EXTRASLOT_ 接职业行号（`环 环 …`）。法术位明细（Breakdown）多一个 `chosen`。奇术师一类。
 - 法术书职业的自发施法：classes.2da 的 ForkSpellbookSpont＝`1`、没有已知法术表、MemorizesSpells＝0 的职业像法师一样有法术书、升级抄法术，但像术士一样不用准备、用法术位直接施展。ForkBookFirst 填了＝1 级时法术书里的 1 环法术数（不填＝3＋属性调整值）。眼魔法师一类；施法者等级加倍照旧用 CLMultiplier。
 - 隨意施放已知法术（需求 362）：classes.2da 的 ForkAtWill＝`1` 的职业（PRC 的邪术、言灵、秘术职业），已知法术（职业的 KnownSpells，和术士一样）可以直接施放，**不占也不扣法术位**、不用准备、引擎不限次数；每日次数与检定由法术自己的 PRC 脚本管（邪术 UseInvocation、言灵 UseUtterance、秘术 UseMystery）。职业在 classes.2da 里 SpellCaster 是 0 也行。已知法术有子选单法术（spells.2da SubRadSpell1～5）时，直接施子法术也行。不适用超魔。施法者等级用职业自己的施法者等级（没有就取该职业等级）。请求：沿用原来的施法请求（法术号、class＝这个职业，或 -1 让引擎自己找；脚本的 ActionCastSpell 同理），不需要新请求；施法职业就是这个职业，PRCGetSpellId 拿到这个法术号。C 的法术书与快捷栏照 KnownSpells 列即可。
@@ -3154,6 +3158,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SPECIAL` | 物品（字符串）：特殊物品配方的标签（`lesserice`、`greaterice`、`cerulean1`…`cerulean5` 等）；制作系统写，`fork_deed` 的 `Craft` 事件读（需求 627） |
 | `OW_HARMONIZE` | 生物（整数）：1 开始吟游音乐只花移动动作，2 开始与专注都是（需求 664） |
 | `OW_TEMPLATE_FLYSTEP` | 生物（整数）：模版让飞行机动变动的级数（需求 663），引擎自己写 |
+| `OW_SUNMOON_` | 生物，字符串：后接职业行号＿环＝日月法术位“槽,日法术,月法术”（需求 604，引擎写） |
+| `OW_TRANSMEM` | 生物，字符串：转换记忆当天多出的法术位，休息时收回（需求 604，引擎写） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
