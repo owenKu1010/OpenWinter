@@ -105,6 +105,7 @@ public partial class EnchantWindow : Control
             case "relicdesign-open": using (var d = JsonDocument.Parse(m.Json)) ShowDesign(d.RootElement); break;
             case "relic-open": using (var d = JsonDocument.Parse(m.Json)) ShowRelic(d.RootElement); break;
             case "schema-open": using (var d = JsonDocument.Parse(m.Json)) ShowSchema(d.RootElement); break;
+            case "guardian-open": using (var d = JsonDocument.Parse(m.Json)) ShowGuardian(d.RootElement); break;
             case "psi-open": using (var d = JsonDocument.Parse(m.Json)) ShowPsi(d.RootElement); break;
             case "special-open": using (var d = JsonDocument.Parse(m.Json)) ShowSpecial(d.RootElement); break;
             case "temple-open": using (var d = JsonDocument.Parse(m.Json)) ShowTemple(d.RootElement); break;
@@ -302,9 +303,10 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a power stone"), UiLanguage.T("A power you know, used once"), () => Session.Request("psi-open", new { kind = 0 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a dorje"), UiLanguage.T("A power you know, fifty charges"), () => Session.Request("psi-open", new { kind = 1 })));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a psionic tattoo"), UiLanguage.T("A power of up to 3rd circle that aims at a creature"), () => Session.Request("psi-open", new { kind = 2 })));
-        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power or spell of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Command your armour to flare"), UiLanguage.T("Burning elemental armour only: flames hurt those who strike you"), () => Session.Request("elem-flare")));
+        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Command your shield guardian"), UiLanguage.T("With its amulet on: shield you, hold a spell, cast it"), () => Session.Request("guardian-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Become a whirlwind"), UiLanguage.T("Whirlwind elemental armour only: once a day; use it again to stop"), () => Session.Request("elem-whirl")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
@@ -1275,6 +1277,7 @@ public partial class EnchantWindow : Control
         var marks = d.TryGetProperty("marks", out var m) ? m.EnumerateArray().Select(x => (Id: x.GetProperty("id").GetUInt32(), Name: Str(x, "name"))).ToList() : new();
         _mode = "psi"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
         _spells = d.GetProperty("powers").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        var sealSpells = d.GetProperty("powers").EnumerateArray().Where(x => x.TryGetProperty("isSpell", out var v) && v.ValueKind == JsonValueKind.True).Select(x => x.GetProperty("spell").GetInt32()).ToHashSet();
         string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : _psiKind == 3 ? "Make a psionic seal" : "Make a power stone";
         Frame(UiLanguage.T(title), "potion");
         _left.AddChild(BackButton());
@@ -1290,7 +1293,7 @@ public partial class EnchantWindow : Control
             {
                 var power = sp;
                 box.AddChild(CraftArt.Line(power.Name, () => { _contSpell = power.Spell; Fill(); Session.Request("psi-quote", PsiArgs()); },
-                    chosen: _contSpell == power.Spell, badge: UiLanguage.F("Level {0}", power.Level)));
+                    chosen: _contSpell == power.Spell, badge: UiLanguage.F(sealSpells.Contains(power.Spell) ? "Level {0} spell" : "Level {0}", power.Level)));
             }
         }
         search.TextChanged += _ => Fill();

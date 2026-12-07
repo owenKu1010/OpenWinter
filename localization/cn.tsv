@@ -11422,3 +11422,28 @@ Gaze	凝视
 Look	注视
 Avert eyes	移开视线
 Shut eyes	闭眼
+This needs 4 ranks of Knowledge (history).	需要知识（历史）4 级。
+This needs a psionic ability.	需要拥有灵能能力。
+That spell isn't at hand.	手边没有那道法术。
+A power or spell of up to 3rd circle in a mark, used once	把至多 3 级的异能或法术刻成印记，用一次
+Level {0} spell	{0} 级法术
+Bluewood is worked with 10 ranks of Craft (alchemy).	加工蓝木需要手艺（炼金）10 级。
+Working it takes a Craft check of {0}: you can't reach it taking 10.	加工它需要手艺检定 {0}：你取 10 也达不到。
+Wear your shield guardian's amulet.	请佩戴护盾守卫的护符。
+Wear your shield guardian's amulet to give it orders.	佩戴护盾守卫的护符才能指挥它。
+The guardian can't shield you now.	守卫现在无法护卫你。
+The guardian is too far away.	守卫离得太远。
+The guardian holds a spell already.	守卫里已经存着一道法术。
+A guardian holds a spell of up to 4th level that you can cast.	守卫只能储存一道你能施展的 4 环以下法术。
+The guardian can't take that spell.	守卫存不进那道法术。
+The guardian holds no spell, or there is no such target.	守卫里没有法术，或目标不在了。
+Command your shield guardian	指挥护盾守卫
+With its amulet on: shield you, hold a spell, cast it	佩戴护符时：护卫你、储存法术、释放法术
+Shield other: half of what hurts you goes to the guardian while it is near.	护卫他人：守卫在附近时，你受到的伤害有一半由它承担。
+Shield me	护卫我
+End shield other	结束护卫
+It holds {0}	它存着：{0}
+Choose whom it casts the spell at.	选择它对谁施放这道法术。
+Cast a spell into it	把法术存进守卫
+One spell of up to 4th level; your casting is used up and the guardian keeps it.	一道 4 环以下法术；你消耗这次施法，由守卫保存。
+You have no such spell at hand.	你手边没有这样的法术。
