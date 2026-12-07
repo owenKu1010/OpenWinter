@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
 | 496 | 需求 624 第 2、5 项（启迪之魂、狱火术师；原生魔焰，系统 INVOCATIONS 开着才有）：①`fork_inv_dice` 表（Class From Every Dice Max）：不加魔焰师等级的职业按自己的等级加魔焰骰（如启迪之魂 2/4/6/8/10 级各＋1d6）。②`fork_inv_blast` 加可选列 `PerDie`（每骰加多少伤害）、`VsRace`（只对这个种族）、`VsEvil`（只对邪恶）、`Native`（1＝不必学会这个异变／塑形，职业给的）：心灵之焰、神圣魔焰可纯用数据写。③狱火魔焰：生物整数 `INV_HELLFIRE`（PRC8 自己的开关）不为 0，魔焰对每个命中目标再加 狱火术师等级×2d6 魔法伤害，每次射出花 1 点体质伤害（没有可给的就当普通魔焰）；`OW_INV_HELLSHIELD` 不为 0（3 级）：近战攻击它的生物挨一发狱火（反射 DC 10＋半角色等级＋魅力调整值减半，每次 1 点体质伤害）。④`OW_HellfireInfuse(生物, 种类)`（2 级，迅捷动作，每天魅力调整值次，至少 1，`OW_UNTIL_REST_HELLINFUSE` 计数）：下一次用物品施法套上强化(1)／扩大(2)／延长(3)／能量替换(10＋1 酸 2 冷 3 电 4 火 5 音)。 |
 | 495 | 需求 617（强化夹击的鳞族盟友）：生物整数 `OW_FLANK_ALLY_EXTRA`＝同种族盟友与这个生物夹击同一目标（按位置，只 PnP）时，盟友的夹击加值也再加这么多（设 2＝+4，与自己的 `OW_FLANK_EXTRA` 同数）；取最大，不叠加。 |
@@ -3521,7 +3522,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | 表 | 栏位 | 用途 |
 |---|---|---|
 | `fork_invocation` | 新版邪术的邪术表（A13，`Rules/ForkInvocations`）：列 Label Name Class Grade SpellLevel Kind Spell PrcSpell Book：每行一个邪术 |
-| `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet PerDie VsRace VsEvil Native（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围；后四列可省略（需求 624）：PerDie 每骰加多少伤害、VsRace 只对这个种族、VsEvil 1＝只对邪恶、Native 1＝职业给的，不必学会这个异变／塑形 |
+| `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet PerDie VsRace VsEvil Native Ghost（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围；后四列可省略（需求 624）：PerDie 每骰加多少伤害、VsRace 只对这个种族、VsEvil 1＝只对邪恶、Native 1＝职业给的，不必学会这个异变／塑形；Ghost 1＝打虚体不受 50% 无效（心灵之焰）。能量型异变（火冷酸电音）打虚体有 50% 无效（MM p.310） |
 | `fork_inv_dice` | Class From Every Dice Max | 需求 624：不加魔焰师等级的职业按自己的等级加魔焰骰：从 From 级起每 Every 级加 Dice 骰，最多 Max 次（启迪之魂：394 2 2 1 5） |
 | `fork_divine_gift` | Gift Feat | 需求 624：有这专长就会这种神之眷顾（1–8，见 `OW_DivineGift`） |
 | `OW_INV_BRIMSTONE` | 生物整数（A13，引擎写）：硫磺之焰的燃烧标记 |
