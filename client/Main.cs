@@ -534,6 +534,7 @@ public partial class Main : Node3D
         AddChild(buffs);
         // In the HUD's layer like the other windows (it covers the chat, bars and minimap while open).
         hud.AddChild(new IncarnumWindow { Session = _session, Interaction = _interaction });
+        hud.AddChild(UI.WishWindow.Create(_session, _interaction));   // K: limited wish (wish-pick / wish-answer)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
