@@ -7164,7 +7164,7 @@ int OW_SetDoorState(object oDoor, int nBits)
 {
     NWNXPushObject(oDoor);
     NWNXPushInt(nBits);
-    NWNXCall("NWNX_OpenWinter", "SetDoorState");
+    NWNXCall("NWNX_OpenWinter", "PutDoorState");
     return NWNXPopInt();
 }
 

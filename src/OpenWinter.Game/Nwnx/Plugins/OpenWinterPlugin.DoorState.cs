@@ -9,9 +9,9 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "DoorState")]
     static void DoorState(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } o && o is Door or Placeable ? ForkDoorState.Of(o) : 0);
 
-    /// <summary>SetDoorState (push the door, then the bits; pops 1 done, 0 not a door or container).</summary>
-    [NwnxFunc("OpenWinter", "SetDoorState")]
-    static void SetDoorState(NwnxCall n)
+    /// <summary>PutDoorState (push the door, then the bits; pops 1 done, 0 not a door or container).</summary>
+    [NwnxFunc("OpenWinter", "PutDoorState")]
+    static void PutDoorState(NwnxCall n)
     {
         int bits = n.PopInt();
         if (n.PopObject<GameObject>() is { } o && o is Door or Placeable) { ForkDoorState.Set(o, bits); n.Push(1); } else n.Push(0);

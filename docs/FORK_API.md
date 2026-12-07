@@ -19,8 +19,11 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 315 | 需求 613（专长给的移动，只 PnP）：新表 `fork_feat_move`（Feat Kind Feet Cond）：有这个专长的生物，Kind＝Swim／Climb／Burrow 把对应速度（`OW_SWIM`、攀爬、掘地变量）加上 Feet 尺，Kind＝Land 加陆地速度；Feet 写数字、`land`（陆地速度）、`half`；Cond（`;` 全要符合）：`armor:light`／`armor:medium`（胸甲不超过）、`load:light`（负重在 encumbrance 的 Normal 以内）、`swimmer`（本来就有该速度才加，如水生快速移动）、`terrain:Frozen`（站在那种地面）。不符合就收回。每约 3 秒看一次。飞檐走壁、水上行走、立定跳远、屋顶跳跃是新动作，没做。需求 613 |
+| 314 | 需求 610（光环并进 588）：`fork_auraeffect` 加选填列 `Variant`（拿了这个职业变体才有，任何职业）；Effect 的 `save:类型`（对心灵、恐惧、毒……的豁免加值，类型名同 SaveType 栏）与 `skill:技能名` 加值（吟游诗人歌曲等）。歌曲的持续表演、驱散疲劳等没做，走 `script:`。需求 610 |
+| 313 | 需求 603（职业变体改伙伴、坐骑、魔宠，只 PnP）：新表 `fork_companion_mod`（Variant Assoc Row Stat Value Param）：主人拿了 Variant，召唤的 Companion／Familiar（Assoc 空＝两者）才套：Str～Cha 属性±、NatAC、DR（Param＝magic 等）、Burrow／Swim／Climb 速度、Immune（Param 免疫类型）、Feat（专长行号）、Type（Param 生物类型）、Level（召唤等级再加减，如 -3）。名单本身仍用已有的 fork_variant CompanionList／CompanionAdd／CompanionRow 与 fork_companion NeedVariant（需求 507）。坐骑、灵体夥伴、部属没有现成的名单表，没做。需求 603 |
 | 312 | 需求 597（A3 第三輪靈域異能缺口，引擎端）：第 11 项飞行到期缓降：`OpenWinter.SlowFall`（生物、轮数：挂 `OW_FEATHER_FALL` 羽落效果那么多轮，每轮 60 尺不受伤；脚本在飞行效果拿掉的 NWNX_ON_EFFECT_REMOVED 里调）；第 12 项地形名多了 Cliff、River、Lake，Swamp 当 Marsh（`OW_TERRAIN` 与 fork_terrain 的 Terrain 栏）；第 20 项念控移动：`OpenWinter.MoveBody`（东西、向东米、向北米：生物一步步被推，物品与可动的置放物贴地移，走到哪回多少米）。其余项见接口需求 597 的状态行。不影响存档。需求 597 |
-| 309 | 需求 596（A3 灵能缺口第 4、6 项，只 PnP）：门或容器的状态位 `OW_DOOR_STATE`（1 卡住、2 闩住、4 秘门，有任一位就打不开，自己开自己的门例外）：`OpenWinter.DoorState`、`OpenWinter.SetDoorState`、`OpenWinter.ClearDoorState`（灵能敲击、搜到秘门时清）；生物体重 `OpenWinter.CreatureWeight`（磅：`OW_WEIGHT` 整数，否则 appearance.2da 的 `ForkWeight` 栏，否则体型平均 5／40／150／1000／8000）。第 3 项坡度调速游戏里没有坡度，没做（物件滑行可用 MoveBody）。需求 596 |
+| 309 | 需求 596（A3 灵能缺口第 4、6 项，只 PnP）：门或容器的状态位 `OW_DOOR_STATE`（1 卡住、2 闩住、4 秘门，有任一位就打不开，自己开自己的门例外）：`OpenWinter.DoorState`、`OpenWinter.PutDoorState`、`OpenWinter.ClearDoorState`（灵能敲击、搜到秘门时清）；生物体重 `OpenWinter.CreatureWeight`（磅：`OW_WEIGHT` 整数，否则 appearance.2da 的 `ForkWeight` 栏，否则体型平均 5／40／150／1000／8000）。第 3 项坡度调速游戏里没有坡度，没做（物件滑行可用 MoveBody）。需求 596 |
 | 308 | 需求 594（模板生物的主人，只 PnP，`fork_template` 加选填列 `Master`、`OnMasterDeath`、`CommandLimit`）：`Master` 写 `type:类型名`（本区域里最近的该类型生物）、`tag:标签`、`creator`（套上模板的那个——脚本里的 `OW_ApplyTemplate` 以跑脚本的 OBJECT_SELF 为准）；找到就把它当主人（支配型随从，不敌对、听令），模板拿掉就放开；`OnMasterDeath` 主人死时以该生物为 OBJECT_SELF 跑的脚本，之后服务结束；`CommandLimit` 听得懂的字数，超出每多一字有 10% 听错（最多 90%）、迷惑一轮：`OpenWinter.TemplateCommand`、`OW_TemplateCommand`。需求 594 |
 | 307 | 需求 591（模板层级的玩家选择，只 PnP）：`fork_race_choice` 加选填列 `Template`（`fork_template` 的 Label，代替 Race）与 `Row`（选项是 `fork_template` 的哪一列，选到就套上那一列，拿掉模板时一并收回；`Feat` 仍可用）；套上模板时若有没选完的组，通知 `race-picks` 多一块 `templateGroups`，客户端用请求 `template-option-pick { group, option }`（`template-pick { label }` 是手册直接选模板，另一回事）（option 空＝就这样定下）；不是玩家的生物没人指定就自动取前 Count 项。选择存生物字串 `OW_TPICK_<组名大写>`。`OpenWinter.TemplatePick`、`OpenWinter.TemplatePicked`、`OW_TemplatePick`、`OW_TemplatePicked`。需求 591 |
 | 306 | 需求 590（模板的速度栏补齐，只 PnP，`fork_template` 加选填列）：`SwimSpeed`、`ClimbSpeed`、`BurrowSpeed`（尺，或 `land`＝陆地速度、`half`＝一半；写进游泳、攀爬、掘地的生物变量，拿掉时还原）、`SpeedMul`（陆地速度百分比，100 不变）、`FlySpeedMul`（飞行速度百分比）、`Amphibious`（1＝水陆两栖，不会溺水）、`Take10`（`Hide;Swim` 这些技能可以选 10）；`FlySpeed` 本来就有。需求 590 |
@@ -799,7 +802,7 @@
 | `OpenWinter.TemplateCommand` | 生物、被告知的字数 | 1 听懂了，0 没听懂（迷惑一轮）；模板有 `CommandLimit` 才会听错（需求 594）。包装 `OW_TemplateCommand` |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
-| `OpenWinter.SetDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
+| `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
 | `OpenWinter.ClearDoorState` | 门或容器、要清的位 | 清掉那几位，回真正清掉的位（需求 596）。包装 `OW_ClearDoorState` |
 | `OpenWinter.CreatureWeight` | 生物 | 体重，磅（需求 596）。包装 `OW_CreatureWeight` |
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
@@ -2532,6 +2535,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_AURAEFF_` | 效果标签前缀（需求 588）：`OW_AURAEFF_`＋Label 大写＋`_`＋光环携带者 |
 | `OW_AURAEFF_OWNER` | 生物对象（需求 588，引擎写）：`script:` 光环跑脚本时的携带者 |
 | `OW_AURAEFF_TARGET` | 生物对象（需求 588，引擎写）：`script:` 光环跑脚本时被测的生物 |
+| `OW_CMOD_` | 效果标签前缀（需求 603）：`OW_CMOD_`＋变体标签大写，变体给伙伴、魔宠的属性与防御 |
+| `OW_FMOVE_ADD_` | 生物整数（需求 613，引擎写）：后接 SWIM／CLIMB／BURROW，专长加进那种速度的尺数（收回时扣掉） |
+| `OW_FMOVE_LAND` | 效果标签（需求 613）：专长给的陆地速度加值 |
 | `OW_TPICK_` | 生物字串（需求 591，引擎写）：后接组名大写，模板的选择 `选项,选项`，结尾 `;` 或 `-`＝已定 |
 | `OW_DOOR_STATE` | 门或容器整数（需求 596）：1 卡住、2 闩住、4 秘门，任一位就打不开 |
 | `OW_WEIGHT` | 生物整数（需求 596）：体重（磅），不设就按 appearance.2da 的 ForkWeight 栏或体型 |
@@ -3423,6 +3429,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
 | `fork_auraeffect` | Label Feat Template Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
 | `fork_template_cond` | Template Cond Kind Param Period Penalty | 模板效果附条件（需求 589，`ForkTemplateCond`，只 PnP）：条件成立时模板才有这效果；`need:名字` 是要定期满足的需求，写法见 ApiLevel 305 |
+| `fork_companion_mod` | Variant Assoc Row Stat Value Param | 职业变体改伙伴、魔宠（需求 603，`ForkCompanionMod`，只 PnP）：写法见 ApiLevel 313 |
+| `fork_feat_move` | Feat Kind Feet Cond | 专长给的游泳、攀爬、掘地、陆地速度（需求 613，`ForkFeatMove`，只 PnP）：写法见 ApiLevel 315 |
 | `fork_supernat` | Spell | 超自然能力的法术列（接口 305；329 起改名，原 fork_supernatural 超过 16 字查不到）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |
 | `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
 | `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |

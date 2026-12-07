@@ -68,4 +68,56 @@ public class ForkMiscApi596Tests
         Assert.True(foe.Position.X >= x);
         Assert.Equal(0f, ForkTelekinesis.Move(s.W, foe, 0f, 0f));
     }
+
+
+    static void Table(World w, string name, string text)
+    {
+        var source = new OpenWinter.Game.Persistence.MemorySource("move " + name);
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void AFeatGivesSwimAndLandSpeedWhileItsConditionsHold()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkFeatMove.Table, "  Feat Kind Feet Cond\n0 9610 Swim 10 swimmer\n1 9610 Climb half armor:light\n2 9611 Land 10 ****\n");
+        s.Pc.Feats.Add(9610); s.Pc.Feats.Add(9611);
+        var move = s.W.System<ForkFeatMove>();
+        move.Sync(s.Pc);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey("OW_SWIM"));
+        Assert.True(s.Pc.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbSpeedLocal) > 0);
+        Assert.Contains(s.Pc.Effects, e => e.Tag == ForkFeatMove.EffectTag);
+        s.Pc.Locals.Ints["OW_SWIM"] = 20;
+        move.Sync(s.Pc);
+        Assert.Equal(30, s.Pc.Locals.Ints["OW_SWIM"]);
+        move.Sync(s.Pc);
+        Assert.Equal(30, s.Pc.Locals.Ints["OW_SWIM"]);
+        s.Pc.Feats.Remove(9610); s.Pc.Feats.Remove(9611);
+        move.Sync(s.Pc);
+        Assert.Equal(20, s.Pc.Locals.Ints["OW_SWIM"]);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(CreatureRules.ClimbSpeedLocal));
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == ForkFeatMove.EffectTag);
+    }
+
+    [DataFact]
+    public void AVariantsChangesPutOnWhatTheMasterCallsAndOnlyForThatMaster()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkCompanionMod.Table, "  Variant Assoc Row Stat Value Param\n0 TestVar Companion **** Str 2 ****\n1 TestVar Companion **** NatAC 3 ****\n2 TestVar **** **** Level -3 ****\n3 TestVar Companion **** Burrow 10 ****\n4 TestVar Companion **** Type 0 Elemental\n");
+        var called = s.Spawn(3f, 0);
+        int str = CreatureRules.AbilityScore(s.W, called, NwRules.AbilityStr);
+        Assert.Equal(0, ForkCompanionMod.Apply(s.W, s.Pc, called, false, 0));             // no variant taken
+        Assert.Equal(0, ForkCompanionMod.LevelShift(s.W, s.Pc, false, 0));
+        int cls = s.Pc.Classes[0].Class;
+        s.Pc.Locals.Strings[OpenWinter.Game.Progression.ForkVariants.Local + cls] = "TestVar";
+        Assert.True(OpenWinter.Game.Progression.ForkVariants.Has(s.W, s.Pc, "TestVar"));
+        Assert.Equal(-3, ForkCompanionMod.LevelShift(s.W, s.Pc, false, 0));
+        Assert.Equal(-3, ForkCompanionMod.LevelShift(s.W, s.Pc, true, 0));
+        Assert.Equal(5, ForkCompanionMod.Apply(s.W, s.Pc, called, false, 0));
+        Assert.Equal(str + 2, CreatureRules.AbilityScore(s.W, called, NwRules.AbilityStr));
+        Assert.Equal(10, called.Locals.Ints[CreatureRules.BurrowSpeedLocal]);
+        Assert.Equal("Elemental", called.Locals.Strings[CreatureRules.TypeLocal]);
+    }
 }
