@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 486 | 需求 564 第 13 项（物件体积，隔离术「每级 2 立方尺」）：`OW_ObjectVolume(物件)`＝立方尺数，先看物件整数 `OW_VOLUME_CUFT`，再看新表 `fork_volume.2da`（`Type` Item／Placeable／Door、`Row` 物品的 baseitems 行或放置物／门的外观行、`Cuft`），都没有＝-1；资料由 A3 等线填。同时回复 564 第 2、3 项不用新接口：话语用模块的 `Mod_OnPlrChat`（`GetPCChatMessage`／`SetPCChatMessage` 改字、`NWNX_Chat` 注册的聊天脚本可跳过，让玩家自己挑那个词用 `OW_PromptText`）；声源用 `SoundObjectStop` 关掉原声再 `SoundObjectPlay` 新声。 |
 | 485 | 需求 564 第 12 项（施展者造成可见环境变化的事件）：NWNX 事件 `OW_ON_VISIBLE_CHANGE` 跑在造成变化的人身上（数据 KIND＝`area` 或 `script`、SPELL_ID、AREA、POS_X／Y／Z）。生物做出一个没藏起来的区域效果时引擎自己发（KIND `area`）；脚本自己造成的变化（变出的墙、改变的地形）用 `OW_NotifyVisibleChange(行动者, 位置, 法术)` 发（KIND `script`）。事件不能跳过；谁在看（遮蔽心灵的受术者）由处理器自己找（法术脚本记着）。 |
 | 484 | 需求 629（强行军计时，DMG p.164，只 PnP 且「饥渴与疲乏」规则开着）：玩家生物整数 `OW_WALKED_SECONDS`＝自上次休息起在陆地上移动的游戏秒数（飞行、游泳、钻地、攀附时不算；休息后清零，靠清除 `OW_UNTIL_REST_` 变量的老办法，标记是 `OW_UNTIL_REST_WALKED`）；`OW_WalkedSeconds(生物)` 读同一个数。体质检定本身（8 小时后每小时一次、DC 10 起每次 +1、失败 1d6 非致命）是 G1 在 `ForkWeather` 步进里做。 |
 | 483 | 需求 624 第 1、6 项（邪术进阶职业加邪术师等级改由资料表，不再写死职业行号 162／184／185）：新表 `fork_invlevels.2da`（`Class` 职业行号、`Feats` 专长行号 `;` 隔开、`Halved` 1＝取一半向上进位）；`Feats` 空＝这个职业的等级永远算进邪术师等级（魔焰信徒、魔焰术师、狱火术师、新职业行 394 等由资料列），有 `Feats`＝要生物整数 `INV_Caster` 为 2（PRC8 的「选哪个进阶职业来升邪术师」）且有其中一个专长才算（植皮者照 A13 的决定保留 PRC 的 FEAT_AOTS_INVOKING_WARLOCK／DFA，写成 `68` 行 `Feats` 18001;18016、`Halved` 1）。没有这张表就用 PRC8 现成的那些行（跟原来一样）。`PrcKnownLearning.InvocationPrestigeLevels`／`Level` 读它。第 5 项的火焰抗力 10 用现成的 `fork_resist`（Feat、Class、Type、MinLevel、Amount）写资料即可，不用新接口。 |
@@ -828,6 +829,7 @@
 | `OpenWinter.IncorporealLeft` | 生物 | 浮点：计时还剩几秒（0＝没有）。包装 `OW_IncorporealLeft` |
 | `OpenWinter.WalkedSeconds` | 生物 | 整数：自上次休息起在陆地上走了多少游戏秒（需求 629，版本表 484）。包装 `OW_WalkedSeconds` |
 | `OpenWinter.NotifyVisibleChange` | 行动者、位置、法术（−1＝不明） | 整数：1＝已发 `OW_ON_VISIBLE_CHANGE`，0＝没有行动者（需求 564 第 12 项，版本表 485）。包装 `OW_NotifyVisibleChange` |
+| `OpenWinter.ObjectVolume` | 物件 | 整数：立方尺数，-1＝不知道（需求 564 第 13 项，版本表 486）。包装 `OW_ObjectVolume` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2330,6 +2332,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WILD_ZONE` | 区域效果整数（需求 565 第 3 项）：非 0＝狂乱魔法区，站在里面的生物施法照狂乱魔法特性（`ForkPlaneMagic`）；由脚本设，见版本表 480 |
 | `OW_INC_UNTIL` `OW_INC_PREV` | 生物整数（需求 626，引擎写，脚本别动）：`OW_IncorporealFor` 的结束秒数、以及之前 `OW_INCORPOREAL` 的值＋2（到时还原） |
 | `OW_WALKED_SECONDS` `OW_UNTIL_REST_WALKED` | 玩家生物整数（需求 629，引擎写）：自上次休息起在陆地上走的游戏秒数；后者是休息时被清掉的标记（清掉就把前者归零） |
+| `OW_VOLUME_CUFT` | 物件整数（需求 564 第 13 项）：这个物件的体积（立方尺），盖过 `fork_volume` 表；`OW_ObjectVolume` 读 |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
@@ -3347,6 +3350,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_conceal` | Feat Percent Light（选填 MinHD） | 需求 609：专长给的隐蔽（miss chance），只 PnP。Light＝Dim（昏暗或全黑处）／Dark（全黑处）／Any，空＝不成立；多行取最大 |
 | `fork_scryspell` | Spell | 需求 564 第 6 项：列出的旧法术（PRC8 的探知／遥视类）放出时引擎发 `OW_ON_SCRY`，处理器跳过则法术不生效 |
 | `fork_invlevels` | Class Feats Halved | 需求 624：哪些职业的等级算进邪术师（invoker）等级。`Feats` 空＝一直算；有 `Feats`（专长行号 `;` 隔开）＝`INV_Caster` 为 2 且有其中一个专长才算；`Halved` 1＝一半进位。没有这张表＝PRC8 原有的行（162、184、185 一直算，其余按专长） |
+| `fork_volume` | Type Row Cuft | 需求 564 第 13 项：物件体积（立方尺）。Type＝Item／Placeable／Door，Row＝物品的 baseitems 行或放置物／门的外观行；物件整数 `OW_VOLUME_CUFT` 优先 |
 | `fork_hide_rule` | Feat Place（选填 MinHD） | 需求 609：有专长就能在 Place 处于众目下进入潜行（视线躲藏）。Place＝Any／Natural／Urban／Dim，只 PnP |
 | `fork_race_domain` | Race Must Only | 种族限制牧师的领域：Must＝两个领域里必须有一个是它（风元素裔必须选风）；Only＝两个领域都只能从这份清单里选（`;` 分隔，空＝不限）。同一种族可以多行。建角、升级选领域与套装自动补全都照它；建角数据每个种族带 `domainMust`、`domainOnly` 给客户端筛选。已经选好的角色不动（合法性重放不查）。PnP |
 | `fork_race_pact` | Race VsRace VsAppearance VsSubtype Hours Attack Save Caster Manifester LoseFeats | 种族的誓约：这个种族攻击或试图伤害（攻击、战技、有害法术）某类生物后受罚。VsRace＝对方种族行，VsAppearance＝对方外观行（`;` 分隔），VsSubtype＝对方子类；填了的都要符合。Hours＝持续游戏小时（空＝24），Attack／Save／Caster＝攻击检定、全部豁免、施法者等级各减多少，Manifester（选填，需求 452）＝显能者等级减多少，空＝跟 Caster 同数（每个显能职业都减，最低留 1 级），LoseFeats＝期间不能用的专长（`;` 分隔，GetHasFeat 为假）。再犯重新计时、不叠加。例：林君精灵打绿龙 `107 11 <绿龙外观> **** 24 1 1 1 <树行专长>`。PnP |
