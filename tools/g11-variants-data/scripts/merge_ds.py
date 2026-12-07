@@ -4,6 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  ('SpiritTotemWolf', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：狼图腾夹击时命中再 +2（失去快速移动还没做，需求 607）
   ('SwiftAndDeadly', 'SetLocal'): 'int:OW_SWIFT_DEADLY=1',   # 需求 617（J3 zh-api-combat 593c7de6）：主副手命中同目标得一次迅捷 5 尺步
   ('SubRilkanRogueL1', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：夹击加值 +2→+4（其他鳞族盟友也算夹击没做）
   ('CityDwellerBarbarian', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
@@ -285,6 +286,7 @@ _REPL['UrbanSense'] = [('察言观色检定_+2。', '察言观色与知识（本
 _REPL['Thug'] = [('加入唬骗与手上功夫为本职技能。', '加入唬骗、手上功夫、收集情报与知识（本地）为本职技能；每级_4+智力调整值技能点。')]
 _REPL['WildernessRogue'] = [('加入驯养动物(动物共鸣)与骑术为本职技能；', '失去破译文字、伪造、收集情报；加入驯养动物(动物共鸣)、骑术、知识（地理、自然）与生存为本职技能；')]
 _REPL['UrbanRanger'] = [('加入察言观色为本职技能，', '加入察言观色与知识（本地）为本职技能，失去知识（自然、地城）与生存，')]
+_REPL['SubGoliathBarbarianL1'] = [('AC和命中-1', 'AC和命中-1（尚未实作：体型本身不会变成大型，触及与武器尺寸不变）')]
 _REPL['PlanarRanger'] = [('加入知识(位面)与位面语言为本职技能；', '加入知识(位面)为本职技能（位面语言尚未实作）；')]
 _REPL['SubHalfElfRangerL1'] = [('8級收集信息30分鐘無-5', '8級收集信息30分鐘無-5（尚未实作，待接口_605：收集情报30分钟免罚）')]
 for _l, _c, _n in (('PrestigePaladin', 572, '进阶圣武士'), ('PrestigeRanger', 573, '进阶巡林客'), ('PrestigeBard', 574, '进阶诗人')):

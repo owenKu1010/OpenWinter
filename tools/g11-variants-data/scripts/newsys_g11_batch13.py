@@ -69,4 +69,8 @@ wr('fork_auraeffect', H, [
     # 友伴之反射闪避（CC，需求 610 ApiLevel 329）：5 尺内同伴得到闪避专长（feat.2da 206）
     ('FriendsEvasionAura', 29071, '', 5, 'ally', '', '', '', 'feat:206', '', 'round', ''),
 ])
+# ---- 607 fork_rage（J3 盘点：fork_rage 各列是在标准狂暴 +4 Con／+2 Will／−2 AC 之上的增减）----
+wr('fork_rage', ['Feat', 'Str', 'Con', 'Will', 'AC', 'Fatigue', 'Duration', 'Trigger', 'Ref', 'AttackPenalty', 'ExtraAttack', 'Evasion'], [
+    (28501, 2, 0, 0, -1, 0, 0, '', 0, -1, 0, 0),   # 歌利亚野蛮人 1 级：狂暴时变大型：力量额外 +2、AC 与命中 −1（体型本身没变）
+])
 print('manual13 完成')

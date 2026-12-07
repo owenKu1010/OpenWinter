@@ -159,7 +159,7 @@ SpiritTotemBear	ALT	0	PART
 SpiritTotemEagle	ALT	0	PART	
 SpiritTotemFox	ALT	0	PART	
 SpiritTotemLion	ALT	0	NONE	29052(灵魂图腾：狮(Su))
-SpiritTotemWolf	ALT	0	NONE	29053(灵魂图腾：狼(Su))
+SpiritTotemWolf	ALT	0	PART	
 TotemManifestBear	ALT	0	FULL	
 TotemManifestEagle	ALT	0	NONE	29055(图腾显现：鹰(Su))
 TotemManifestFox	ALT	0	FULL	
@@ -301,7 +301,7 @@ SubDwarfClericL8	SUBLEVEL	2	PART	28562(大地法力)
 SubDwarfSorcererL1	SUBLEVEL	9	PART	28487(奥术大地连结)
 SubDwarfSorcererL5	SUBLEVEL	9	PART	28563(岩石之力)
 SubDwarfSorcererL9	SUBLEVEL	9	PART	28564(大地冥想)
-SubGoliathBarbarianL1	SUBLEVEL	0	PART	28501(山岭狂暴)
+SubGoliathBarbarianL1	SUBLEVEL	0	PART	
 SubGoliathBarbarianL5	SUBLEVEL	0	PART	28565(护命)
 SubGoliathBarbarianL7	SUBLEVEL	0	PART	28488(岩石皮肤)
 SubGoliathDruidL1	SUBLEVEL	3	PART	28566(元素链接)
