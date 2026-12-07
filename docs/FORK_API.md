@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 485 | 需求 564 第 12 项（施展者造成可见环境变化的事件）：NWNX 事件 `OW_ON_VISIBLE_CHANGE` 跑在造成变化的人身上（数据 KIND＝`area` 或 `script`、SPELL_ID、AREA、POS_X／Y／Z）。生物做出一个没藏起来的区域效果时引擎自己发（KIND `area`）；脚本自己造成的变化（变出的墙、改变的地形）用 `OW_NotifyVisibleChange(行动者, 位置, 法术)` 发（KIND `script`）。事件不能跳过；谁在看（遮蔽心灵的受术者）由处理器自己找（法术脚本记着）。 |
 | 484 | 需求 629（强行军计时，DMG p.164，只 PnP 且「饥渴与疲乏」规则开着）：玩家生物整数 `OW_WALKED_SECONDS`＝自上次休息起在陆地上移动的游戏秒数（飞行、游泳、钻地、攀附时不算；休息后清零，靠清除 `OW_UNTIL_REST_` 变量的老办法，标记是 `OW_UNTIL_REST_WALKED`）；`OW_WalkedSeconds(生物)` 读同一个数。体质检定本身（8 小时后每小时一次、DC 10 起每次 +1、失败 1d6 非致命）是 G1 在 `ForkWeather` 步进里做。 |
 | 483 | 需求 624 第 1、6 项（邪术进阶职业加邪术师等级改由资料表，不再写死职业行号 162／184／185）：新表 `fork_invlevels.2da`（`Class` 职业行号、`Feats` 专长行号 `;` 隔开、`Halved` 1＝取一半向上进位）；`Feats` 空＝这个职业的等级永远算进邪术师等级（魔焰信徒、魔焰术师、狱火术师、新职业行 394 等由资料列），有 `Feats`＝要生物整数 `INV_Caster` 为 2（PRC8 的「选哪个进阶职业来升邪术师」）且有其中一个专长才算（植皮者照 A13 的决定保留 PRC 的 FEAT_AOTS_INVOKING_WARLOCK／DFA，写成 `68` 行 `Feats` 18001;18016、`Halved` 1）。没有这张表就用 PRC8 现成的那些行（跟原来一样）。`PrcKnownLearning.InvocationPrestigeLevels`／`Level` 读它。第 5 项的火焰抗力 10 用现成的 `fork_resist`（Feat、Class、Type、MinLevel、Amount）写资料即可，不用新接口。 |
 | 482 | 需求 626（A12 魂能，三项）：①天生攻击直接给规格（C#，给 `ForkIncarnum` 这类引擎代码用，不经脚本）：`ForkCombatGrants.GrantNaturalSpec(世界, 生物, 来源, new NaturalSpec(BaseItem, Count, NumDice, Die, Secondary, AttackBonus, DamageBonus, EnergyDice, EnergyDie, EnergyType, Armed, StrHalves))`，不用 `fork_natural` 的行：BaseItem 是 baseitems.2da 的生物武器（咬 70…）、攻击加值等于伤害加值就是增强加值（不等则分开给）、能量骰是某伤害类型（iprp_damagetype 行，−1 无）的 N 个 d 面；规格给 null 或 `Revoke("名字/")` 收回。②骰子型附加能量伤害：`ForkBonuses.Grant` 的 `Damage|条件,As:Fire,Dice:4`、值 2＝每击中加 2d4 火（`Dice:` 只能配 `As:`，面数 2/3/4/6/8/10/12/20/100；条件仍是 Natural、Unarmed、Weapon、Melee 等）；命中时才掷，`TypedDamage` 多一个选填的骰子参数。「一輪一次附到一擊」等次数限制是魂能系统（脚本）的事。③虚体／灵体切换：`OW_IncorporealFor(生物, 秒)`（`ForkIncorporealTimer`）暂时变成虚体（`OW_INCORPOREAL`＝1，到时还原；本来就是或永不是虚体的不变），照 MM p.310 的虚体规则（非魔法武器穿过、可穿墙、力场挡住）；`OW_IncorporealLeft(生物)` 问剩几秒。 |
@@ -971,6 +972,7 @@
 | `OpenWinter.IncorporealFor` | 生物, 秒（浮点） | 整数：1＝已设，0＝没有生物；0 秒或更少＝结束（需求 626，版本表 482）。包装 `OW_IncorporealFor` |
 | `OpenWinter.IncorporealLeft` | 生物 | 浮点：计时还剩几秒（0＝没有）。包装 `OW_IncorporealLeft` |
 | `OpenWinter.WalkedSeconds` | 生物 | 整数：自上次休息起在陆地上走了多少游戏秒（需求 629，版本表 484）。包装 `OW_WalkedSeconds` |
+| `OpenWinter.NotifyVisibleChange` | 行动者、位置、法术（−1＝不明） | 整数：1＝已发 `OW_ON_VISIBLE_CHANGE`，0＝没有行动者（需求 564 第 12 项，版本表 485）。包装 `OW_NotifyVisibleChange` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2902,6 +2904,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_VIEW_END` | 身体上的 NWNX 事件：观看结束（SENSOR、SUBJECT、REASON），见“远程观看与认识的生物” |
 | `OW_VIEW_SENSOR` | 远程观看感应器的标签，也是它身上效果的标签 |
 | `OW_ON_SCRY` | NWNX 事件：有人从远处窥视（接口 312），见“远程观看与认识的生物” |
+| `OW_ON_VISIBLE_CHANGE` | NWNX 事件：有人造成可见的环境变化（需求 564 第 12 项），见版本表 485 |
 | `OW_SCRY_WATCH` | 生物整数：这么多尺内有人窥视时它也收到事件 |
 | `OW_SENSOR_SPELL` | 可解除的感应器身上效果的标签（接口 314） |
 | `OW_ON_SENSOR_NOTICED` | 生物上的 NWNX 事件：察觉到一个感应器（SENSOR） |

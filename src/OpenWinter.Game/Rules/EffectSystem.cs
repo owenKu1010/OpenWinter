@@ -1087,6 +1087,7 @@ public sealed partial class EffectSystem : IWorldSystem
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         };
         ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
+        ForkVisibleChange.AreaMade(_world, aoe);                // request 564 item 12: the maker changed the surroundings, for those who watch
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
         _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
