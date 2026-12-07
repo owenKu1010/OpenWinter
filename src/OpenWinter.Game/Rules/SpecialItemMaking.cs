@@ -104,6 +104,8 @@ public static class SpecialItemMaking
         int cl = rec.Psionic ? ItemEnchanting.MakerManifesterLevel(w, maker) : ItemEnchanting.MakerCasterLevel(w, maker);
         if (s.NeedFeat && !HasFeat(w, maker, rec)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < rec.CasterLevel) why.Add($"This needs caster level {rec.CasterLevel}.");
+        // the Craft Psicrown feat itself asks manifester level 12, above the lesser crowns' own level
+        if (s.NeedCasterLevel && rec.Feat.Contains("ZH_CraftPsicrown") && cl is < 12 && cl >= rec.CasterLevel) why.Add("This needs caster level 12.");
         if (!MayMake(w, maker, rec)) why.Add("Only those of its own people can make this.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
