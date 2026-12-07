@@ -199,8 +199,8 @@ CurseBreaker	ALT	6	NONE	29084(诅咒破除者(Sp))
 ArcaneHunter	ALT	7	NONE	29085(奥法猎人)
 StalwartSorcerer	ALT	9	PART	
 FocusedSpecialist	ALT	10	NONE	29087(专攻专精法师)
-DrowBardDeadlyKnowledge	ALT	1	NONE	29088(用毒)
-DrowRoguePoisonUse	ALT	8	NONE	29088(用毒)
+DrowBardDeadlyKnowledge	ALT	1	PART	
+DrowRoguePoisonUse	ALT	8	FULL	
 DrowClericMasterOfSpiders	ALT	2	PART	
 DrowDruidSpiderShape	ALT	3	NONE	29090(蜘蛛形态)
 FavouredSoulSensePrey	ALT	225	NONE	29091(感知之祷(Su))
