@@ -37,7 +37,9 @@ public class ForkRequest696Tests
             "2   **** st2      sp    1     1   **** **** moan\n" +
             "3   **** st2      sp    1     1   **** **** gaze\n" +
             "4   **** st3      sp    2     2   **** **** moan\n" +
-            "5   **** st3      sp    2     2   **** **** gaze\n");
+            "5   **** st3      sp    2     2   **** **** gaze\n" +
+            "6   **** raver    gift  1+HD/4 1 **** **** moan\n" +
+            "7   **** raver    gift  1+HD/4 1 **** **** gaze\n");
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         var c = f.Join("Mind").Item1.Creature!;
@@ -96,6 +98,9 @@ public class ForkRequest696Tests
         Assert.Equal(15 + c.TotalLevel, ForkTemplates.SpellResistanceAgainst(w, c, 48));
         Assert.Equal(0, ForkTemplates.SpellResistanceAgainst(w, c, 49));
         Assert.NotNull(ForkTemplates.ClassRefusal(w, c, 4));
+        Assert.Equal(1, Assert.Single(ForkTemplatePick.Groups(w, c)).Count);
+        c.Classes[0].Level = 4;
+        Assert.Equal(2, Assert.Single(ForkTemplatePick.Groups(w, c)).Count);
     }
 
     [DataFact]

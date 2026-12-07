@@ -24,14 +24,14 @@ public static class ForkTemplatePick
     public sealed record Option(string Key, string Name, int Feat, string Row);
     public sealed record Group(string Id, string Template, string Name, int Count, int Min, List<Option> Options);
 
-    static readonly ConditionalWeakTable<TwoDA, List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row)>> Cache = new();
+    static readonly ConditionalWeakTable<TwoDA, List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per)>> Cache = new();
 
-    static List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row)> Read(World w)
+    static List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per)> Read(World w)
     {
         var t = w.Resources.TwoDA(ForkRaceChoice.Table);
         return Cache.GetValue(t, t =>
         {
-            var list = new List<(string, string, int, int, string, int, string)>();
+            var list = new List<(string, string, int, int, string, int, string, int)>();
             if (Array.IndexOf(t.Columns, "Template") < 0) return list;
             bool hasRow = Array.IndexOf(t.Columns, "Row") >= 0;
             for (int r = 0; r < t.RowCount; r++)
@@ -42,9 +42,12 @@ public static class ForkTemplatePick
                 int feat = t.GetInt(r, "Feat", -1);
                 if (row is "****") row = "";
                 if (row.Length == 0 && feat < 0) continue;
-                int count = Math.Max(1, t.GetInt(r, "Count", 1));
+                // Request 696: Count may grow with Hit Dice, "1+HD/4": one, and one more for every four.
+                var grows = System.Text.RegularExpressions.Regex.Match((t.Get(r, "Count") ?? "").Trim(), @"^(\d+)\+HD/([1-9]\d*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                int per = grows.Success ? int.Parse(grows.Groups[2].Value) : 0;
+                int count = Math.Max(1, grows.Success ? int.Parse(grows.Groups[1].Value) : t.GetInt(r, "Count", 1));
                 string name = t.Get(r, "Name") is { Length: > 0 } n && n != "****" ? n : "";
-                list.Add((tpl, g, count, Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row));
+                list.Add((tpl, g, count, Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row, per));
             }
             return list;
         });
@@ -66,7 +69,8 @@ public static class ForkTemplatePick
             if (groups.FirstOrDefault(x => x.Id == r.Group) is { } known) { if (!known.Options.Any(o => o.Key == key)) known.Options.Add(option); continue; }
             string title = r.Name.Length == 0 ? r.Group
                 : int.TryParse(r.Name, out int strref) && w.Resources.TlkString((uint)strref) is { Length: > 0 } s ? s : r.Name;
-            groups.Add(new Group(r.Group, r.Template, title, r.Count, r.Min, new List<Option> { option }));
+            int more = r.Per > 0 ? c.TotalLevel / r.Per : 0;
+            groups.Add(new Group(r.Group, r.Template, title, r.Count + more, r.Min + more, new List<Option> { option }));
         }
         return groups;
     }
@@ -105,6 +109,8 @@ public static class ForkTemplatePick
         return Done;
     }
 
+    static int CountFor(Creature c, int count, int per) => count + (per > 0 ? c.TotalLevel / per : 0);
+
     static void Set(Creature c, string group, string text) { c.Locals.Strings[Local + group] = text; c.Locals.Touch(Local + group); }
 
     /// <summary>The feats the template picks give (counted as the creature's own); called with the creature's bonus feats.</summary>
@@ -142,10 +148,10 @@ public static class ForkTemplatePick
             var keep = new List<string>();
             foreach (var picked in Picked(c, r.Key))
             {
-                if (next.Count > 0 && next[0].Count > keep.Count && next.Any(x => (x.Row.Length > 0 ? x.Row : x.Feat.ToString()).Equals(picked, StringComparison.OrdinalIgnoreCase))) keep.Add(picked);
+                if (next.Count > 0 && CountFor(c, next[0].Count, next[0].Per) > keep.Count && next.Any(x => (x.Row.Length > 0 ? x.Row : x.Feat.ToString()).Equals(picked, StringComparison.OrdinalIgnoreCase))) keep.Add(picked);
                 else if (r.Any(x => x.Row.Equals(picked, StringComparison.OrdinalIgnoreCase)) && ForkTemplates.Has(c, picked)) ForkTemplates.Remove(w, c, picked);
             }
-            bool early = (text.StartsWith("-", StringComparison.Ordinal) || text.EndsWith(";", StringComparison.Ordinal)) && next.Count > 0 && next[0].Count <= r.First().Count;
+            bool early = (text.StartsWith("-", StringComparison.Ordinal) || text.EndsWith(";", StringComparison.Ordinal)) && next.Count > 0 && CountFor(c, next[0].Count, next[0].Per) <= CountFor(c, r.First().Count, r.First().Per);
             string rest = keep.Count > 0 ? string.Join(",", keep) + (early ? ";" : "") : early ? "-" : "";
             if (rest.Length > 0) Set(c, r.Key, rest);
             else if (c.Locals.Strings.Remove(key)) c.Locals.Touch(key);
