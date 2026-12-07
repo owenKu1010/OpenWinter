@@ -25,7 +25,7 @@ GROUPS = [
  'RockSkin WastelandDamageReduction SubGoliathBarbarianL7 DurableMonk SpellShield DragonscaleHusk NecromancerUndeadApotheosis SubDragonbloodClericL1 SubDragonbloodClericL9 SubDragonbloodClericL5 DeitysFavor AdrenalineBoost ArcaneEarthbond SubDwarfSorcererL1 VenomousBlood SubElfRangerL10 SubGoliathBarbarianL5 SubGoliathRogueL8 WastelandTrapSense FrostfellHazardSense NecromancerEnhancedUndead'),
  ('stealth', '躲藏、感知、視覺與陷阱', 'P2', 'fork_skillsub、fork_feat_skill、TrapFind/DisarmSeconds（J6 已做）',
   '任意地形的躲藏規則（Hide in Plain Sight、躲藏在自然環境、遠程躲藏 −10）、昏暗視覺／黑暗視覺／震動感知、偵測龍血生物、感知範圍（心靈感應 100 尺）、非明亮區域隱蔽 20%、縮短解除裝置時間（巧手）、用生存找陷阱。建議：新表 `fork_hide_rule`（Feat, Terrain, Penalty, Range）；視覺走 `fork_feat_gift`；偵測類走 spellaction。',
- 'GoToGroundDruid GoToGroundScout HiddenStalkerRanger HiddenStalkerScout IllusionistShadowShaper SubHalflingDruidL13 SubHalflingRogueL10 SenseDragonblood SubDragonbornPaladinL1 UnderdarkWalker UnderdarkKnight FavouredSoulSensePrey NimbleFingers SubTieflingIncarnateL1 SubTieflingIncarnateL3 SubTieflingIncarnateL7 SubElfSoulbornL7 SubHalflingTotemistL1 SpiritGuide'),
+ 'GoToGroundDruid GoToGroundScout HiddenStalkerRanger HiddenStalkerScout IllusionistShadowShaper SubHalflingDruidL13 SubHalflingRogueL10 SenseDragonblood SubDragonbornPaladinL1 UnderdarkWalker UnderdarkKnight FavouredSoulSensePrey NimbleFingers SubTieflingIncarnateL1 SubTieflingIncarnateL7 SubElfSoulbornL7 SubHalflingTotemistL1 SpiritGuide'),
  ('aura', '光環與鄰近盟友效果（與 588 共用 fork_aura）', 'P2', '588（K3 fork_aura）、fork_feat_ward',
   '聖武士／牧師的光環替換（敬畏、決心、自由、邪惡光環）、對盟友士氣加值（對魅惑／強制 +4）、驅散疲勞、共享優雅（Stand Fast）、共享閃避（Friend’s Evasion）、吟遊詩人的歌曲效果（法術破除歌、模仿歌、學識之歌、激發敬畏、治療／防護聖歌、表演檢定代替豁免）、恐懼效果與戰慄。建議：直接併進 588 的 `fork_aura`，加欄 `Source=Variant`；歌曲類走 `fork_song`。',
  'AuraOfAwe PaladinOfSlaughter PaladinOfFreedom PaladinOfLiberty HymnOfFortification HealingHymn SubHalfOrcPaladinL3 SubHalfOrcPaladinL6 SubGnomeBardL1_2 SubGnomeBardL3 SubGnomeBardL6 StandFast FriendsEvasion InspireAwe SpellbreakSong MimicrySong SubHalfElfBardL1 PrayerfulMeditation UncannyBravery SubSpellscaleBardL3 BardScholar ClericWarrior SubRaptoranClericL1'),
@@ -60,8 +60,7 @@ GROUPS = [g[:5] + (g[5] + ' ' + _EXTRA.get(g[0], ''),) for g in GROUPS]
 
 
 # 接口已做完、资料已填的变体（不再标「待接口」）：12-07 夜 603／609／610／613
-FILLED = set('''AquaticFastMovementBarbarian AquaticFastMovementMonk AquaticFastMovementScout SubTieflingIncarnateL1 SubTieflingIncarnateL3
- SubTieflingIncarnateL7 SubHalflingTotemistL1 SubHalflingDruidL13 EarthCompanion SubGoliathDruidL6 SubHalfOrcDruidL1 PaladinOfFreedom PaladinOfLiberty SwiftAndDeadly FriendsEvasion DivineRestoration SubHalfElfRangerL13 SpontaneousDivination'''.split())
+FILLED = set('''AquaticFastMovementBarbarian AquaticFastMovementMonk AquaticFastMovementScout SubTieflingIncarnateL1   SubTieflingIncarnateL7 SubHalflingTotemistL1 SubHalflingDruidL13 EarthCompanion SubGoliathDruidL6 SubHalfOrcDruidL1 PaladinOfFreedom PaladinOfLiberty SwiftAndDeadly FriendsEvasion DivineRestoration SubHalfElfRangerL13 SpontaneousDivination'''.split())
 
 
 def build_map(base=IF_BASE):

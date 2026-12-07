@@ -53,7 +53,7 @@ SubHalflingTotemistL1	SUBLEVEL	78	FULL
 SubHalflingTotemistL3	SUBLEVEL	78	PART	28853(半身人图腾师替换等级：野性精力(Su))
 SubHalflingTotemistL8	SUBLEVEL	78	PART	28854(半身人图腾师替换等级：快速移动(Ex))
 SubTieflingIncarnateL1	SUBLEVEL	76	FULL	
-SubTieflingIncarnateL3	SUBLEVEL	76	FULL	
+SubTieflingIncarnateL3	SUBLEVEL	76	NONE	28856(提夫林魂能师替换等级：魂能光辉(Su))
 SubTieflingIncarnateL7	SUBLEVEL	76	FULL	
 ShamanicInvocation	ALT	143	NONE	28858(萨满邪术)
 PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制圣武士：侦测善良);28922(专制圣武士：破善斩);28923(专制圣武士：死亡之触);28924(专制圣武士：绝望圣光);28925(专制圣武士：斥喝不死生物);28926(专制圣武士：引发疾病)
