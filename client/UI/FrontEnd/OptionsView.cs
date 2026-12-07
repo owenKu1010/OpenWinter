@@ -732,6 +732,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Climb, "Climbing rock faces", "On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there."),
         (Game.PnpRule.DruidArmour, "Druid's armour vows", "On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour."),
         (Game.PnpRule.ArmourDonning, "Donning armour", "On: putting on body armour takes time by the rulebook (a minute for light, four minutes for medium and heavy, half with help, hastily with a penalty), and taking it off takes time too. Off: armour goes on and off at once."),
+        (Game.PnpRule.MassiveDamage, "Massive damage", "On: a single blow of 50 or more damage calls for a Fortitude save (DC 15) or the creature dies. Off: only hit points matter."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
@@ -754,7 +755,7 @@ public partial class OptionsView : VBoxContainer
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),
         ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime, Game.PnpRule.CraftTools]),
-        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast, Game.PnpRule.ArmourDonning, Game.PnpRule.TempleRelicIdentify]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
+        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast, Game.PnpRule.ArmourDonning, Game.PnpRule.TempleRelicIdentify, Game.PnpRule.MassiveDamage]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 
     // The PnP sub-rules page (F8 2026-12-06, the user: too much to scroll once the finer rules joined it): one heading at a

@@ -77,6 +77,8 @@ public enum PnpRule
     CraftTools = 67,
     /// <summary>A temple NPC identifies relics for 110 gp (an optional service, off unless chosen).</summary>
     TempleRelicIdentify = 68,
+    /// <summary>Massive damage (PHB p.145; <see cref="Rules.ForkMassiveDamage"/>; request 642): 50 damage at once, Fortitude DC 15 or die. Off unless chosen (it changes who survives every big hit). 69: the sixth number in OW_PNP_OFF3.</summary>
+    MassiveDamage = 69,
 }
 
 public sealed partial class World
@@ -144,7 +146,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.TempleRelicIdentify;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.TempleRelicIdentify or PnpRule.MassiveDamage;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch
