@@ -51,6 +51,18 @@ public static class ForkSchools
     /// <summary>Whether the class's own barred schools, rather than the school's fixed opposite, decide what it learns.</summary>
     public static bool ChoseBarred(World w, CreatureClass cc) => Pnp(w) && cc.Barred.Count > 0;
 
+    /// <summary>PRC8's specialist-school window (prc_inc_function runs it under PRC_PNP_SPELL_SCHOOLS for a wizard without its school feats).</summary>
+    public const string PrcSchoolWindow = "prc_pnp_shcc_s";
+
+    /// <summary>
+    /// Whether PRC8's school window is not to open: under the tabletop rules the school and the schools given up were
+    /// chosen at character creation or level-up (ours), so PRC8 asking again would make a second, different choice.
+    /// Under the classic rules PRC8's switch is the old version a host may pick, and its window opens as before.
+    /// </summary>
+    public static bool SkipsPrcWindow(World w, GameObject? target, string script) =>
+        script.Equals(PrcSchoolWindow, StringComparison.OrdinalIgnoreCase) && Pnp(w)
+        && target is Creature c && c.Classes.Any(cc => PicksSchool(w, cc.Class) && cc.School >= 0);
+
     // ------------------------------------------------------------------ learning and casting
 
     static bool Banned(World w, Creature c, int cls, int spell, bool casting)

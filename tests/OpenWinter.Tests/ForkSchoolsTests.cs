@@ -50,6 +50,19 @@ public class ForkSchoolsTests
         Assert.True(ForkSchools.MayCast(w2, plain, Wizard, Fireball));
     }
 
+    [DataFact]
+    public void PrcsSchoolWindowStaysShutWhenOursChose()
+    {
+        var (w, c) = Make(-1);
+        c.Classes[0].School = Evocation;
+        Assert.True(ForkSchools.SkipsPrcWindow(w, c, "prc_pnp_shcc_s"));
+        Assert.False(ForkSchools.SkipsPrcWindow(w, c, "prc_pnp_fam_s"));            // only that window
+        var (w2, unchosen) = Make(-1);
+        Assert.False(ForkSchools.SkipsPrcWindow(w2, unchosen, "prc_pnp_shcc_s"));   // no school yet: PRC8 asks
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.False(ForkSchools.SkipsPrcWindow(w, c, "prc_pnp_shcc_s"));           // classic: PRC8's old version
+    }
+
     // ------------------------------------------------------------------ the specialist (3.5 Player's Handbook)
 
     const int Abjuration = 1, Conjuration = 2, Divination = 3, Enchantment = 4, Illusion = 6;

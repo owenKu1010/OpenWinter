@@ -9624,3 +9624,38 @@ Eidolon (deep squid)	远古幻影（深海乌贼型）
 Only a lawful evil maker can make this.	只有守序邪恶的制作者能做这个。
 A power the construct needs isn't one you know.	构装体需要的某个异能你还不会。
 A power it needs isn't one you know.	需要的某个异能你还不会。
+Limited wish	有限祈愿术
+All circles	全部环数
+Undo harmful magic	解除有害魔法
+Ends confusion, a curse, charm, domination or fear on a creature you pick.	解除你选定的生物身上的困惑、诅咒、魅惑、支配或恐惧。
+Make the wish	许愿
+The wish costs {0} experience. A copied spell's material component worth more than 1,000 gold must still be paid. Saving throws are as against a 7th-circle spell.	许愿耗费 {0} 点经验。被复制法术的材料成分若价值超过 1000 金币，仍须照付。豁免难度按 7 环法术计算。
+No spell to copy.	没有可复制的法术。
+No spell matches.	没有符合的法术。
+Pick a spell to copy.	选择要复制的法术。
+Copy: {0}	复制：{0}
+A personal spell: it takes effect on you.	个人法术：对你自己生效。
+Then click a creature, an object or a spot on the ground (right-click cancels).	然后点选生物、物件或地面上的位置（右键取消）。
+Range: personal	距离：个人
+Range: touch	距离：接触
+Range: short	距离：近
+Range: medium	距离：中
+Range: long	距离：远
+Range: special	距离：特殊
+Wish sent. If it is refused, the reason is in the chat and you may pick again.	愿望已送出。若被拒绝，原因会显示在聊天栏，可以重新选择。
+Cohort	追随者
+Level {0} cohort	{0} 级追随者
+Tactics	战术
+Until the next fight	直到下一场战斗
+Stay close and defend me	留在身边保护我
+Identify items	鉴定物品
+You carry {0} unidentified items.	你身上有 {0} 件未鉴定的物品。
+You carry no unidentified items.	你身上没有未鉴定的物品。
+Have it identify them	让它鉴定
+Your cohort tries its Lore on each of them.	追随者对每件物品进行学识检定。
+Identified: {0}	已鉴定：{0}
+Spells, feats and gear: right-click your cohort, or take control of it.	施法、专长与装备：右键点追随者，或切换控制它。
+Dismiss for good? It hands you what it carries and leaves.	确定永久解散？它会把身上的物品交给你后离开。
+Dismiss	解散
+Dismiss cohort	解散追随者
+You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
