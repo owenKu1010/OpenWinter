@@ -364,6 +364,8 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        if (!Fake && owner is Creature held && GrappleBars(world, held) is { } why)
+            return Feedback(world, owner, why);
         if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
             return Feedback(world, owner, "你现在用不了超自然能力。");
         // Pacified (request 221): nothing hostile.
@@ -375,6 +377,19 @@ public sealed partial class CastSpellAction : GameAction
         if (!CanAct(world, owner)) return false;
         owner.Locals.Objects[AttemptedTargetLocal] = Target;
         return true;
+    }
+
+    /// <summary>
+    /// Request 575 (PHB p.156), under the tabletop grapple: in a grapple a spell with a somatic component can't be cast, and nothing that takes
+    /// more than a standard action to cast can be begun. Why not, or null. Items and the abilities of feats have no components of their own.
+    /// </summary>
+    public string? GrappleBars(World world, Creature c)
+    {
+        var combat = world.System<Combat.CombatSystem>();
+        if (Spell < 0 || IsItem || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
+        if (!IsPower && FeatId < 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
+            return "擒抱中不能施放需要姿势的法术。";
+        return Rules.ForkCastTimes.Of(world, Spell, FeatId, c).Seconds > 6f ? "擒抱中不能施放施法时间超过一个标准动作的法术。" : null;
     }
 
     GameObject? TargetObject(World world) => world.Get(Target);

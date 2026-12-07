@@ -939,6 +939,22 @@ public class ForkManeuversTests
     static bool Marked(Creature c) => c.Locals.Ints.GetValueOrDefault(GrappleSystem.PrcLocal) == 1;
 
     [DataFact]
+    public void InAGrappleASpellWithGesturesCannotBeCastButAPowerCan()                      // request 575
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var table = s.W.Resources.TwoDA("spells");
+        int somatic = Enumerable.Range(0, table.RowCount).First(r => OpenWinter.Game.Spells.SpellTable.Somatic(s.W, r));
+        var cast = new OpenWinter.Game.Spells.CastSpellAction { Spell = somatic };
+        Assert.Null(cast.GrappleBars(s.W, s.Pc));
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        Assert.NotNull(cast.GrappleBars(s.W, s.Pc));
+        Assert.NotNull(cast.GrappleBars(s.W, foe));
+        Assert.Null(new OpenWinter.Game.Spells.CastSpellAction { Spell = somatic, FeatId = 1 }.GrappleBars(s.W, s.Pc));
+    }
+
+    [DataFact]
     public void AGrappleStartsWithATouchAndOpposedChecksAndHurts()
     {
         using var s = Grapples();
