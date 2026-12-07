@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 323 | 需求 596 第 3 项（坡度速度，只 PnP）：`ForkTerrain.Slope`（取生物面向前 1.5 米的步行网地面高度与脚下比，上坡为正）；`fork_feat_move` 的 `Cond` 加 `uphill`、`downhill`（坡度约 20° 即 0.35 以上／以下才成立，山地战士上坡加速用）；脚本函数 `OW_GroundSlope(生物)` 返回百分比。 |
 | 322 | 需求 622（模板的等级调整依属性分段，只 PnP）：`fork_template` 加选填列 `LAIf`（例 `Cha>18:+1;Str<5:+2`）：套上模板时（模板给的加值算进去之后）属性满足条件，等级调整再加后面的数；比较符 `> >= < <= =`，多项用 `;`。算出的数记在生物上，随模板取消一起去掉，总等级调整（`TemplateLA`、PRC 的 `template_LA`）自动带上。 |
 | 321 | 需求 621（原生法术效果）：C# 登记 `ForkNativeSpells.Register(系统代码, 处理器, 法术号…)`；对应的系统新版开着时，`RunImpactScript` 先把这次施放交给处理器，处理器返回 false 才跑原脚本。处理器拿到 `NativeSpell`（施法者、施法信息、超魔、豁免难度、抗性、豁免、接触攻击、伤害、锥／线／爆／连锁选目标）。没有新脚本函数；见「原生法术处理器能用的函数」一节。 |
 | 320 | 需求 619（做手艺的工具，PHB 第 70 页）：新 PnP 子规则 `PnpRule.CraftTools`（第 67 位，预设开，经典规则不影响；选项在客户端「Item creation」组）。U 线的 `MundaneCraft.ToolMod` 用 `w.Pnp(PnpRule.CraftTools)` 判断。没有新脚本函数。需求 619 |
@@ -808,6 +809,7 @@
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
 | `OpenWinter.ClearDoorState` | 门或容器、要清的位 | 清掉那几位，回真正清掉的位（需求 596）。包装 `OW_ClearDoorState` |
 | `OpenWinter.CreatureWeight` | 生物 | 体重，磅（需求 596）。包装 `OW_CreatureWeight` |
+| `OpenWinter.GroundSlope` | 生物 | 面向前方的坡度，百分比，上坡为正（需求 596 第 3 项）。包装 `OW_GroundSlope` |
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
 | `OpenWinter.MoveBody` | 东西、向东米（浮点）、向北米（浮点） | 把生物、物品或可动的置放物推过去，走到哪回多少米（需求 597 第 20 项）。包装 `OW_MoveBody` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |

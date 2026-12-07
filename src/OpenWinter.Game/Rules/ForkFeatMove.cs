@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// (as a movement speed effect), the others set the creature's swim, climb or burrow speed (OW_SWIM, the climb and burrow locals of <see cref="CreatureRules"/>) to what it had plus the feet.
 /// Cond, words with ";" between that must all hold: armor:light (no armour above light on the chest), armor:medium (none above medium), load:light (what it carries is within encumbrance.2da Normal
 /// for its Strength), swimmer (it has a swim speed of its own already, of the race or a template: the bonus is for that, as the aquatic fast movement of the barbarian), terrain:NAME
-/// (<see cref="Terrain"/>, where it stands: the Frostfell mastery on cold ground). Looked at every few seconds; what the feat added is taken back when a condition stops holding.
+/// (<see cref="Terrain"/>, where it stands: the Frostfell mastery on cold ground), uphill and downhill (the ground ahead of it rises or falls by a slope of about 20 degrees or more, <see cref="ForkTerrain.Slope"/>: the Mountain Warrior's speed uphill). Looked at every few seconds; what the feat added is taken back when a condition stops holding.
 /// </summary>
 public sealed class ForkFeatMove(World world) : IWorldSystem
 {
@@ -90,6 +90,8 @@ public sealed class ForkFeatMove(World world) : IWorldSystem
                 "swimmer" => Kinds.FirstOrDefault(k => k.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)).Local is { } local
                     && c.Locals.Ints.GetValueOrDefault(local) - c.Locals.Ints.GetValueOrDefault(AddedPrefix + kind.ToUpperInvariant()) > 0,
                 "terrain" => c.Area != null && Enum.TryParse<Terrain>(arg, true, out var terrain) && ForkTerrain.Of(world, c) == terrain,
+                "uphill" => ForkTerrain.Slope(world, c) >= ForkTerrain.SlopeLimit,          // request 596-3: the ground ahead rises
+                "downhill" => ForkTerrain.Slope(world, c) <= -ForkTerrain.SlopeLimit,
                 _ => true,
             };
             if (!ok) return false;

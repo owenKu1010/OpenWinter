@@ -29,6 +29,10 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "CreatureWeight")]
     static void CreatureWeight(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkCreatureWeight.Pounds(n.World, c) : 0);
 
+    /// <summary>GroundSlope (push the creature; pops the slope ahead of it in percent, positive up, 0 level or unknown): request 596 item 3, <see cref="ForkTerrain.Slope"/>.</summary>
+    [NwnxFunc("OpenWinter", "GroundSlope")]
+    static void GroundSlope(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? (int)Math.Round(ForkTerrain.Slope(n.World, c) * 100f) : 0);
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)

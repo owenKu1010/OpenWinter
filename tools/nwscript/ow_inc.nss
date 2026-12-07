@@ -7184,6 +7184,14 @@ int OW_CreatureWeight(object oCreature)
     return NWNXPopInt();
 }
 
+// Request 596 item 3: the slope of the ground ahead of oCreature (where it faces, 1.5 m on) in percent, positive going up; 0 level, no ground or classic rules. About 35 or more is a slope the Mountain Warrior speaks of. ApiLevel 323.
+int OW_GroundSlope(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GroundSlope");
+    return NWNXPopInt();
+}
+
 // Request 597 item 11: oCreature comes down slowly for nRounds rounds (feather fall, 60 feet a round, no fall damage); call it when a flight ends.
 // Returns 1 done. ApiLevel 312.
 int OW_SlowFall(object oCreature, int nRounds)

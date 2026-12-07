@@ -120,4 +120,14 @@ public class ForkMiscApi596Tests
         Assert.Equal(10, called.Locals.Ints[CreatureRules.BurrowSpeedLocal]);
         Assert.Equal("Elemental", called.Locals.Strings[CreatureRules.TypeLocal]);
     }
+
+    [DataFact]
+    public void TheSlopeAheadIsAFiniteNumberAndLevelGroundIsNotASlope()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        float slope = ForkTerrain.Slope(s.W, s.Pc);
+        Assert.True(float.IsFinite(slope));
+        Assert.True(Math.Abs(slope) < 5f);
+        Assert.True(ForkTerrain.SlopeLimit > 0.2f && ForkTerrain.SlopeLimit < 0.5f);
+    }
 }

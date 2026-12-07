@@ -37,6 +37,24 @@ public static class ForkTerrain
         ["ttu01"] = Terrain.Underground, ["tdm01"] = Terrain.Underground, ["tib01"] = Terrain.Underground, ["tdt01"] = Terrain.Underground,
     };
 
+    /// <summary>
+    /// Request 596 (3): the slope ahead of the creature, rise over run, from the walkmesh ground 1.5 metres in front of it (where it faces) against
+    /// the ground under it; positive going up. 0 outside an area, with no ground ahead, or under the classic rules.
+    /// </summary>
+    public static float Slope(World w, Creature c)
+    {
+        if (c.Area is not { } area || !w.Pnp(PnpRule.Environment)) return 0;
+        const float Run = 1.5f;
+        double a = c.Facing * Math.PI / 180;
+        float x = c.Position.X + (float)Math.Cos(a) * Run, y = c.Position.Y + (float)Math.Sin(a) * Run;
+        if (area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) is not { } here) return 0;
+        if (area.Walkmesh.GroundHeight(x, y, here, 3f) is not { } ahead) return 0;
+        return (ahead - here) / Run;
+    }
+
+    /// <summary>A rise of this much over the run (about 20 degrees) is a slope the book speaks of; less is level ground.</summary>
+    public const float SlopeLimit = 0.35f;
+
     /// <summary>The kind of land where the creature is; None under classic rules and outside any area.</summary>
     public static Terrain Of(World w, Creature c) => c.Area is { } area ? Of(w, area, c.Position) : Terrain.None;
 
