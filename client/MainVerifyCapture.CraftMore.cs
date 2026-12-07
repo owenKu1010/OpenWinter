@@ -178,6 +178,27 @@ public partial class Main
                 world.Destroy(who);
             }
         }
+        // alchemist's fire's next round (the same interface), and what the flask says
+        {
+            var fire = world.System<ForkBurning>();
+            GD.Print($"[verify] craftmore alchfire text: {world.Items.FromBlueprint("x1_wmgrenade002")!.Description}");
+            int burned = 0;
+            for (int n = 0; n < 8 && burned < 3; n++)
+            {
+                var burnt = await Spawn("nw_oldman", at);
+                var near = await Spawn("nw_oldman", at + new System.Numerics.Vector3(0, 1.2f, 0));
+                int h0 = burnt.CurrentHitPoints, n0 = near.CurrentHitPoints;
+                Use(maker, "x1_wmgrenade002", burnt.Id, burnt.Location);
+                await Wait(1.0);
+                bool lit = fire.IsBurning(burnt);
+                int h1 = burnt.CurrentHitPoints;
+                await Wait(8.0);
+                GD.Print($"[verify] craftmore alchfire {n}: hit -{h0 - h1}, burning {lit}, next round -{h1 - burnt.CurrentHitPoints}, still {fire.IsBurning(burnt)}, near -{n0 - near.CurrentHitPoints} burning {fire.IsBurning(near)}");
+                if (lit) burned++;
+                world.Destroy(burnt);
+                world.Destroy(near);
+            }
+        }
         // voice mimicry: hear someone, take the voice, speak
         {
             var other = await Spawn("nw_shopkeep", maker.Position + new System.Numerics.Vector3(2, 0, 0));
