@@ -694,13 +694,21 @@ public static partial class OpenWinterPlugin
         }) ? 1 : 0);
     }
 
+    /// <summary>接口 524: WardTypes (push the owner, the ward's tag, the creature types it bars, ";" apart or "Living", "" for any; pops 1 when done, 0 when the owner has no such ward).</summary>
+    [NwnxFunc("OpenWinter", "WardTypes")]
+    static void WardTypes(NwnxCall n)
+    {
+        string types = n.PopString(), tag = n.PopString();
+        n.Push(n.PopObject<GameObject>() is { } o && Rules.ForkWards.SetTypes(o, tag, types) ? 1 : 0);
+    }
+
     /// <summary>WardBars (push the owner, tag, a creature; pops 1 when that ward keeps it out).</summary>
     [NwnxFunc("OpenWinter", "WardBars")]
     static void WardBars(NwnxCall n)
     {
         var c = n.PopObject<Creature>();
         string tag = n.PopString();
-        n.Push(n.PopObject<GameObject>() is { } o && c != null && Rules.ForkWards.Get(o, tag) is { } w && w.Bars(o, c) ? 1 : 0);
+        n.Push(n.PopObject<GameObject>() is { } o && c != null && Rules.ForkWards.Get(o, tag) is { } ward && ward.Bars(n.World, o, c) ? 1 : 0);
     }
 
     /// <summary>SensedDirection (push the creature; pops where the last spell or jump it felt was, as a compass word).</summary>

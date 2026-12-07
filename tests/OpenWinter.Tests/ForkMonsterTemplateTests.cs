@@ -1,4 +1,4 @@
-using OpenWinter.Game;
+﻿using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Aurora.Formats;
@@ -35,6 +35,22 @@ public class ForkMonsterTemplateTests
         var c = w.Creatures.FromTemplate(new GffStruct());
         c.ResRef = resRef;
         return c;
+    }
+
+    [DataFact]
+    public void ATemplateWithIncorporealMakesTheCreatureIncorporealWhileItIsCarried()
+    {
+        var (f, w) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("incorporeal533");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkTemplates.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes("2DA V2.0\n\n  Label LA Kind Excludes Races Types Incorporeal\n0 Ghostly 0 2 **** **** **** 1\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var c = Make(w, "PLAIN_A");
+        Assert.False(OpenWinter.Game.Combat.ForkIncorporeal.Is(w, c));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, c, "Ghostly"));
+        Assert.True(OpenWinter.Game.Combat.ForkIncorporeal.Is(w, c));
+        Assert.Equal(1, ForkTemplates.Remove(w, c, "Ghostly"));
+        Assert.False(OpenWinter.Game.Combat.ForkIncorporeal.Is(w, c));
     }
 
     [DataFact]

@@ -893,6 +893,11 @@ public class ForkManeuversTests
         Assert.Equal((1, 6), ForkShieldBash.Dice(4, 4));
         Assert.Equal((1, 2), ForkShieldBash.Dice(3, 2));
         Assert.Equal((1, 4), ForkShieldBash.Dice(3, 4));
+        // Spikes: piercing, and a die larger (PHB table 7-5: heavy spiked shield 1d6).
+        heavy.Template.SetInt(ForkGear.SpikesField, 1);
+        Assert.Equal((1, 6), rules.WeaponDiceOf(bash, stats));
+        Assert.True(rules.Damage(bash, false).ByType.ContainsKey(CombatK.DamagePiercing));
+        heavy.Template.SetInt(ForkGear.SpikesField, 0);
 
         // Improved Shield Bash keeps the shield's AC; without it the shield guards nothing for a round.
         s.Pc.Feats.Add(ImprovedBashFeat);
@@ -1039,6 +1044,13 @@ public class ForkManeuversTests
         s.Roll(1, 20);
         s.Combat.GrappleAct(s.Pc);
         Assert.Equal(before, foe.CurrentHitPoints);                                        // the check is lost
+        // A bare hand without Improved Unarmed Strike hurts nonlethally (PHB p.156) ...
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.Equal(before, foe.CurrentHitPoints);
+        Assert.True(Nonlethal.Of(foe) > 0);
+        // ... and lethally when it chooses to, at -4 on the check.
+        s.Pc.Locals.Ints[CombatSystem.GrappleLethalLocal] = 1;
         s.Roll(20, 1);
         s.Combat.GrappleAct(s.Pc);
         Assert.True(foe.CurrentHitPoints < before);
@@ -1046,6 +1058,26 @@ public class ForkManeuversTests
         s.Roll(20, 1);
         s.Combat.GrappleAct(foe);
         Assert.False(s.Combat.InGrapple(foe));
+    }
+
+    [DataFact]
+    public void AShotIntoAGrappleStrikesOneOfThoseInItAtRandom()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var archer = s.Spawn(-6f, 0);
+        s.Enemies(archer, foe);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        var a = s.Combat.Rules.Context(archer, foe, null, false, s.Combat.Dice);
+        a.Ranged = true;
+        s.Roll(2, 20, 20);                                                                 // the second of the two: the PC
+        var o = s.Combat.Resolve(a);
+        Assert.Same(s.Pc, o.Context.Target);
+        var b = s.Combat.Rules.Context(archer, foe, null, false, s.Combat.Dice);
+        b.Ranged = true;
+        s.Roll(1, 20, 20);
+        Assert.Same(foe, s.Combat.Resolve(b).Context.Target);
     }
 
     [DataFact]
@@ -1211,6 +1243,23 @@ public class ForkManeuversTests
     static ScriptedDice Then(params int[] first) => new(1, first.Concat(Enumerable.Repeat(1, 60)).ToArray());
 
     [DataFact]
+    public void ASpikedShieldBashesOneDieUpAndPiercesWithTheCriticalStillTwice()
+    {
+        using var s = Feats();
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var plain = rules.Stats(shield);
+        Assert.Equal(2, plain.Type);
+        shield.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        var spiked = rules.Stats(shield);
+        Assert.Equal(plain.Die == 3 ? 4 : plain.Die == 4 ? 6 : plain.Die, spiked.Die);
+        Assert.Equal(1, spiked.Type);
+        Assert.Equal(plain.CritMult, spiked.CritMult);
+        s.Classic();
+        Assert.Equal(plain.Die, rules.Stats(shield).Die);                                  // tabletop rules only
+    }
+
+    [DataFact]
     public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
     {
         using var s = Feats();
@@ -1329,7 +1378,15 @@ public class ForkManeuversTests
         Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, dagger, GrappleHitLight));
         Assert.True(s.Combat.IsGrappling(s.Pc));
         Assert.Same(dagger, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));         // a light weapon stays in hand
+        // Begun with a weapon in hand, the grapple hurts with no check that round (Sandstorm).
+        s.Combat.ChooseGrapple(s.Pc, GrappleOption.Damage);
+        int whole = foe.CurrentHitPoints;
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.Equal(whole, foe.CurrentHitPoints);
+        Assert.Equal(0, Nonlethal.Of(foe));
         s.W.System<GrappleSystem>().Release(s.Pc);
+        s.Pc.Locals.Floats.Remove(CombatSystem.NoGrappleHurtLocal);
 
         var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
         s.Roll(20, 1, 1, 1, 1);
@@ -1342,6 +1399,70 @@ public class ForkManeuversTests
     }
 
     const int GrappleHitLight = 4, GrappleHitOneHanded = 8;
+
+    // ------------------------------------------------------------------ set against a charge
+
+    const int Trident = 95;
+
+    static Scene Braced()
+    {
+        var s = Strikes();
+        var source = new MemorySource("fork set against charge");
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop SetAgainstCharge\n0  95 0 0 0 1\n1  1 0 0 0 0\n"));
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  **** 3479 Charge\n"));
+        s.W.Resources.AddFirst(source);
+        return s;
+    }
+
+    /// <summary>What the scene's PC's blow does to a fresh foe with these rolls: a hit, then the damage dice at 1.</summary>
+    static int Blow(int weapon, bool set)
+    {
+        using var s = Braced();
+        var foe = s.Foe(1.2f, 0);
+        var held = s.Give(s.Pc, EquipSlot.RightHand, s.Make(weapon));
+        s.Combat.Dice = Then(18);
+        var a = s.Combat.Rules.Context(s.Pc, foe, held, false, s.Combat.Dice);
+        a.SetAgainstCharge = set;
+        s.Combat.Resolve(a);
+        return 500 - foe.CurrentHitPoints;
+    }
+
+    [DataFact]
+    public void AWeaponSetAgainstAChargeStrikesTheChargerFirstForDoubleDamage()
+    {
+        int plain = Blow(Trident, false);
+        Assert.True(plain > 0);
+        Assert.Equal(2 * plain, Blow(Trident, true));
+
+        using var s = Braced();
+        var foe = s.Foe(1.2f, 0);
+        var trident = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Trident));
+        Assert.Same(trident, s.Combat.SetWeapon(s.Pc));                                  // standing ready, nothing under way
+        s.Combat.Dice = Then(18);
+        s.Combat.ChargeAttack(foe, s.Pc);                                                  // the charger then misses on 1s
+        Assert.Equal(500 - 2 * plain, foe.CurrentHitPoints);
+
+        // Busy with an attack of its own: not set, unless a script says it holds the spear anyway.
+        foe.CurrentHitPoints = 500;
+        s.Combat.State(s.Pc).Target = foe.Id;
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+        s.Pc.Locals.Ints[CombatSystem.SetChargeLocal] = 1;
+        Assert.Same(trident, s.Combat.SetWeapon(s.Pc));
+        s.Pc.Locals.Ints.Remove(CombatSystem.SetChargeLocal);
+        s.Combat.State(s.Pc).Target = GameObject.InvalidId;
+
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));                              // a sword can't be set
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+        s.Combat.Dice = Then(18);
+        int before = foe.CurrentHitPoints;
+        s.Combat.ChargeAttack(foe, s.Pc);
+        Assert.Equal(before, foe.CurrentHitPoints);
+        s.Give(s.Pc, EquipSlot.RightHand, trident);
+        s.Classic();
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+    }
 
     // ------------------------------------------------------------------ what race, feats and form add (fork_bodymod, fork_charge)
 

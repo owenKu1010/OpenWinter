@@ -193,6 +193,7 @@ public static partial class ProgressionRules
             if (refused != null) plan.Errors.Add(new("sublevel", refused));
         }
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
+        if (plan.HitDie > 0 && Rules.ForkTemplates.HitDieOver(w, c) is > 0 and var templateDie) plan.HitDie = templateDie;   // request 533a: a template makes every new Hit Die that die
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls
@@ -229,7 +230,7 @@ public static partial class ProgressionRules
         if (firstClassLevel && (Classes(w).GetInt(cls, "PickDomains") == 1 || variantDomain))
         {
             plan.PickDomains = true;
-            bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
+            bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0 && Rules.ForkBooks.DomainOpen(w, d);
             // A class whose spell list is one domain (classes.2da ForkDomainList 1: the Divine Crusader) picks one.
             if (variantDomain || ForkSpellLists.DomainCount(w, cls) == 1)
             {
@@ -288,14 +289,16 @@ public static partial class ProgressionRules
         }
         else if (plan.PickCompanion && ForkVariantEffects.CompanionList(w, s) is { Count: > 0 } kinds)
         {
-            plan.CompanionList = kinds.Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            plan.CompanionList = kinds.Union(ForkVariantEffects.CompanionsAdded(w, s)).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
             if (ch.Companion >= 0 && !plan.CompanionList.Contains(ch.Companion)) plan.Errors.Add(new("companion", "Its variant limits the animal companion to a few kinds."));
             else if (ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         }
         else if (plan.PickCompanion)
         {
             // F8-74: a variant's own companions (the druid's elementals) are not for a master without that variant
-            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).OrderBy(k => k).ToList();
+            // (request 507: a variant's added companions are offered to whoever took it)
+            var added = ForkVariantEffects.CompanionsAdded(w, s);
+            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).Where(k => !added.Contains(k)).OrderBy(k => k).ToList();
             if (ch.Companion < 0) { }
             else if (plan.CompanionHidden.Contains(ch.Companion))
                 plan.Errors.Add(new("companion", "That animal companion comes only with a class variant."));
@@ -379,7 +382,7 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
-        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)))
+        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)) + Rules.ForkDraconicRepair.OwedTo(before))
             + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
         {
@@ -551,8 +554,21 @@ public static partial class ProgressionRules
                 int need = !fill
                     ? KnownCount(w, cls, knownLevel, lvl, s) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
                     : KnownCount(w, cls, knownLevel, lvl, s) - cc.KnownSpells[lvl].Count;
+                // Request 554: the sect's spell of this level is learnt without a choice and takes one of the known places.
+                if (need > 0 && Spells.ForkElementCaster.SectSpell(w, s, cls, lvl) is >= 0 and var sectSpell && !cc.KnownSpells[lvl].Contains(sectSpell))
+                {
+                    if (!pick.Granted.TryGetValue(lvl, out var gl)) pick.Granted[lvl] = gl = new();
+                    gl.Add(sectSpell);
+                    need--;
+                }
                 if (need <= 0) continue;
-                var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && !(pick.Granted.GetValueOrDefault(lvl)?.Contains(sp) ?? false) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                // Once the picks left are only the ones the preferred element still asks for, nothing else is offered.
+                if (Spells.ForkElementCaster.Shortfall(w, s, cls, cc.Level, lvl, cc.KnownSpells[lvl]) is > 0 and var lack && lack >= need)
+                {
+                    string pref = Spells.ForkElementCaster.Preferred(s, cls);
+                    options = options.Where(sp => Spells.ForkElementCaster.ElementOf(w, sp) == pref).ToList();
+                }
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
                 pick.Choices[lvl] = options;
             }
@@ -622,6 +638,9 @@ public static partial class ProgressionRules
             int got = ch.Spells.GetValueOrDefault(lvl)?.Count ?? 0;
             if (got < n) plan.Errors.Add(new("spells", $"Choose {n - got} more level {lvl} spell(s)."));
         }
+        foreach (var (lvl, n) in pick.PerLevel)
+            if (Spells.ForkElementCaster.Shortfall(w, s, cls, cc.Level, lvl, cc.KnownSpells[lvl]) is > 0 and var lack)
+                plan.Errors.Add(new("spells", $"Level {lvl} spells: {lack} more of your preferred element are needed."));
         if (pick.AnyLevel > 0 && anyPicked != pick.AnyLevel)
             plan.Errors.Add(new("spells", anyPicked < pick.AnyLevel ? $"Choose {pick.AnyLevel - anyPicked} more spell(s) for your spellbook." : $"Only {pick.AnyLevel} new spells can be learnt."));
         foreach (var (lvl, list) in pick.Granted) cc.KnownSpells[lvl].AddRange(list);

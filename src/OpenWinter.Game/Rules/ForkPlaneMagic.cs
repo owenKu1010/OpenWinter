@@ -78,7 +78,7 @@ public sealed class ForkPlaneMagic(World world)
         var prc = world.Resources.TwoDA("prc_spells");
         int descriptors = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
         if (descriptors == 0 && spell < prc.RowCount) descriptors = CreatureRules.Hex(prc.Get(spell, "Descriptor"));
-        descriptors = ForkMetaMagic.SubstituteDescriptor(descriptors, world.System<Spells.SpellSystem>().EnergyOverride);
+        descriptors = ForkMetaMagic.WithExaltedDescriptor(world, ForkMetaMagic.SubstituteDescriptor(descriptors, world.System<Spells.SpellSystem>().EnergyOverride));
         int subschool = spell < prc.RowCount ? CreatureRules.Hex(prc.Get(spell, "Subschool")) : 0;
         string school = world.Resources.TwoDA("spells").Get(spell, "School");
         foreach (var raw in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

@@ -54,6 +54,81 @@ public class PrcRitesTests
         Assert.Null(PrcRites.Style(w, pc, new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = "nw_g0_conversat" }, false));
     }
 
+    [Fact]
+    public void OneSpellsSingleChoiceIsARiteOfItsSystemAndItsWordsAreInChinese()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Choice");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var convo = new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = PrcRites.Base };
+        foreach (var (script, kind) in new[] { ("cv_limited_wish", "arcane"), ("sp_lw_spellpick", "arcane"), ("psi_psychofeed", "psionic"),
+            ("sp_cnv_trures", "divine"), ("prc_domain_conv", "divine"), ("codi_s2_ancdaic", "choice"), ("tob_jpm_spellcon", "maneuver"),
+            ("prc_craft", "craft"), ("prc_s_spellb", "spellbook"), ("tob_moveconv", "maneuver"), ("psi_augment_conv", "psionic") })
+        {
+            pc.Locals.Strings[PrcRites.ScriptLocal] = script;
+            Assert.Contains($"\"kind\":\"{kind}\"", Json(PrcRites.Style(w, pc, convo, false)));
+        }
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "localization", "cn.tsv"))) dir = dir.Parent;
+        var table = OpenWinter.Content.UiStrings.Parse(File.ReadLines(Path.Combine(dir!.FullName, "localization", "cn.tsv")));
+        Assert.Empty(PrcRites.Titles.Values.Where(t => !table.ContainsKey(t)));          // every rite's title has its Chinese
+        string T(string k) => table.TryGetValue(k, out var v) ? v : k;
+        var before = OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates;
+        try
+        {
+            OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = table.Keys.Where(k => k.Contains("{0}")).OrderByDescending(k => k.Length).ToList();
+            // PRC8 builds these lines itself (psi_psychofeed, prc_ur_siphoncnv): the longer template wins over "You have selected {0}."
+            Assert.Equal("你选择燃烧力量。\n确定吗？", OpenWinter.Client.Gameplay.ChatPhrases.Dialog("You have selected Strength as the ability to burn.\nIs this correct?", T));
+            Assert.Equal("消耗一个 2 环和一个 3 环法术，可以准备一个 4 环法术",
+                OpenWinter.Client.Gameplay.ChatPhrases.Dialog("By expending a spell of level 2 and a spell of level 3, you can prepare a spell of 4 level", T));
+            // PRC8's ActionString wraps a choice in one colour token: the words inside are looked up, the colour kept.
+            Assert.Equal("<cÿÿÿ>返回</c>", OpenWinter.Client.Gameplay.ChatPhrases.Dialog("<cÿÿÿ>Back</c>", T));
+        }
+        finally { OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = before; }
+    }
+
+    [Fact]
+    public void PrcsResourceWindowIsReadOffItsBinds()
+    {
+        // What prc_nui_res_inc writes: a class's casts left, power points and epic spells.
+        Assert.Equal([(0, 5, 5), (1, 2, 3), (5, 0, 1)], OpenWinter.Client.UI.Nui.Model.PrcResourceText.Slots("L0 5/5   L1 2/3\nL5 0/1"));
+        Assert.Equal((12, 20), OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("PP 12 / 20"));
+        Assert.Equal((2, 3), OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("Epic Spells 2 / 3"));
+        Assert.Null(OpenWinter.Client.UI.Nui.Model.PrcResourceText.Pair("Focused"));
+        // A class row: the class's name beside the label bound to its slots.
+        var window = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"col","children":[{"type":"row","children":[
+              {"type":"image","value":"ir_sorcerer"},{"type":"text","value":"术士"},{"type":"label","value":{"bind":"resourceSlots_9"}}]}]}}
+            """)!.AsObject();
+        Assert.Equal([("术士", "resourceSlots_9")], OpenWinter.Client.UI.Nui.Model.PrcResourceText.SlotClasses(window));
+    }
+
+    [Fact]
+    public void TheResourcesButtonShowsASpontaneousCastersSlotsAndNothingForAFighter()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Res");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 5 });                 // fighter
+        Assert.Null(ClassResources.Summary(w, pc));
+
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 9, Level = 5 });                 // sorcerer
+        var json = Json(new { resources = ClassResources.Summary(w, pc) });
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var sum = OpenWinter.Client.UI.Nui.Model.ResourceSummary.Parse(doc.RootElement)!;
+        Assert.Null(sum.Psi);
+        Assert.Null(sum.EpicSlots);
+        var sorcerer = Assert.Single(sum.Classes);
+        Assert.True(sorcerer.Arcane);
+        Assert.Equal(CreatureRules.SpellSlots(w, pc, 9, 1), sorcerer.Levels.Single(l => l.Number == 1).Most);
+        Assert.All(sorcerer.Levels, l => Assert.InRange(l.Left, 0, l.Most));
+    }
+
     [DataFact]
     public void ARitesChoicesAreOfferedAllAtOnceAndAPickReachesPrcsChoice()
     {

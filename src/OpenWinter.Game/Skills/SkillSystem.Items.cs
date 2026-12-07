@@ -85,6 +85,9 @@ public sealed partial class SkillSystem
     /// of the row for the creature's Lore rank. The original does this when a player acquires an item; call it
     /// again when the player examines an item or gains Lore.
     /// </summary>
+    /// <summary>Item local int: the Lore DC to identify this item by a skill check (request 568).</summary>
+    public const string LoreDcLocal = "OW_LORE_DC";
+
     public bool TryIdentify(Creature c, Item item)
     {
         if (item.Identified || item.IsDestroyed) return item.Identified;
@@ -92,7 +95,14 @@ public sealed partial class SkillSystem
         var ev = c.IsPC ? Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_ITEM_USE_LORE", c)?.Add("ITEM", item) : null;
         if (ev?.Before() == true) { ev.After(); return false; }
         using var after = new Nwnx.NwnxEvent.AfterScope(ev);
-        if (ItemValue(item) > LoreLimit(c)) return false;
+        // Request 568: an item with its own Lore DC (local OW_LORE_DC; a relic's is 20, five less for a worshipper of its god) goes by a Lore check, not by its value.
+        int dc = item.Locals.Ints.GetValueOrDefault(LoreDcLocal, OpenWinter.Game.Rules.ForkRelic.IsRelic(item) ? 20 : 0);
+        if (dc > 0)
+        {
+            if (OpenWinter.Game.Rules.ForkRelic.IsRelic(item) && OpenWinter.Game.Rules.ForkRelic.Worships(_world, c, item)) dc -= 5;
+            if (Bonus(c, SkillIds.Lore) + Dice(20) < dc) return false;
+        }
+        else if (ItemValue(item) > LoreLimit(c)) return false;
         item.Identified = true;
         _world.MarkChanged(item);
         if (PlayerOf(c) is { } pc) _world.Output?.Notify("item-identified", item, new { item = item.Id, by = c.Id }, pc);
@@ -162,7 +172,7 @@ public sealed partial class SkillSystem
         // NWNX_ON_VALIDATE_USE_ITEM, when an item is activated (not when it is equipped; nwnx_events_items): a skip with
         // a result decides alone ("0" unusable).
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_VALIDATE_USE_ITEM", c)?.Add("ITEM_OBJECT_ID", item);
-        bool ok = ev != null && ev.Before() ? ev.ResultIsTrue : CheckItemLimitations(c, item, out _) && !ForkSchools.ItemBarred(_world, c, item) && ForkNoHands.MayUse(_world, c, item);
+        bool ok = ev != null && ev.Before() ? ev.ResultIsTrue : CheckItemLimitations(c, item, out _) && !ForkSchools.ItemBarred(_world, c, item) && ForkNoHands.MayUse(_world, c, item) && !ForkSchemas.Barred(_world, c, item);
         ev?.Add("BEFORE_RESULT", ok).After();
         return ok;
     }
@@ -170,6 +180,7 @@ public sealed partial class SkillSystem
     bool CheckItemLimitations(Creature c, Item item, out int required)
     {
         required = 0;
+        if (ForkTemplates.BarsMagicItem(_world, c, item)) return false;   // request 592: NoMagicItems
         bool needClass = false, needRace = false, needAlign = false;
         bool classOk = false, raceOk = false, alignOk = false;
         foreach (var p in item.Properties)

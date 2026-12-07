@@ -189,6 +189,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public int PendingSubFeat;
         /// <summary>A readied Vicious Strike: the caster it waits for, until when (<see cref="World.RuleTime"/>) and where it was readied.</summary>
         public (uint Target, double Until, Vector3 From)? Ready;
+        /// <summary>A weapon set against a charge (request 522): until when (<see cref="World.RuleTime"/>) and where it was set.</summary>
+        public (double Until, Vector3 From)? Braced;
         // Per-round allowances.
         public double CounterStart = -100;
         public int AttacksOfOpportunity, Parries, Deflections, Cleaves, CircleKicks;
@@ -215,6 +217,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>The shooter that has to be loaded again before its next shot (fork_weaponuse Reload), and the round a full-round loading took.</summary>
         public uint Unloaded = GameObject.InvalidId;
         public double ReloadRound = -2;
+        /// <summary>Shots made from the magazine in the weapon (fork_weaponuse Magazine; a repeating crossbow's).</summary>
+        public int MagazineShots;
         // Sideways steps between rounds of melee (CombatSystem.Steps).
         public bool StepsPlanned;
         public readonly List<double> StepTimes = new();
@@ -364,7 +368,7 @@ public sealed partial class CombatSystem : IWorldSystem
         bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
         bonus += OpenWinter.Game.Rules.ForkRods.Initiative(_world, c);   // request 397: Rod of Alertness
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
-        return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
+        return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c) - OpenWinter.Game.Rules.ForkMaterial.ColdPenalty(_world, c) + OpenWinter.Game.Rules.ForkElemBound.Initiative(_world, c);   // request 580: blue ice
     }
 
     const int FeatImprovedInitiative = 377, FeatBlooded = 379, FeatThug = 402, FeatEpicSuperiorInitiative = 753;
@@ -479,7 +483,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
-        if (s.Plan.Count > 1 && OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c)) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing
+        if (s.Plan.Count > 1 && (OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c) || OpenWinter.Game.Rules.ForkTemplates.SingleAction(c))) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing (533a: a zombie, single actions only)
         s.Hands = new HandHits();
         s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
@@ -864,6 +868,16 @@ public sealed partial class CombatSystem : IWorldSystem
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
 
     /// <summary>
+    /// A melee blow at one who isn't adjacent: farther than it would reach without its reach weapon and its own long reach
+    /// (cover then counts as for a shot, PHB p.150).
+    /// </summary>
+    public bool ReachBlow(Creature c, GameObject target)
+    {
+        var weapon = Creature is { } r ? ForkWeapons.MeleeInHand(_world, r, c, out _) : null;
+        return Distance2(c, target) > MeleeReach(c, target) - ForkWeapons.ExtraReach(_world, c, weapon) - OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+    }
+
+    /// <summary>
     /// Inside the reach of a weapon that only strikes at a distance (a longspear: fork_weaponuse ReachFeet without
     /// Adjacent): nearer than the creature would reach without it. Such a target is neither attacked nor threatened.
     /// </summary>
@@ -934,6 +948,15 @@ public sealed partial class CombatSystem : IWorldSystem
         { CombatK.ModePowerAttack, CombatK.ModeImprovedPowerAttack, CombatK.ModeExpertise, CombatK.ModeImprovedExpertise, CombatK.ModeParry,
           CombatK.ModeDefensiveCast };
 
+    /// <summary>Request 574 (PHB p.150–151, total cover): under the tabletop rules a shot or a throw needs a line to the target; a wall or a shut door that blocks it all stops the attack, and the shooter is told.</summary>
+    bool NoSight(Creature c, GameObject target)
+    {
+        if (!ForkClassRules.Pnp(_world) || target.Area != c.Area || target is not Objects.Creature) return false;
+        if (Society.LineOfSight.Between(_world, c, target)) return false;
+        ForkManeuvers.Tell(_world, c, "There is no line of sight to the target.");
+        return true;
+    }
+
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
@@ -963,6 +986,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
+        if (a.Ranged && NoSight(c, target)) return;   // request 574: nothing to shoot at, as nothing can be seen through the wall
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.
         if (target is Creature feinted && ForkClassRules.Feinted(c, feinted)) feinted.Locals.Objects.Remove(ForkClassRules.FeintByLocal);
         if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned) && target is Creature victim)
@@ -999,7 +1023,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.Recent.RemoveAll(r => _world.Time - r.At > RecentSeconds);
         s.Recent.Add((target.Id, _world.Time));
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
-        if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
+        if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone && MagazineSpent(s, shot)) s.Unloaded = shot.Id;
     }
 }
 

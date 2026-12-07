@@ -15,8 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// </list>
 /// The supplements add a dozen more, and they are the same shape: a thing bolted onto armour or a shield that costs a
 /// little gold and usually some weight. They live in <c>fork_gear.2da</c>, and an item says which one it carries in
-/// <see cref="GearField"/>. Only the weight and the price of those are applied so far; what each one does is written in
-/// the table's <c>Note</c> column for whoever wires it up.
+/// <see cref="GearField"/>. The weight and the price are applied, and the optional numeric columns (request 516):
+/// <c>AcCheck</c>, <c>ArcaneFail</c>, <c>MaxDex</c>, <c>Spikes</c>, <c>SkillBonus</c>; what the rest do is in the <c>Note</c> column.
 /// <para>
 /// A module that ships neither the fields nor the table is unaffected.
 /// </para>
@@ -90,6 +90,51 @@ public static class ForkGear
         return extra + Math.Max(0, table.GetInt(row, "Cost", 0));
     }
 
+    // ------------------------------------------------------------------ request 516 (the numbers a piece of gear changes)
+
+    static int Column(World w, Item? item, string column)
+    {
+        if (item == null || w.ClassicRules || Row(w, item.Template) is var row && row == Unknown || Sheet(w) is not { } table
+            || Array.IndexOf(table.Columns, column) < 0) return 0;
+        return table.GetInt(row, column, 0);
+    }
+
+    /// <summary>The base item of the blade the gear on this item carries (fork_gear <c>Blade</c>: a bayonet's spear), or -1 for none (request 586 item 11).</summary>
+    public static int BladeBase(World w, Item? item)
+    {
+        if (item == null || w.ClassicRules || Row(w, item.Template) is var row && row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Blade") < 0) return -1;
+        return table.GetInt(row, "Blade", -1);
+    }
+
+    /// <summary>1 when the gear on the armour is a quick-don harness (optional column <c>QuickDon</c>; request 579): a hasty donning costs no extra check penalty.</summary>
+    public static int QuickDon(World w, Item? item) => Column(w, item, "QuickDon");
+
+    /// <summary>Points the gear adds to the armour check penalty of the item it is on (<c>AcCheck</c>, positive = worse).</summary>
+    public static int CheckAdd(World w, Item? item) => Column(w, item, "AcCheck");
+
+    /// <summary>Percent the gear adds to arcane spell failure (<c>ArcaneFail</c>, negative = better).</summary>
+    public static int ArcaneAdd(World w, Item? item) => Column(w, item, "ArcaneFail");
+
+    /// <summary>Points the gear adds to the maximum Dexterity bonus (<c>MaxDex</c>, negative = lower).</summary>
+    public static int DexAdd(World w, Item? item) => Column(w, item, "MaxDex");
+
+    /// <summary>The gear does what armour spikes do when the wearer grapples (<c>Spikes</c> = 1: armour razors, netcutter spikes).</summary>
+    public static bool Spikes(World w, Item? item) => Column(w, item, "Spikes") == 1;
+
+    /// <summary>The gear is shield spikes (<c>ShieldSpikes</c> = 1, request 555): the shield's bash goes up a die and pierces.</summary>
+    public static bool ShieldSpikes(World w, Item? item) => Column(w, item, "ShieldSpikes") == 1;
+
+    /// <summary>The unnamed bonus to a skill the gear on the creature's worn items gives (<c>SkillBonus</c>, "skill:bonus;…" as for materials).</summary>
+    public static int SkillBonus(World w, Creature c, int skill)
+    {
+        if (w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "SkillBonus") < 0) return 0;
+        int total = 0;
+        foreach (var item in c.Equipment.Values)
+            if (Row(w, item.Template) is var row && row != Unknown)
+                total += ForkMaterial.SkillPart(w, table.Get(row, "SkillBonus"), skill);
+        return total;
+    }
+
     /// <summary>The table's name for the gear ("迷彩"), empty when it names none.</summary>
     public static string Name(World w, GffStruct template)
     {
@@ -106,6 +151,10 @@ public static class ForkGear
     /// <summary>Its armour carries spikes.</summary>
     public static bool WearingArmourSpikes(Creature c) =>
         c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Spiked(armour);
+
+    /// <summary>Armour spikes, or gear that works the same (request 516).</summary>
+    public static bool WearingArmourSpikes(World w, Creature c) =>
+        WearingArmourSpikes(c) || c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Spikes(w, armour);
 
     /// <summary>Its shield carries spikes.</summary>
     public static bool CarryingShieldSpikes(Creature c) =>

@@ -83,6 +83,7 @@ public static partial class ForkMetaMagic
                 Delay => Delay | (meta & (7 << DelayShift)),
                 EnergySub => EnergySub | (meta & (7 << EnergyShift)),
                 Sculpt => Sculpt | (meta & (7 << SculptShift)),
+                Exalted => Exalted | (meta & (7 << ExaltedShift)),
                 _ => bit,
             };
         }

@@ -45,10 +45,10 @@ public static class TurnEconomy
         }
         string key = Key(cost);
         if (key.Length == 0) return;
-        // A second swift action of the round is the extra one a script gave (request 76).
-        if (cost == Swift && Used(c, Swift) && c.Locals.Ints.GetValueOrDefault(ExtraSwift) > 0)
+        // A second action of the kind in the round is the extra one a script gave (request 76 swift; request 563 item 4 move and standard).
+        if (ExtraKey(cost) is { Length: > 0 } extra && Used(c, cost) && c.Locals.Ints.GetValueOrDefault(extra) > 0)
         {
-            if (--c.Locals.Ints[ExtraSwift] <= 0) c.Locals.Ints.Remove(ExtraSwift);
+            if (--c.Locals.Ints[extra] <= 0) c.Locals.Ints.Remove(extra);
             c.Locals.Ints[ExtraSwiftUsed] = 1;
             return;
         }
@@ -60,6 +60,14 @@ public static class TurnEconomy
     /// is used <see cref="ExtraSwiftUsed"/> is 1 until the round ends, for the script that must know.
     /// </summary>
     public const string ExtraSwift = "OW_EXTRA_SWIFT", ExtraSwiftUsed = "OW_EXTRA_SWIFT_USED";
+
+    /// <summary>
+    /// Request 563 item 4 (psionic haste: one more move action this round): the same for a move or a standard action, creature local ints
+    /// <see cref="ExtraMove"/> and <see cref="ExtraStandard"/> (how many more this round). The round's end clears them. A script sets them (SetLocalInt).
+    /// </summary>
+    public const string ExtraMove = "OW_EXTRA_MOVE", ExtraStandard = "OW_EXTRA_STANDARD";
+
+    static string ExtraKey(int cost) => cost switch { Swift => ExtraSwift, Move => ExtraMove, Standard => ExtraStandard, _ => "" };
 
     /// <summary>本轮是否已经用过这类动作。</summary>
     public static bool Used(Creature c, int cost) =>
@@ -75,6 +83,8 @@ public static class TurnEconomy
         foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(Rules.ForkFeatActions.RoundPrefix, StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(key);
         c.Locals.Ints.Remove(ExtraSwift);
+        c.Locals.Ints.Remove(ExtraMove);
+        c.Locals.Ints.Remove(ExtraStandard);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
         c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
         c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
@@ -119,6 +129,9 @@ public static class TurnEconomy
             if (cost == FullRound) return "You are disabled and cannot take a full-round action.";
             if (cost is Standard or Move && (Used(c, Standard) || Used(c, Move))) return "You are disabled: one move or standard action a round.";
         }
+        // Request 533a: a zombie's single actions only (MM, zombie): one move or one standard action a round, never both; a charge (full-round) still lets it do both.
+        if (OpenWinter.Game.Rules.ForkTemplates.SingleAction(c) && cost is Standard or Move && (Used(c, Standard) || Used(c, Move)))
+            return "Single actions only: one move or one attack a round.";
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
@@ -133,7 +146,7 @@ public static class TurnEconomy
                 return "A full-round action needs both the standard and the move action of the round to be unused.";
             return null;
         }
-        if (cost == Swift && Used(c, Swift) && c.Locals.Ints.GetValueOrDefault(ExtraSwift) > 0) return null;
+        if (ExtraKey(cost) is { Length: > 0 } extra && Used(c, cost) && c.Locals.Ints.GetValueOrDefault(extra) > 0) return null;
         if (Used(c, cost)) return cost switch
         {
             Standard => "This round's standard action is already used.",

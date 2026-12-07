@@ -440,6 +440,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         bool alive = !HitPoints.IsDead(target);
         e = ForkUndeadTraits.Invert(_world, e, target);   // 接口 222: healing hurts, negative energy heals
+        if (e.Type == k.Heal && e.Ints[0] > 0 && ForkWound.Total(target) > 0) ForkWound.Stop(_world, target);   // request 557: any healing stops the bleeding
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
@@ -949,7 +950,8 @@ public sealed partial class EffectSystem : IWorldSystem
                 if (e.Type == k.Regenerate)
                 {
                     e.NextTick += Interval(e.Floats[0]);
-                    HitPoints.Heal(_world, o, e.Ints[0]);
+                    if (e.Tag == ForkWound.Tag) ForkWound.Bleed(_world, o, e);   // request 557: a bleeding wound costs hit points
+                    else HitPoints.Heal(_world, o, e.Ints[0]);
                 }
                 else if (e.Type == k.RunScript)
                 {

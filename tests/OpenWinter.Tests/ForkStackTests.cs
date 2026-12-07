@@ -22,7 +22,7 @@ namespace OpenWinter.Tests;
 public class ForkStackTests
 {
     const int Druid = 3, Ranger = 7, Wizard = 10, Hierophant = 60;
-    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501, Scry = 502, Shared = 503;
+    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501, Scry = 502, Shared = 503, Everyone = 504;
 
     static World Make(bool classic = false, bool tables = true, string? rows = null)
     {
@@ -35,15 +35,18 @@ public class ForkStackTests
 3   -1 Druid 1 0 1 cls_spgn **** cls_feat_druid
 4   -1 Fighter 0 0 **** **** **** cls_feat_fight
 7   -1 Ranger 1 0 1 cls_spgn **** ****
+8   -1 Rogue 0 0 **** **** **** cls_feat_rog
 10  -1 Wizard 1 1 1 cls_spgn **** cls_feat_wiz
 60  -1 Hierophant 0 0 **** **** **** cls_feat_hiero
 """);
         Set("cls_spgn", "    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 **** ****\n1   3 2 **** ****\n2   3 2 1 ****\n3   3 3 2 ****\n4   3 3 2 1\n");
-        Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n4   Shared {Shared} 0 1\n");
+        Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n4   Shared {Shared} 0 1\n5   Everyone {Everyone} 0 1\n");
+        Set("cls_feat_fight", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Everyone {Everyone} 0 1\n");
+        Set("cls_feat_rog", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Everyone {Everyone} 0 1\n");
         Set("cls_feat_wiz", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Shared {Shared} 0 1\n");
         Set("cls_feat_hiero", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Asf {IgnoreAsf} 3 1\n");
         var feat = new StringBuilder("    LABEL SPELLID\n");
-        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n{Shared} Maneuver 401\n{PrcDruidShifting.FeatTrueForm} TrueForm 401\n");
+        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n{Shared} Maneuver 401\n{Everyone} HorseMenu 401\n{PrcDruidShifting.FeatTrueForm} TrueForm 401\n");
         Set("feat", feat.ToString());
         Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n" + string.Concat(Enumerable.Range(6, 39).Select(i => $"{i}   {(i is 22 or 29 or 43 or 44 ? 3 : 0)}\n")));
         Set("armor", "    ARCANEFAILURE%\n0   0\n1   5\n2   10\n3   20\n4   20\n5   30\n");
@@ -385,6 +388,20 @@ public class ForkStackTests
         var druid = Make(w, (Druid, 5));
         Wear(druid, 5);
         Assert.True(ForkStack.ArmourForbids(w, druid, Shared));             // a plain druid's: the druid's own
+    }
+
+    /// <summary>Group report (F8-71): a plain druid in metal had every feat at 0 uses. PRC's general feats are in every
+    /// class's table, the fighter's and the rogue's too: they aren't nature powers and stay.</summary>
+    [Fact]
+    public void APlainDruidKeepsTheFeatsEveryClassHas()
+    {
+        var w = Make(rows: $"0   {Druid} DRUIDARMOR {Druid} ****\n");
+        var druid = Make(w, (Druid, 5));
+        druid.Feats.Add(Everyone);
+        Wear(druid, 5);
+        Assert.True(ForkStack.ArmourForbids(w, druid, WildShape));
+        Assert.False(ForkStack.ArmourForbids(w, druid, Everyone));
+        Assert.NotEqual(0, CreatureRules.MaxFeatUses(w, druid, Everyone));
     }
 
     [Fact]

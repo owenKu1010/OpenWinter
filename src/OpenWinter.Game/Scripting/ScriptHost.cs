@@ -209,6 +209,7 @@ public sealed partial class ScriptHost : IScriptEngine
     public int Run(string resref, uint self, EventContext? ev = null)
     {
         if (string.IsNullOrEmpty(resref)) return 0;
+        if (Rules.ForkSystems.ReplacesScript(World, resref)) return 0;   // request 535: a PRC8 script the new version of a system does itself
         var program = Program(resref);
         if (program == null) return 0;
         return Run(program, resref, self, ev);

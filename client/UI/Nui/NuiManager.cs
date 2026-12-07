@@ -28,6 +28,18 @@ public partial class NuiManager : Control
     /// </summary>
     public readonly Dictionary<string, Action> Replaced = new();
 
+    /// <summary>
+    /// Like <see cref="Replaced"/>, given the window PRC8 built (its title, icon, text). False: draw PRC8's window after all
+    /// (the character sheet of another creature).
+    /// </summary>
+    public readonly Dictionary<string, Func<JsonObject?, bool>> ReplacedWith = new();
+
+    /// <summary>
+    /// PRC8 windows shown by a panel of ours while PRC8's stays open unseen, so its script keeps setting the binds and hears
+    /// the clicks ours sends on (the character resources). The panel goes when PRC8's window does.
+    /// </summary>
+    public readonly Dictionary<string, Func<NuiManager, NuiWindowView, Control>> Skinned = new();
+
     public NuiSkin Skin => _skin ??= new NuiSkin(Session.Content);
     public IReadOnlyDictionary<int, NuiWindowView> Windows => _windows;
 
@@ -73,6 +85,11 @@ public partial class NuiManager : Control
             instead();
             return;
         }
+        if (id.Length > 0 && ReplacedWith.TryGetValue(id, out var with) && with(window))
+        {
+            SendEvent(token, "close", "_window_", -1, null);
+            return;
+        }
         if (window == null && resref.Length > 0) window = LoadJui(resref);
         if (window == null)
         {
@@ -87,6 +104,12 @@ public partial class NuiManager : Control
         _windows[token] = view;
         AddChild(view);
         SendEvent(token, "open", "_window_", -1, null);
+        if (id.Length > 0 && Skinned.TryGetValue(id, out var skin))
+        {
+            view.Visible = false;
+            skin(this, view);
+            return;
+        }
         Focus(view);
     }
 

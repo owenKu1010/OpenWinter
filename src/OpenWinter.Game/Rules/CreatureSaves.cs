@@ -230,7 +230,8 @@ public static partial class CreatureRules
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         int extra = SpellSaveBonus(w, c, spell, versus, save, saveType) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus
-            + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell);   // request 348 L1
+            + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell)   // request 348 L1
+            + (save == NwRules.SaveReflex ? Combat.ForkShooting.CoverSave(w, c, versus, cast) : 0);   // cover, PHB p.151
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
         // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.
@@ -238,6 +239,9 @@ public static partial class CreatureRules
         if (result == SaveSucceeded) Combat.ForkPsiClassRules.Withstood(w, c, save, dc, versus, spell);
         return result;
     }
+
+    /// <summary>The name of a SAVING_THROW_TYPE_* number ("Fear"), or empty.</summary>
+    internal static string SaveTypeLabel(int saveType) => saveType > 0 && saveType < SaveTypeNames.Length ? SaveTypeNames[saveType] : "";
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
     static readonly string[] SaveTypeNames =
@@ -317,6 +321,7 @@ public static partial class CreatureRules
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
+        if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;
     }
 

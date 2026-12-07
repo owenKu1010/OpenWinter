@@ -47,7 +47,7 @@ public sealed class SwimmingSystem : IWorldSystem
     public void Round(Creature c, int swimRoll, int breathRoll)
     {
         var ints = c.Locals.Ints;
-        int outcome = CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c));
+        int outcome = CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c), ForkWind.WaterDc(_world, c));
         ints[CreatureRules.LocalSwimPass] = outcome == 0 ? 1 : 0;
         bool breathes = CreatureRules.BreathesWater(_world, c) || !CreatureRules.NeedsBreath(_world, c);
         if (outcome == 0)

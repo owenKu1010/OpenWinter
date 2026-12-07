@@ -20,11 +20,13 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0));
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0));
         int baseType = PhysicalType(a, s);
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
             baseType = CombatK.DamagePiercing;
+        // Request 565 item 4: ammunition marked OW_FORCE_AMMO turns into pure force when it is loosed (Ethereal Volley), tabletop rules only.
+        if (a.Ranged && !a.Thrown && a.Ammo != null && ForkClassRules.Pnp(_w) && a.Ammo.Locals.Ints.GetValueOrDefault(ForkWeaponMarks.ForceAmmoLocal) != 0) baseType = CombatK.DamageMagical;
         var source = DamageSource(a);
 
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
@@ -42,7 +44,9 @@ public sealed partial class CreatureCombatRules
         bool pnp = ForkClassRules.Pnp(_w);
         for (int m = 0; m < mult; m++)
         {
-            d.Add(baseType, DifficultyDice(a, s) + perRoll);
+            int rolled = DifficultyDice(a, s);
+            d.WeaponRoll += rolled;
+            d.Add(baseType, rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.
@@ -81,6 +85,10 @@ public sealed partial class CreatureCombatRules
         // Penalties.
         int penalty = 0;
         foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
+        penalty += OpenWinter.Game.Rules.ForkMaterial.DamageCut(_w, source);   // request 532: alchemical silver
+        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, source, a.Attacker, a.Target).Damage;   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
+        foreach (var extra in OpenWinter.Game.Rules.ForkMaterial.DmgAdd(_w, source, baseType))   // requests 580, 581: DmgAdd (blue ice slashing +1, hellfrost 1d6 cold ...)
+            d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))
@@ -179,7 +187,7 @@ public sealed partial class CreatureCombatRules
         {
             if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
-            int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+            int monk = ForkRelicEffects.AbilityLevel(_w, c, NwRules.ClassMonk);   // request 598
             if (monk > 0)
             {
                 string[] tiers = { "ZERO", "ONE", "TWO", "THREE", "FOUR" };
@@ -215,7 +223,9 @@ public sealed partial class CreatureCombatRules
                 return (t.GetInt(pick.CostTableValue, "NumDice"), t.GetInt(pick.CostTableValue, "Die"));
             }
         }
-        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1) return ForkShieldBash.Dice(s.Die, c.Size);
+        // Shield spikes make the bash one die larger (PHB table 7-5: light spiked shield 1d4, heavy 1d6 for a Medium wielder).
+        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1)
+            return ForkShieldBash.Dice(s.Die, c.Size + (OpenWinter.Game.Rules.ForkGear.Spiked(a.Weapon) ? 1 : 0));
         return (s.NumDice, s.Die);
     }
 
@@ -251,6 +261,7 @@ public sealed partial class CreatureCombatRules
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
+            mighty = Math.Max(mighty, ForkWeapons.CompositeRating(_w, a.Weapon));   // request 522: a composite bow's own Strength rating
             return Math.Min(str, mighty + Prc35Rules.BloodBow(a));
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;

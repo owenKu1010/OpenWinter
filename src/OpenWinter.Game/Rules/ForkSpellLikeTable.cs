@@ -5,7 +5,7 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Request 412 (a creature type's spell-like abilities from a table), tabletop rules only: fork_spelllike.2da
 /// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). A creature of the racialtypes row Race, or holding the feat
-/// Feat (give both and it needs both; at least one), with at least MinHD hit dice, has Spell as a spell-like ability:
+/// Feat, or a Template (request 587: fork_template labels, ";" between, all needed) (give several and it needs all; at least one), with at least MinHD hit dice, has Spell as a spell-like ability:
 /// AtWill 1 = as often as it likes (a use is never spent, resting or not), else Uses uses a day (empty = 1, "AGE" = the dragon's age category number, request 460), made ready
 /// by resting. CL (above 0) is the caster level, "AGE" the higher of the dragon's age category number and its sorcerer levels, "HALF" (or "HD/2") half its hit dice rounded down, at least 1 (request 470: githyanki,
 /// githzerai), else its hit dice; OW_SLA_CL (<see cref="ForkSpellLikeAbility"/>) still
@@ -32,7 +32,10 @@ public static class ForkSpellLikeTable
             {
                 if (!int.TryParse(t.Get(r, "Spell").Trim(), out int spell) || !Spells.SpellTable.Exists(w, spell)) continue;
                 int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
-                if (race < 0 && feat < 0) continue;
+                // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
+                string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
+                if (race < 0 && feat < 0 && templates.Length == 0) continue;
+                if (templates.Any(label => !ForkTemplates.Has(c, label))) continue;
                 if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) continue;
                 if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
                 if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) continue;

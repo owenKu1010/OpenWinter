@@ -34,6 +34,8 @@ public partial class ClassPanelWindow : UiTheme.Window
     {
         /// <summary>The class's emblem: a texture resref from the game's art (the class icon, or its first feat's); "" for none.</summary>
         public string Icon { get; init; } = "";
+        /// <summary>What kind of class it is (arcane, divine, finesse, martial; "" for none): tints the seal and the line after the title.</summary>
+        public string Tone { get; init; } = "";
     }
 
     /// <summary>
@@ -175,7 +177,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                     At = r.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Array && at.GetArrayLength() == 3
                         ? at.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [],
                 }).ToArray()
-                : []) { Icon = S(g, "icon") }).ToArray();
+                : []) { Icon = S(g, "icon"), Tone = S(g, "tone") }).ToArray();
     }
 
     /// <summary>A key with its {0}, {1} filled; the key is translated, the arguments are shown as they came.</summary>
@@ -217,7 +219,18 @@ public partial class ClassPanelWindow : UiTheme.Window
             // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
             if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
             first = false;
-            _list.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon));
+            if (g.Id.StartsWith("locked:"))
+            {
+                // A class of yours whose panel has nothing to show yet: greyed, with what it is waiting for.
+                var locked = Ui.VBox(Palette.Space1);
+                locked.Modulate = new Color(1, 1, 1, 0.55f);
+                locked.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon, g.Tone));
+                foreach (var r in g.Rows)
+                    locked.AddChild(Wrapped("🔒 " + (r.Label == "Locked" ? "" : UiLanguage.T(r.Label) + "：") + UiLanguage.T(r.Value), Palette.TextMuted));
+                _list.AddChild(locked);
+                continue;
+            }
+            _list.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon, g.Tone));
             if (g.Id == "class:lycanthrope" && LycanBlock(g) is { } lycan) _list.AddChild(lycan);
             foreach (var row in g.Rows) if (!(g.Id == "class:lycanthrope" && LycanHidden(row))) _list.AddChild(Draw(row));
         }
@@ -255,8 +268,15 @@ public partial class ClassPanelWindow : UiTheme.Window
     }
 
     /// <summary>A class's heading: the display face in the bright accent at a readable size, with a hairline after it (the shared section label is too small to carry a class).</summary>
-    Control GroupHeader(string title, string icon)
+    /// <summary>The colour of a class's kind, from the game's own colours: spells of the arcane are blue, the divine gold, the martial red, the nimble green.</summary>
+    static Color ToneColor(string tone) => tone switch
     {
+        "arcane" => Palette.Magic, "divine" => Palette.AccentBright, "martial" => Palette.HealthBright, "finesse" => Palette.Success, _ => Palette.AccentDim,
+    };
+
+    Control GroupHeader(string title, string icon, string tone = "")
+    {
+        var toneColor = ToneColor(tone);
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
         // The class's emblem, framed like a seal on a character sheet; the game's own icon, so each class is known at a glance.
@@ -265,7 +285,7 @@ public partial class ClassPanelWindow : UiTheme.Window
             var seal = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             seal.AddThemeStyleboxOverride("panel", new StyleBoxFlat
             {
-                BgColor = Palette.Bg1, BorderColor = Palette.AccentDim, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
+                BgColor = Palette.Bg1, BorderColor = toneColor, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
                 CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6, BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1,
                 BorderWidthBottom = 1, ContentMarginLeft = 2, ContentMarginTop = 2, ContentMarginRight = 2, ContentMarginBottom = 2,
             });
@@ -280,7 +300,7 @@ public partial class ClassPanelWindow : UiTheme.Window
         var name = Ui.Text(title, Ui.TextStyle.Heading, null, 16);
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(name);
-        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = tone.Length > 0 ? toneColor with { A = 0.55f } : Palette.LineStrong });
         return row;
     }
 

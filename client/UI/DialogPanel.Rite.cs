@@ -49,6 +49,11 @@ public partial class DialogPanel
         "factotum" => new(new Color("c98d4a"), new Color("1d1309f4"), new Color("ffe0b8")),
         "vampire" => new(new Color("b2333d"), new Color("1c080af4"), new Color("ff9fa2")),
         "options" => new(new Color("c9a46a"), new Color("17120cf4"), new Color("ffe6b8")),
+        // Arcane magic: the wizard's azure lit by candle gold. A single choice: plain brass, the card itself the only ornament.
+        "arcane" or "spellbook" => new(new Color("6b8ce8"), new Color("0d1226f4"), new Color("ffd98a")),
+        // Crafting: worked iron lit by the forge's glow.
+        "craft" => new(new Color("a9a196"), new Color("15120ef4"), new Color("ff9a4a")),
+        "choice" => new(new Color("b39a74"), new Color("17130ef4"), new Color("f5e2c0")),
         _ => new(Palette.Accent, new Color("15130ff4"), Palette.AccentBright),
     };
 
@@ -136,6 +141,7 @@ public partial class DialogPanel
         var theme = RiteColours(_riteKind);
         _content.Visible = false;
         _rite!.Visible = true;
+        _riteShownAt = Time.GetTicksMsec();
         Underneath(true);
         _scrim.QueueRedraw();
 
@@ -148,8 +154,9 @@ public partial class DialogPanel
             "invocation" => "Invocation rite", "utterance" => "Truename rite", "mystery" => "Shadow rite",
             "binder" => "Pact magic", "incarnum" => "Incarnum", "maneuver" => "Martial discipline",
             "teleport" => "Teleportation", "shift" => "Shapeshifting",
-            "divine" => "Divine gift", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
-            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", "options" => "Adventurer's handbook", _ => "Rite",
+            "divine" => "Divine magic", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
+            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", "options" => "Adventurer's handbook",
+            "arcane" => "Arcane magic", "choice" => "Choose one", "spellbook" => "Spellbook", "craft" => "Crafting", _ => "Rite",
         });
         _riteSystem.AddThemeColorOverride("font_color", theme.Main);
         _riteName.Text = UiLanguage.T(_riteTitle);
@@ -214,7 +221,9 @@ public partial class DialogPanel
     void FitRite()
     {
         if (_rite == null) return;
-        float width = Math.Min(_riteLong ? 1080 : _riteCompact ? 560 : _forge is { Visible: true } ? 880 : 780, Size.X - 64);   // the forge lays more pieces in a row; a codex sits beside the choices
+        // The forge lays more pieces in a row; a codex sits beside the choices. The card keeps clear of the minimap and clock
+        // column on the right (about 240 wide), centred so the left side matches: at 1280×720 a long card is 800 wide.
+        float width = Math.Min(_riteLong ? 1080 : _riteCompact ? 560 : _forge is { Visible: true } ? 880 : 780, Math.Max(520, Size.X - 480));
         // The handbook keeps one size on every page, so moving between them doesn't jump (PinHandbookFooter).
         bool book = IsHandbook && _forge is { Visible: true };
         _rite.CustomMinimumSize = new Vector2(width, book ? HandbookHeight : 0);
@@ -223,7 +232,9 @@ public partial class DialogPanel
         _rite.OffsetLeft = -width / 2;
         _rite.OffsetRight = width / 2;
         _riteText.CustomMinimumSize = new Vector2(width - 50, 0);   // wrap at the card's width before measuring
-        float choices = Math.Min(_riteGrid.GetCombinedMinimumSize().Y, Math.Max(160, Size.Y * 0.55f));
+        // Choices scroll rather than run under the menu bar at the bottom right: on a short screen (720) 240 is what is left
+        // between the card's heading and the bar.
+        float choices = Math.Min(_riteGrid.GetCombinedMinimumSize().Y, Math.Max(160, Math.Min(Size.Y * 0.55f, Size.Y - 480)));
         _riteScroll.CustomMinimumSize = new Vector2(0, choices);
         // Everything else on the card as laid out (heading, choices, the exit line): what is left of 84% of the screen below
         // the card's top is the most the text may take. A tablet's wrapping label asks for a tall size before it has its width,
@@ -249,6 +260,16 @@ public partial class DialogPanel
     /// choices opens (appearance workshop, bazaar, racial choices…) comes up on top of it (the user, 12-06 "彈窗應該要在最上面").
     /// A spoken conversation keeps its own layer above the HUD and the script fades.
     /// </summary>
+    /// <summary>
+    /// When this step's cards came up. A click in the first moments after a page changes is the tail of the click (or the
+    /// second of a double click) that opened it, landing on whatever card now sits under the pointer: the user's video
+    /// (12-07) shows the handbook's natural weapon page opening with 徒手 right where 选择主自然武器 was, and 徒手 being sent.
+    /// </summary>
+    ulong _riteShownAt;
+
+    /// <summary>A card may answer: not within 0.4 s of its page coming up.</summary>
+    bool RiteSettled => Time.GetTicksMsec() - _riteShownAt >= 400;
+
     void Underneath(bool under)
     {
         if (GetParent() is CanvasLayer layer) layer.Layer = under ? -1 : 6;
@@ -268,6 +289,8 @@ public partial class DialogPanel
         var (kind, _, text) = ParseReply(raw);
         if (kind == ReplyKind.Normal) text = ChatPhrases.Dialog(text, UiLanguage.T);
         else text = UiLanguage.T(text);
+        text = NwnText.Strip(text);   // a choice PRC8 colours (ActionString) is shown in the card's own colours
+        text = text.Replace("DC ", "DC ");   // 「攀爬 DC 10」 never breaks between DC and its number
         var tablet = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var normal = Styles.Box(new Color(0, 0, 0, 0.35f), 2, theme.Main with { A = 0.3f }, 1, 10, 6);
         var hover = Styles.Box(theme.Main with { A = 0.2f }, 2, theme.Ember, 1, 10, 6);

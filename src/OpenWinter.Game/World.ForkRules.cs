@@ -40,6 +40,7 @@ public sealed partial class World
         ApplyRulesChoice();
         ApplyPnpOff();
         LoadPrcSwitchChoices();
+        ApplyBookChoices();
         LoadRacialHitDiceChoice();
     }
 }

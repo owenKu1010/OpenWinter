@@ -1,5 +1,6 @@
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Requests;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
@@ -20,8 +21,7 @@ namespace OpenWinter.Game.Rules;
 /// or damage types: wholly immune, "fire"), SR and SRPerHD (spell resistance: SR + SRPerHD × Hit Dice, at most SRMax
 /// when set; the higher of it and what else the creature has counts as the game does). DR, SR and Resist amounts may
 /// grow with Hit Dice: "5@4,10@12" (<see cref="Banded"/>). Forms, FormDR, Control (<see cref="FormsOf"/>). Vfx (";"): visual effects it wears, rows or names made for
-/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds to a creature that isn't a
-/// player's (<see cref="GiveRacial"/>).</item>
+/// each head ("EYES_RED_FLAME", <see cref="Visual"/>). RacialClass＋RacialHD: Hit Dice it adds, to a player's creature as to any other (<see cref="GiveRacial"/>).</item>
 /// <item>Feats (feat.2da rows, ";"): special qualities and attacks, given while it is on (only those the creature
 /// didn't have are taken away with it). Natural weapons come through fork_natural's Feat rows.</item>
 /// <item>Type (a racialtypes.2da row the creature now counts as, <see cref="ForkCreatureType.Local"/>; put back when
@@ -31,16 +31,18 @@ namespace OpenWinter.Game.Rules;
 /// adjustment is added to PRC8's persistent "template_LA" (the one its experience and ECL count, inc_ecl GetTotalLA),
 /// what was added remembered in <see cref="PrcLaLocal"/>, so PRC's own templates still count beside them.
 /// </summary>
-public sealed class ForkTemplates(World world) : IWorldSystem
+public sealed partial class ForkTemplates(World world) : IWorldSystem
 {
     public const string Table = "fork_template";
     public const string ListLocal = "OW_TEMPLATES", EffectTagPrefix = "OW_TEMPLATE_", PrcLaLocal = "OW_TEMPLATE_LA_SENT";
     /// <summary>Creature local string per template: the feats it gave that the creature didn't have (";").</summary>
     public const string FeatsLocalPrefix = "OW_TEMPLATE_FEATS_";
     /// <summary>Creature local int: <see cref="ForkCreatureType.Local"/> as it was before a template changed the type, plus one.</summary>
-    public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS";
+    public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS", TypeKeptPrefix = "OW_TEMPLATE_TKEEP_";
     public const string PrcLaName = "template_LA";
     public const int KindInherited = 1, KindAcquired = 2, KindEvent = 3;
+    /// <summary>A stage of a template class (request 549, <see cref="ForkTemplateClass"/>): not in the handbook's list, not offered to pick.</summary>
+    public const int KindStage = 4;
     /// <summary>What <see cref="Apply"/> answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchTemplate = -1, AlreadyHas = -2, Excluded = -3, WrongRace = -4, Classic = -5;
     /// <summary>
@@ -73,7 +75,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         for (int r = 0; r < t.RowCount; r++)
         {
             string label = Label(w, r);
-            if (label.Length == 0 || kind != 0 && Kind(w, r) != kind) continue;
+            if (label.Length == 0 || Kind(w, r) == KindStage || kind != 0 && Kind(w, r) != kind) continue;
             if (CanTake(w, c, label) == Done) list.Add(label);
         }
         return list;
@@ -233,6 +235,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
 
     public void Step(float dt)
     {
+        MadnessStep(dt);                                          // request 536
         if ((_wait += dt) < Interval) return;
         _wait = 0;
         if (ForkMetaMagic.Classic(world))
@@ -341,13 +344,151 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     public static List<string> Of(Creature c) =>
         List(c.Locals.Strings.GetValueOrDefault(ListLocal) ?? "").ToList();
 
+    /// <summary>
+    /// Request 592 ClassBan: fork_template's ClassBan (classes.2da rows, ";", or "arcane" / "divine" for every class that casts so) names the classes a creature
+    /// with the template can't take levels in. Null for allowed (and for the classic rules), else the refusal text.
+    /// </summary>
+    public static string? ClassRefusal(World w, Creature c, int cls)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return null;
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var label in Of(c))
+        {
+            int row = Row(w, label);
+            if (row < 0) continue;
+            foreach (var part in List(Cell(w, row, "ClassBan")))
+            {
+                bool arcane = classes.GetInt(cls, "Arcane") != 0, divine = !arcane && classes.GetInt(cls, "SpellCaster") != 0;
+                bool bans = int.TryParse(part, out int banned) ? banned == cls
+                    : part.Equals("arcane", StringComparison.OrdinalIgnoreCase) ? arcane : part.Equals("divine", StringComparison.OrdinalIgnoreCase) && divine;
+                if (bans) return $"A {Cell(w, row, "Label")} creature cannot take levels in this class.";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Request 592 NoMagicItems: a template with fork_template NoMagicItems = 1 can't equip or use magic items (a property beyond material and quality).</summary>
+    public static bool BarsMagicItem(World w, Creature c, Item item)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        if (!item.Properties.Any(p => p.Valid && p.Type != 85 && p.Type != 86)) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Int(w, row, "NoMagicItems") == 1) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Request 593 SkillAs: fork_template's SkillAs (a classes.2da row) names the class whose skill list a template's creature's skills follow: those are
+    /// class skills for every class the creature has (the half-fiend's skills as an outsider's). Whether skill is one of them; false for the classic rules and no template.
+    /// </summary>
+    public static bool SkillAsClassSkill(World w, Creature c, int skill)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && int.TryParse(Cell(w, row, "SkillAs"), out int cls) && cls >= 0 && Progression.ProgressionRules.IsClassSkill(w, cls, skill)) return true;
+        return false;
+    }
+
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The level adjustment of the creature's templates.</summary>
-    public static int TemplateLA(World w, Creature c) => Of(c).Sum(l => LA(w, Row(w, l)));
+    public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)));   // a template class's levels are its adjustment (request 549)
 
     /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
     public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
+
+    /// <summary>
+    /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
+    /// gained in play — Kind 1 at creation only; a Kind 2 one from the blows of the templates whose Spread names it (with that hit:
+    /// bite, drain); Kind 3 by the module's own events — and whether this creature could take it now (<see cref="CanTake"/>).
+    /// Empty while the tabletop templates aren't played.
+    /// </summary>
+    public static object[] Catalog(World w, Creature c)
+    {
+        if (!On(w)) return [];
+        var t = w.Resources.TwoDA(Table);
+        var from = new Dictionary<string, List<(string Name, string Hit)>>(StringComparer.OrdinalIgnoreCase);
+        for (int r = 0; r < t.RowCount; r++)
+            if (Cell(w, r, "Spread") is { Length: > 0 } spread && Kind(w, r) != KindEvent)
+            {
+                if (!from.TryGetValue(spread, out var list)) from[spread] = list = [];
+                if (!list.Any(x => x.Name == Name(w, r))) list.Add((Name(w, r), Cell(w, r, "SpreadHit").ToLowerInvariant()));
+            }
+        var all = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = Label(w, r);
+            if (label.Length == 0) continue;
+            var sources = from.GetValueOrDefault(label) ?? [];
+            all.Add(new
+            {
+                label, name = Name(w, r), kind = Kind(w, r), la = LA(w, r),
+                from = sources.Select(s => s.Name).ToArray(), hit = sources.Select(s => s.Hit).FirstOrDefault(h => h.Length > 0) ?? "",
+                can = CanTake(w, c, label),
+            });
+        }
+        return all.ToArray();
+    }
+
+    /// <summary>
+    /// F8-82 (the user, 12-07, chose "丙": a host switch, off by default): the module variable — 1 a player may take any template
+    /// it can (<see cref="CanTake"/>) from the handbook's template list, -1 never, unset leaves it to the host
+    /// (<see cref="FreeHostChoice"/>, a module variable so that it goes with saved games). Off, the tabletop rules stand:
+    /// an inherited template at creation only, an acquired one from what happens in play.
+    /// </summary>
+    public const string FreeSwitch = "OW_TEMPLATE_FREE", FreeHostChoice = "OW_TEMPLATE_FREE_HOST";
+
+    /// <summary>Whether players may take templates freely from the handbook (tabletop templates only).</summary>
+    public static bool FreePick(World w)
+    {
+        if (!On(w)) return false;
+        int v = w.Module.Locals.Ints.GetValueOrDefault(FreeSwitch);
+        return v == 1 || v == 0 && w.Module.Locals.Ints.GetValueOrDefault(FreeHostChoice) == 1;
+    }
+
+    /// <summary>The module decides (1 or -1), so the host can't.</summary>
+    public static bool FreeFixedByModule(World w) => w.Module.Locals.Ints.GetValueOrDefault(FreeSwitch) != 0;
+
+    /// <summary>The host turns free template picking on or off where the module leaves it open.</summary>
+    public static void ChooseFree(World w, bool on)
+    {
+        if (on) w.Module.Locals.Ints[FreeHostChoice] = 1;
+        else w.Module.Locals.Ints.Remove(FreeHostChoice);
+        w.Module.Locals.Touch(FreeHostChoice);
+    }
+
+    /// <summary>The campaign's next module keeps the host's choice, unless that module sets the switch itself.</summary>
+    public static void CarryFree(World old, World next)
+    {
+        if (!FreeFixedByModule(next) && old.Module.Locals.Ints.GetValueOrDefault(FreeHostChoice) == 1) ChooseFree(next, true);
+    }
+
+    /// <summary>Who may flip the switch from the game: the single player, or a DM.</summary>
+    public static bool CanSetFree(World w, Creature pc) => !FreeFixedByModule(w) && ForkMaterials.CanSet(w, pc);
+
+    [ClientRequest("template-free")]
+    static void AskFree(Request r)
+    {
+        if (CanSetFree(r.World, r.Player)) ChooseFree(r.World, r.Int("on") != 0);
+        r.World.System<ForkRulesInfo>().Send(r.Player, true);
+    }
+
+    /// <summary>The player takes a template from the handbook's list while <see cref="FreePick"/>; it is laid as any other (<see cref="Apply"/>).</summary>
+    public const string PickedMessage = "You now have the template; its level adjustment counts from now on.",
+        RefusedMessage = "That template can't be taken now.";
+
+    [ClientRequest("template-pick")]
+    static void AskPick(Request r)
+    {
+        var w = r.World;
+        string label = r.Str("label");
+        if (FreePick(w))
+        {
+            int done = Apply(w, r.Player, label);
+            w.Output?.SendMessage(r.Player, done == Done ? PickedMessage : RefusedMessage);
+        }
+        w.System<ForkRulesInfo>().Send(r.Player, true);
+    }
 
     /// <summary>Whether the creature may take the template; <see cref="Done"/> or why not.</summary>
     public static int CanTake(World w, Creature c, string label)
@@ -364,9 +505,27 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return WrongRace;
         var types = List(Cell(w, row, "Types")).ToList();
         if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
-        if (List(Cell(w, row, "Align")).ToList() is { Count: > 0 } axes && !axes.Contains(AxisName(c.GoodEvil), StringComparer.OrdinalIgnoreCase)) return WrongAlignment;   // 需求 393
+        if (!AlignmentOk(Cell(w, row, "Align"), c)) return WrongAlignment;   // 需求 393, 539
         return Done;
     }
+
+    /// <summary>
+    /// 需求 539: the Align column names the alignments the template may go on: Good, Neutral, Evil for the good-evil axis and Lawful,
+    /// Chaotic, Balanced (the law-chaos axis's middle) for the other; a creature fits an axis if it is one of the names given for it,
+    /// and has to fit every axis the column names. Nothing: any.
+    /// </summary>
+    public static bool AlignmentOk(string cell, Creature c)
+    {
+        var words = List(cell).Select(s => s.ToLowerInvariant()).ToList();
+        if (words.Count == 0) return true;
+        var ge = words.Where(s => s is "good" or "neutral" or "evil").ToList();
+        var lc = words.Where(s => s is "lawful" or "chaotic" or "balanced").ToList();
+        if (ge.Count > 0 && !ge.Contains(AxisName(c.GoodEvil).ToLowerInvariant())) return false;
+        return lc.Count == 0 || lc.Contains(LawAxisName(c.LawfulChaotic));
+    }
+
+    /// <summary>The law-chaos axis of a value as the Align column writes it: lawful (70 and up), chaotic (30 and down) or balanced.</summary>
+    public static string LawAxisName(int lawfulChaotic) => lawfulChaotic >= 70 ? "lawful" : lawfulChaotic <= 30 ? "chaotic" : "balanced";
 
     /// <summary>The good-evil axis of a value as the Align column writes it: Good, Neutral or Evil.</summary>
     public static string AxisName(int goodEvil) => CreatureRules.GoodEvil(goodEvil) switch { NwRules.AlignGood => "Good", NwRules.AlignEvil => "Evil", _ => "Neutral" };
@@ -385,29 +544,46 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         return Done;
     }
 
+    /// <summary>Lays a template a template class gives at its next stage: without CanTake (the first level asked it; the type has changed since). <see cref="Done"/> or why not.</summary>
+    public static int ApplyStage(World w, Creature c, string label)
+    {
+        if (!On(w)) return Classic;
+        int row = Row(w, label);
+        if (row < 0) return NoSuchTemplate;
+        if (Has(c, label)) return AlreadyHas;
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
+        if (ev != null && ev.Before()) return Skipped;
+        Lay(w, c, row);
+        ev?.After();
+        Skin(w, c);
+        return Done;
+    }
+
     static void Lay(World w, Creature c, int row)
     {
         string own = Label(w, row);
         var list = Of(c);
         list.Add(own);
         SetList(c, list);
+        ReplaceFeats(w, c, own, row);                             // request 533a: FeatsReplace, only its own feats are left
         // Feats: those it gives that the creature hadn't, so that taking it away leaves the creature's own.
         var given = new List<int>();
         foreach (var s in List(Cell(w, row, "Feats")))
             if (int.TryParse(s, out int feat) && feat >= 0 && !c.Feats.Contains(feat)) { c.Feats.Add(feat); given.Add(feat); }
         if (given.Count > 0) SetString(c, FeatsLocalPrefix + own.ToUpperInvariant(), string.Join(';', given));
-        if (Int(w, row, "Type") is > 0 and var type)
+        if (Int(w, row, "Type") is > 0 and var type && TypeUnless(w, c, row))
+            SetInt(c, TypeKeptPrefix + own.ToUpperInvariant(), 1);     // 需求 539: a creature of such a type keeps its type, noted so that going doesn't give it
+        else if (Int(w, row, "Type") is > 0 and var type2)
         {
+            type = type2;
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
-        if (Cell(w, row, "ForceAlign").ToLowerInvariant() is var force && (force == "good" || force == "evil"))
-        {
-            // 需求 393: the template fixes the good-evil axis; the value it was is noted to put back
-            if (!c.Locals.Ints.ContainsKey(AlignGivenPrefix + own.ToUpperInvariant())) SetInt(c, AlignGivenPrefix + own.ToUpperInvariant(), c.GoodEvil + 1);
-            c.GoodEvil = force == "good" ? 100 : 0;
-        }
+        if (Int(w, row, "Incorporeal") == 1 && c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local) == 0)
+            SetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local, 1);   // request 533b: it is incorporeal while it carries the template
+        ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
+        RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         Refresh(w, c);
     }
 
@@ -505,22 +681,17 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
-        string alignKey = AlignGivenPrefix + own.ToUpperInvariant();
-        if (c.Locals.Ints.TryGetValue(alignKey, out int wasAlign))
-        {
-            ForgetInt(c, alignKey);
-            string forced = row >= 0 ? Cell(w, row, "ForceAlign").ToLowerInvariant() : "";
-            int forcedValue = forced == "good" ? 100 : 0;
-            bool another = list.Any(l => Row(w, l) is >= 0 and var r && Cell(w, r, "ForceAlign").Length > 0);
-            if (!another && c.GoodEvil == forcedValue) c.GoodEvil = Math.Clamp(wasAlign - 1, 0, 100);   // only if nothing has moved it since
-        }
+        ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
         Forget(c, featsKey);
+        RestoreFeats(c, own);                                     // request 533a
+        RestoreHitDice(w, c, own);
         TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
-        int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
+        ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
+        int stillTyped = list.Where(l => !c.Locals.Ints.ContainsKey(TypeKeptPrefix + l.ToUpperInvariant())).Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
         else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
         {
@@ -528,7 +699,9 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else ForgetInt(c, ForkCreatureType.Local);
             ForgetInt(c, TypeBeforeLocal);
         }
+        if (Int(w, row, "Incorporeal") == 1 && !list.Select(l => Row(w, l)).Any(r => r >= 0 && Int(w, r, "Incorporeal") == 1)) ForgetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local);
         SyncPrc(w, c);
+        Sync(w, c);
         ev?.After();
         Skin(w, c);
         return 1;
@@ -540,6 +713,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
         SyncPrc(w, c);
+        Sync(w, c);                                               // request 533a: SetAbility, NoSkills, SingleAction
     }
 
     // ------------------------------------------------------------------ effects
@@ -574,12 +748,19 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
         for (int a = 0; a < 6; a++)
             if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
-        if (Int(w, row, "NatAC") is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);
+        // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
+        // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
+        if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
+        if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
+        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
+        if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
+        if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
+        foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {
             var e = New("DAMAGE_REDUCTION", dr, 1, 0);
-            if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
+            if (BandedText(Cell(w, row, "DRBypass"), hd) is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
             {
                 made.Tag = tag; made.SubType = k.Supernatural;
                 want[^1] = made;
@@ -596,7 +777,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
-        if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (RegenAt(w, row, hd, c) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
         if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
             && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))
@@ -684,7 +865,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         return null;
     }
 
-    static int? Constant(EffectConstants k, string prefix, string name)
+    internal static int? Constant(EffectConstants k, string prefix, string name)
     {
         string key = prefix + name.Trim().ToUpperInvariant().Replace(' ', '_');
         try { return k[key]; } catch (KeyNotFoundException) { return null; }

@@ -26,6 +26,7 @@ public static class ForkPrompt
         public string Callback = "";
         public List<(string Resref, string Name, int Hd, int Appearance)> List = new();
         public Action<int>? Then;
+        public Action<string?>? TextThen;
         public int Options;
     }
 
@@ -40,6 +41,19 @@ public static class ForkPrompt
     {
         if (!player.HasPlayer || max <= 0 || w.Output == null) return false;
         var p = new Pending { Id = ++_next, Max = max, Callback = callback };
+        Waiting.AddOrUpdate(player, p);
+        w.Output.Notify("prompt-text", player, new { id = p.Id, prompt, max }, player);
+        return true;
+    }
+
+    /// <summary>
+    /// Asks the player for a line of at most <paramref name="max"/> characters and hands the answer to <paramref name="then"/> (null
+    /// when cancelled or the window was closed). False when the creature has no player.
+    /// </summary>
+    public static bool Text(World w, Creature player, string prompt, int max, Action<string?> then)
+    {
+        if (!player.HasPlayer || max <= 0 || w.Output == null) return false;
+        var p = new Pending { Id = ++_next, Max = max, TextThen = then };
         Waiting.AddOrUpdate(player, p);
         w.Output.Notify("prompt-text", player, new { id = p.Id, prompt, max }, player);
         return true;
@@ -97,6 +111,7 @@ public static class ForkPrompt
         if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.IsPick != pick || p.Then != null) return false;
         Waiting.Remove(player);
         bool ok = !cancel;
+        if (p.TextThen != null) { p.TextThen(ok ? text : null); return true; }
         if (pick)
         {
             ok &= index >= 0 && index < p.List.Count;

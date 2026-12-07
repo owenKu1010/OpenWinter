@@ -72,6 +72,7 @@ public sealed partial class GameServer
             };
             old.CarrySystems(next);
             foreach (var (k, v) in old.PrcSwitchChoices) next.PrcSwitchChoices[k] = v;
+            old.CarryBooks(next);
             next.RacialHitDiceChoice = old.RacialHitDiceFixedByModule ? old.RacialHitDiceChoice : old.RacialHitDiceMode;
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
@@ -81,6 +82,7 @@ public sealed partial class GameServer
             }
             next.LoadModule();
             Players.ForkPartyControl.Carry(old, next);
+            Rules.ForkTemplates.CarryFree(old, next);   // F8-82
             if (next.FindArea(next.Module.EntryArea) == null)
                 throw new InvalidDataException("Module has no valid entry area.");
             var characters = transfers.Select(t => (t.Session,

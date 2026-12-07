@@ -53,6 +53,26 @@ public static class ForkPsicrystal
         master.Locals.Objects.TryGetValue(MasterLocal, out uint id) && w.Get(id) is Creature { IsDestroyed: false, IsDead: false } c
         && c.Locals.Objects.GetValueOrDefault(Local) == master.Id ? c : null;
 
+    /// <summary>
+    /// Request 548: the master's psicrystal while the two are still linked: alive, in the master's area, and within the link range (a mile,
+    /// or its own OW_LINK_RANGE: <see cref="ForkSpellEmitter.LinkRange"/>), wherever it stays (OW_STAY). Null when there is none or it is out of reach.
+    /// </summary>
+    public static Creature? Linked(World w, Creature master)
+    {
+        if (Of(w, master) is not { } crystal || crystal.Area == null || crystal.Area != master.Area) return null;
+        int range = ForkSpellEmitter.LinkRange(w, crystal, master) ?? ForkSpellEmitter.Mile;
+        return System.Numerics.Vector2.Distance(new(crystal.Position.X, crystal.Position.Y), new(master.Position.X, master.Position.Y)) <= range ? crystal : null;
+    }
+
+    /// <summary>Request 548 (XPH p.22): the master goes to where its linked psicrystal is. 1 done, 0 no psicrystal linked.</summary>
+    public static int JumpToLinked(World w, Creature master)
+    {
+        if (Linked(w, master) is not { } crystal) return 0;
+        ActionQueues.Clear(w, master);
+        Scripting.Functions.CommandFunctions.JumpToPoint(w, master, crystal.Location);
+        return 1;
+    }
+
     /// <summary>Improved Psicrystal and its further takings: each counts as a manifester level more for the psicrystal.</summary>
     public const int FeatImproved1 = 28055, FeatImproved3 = 28057;
     /// <summary>Master's local ints: 1 = personal powers are not shared; 1 = the psicrystal delivers touch powers.</summary>

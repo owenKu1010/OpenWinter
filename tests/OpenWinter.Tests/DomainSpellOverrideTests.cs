@@ -52,4 +52,26 @@ public class DomainSpellOverrideTests
         Assert.Equal(was2, ForkDomainSpells.Spell(w, byRow, 2));
         Assert.Equal(wasLabel, ForkDomainSpells.Spell(w, byLabel, 1));
     }
+
+    /// <summary>F8-78: the domain's description says which spells the tabletop rules give, since its text lists the classic ones.</summary>
+    [DataFact]
+    public void TheDescriptionNamesTheTabletopDomainSpells()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); f.Join("Alice");
+        var w = f.Server.World;
+        var domains = w.Resources.TwoDA("domains");
+        int changed = Enumerable.Range(0, domains.RowCount).First(d => domains.Get(d, "Label").Length > 0 && domains.GetInt(d, "Level_1", -1) >= 0);
+        int same = Enumerable.Range(0, domains.RowCount).First(d => d != changed && domains.Get(d, "Label").Length > 0);
+        const int Aid = 1;
+        Table(w, ForkDomainSpells.PnpTable, $"0 {changed} 1 {Aid}\r\n");
+
+        string line = ForkDomainSpells.TabletopLine(w, changed);
+        Assert.Contains("1 环 " + OpenWinter.Game.Progression.ProgressionRules.SpellName(w, Aid), line);
+        Assert.Equal("", ForkDomainSpells.TabletopLine(w, same));   // nothing differs: the text already says it
+        var described = OpenWinter.Game.Progression.ChargenData.Describe(w, "domain", changed);
+        Assert.EndsWith(line, (string)described.GetType().GetProperty("text")!.GetValue(described)!);
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal("", ForkDomainSpells.TabletopLine(w, changed));
+    }
 }

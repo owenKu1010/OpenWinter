@@ -12,9 +12,14 @@ namespace OpenWinter.Game.Combat;
 /// (the ammunition of a launcher, else the weapon; the material as <see cref="Rules.ForkRaceSkill.ItemMaterial"/> reads it,
 /// "Wood" for any wood) hurts it more: its damage times OW_WEAK_MATERIAL_TIMES (≥2), then OW_WEAK_MATERIAL_DMG added
 /// (dice such as 1d6, or a number), of the blow's own physical type, before damage reduction, not multiplied on a critical.
+/// Request 519 (the same Oak Body, "any special attack that affects wood"): creature local string OW_BODY_MATERIAL, what its
+/// body is made of (materials split by ';', "Wood" for any wood); <see cref="BodyMadeOf"/> (OW_BodyMadeOf) answers whether it is
+/// of one of the materials asked, so a spell script that works only on a material (warp wood, wood shape, repel wood) takes it
+/// as a target and its effect on it as on the wooden thing. Both rule sets; the engine itself casts none of them.
 /// </summary>
 public sealed partial class CombatSystem
 {
+    public const string BodyMaterialLocal = "OW_BODY_MATERIAL";
     public const string UnarmedObjectFullLocal = "OW_UNARMED_OBJECT_FULL";
     public const string WeakMaterialLocal = "OW_WEAK_MATERIAL", WeakMaterialDamageLocal = "OW_WEAK_MATERIAL_DMG", WeakMaterialTimesLocal = "OW_WEAK_MATERIAL_TIMES";
 
@@ -56,6 +61,17 @@ public sealed partial class CombatSystem
         if (extra <= 0) return;
         int type = d.ByType.Keys.Where(k => (k & CombatK.PhysicalDamage) != 0).DefaultIfEmpty(CombatK.DamageBludgeoning).First();
         d.ByType[type] = d.ByType.GetValueOrDefault(type) + extra;
+    }
+
+    /// <summary>The creature's body is made of one of <paramref name="materials"/> (split by ';'; "Wood" is any wood, by its own OW_BODY_MATERIAL, which may list several).</summary>
+    public static bool BodyMadeOf(Creature c, string materials)
+    {
+        if (c.Locals.Strings.GetValueOrDefault(BodyMaterialLocal) is not { Length: > 0 } own) return false;
+        var mine = own.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var wanted in materials.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (string m in mine)
+                if (m.Equals(wanted, StringComparison.OrdinalIgnoreCase) || wanted.Equals("Wood", StringComparison.OrdinalIgnoreCase) && m.Contains("wood", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     /// <summary>The item is of one of the materials (split by ';'; "Wood" is any wood), as <see cref="Rules.ForkRaceSkill.ItemMaterial"/> reads it, or a material property row number.</summary>

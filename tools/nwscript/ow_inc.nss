@@ -160,6 +160,59 @@ int OW_Swallow(object oSwallower, object oVictim);
 // Lets oVictim out of whoever swallowed it. 1 done, 0 it wasn't inside anyone.
 int OW_SwallowExpel(object oVictim);
 
+// Extract (a mind flayer's tentacles, MM p.187): one attempt of oHolder on oHeld, the creature it holds in the tabletop
+// grapple. The creature int OW_EXTRACT = n (4) is the number of tentacles that must be on the head; the first goes on
+// when it grabs, one more with each grapple check won (+2 for every one already on), and with all n on, a win draws out
+// the brain and oHeld dies (not constructs, elementals, oozes, plants, undead, creatures with no head or two or more:
+// the target's int OW_HEADS 0 or 2+). It does this by itself on its first choice of each round (Auto). Players call
+// this from a menu. 0 not possible, 1 a tentacle more, 2 the check lost, 3 brain drawn, 4 won with no effect, 5 stopped
+// by an OW_ON_GRAPPLE_ACTION subscriber (ACTION "extract").
+int OW_Extract(object oHolder, object oHeld);
+
+// How many tentacles oHolder has on what it holds (0 when none).
+int OW_ExtractCount(object oHolder);
+
+// A hidden blade (boot, elbow, knee, sleeve, instrument blade, bow blade, hand crossbow blade, crossbow bayonet): gets the blade
+// of the gear called sLabel (a fork_gear Label whose row has Blade) out, a move action. It then counts as a weapon of the row's
+// Blade base item at -2 to hit (BladePenalty); see fork_gear Over and Carried. The carrying item's xGear field must be sLabel
+// and worn (or carried for a row with Carried 1). 1 done, 0 not in use (classic rules), -1 no such blade, -2 not carried,
+// -3 a blade is out already.
+int OW_BladeOut(object oCreature, string sLabel);
+
+// Puts away the blade it has out, a move action. 1 done, -4 none was out. The one out is the creature's string OW_BLADE.
+int OW_BladeAway(object oCreature);
+
+// Oak Body and the like: 1 when oCreature's body is made of one of sMaterials (split by ';', "Wood" is any wood), by its string
+// OW_BODY_MATERIAL (such as "Wood"; ';' for several). A spell script that works only on one material (warp wood, wood shape,
+// repel wood) asks this to take the creature as a target. Both rule sets. 0 when it names none.
+int OW_BodyMadeOf(object oCreature, string sMaterials);
+
+// Sets oCreature's main weapon against a charge (PHB p.113, p.116 spear and longspear), a standard action: for a round, until it moves
+// more than a step or attacks, the first enemy charging at it that comes within its weapon's reach is struck at once, double damage
+// on a hit. The weapon's base item must have SetAgainstCharge 1 in fork_weaponuse. The engine sets none by itself. 1 set, 0 classic
+// rules, -1 no weapon that can be set, -2 it can't act.
+int OW_BraceAgainstCharge(object oCreature);
+
+// Fling (Snatch, MM p.304): oHolder, holding oHeld by a fork_grab row with Snatch (3: three sizes smaller), lets it go with a
+// throw 1d6 x 10 feet toward oToward (OBJECT_INVALID: straight away), 1d6 damage for every 10 feet it flew; one in the air
+// takes the higher of that and the damage of its fall. A standard action; the same row hurts oHeld by itself each round
+// of the hold (columns Snatch, SnatchDice, SnatchType). 1 done, 0 the old grapple is in use, -1 not holding it so, -2 stopped
+// by an OW_ON_GRAPPLE_ACTION subscriber (ACTION "fling").
+int OW_Fling(object oHolder, object oHeld, object oToward = OBJECT_INVALID);
+
+// oCreature falls fMetres (request 541; tabletop rules; PHB p.303: 1d6 for each 10 feet, at most 20d6, the die gravity's), nSource where the fall came from:
+// OW_FALL_CLIMB 1 a lost hold, OW_FALL_FLIGHT 2 a flight that ended, OW_FALL_PUSH 3 a knockback, trap door or ledge, OW_FALL_RELEASED 4 an effect lifted, a mount's throw.
+// The fall is eased first (feather fall, Slow Fall, FallReduce, the percent of OW_FALL_REDUCE, the flight systems' catch). The damage it took: 0 none or the classic rules, -1 no creature, -2 a bad source.
+int OW_Fall(object oCreature, float fMetres, int nSource);
+const int OW_FALL_CLIMB = 1;
+const int OW_FALL_FLIGHT = 2;
+const int OW_FALL_PUSH = 3;
+const int OW_FALL_RELEASED = 4;
+
+// oCreature gets one more 5-foot step as a swift action for the rest of this round, with no attack of opportunity and not counting as the round's move
+// (request 563 item 4: Hustle, the psionic haste's extra move). Returns 1, or 0 for no creature. On an old engine it is a no-op.
+int OW_GrantSwiftStep(object oCreature);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -558,6 +611,35 @@ int OW_PathTransitions(object oCreature, location lTarget);
 
 // The facing (degrees) oCreature should walk now towards lTarget (the first bend of its path), -1.0 no way.
 float OW_PathDirection(object oCreature, location lTarget);
+
+// 接口 546 (PHB p.225 find the path, CAd p.43). What the next step of oCreature's way to lTarget takes: OW_PATH_WALK, OW_PATH_OPEN
+// (a closed door is next), OW_PATH_UNLOCK (the door is locked), OW_PATH_CLIMB (steep ground a walker can't take lies on the stretch),
+// OW_PATH_NO_WAY. OW_PathActionObject is the door it is on, or the trigger the way leads through (OBJECT_INVALID when none).
+const int OW_PATH_NO_WAY = -1;
+const int OW_PATH_WALK = 0;
+const int OW_PATH_OPEN = 1;
+const int OW_PATH_UNLOCK = 2;
+const int OW_PATH_CLIMB = 3;
+int OW_PathAction(object oCreature, location lTarget);
+object OW_PathActionObject(object oCreature, location lTarget);
+
+// 546: opens on oPC's client a list of the places the character could set out for: the exits (doors and transitions that lead to
+// another area) and the map-noted landmarks of the area it stands in and of the areas it has been in, the nearest exit marked.
+// The pick, or the cancel, runs sScript on oPC; there OW_DestinationPicked is the place chosen (a location whose area is
+// OBJECT_INVALID when cancelled), to be handed to OW_PathNext and OW_PathAction. OW_YES, or OW_NO not a player's creature or no script.
+int OW_DestinationPanel(object oPC, string sScript);
+location OW_DestinationPicked();
+// The place to stand at to take the nearest door or transition of oCreature's area that leads to another area (invalid when none).
+location OW_NearestExit(object oCreature);
+
+// 534 (Craft Rune Circle, Races of Stone p.168): cuts a rune circle at lAt, the circle sLabel of fork_runecircle.2da, nRadiusFeet wide (0: the table's).
+// The creatures standing in it (of the races the circle names) get its effect for as long as they stand there; the placeable has hit points and when it
+// is destroyed the effect goes. Returns the placeable, OBJECT_INVALID when there is no such circle or place, or oMaker is not of the kind the circle needs.
+object OW_RuneCircleCreate(object oMaker, location lAt, string sLabel, int nRadiusFeet = 0);
+// The label of the rune circle oCircle is, "" when it is not one that still stands.
+string OW_RuneCircleLabel(object oCircle);
+// How many rune circles oCreature stands in and gets the effect of.
+int OW_RuneCircleCount(object oCreature);
 
 // The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
 // doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
@@ -2137,6 +2219,20 @@ int OW_Ward(object oOwner, string sTag, float fFeet, int nRace = -1, int nMaxHD 
     return NWNXPopInt();
 }
 
+// 接口 524 (PHB antilife shell: keeps out animals, aberrations, dragons, fey, giants, humanoids, magical beasts, monstrous
+// humanoids, oozes, plants and vermin). Call after OW_Ward: only creatures of these types are barred by it, sTypes the type
+// names (Humanoid, Aberration, Animal, Construct, Dragon, Elemental, Fey, Giant, MagicalBeast, MonstrousHumanoid, Ooze, Outsider,
+// Plant, Undead, Vermin) with ";" between, or "Living" for all but construct, elemental, outsider and undead; "" = any.
+// TRUE when the owner has such a ward.
+int OW_WardTypes(object oOwner, string sTag, string sTypes)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushString(sTypes);
+    NWNXCall("NWNX_OpenWinter", "WardTypes");
+    return NWNXPopInt();
+}
+
 // TRUE when oOwner's ward sTag keeps oCreature out.
 int OW_WardBars(object oOwner, string sTag, object oCreature)
 {
@@ -2169,6 +2265,25 @@ effect OW_EffectBonusType(effect eEffect, string sType)
     NWNXCall("NWNX_OpenWinter", "MarkBonusType");
     if (NWNXPopInt() != OW_YES) return eEffect;
     return NWNXPopEffect();
+}
+
+// A temporary size change (enlarge person, reduce person, ...): nStep +1 one size larger, -1 one smaller, for fSeconds,
+// from oCaster at nCasterLevel (dispel magic checks against that level; leave them out for none). Strength +2 Dexterity -2
+// (smaller: the reverse), attack, armour class, reach, the weapons in hand and the model's scale follow the new size.
+// Returns OW_SIZE_DONE (1), OW_SIZE_NOT_APPLICABLE (2: not a creature, polymorphed, already the smallest or largest, immune),
+// OW_SIZE_CANCELLED (3: the opposite change was on it, both end), 0 on an old engine. The same size change again replaces the old one.
+const int OW_SIZE_DONE = 1;
+const int OW_SIZE_NOT_APPLICABLE = 2;
+const int OW_SIZE_CANCELLED = 3;
+int OW_SizeChange(object oTarget, int nStep, float fSeconds, object oCaster = OBJECT_INVALID, int nCasterLevel = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nStep);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "SizeChange");
+    return NWNXPopInt();
 }
 
 // 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
@@ -2224,6 +2339,23 @@ effect OW_EffectFascinated(int nDC = 0, int nSave = SAVING_THROW_WILL)
 effect OW_EffectCalmed()
 {
     return OW_MarkCondition(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), OW_CONDITION_CALMED);
+}
+
+// Marks eEffect as a curse for Remove Curse (PHB p.272) without making it one for everything else: the effect stays
+// what it is (a paralysis stays a paralysis: Remove Paralysis, Freedom of Movement still see it), and Remove Curse also
+// lifts it. The mark is the effect tag OW_CURSE, so it replaces any other tag on eEffect. A supernatural effect is
+// still not dispelled; Remove Curse takes it (nw_s0_remeffect). Needs the patched nw_s0_remeffect; on an unpatched
+// script the effect is simply the game's own.
+const string OW_CURSE_TAG = "OW_CURSE";
+effect OW_EffectCurse(effect eEffect)
+{
+    return TagEffect(eEffect, OW_CURSE_TAG);
+}
+
+// Whether eEffect is a curse to Remove Curse: the game's own EffectCurse, or one marked with OW_EffectCurse.
+int OW_GetIsCurseEffect(effect eEffect)
+{
+    return GetEffectType(eEffect) == EFFECT_TYPE_CURSE || GetEffectTag(eEffect) == OW_CURSE_TAG;
 }
 
 // Whether oCreature has the condition sKind: OW_YES, OW_NO, OW_OLD_ENGINE.
@@ -2640,6 +2772,30 @@ int OW_ViewSensorSet(object oBodyOrSensor, int nNoticeDC = 20, int nSpell = -1, 
     NWNXPushInt(nCasterLevel);
     NWNXPushInt(nHitPoints);
     NWNXCall("NWNX_OpenWinter", "ViewSensorSet");
+    return NWNXPopInt();
+}
+
+// 接口 520 (XPH Remote Viewing). The other way to notice a sensor, instead of OW_ViewSensorSet's Intelligence check (the last one
+// called counts): any creature within 120 ft. rolls Spot (d20 + Spot, 1 less per 10 ft.) once against the sensor's Hide (d20 + its
+// Hide + nHideStill while what it watches holds still, nHideMoving while it moves, for 2 seconds after it last did); winners notice it as
+// there (OW_NOTICED_SENSOR, OW_ON_SENSOR_NOTICED). OW_YES, OW_NO (no view), OW_OLD_ENGINE.
+int OW_ViewSensorSpot(object oBodyOrSensor, int nHideStill = 40, int nHideMoving = 20)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nHideStill);
+    NWNXPushInt(nHideMoving);
+    NWNXCall("NWNX_OpenWinter", "ViewSensorSpot");
+    return NWNXPopInt();
+}
+
+// 接口 517 (XPH Clairvoyant Sense, Remote Viewing). Call after OW_ViewFrom: nOn 1 = the view gives only sight and hearing
+// (blindsight, blindsense, tremorsense and the other special senses of the body get nothing through the sensor), 0 = all
+// the senses the sensor has. OW_YES, OW_NO (no view), OW_OLD_ENGINE.
+int OW_ViewSightOnly(object oBodyOrSensor, int nOn = 1)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "ViewSightOnly");
     return NWNXPopInt();
 }
 
@@ -3391,6 +3547,67 @@ float OW_PathDirection(object oCreature, location lTarget)
     NWNXPushLocation(lTarget);
     NWNXCall("NWNX_OpenWinter", "PathDirection");
     return NWNXPopFloat();
+}
+
+int OW_PathAction(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathAction");
+    return NWNXPopInt();
+}
+
+object OW_PathActionObject(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathActionObject");
+    return NWNXPopObject();
+}
+
+int OW_DestinationPanel(object oPC, string sScript)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "DestinationPanel");
+    return NWNXPopInt();
+}
+
+location OW_DestinationPicked()
+{
+    NWNXCall("NWNX_OpenWinter", "DestinationPicked");
+    return NWNXPopLocation();
+}
+
+location OW_NearestExit(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "NearestExit");
+    return NWNXPopLocation();
+}
+
+object OW_RuneCircleCreate(object oMaker, location lAt, string sLabel, int nRadiusFeet = 0)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sLabel);
+    NWNXPushInt(nRadiusFeet);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleCreate");
+    return NWNXPopObject();
+}
+
+string OW_RuneCircleLabel(object oCircle)
+{
+    NWNXPushObject(oCircle);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleLabel");
+    return NWNXPopString();
+}
+
+int OW_RuneCircleCount(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleCount");
+    return NWNXPopInt();
 }
 
 object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
@@ -4282,6 +4499,76 @@ int OW_SwallowExpel(object oVictim)
 {
     NWNXPushObject(oVictim);
     NWNXCall("NWNX_OpenWinter", "SwallowExpel");
+    return NWNXPopInt();
+}
+
+int OW_Extract(object oHolder, object oHeld)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oHeld);
+    NWNXCall("NWNX_OpenWinter", "Extract");
+    return NWNXPopInt();
+}
+
+int OW_BladeOut(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "BladeOut");
+    return NWNXPopInt();
+}
+
+int OW_BraceAgainstCharge(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BraceAgainstCharge");
+    return NWNXPopInt();
+}
+
+int OW_BodyMadeOf(object oCreature, string sMaterials)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sMaterials);
+    NWNXCall("NWNX_OpenWinter", "BodyMadeOf");
+    return NWNXPopInt();
+}
+
+int OW_BladeAway(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BladeAway");
+    return NWNXPopInt();
+}
+
+int OW_ExtractCount(object oHolder)
+{
+    NWNXPushObject(oHolder);
+    NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_GrantSwiftStep(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GrantSwiftStep");
+    return NWNXPopInt();
+}
+
+int OW_Fall(object oCreature, float fMetres, int nSource)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXPushInt(nSource);
+    NWNXCall("NWNX_OpenWinter", "Fall");
+    return NWNXPopInt();
+}
+
+int OW_Fling(object oHolder, object oHeld, object oToward = OBJECT_INVALID)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oHeld);
+    NWNXPushObject(oToward);
+    NWNXCall("NWNX_OpenWinter", "Fling");
     return NWNXPopInt();
 }
 
@@ -5518,7 +5805,8 @@ int OW_AreaLight(object oAoE, int nPercent)
 }
 
 // The light at a spot in percent (100 where no zone changes it, and on an old engine). For a creature:
-// OW_CreatureInfo(oCreature, "LightPercent", 100).
+// OW_CreatureInfo(oCreature, "LightPercent", 100). Request 508: how well lit the place a creature stands is, 0 dark, 1 dim,
+// 2 bright: OW_CreatureInfo(oCreature, "LightLevel", 2) (the area integer OW_LIGHT_LEVEL says it for an interior).
 int OW_LightAt(object oArea, vector vPosition)
 {
     if (OW_Supports("LightAt") != OW_YES) return 100;
@@ -5959,6 +6247,169 @@ int OW_SetRebirth(object oCreature, string sAnchorTag, string sDays = "1d10")
     NWNXPushString(sAnchorTag);
     NWNXPushString(sDays);
     NWNXCall("NWNX_OpenWinter", "RebirthBind");
+    return NWNXPopInt();
+}
+
+// Request 551. Notes the deed sDeed (a Deed label of fork_deed.2da) as done for the player's character oPC: the way a class's
+// "has done this" prerequisite (ReqType DEED) is met by a story event. 1 noted, 0 not a player or no such deed in the table.
+int OW_DeedDone(object oPC, string sDeed)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sDeed);
+    NWNXCall("NWNX_OpenWinter", "DeedDone");
+    return NWNXPopInt();
+}
+
+// Request 551. 1 if oCreature has done the deed sDeed (a HoardValue deed counts what it carries now), 0 if not.
+int OW_HasDeed(object oCreature, string sDeed)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDeed);
+    NWNXCall("NWNX_OpenWinter", "DeedHas");
+    return NWNXPopInt();
+}
+
+// Request 549. The kinds a template class (fork_templateclass.2da Variants: the half-dragon's colours) can be taken as, ';' between,
+// e.g. "Black;Blue;..."; empty for a class with one template. nClass is its classes.2da row.
+string OW_GetTemplateClassChoices(int nClass)
+{
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "TemplateClassChoices");
+    return NWNXPopString();
+}
+
+// Request 549. Chooses the kind (one of the above) oCreature takes the template class nClass as; only before its first level in it.
+// 1 chosen, 0 not one of its kinds or a level is already taken.
+int OW_ChooseTemplateClassKind(object oCreature, int nClass, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "TemplateClassChoose");
+    return NWNXPopInt();
+}
+
+// Request 554. The sects of an element caster class (the shugenja, fork_sect.2da) and the elements each lets one prefer:
+// "label:air,earth;label:fire;...". nClass is its classes.2da row; empty for a class that is not one (fork_elemcaster.2da).
+string OW_GetElementChoices(int nClass)
+{
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ElementChoices");
+    return NWNXPopString();
+}
+
+// Request 554. oCreature takes the sect sSect and the preferred element sElement (air, earth, fire, water) of the class nClass, once.
+// From then on its level-ups add the sect's spells, refuse the opposed element and ask for the preferred one.
+// 1 chosen, 0 not an element class, -1 no such sect, -2 the sect does not allow the element, -3 already chosen.
+int OW_ChooseElement(object oCreature, int nClass, string sSect, string sElement)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sSect);
+    NWNXPushString(sElement);
+    NWNXCall("NWNX_OpenWinter", "ElementChoose");
+    return NWNXPopInt();
+}
+
+// Request 557 (DMG p.292). Gives oTarget the disease nDisease: a row of fork_disease.2da (Id column) or else of disease.2da. It takes hold
+// only on a failed Fortitude save against nDC (0 = the table's); then after the incubation it saves every day, a failure deals the row's
+// ability damage, two successes cure it (Cures column), Remove Disease and the Heal skill cure it, an ability left at the minimum runs the
+// row's Zero script. oSource is who gave it. 1 it took hold, 0 not (immune, saved, already diseased, no such disease).
+int OW_Infect(object oTarget, int nDisease, object oSource = OBJECT_INVALID, int nDC = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nDisease);
+    NWNXPushObject(oSource);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "Infect");
+    return NWNXPopInt();
+}
+
+// Request 557 (PHB, Heal). oHealer makes a Heal check against oPatient's disease; until the next daily save the patient may use that total
+// in place of the save. Returns the total, -1 when the patient has no disease.
+int OW_TreatDisease(object oHealer, object oPatient)
+{
+    NWNXPushObject(oHealer);
+    NWNXPushObject(oPatient);
+    NWNXCall("NWNX_OpenWinter", "TreatDisease");
+    return NWNXPopInt();
+}
+
+// Request 557. Opens a bleeding wound on oTarget: nPerRound hit points off every round, wounds stack. Stopped by a Heal check of 10 or any
+// healing effect (a cure spell). 1 opened, 0 it can't bleed (dead, immune to critical hits).
+int OW_Wound(object oTarget, int nPerRound, object oSource = OBJECT_INVALID)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oSource);
+    NWNXPushInt(nPerRound);
+    NWNXCall("NWNX_OpenWinter", "Wound");
+    return NWNXPopInt();
+}
+
+// Request 557. The hit points a round oTarget is losing to bleeding wounds.
+int OW_GetWoundRate(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "WoundRate");
+    return NWNXPopInt();
+}
+
+// Request 557. Stops all bleeding on oTarget (the same as a Heal check of 10 or a cure spell). Returns how many wounds ended.
+int OW_StopWounds(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "StopWounds");
+    return NWNXPopInt();
+}
+
+// Request 569. The alignment code of the deity sDeity (LG LN LE NG N NE CG CN CE; the name as on the character, fork_deity.2da), "" when unknown.
+string OW_GetDeityAlignment(string sDeity)
+{
+    NWNXPushString(sDeity);
+    NWNXCall("NWNX_OpenWinter", "DeityAlignment");
+    return NWNXPopString();
+}
+
+// Request 569. How many steps along the nine-alignment grid (up, down, left, right; the diagonal is not a step) oCreature's alignment is from
+// sDeity's: 0 the same, 1 next to it, and so on; -1 when the deity is unknown. "Within one step" = 0 or 1.
+int OW_GetDeityDistance(object oCreature, string sDeity)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDeity);
+    NWNXCall("NWNX_OpenWinter", "DeityDistance");
+    return NWNXPopInt();
+}
+
+// Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
+// or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
+object OW_GetLinkedCrystal(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "LinkedCrystal");
+    return NWNXPopObject();
+}
+
+// Request 548. oMaster goes to where its linked psicrystal is (clears its actions first). 1 it went, 0 it has no linked psicrystal.
+// The script gives the rule's own limits (a power's cost, once a day...) and checks the tabletop rules.
+int OW_JumpToCrystal(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "JumpToCrystal");
+    return NWNXPopInt();
+}
+
+// Request 533c. Binds oCreature (not a player's character) to rise again without an object, the way of a ghost (MM p.147): it
+// comes back sDays dice of days after dying ("2d4"; empty unbinds) if 1d20 plus its Hit Dice reaches nDC (0: no check), where
+// the object tagged sHomeTag stands, or else where its corpse lies. A failed check: it just dies. The same returns as OW_SetRebirth;
+// OW_GetRebirthHours, OW_CancelRebirth and the event OW_ON_REBIRTH (no ANCHOR) work for it too. fork_rebirth.2da binds a template's
+// carriers by data (see docs/FORK_API.md).
+int OW_SetRevenant(object oCreature, string sDays = "2d4", int nDC = 16, string sHomeTag = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDays);
+    NWNXPushInt(nDC);
+    NWNXPushString(sHomeTag);
+    NWNXCall("NWNX_OpenWinter", "RevenantBind");
     return NWNXPopInt();
 }
 
@@ -6683,4 +7134,52 @@ string OW_JournalDynamicInfo(object oPC, int nIndex, int nWhat = 2)
     NWNXPushInt(nWhat);
     NWNXCall("NWNX_OpenWinter", "JournalDynamic");
     return NWNXPopString();
+}
+
+// Request 568. oItem's relic state for whoever carries it: 0 off, 1 the base effect only, 2 tier 1 powers, 3 tier 2 powers.
+int OW_GetRelicState(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "RelicState");
+    return NWNXPopInt();
+}
+
+// Request 568. Opens the divine connection of oItem's relic at nTier (1 or 2) for its carrier: gives up one divine spell slot of the tier's level in the
+// class at position nClassIndex (kept until the next rest), or nothing for a True Believer of enough level. TRUE when the connection is open.
+int OW_OpenRelicConnection(object oItem, int nTier, int nClassIndex)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nTier);
+    NWNXPushInt(nClassIndex);
+    NWNXCall("NWNX_OpenWinter", "RelicOpen");
+    return NWNXPopInt();
+}
+
+// Request 568. Ends the carrier's connection with oItem; the kept slot comes back unused. TRUE when there was one.
+int OW_CloseRelicConnection(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "RelicClose");
+    return NWNXPopInt();
+}
+
+// Request 584: a dragoncrafter harvests the parts of a dead dragon (fork_dragonpart.2da) onto oHarvester.
+// Returns the number of items made, -1 not a dead dragon, -2 harvested already, -3 classic rules or no table.
+int OW_HarvestDragon(object oDragon, object oHarvester)
+{
+    NWNXPushObject(oDragon);
+    NWNXPushObject(oHarvester);
+    NWNXCall("NWNX_OpenWinter", "HarvestDragon");
+    return NWNXPopInt();
+}
+
+// Request 582: binds the elemental of property sLabel (fork_elembound.2da) into oItem at caster level nCasterLevel.
+// Returns 1 bound, 0 no item, -1 no such property, -2 not that kind of item (weapon or armour), -3 caster level too low, -4 already bound, -5 classic rules.
+int OW_BindElemental(object oItem, string sLabel, int nCasterLevel)
+{
+    NWNXPushObject(oItem);
+    NWNXPushString(sLabel);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "BindElemental");
+    return NWNXPopInt();
 }

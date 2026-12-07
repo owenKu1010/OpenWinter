@@ -16,6 +16,16 @@ public sealed partial class CombatSystem
     public bool NeedsReload(Creature c, Item weapon) =>
         TryState(c) is { } s && s.Unloaded == weapon.Id && ForkWeapons.ReloadCost(_world, c, weapon) != ForkWeapons.ReloadNone;
 
+    /// <summary>After a shot: true when the weapon has to be loaded again. A weapon with a magazine (fork_weaponuse Magazine) only when the magazine is empty.</summary>
+    bool MagazineSpent(CombatState s, Item weapon)
+    {
+        int shots = ForkWeapons.Magazine(_world, weapon);
+        if (shots <= 0) return true;
+        if (++s.MagazineShots < shots) return false;
+        s.MagazineShots = 0;
+        return true;
+    }
+
     /// <summary>The weapon is loaded (a script's or a rule's doing): the next shot needs no loading.</summary>
     public void MarkLoaded(Creature c) { if (TryState(c) is { } s) s.Unloaded = GameObject.InvalidId; }
 
@@ -30,6 +40,12 @@ public sealed partial class CombatSystem
         int cost = ForkWeapons.ReloadCost(_world, c, weapon);
         s.Unloaded = GameObject.InvalidId;
         if (cost == ForkWeapons.ReloadNone) return true;
+        if (!ForkWeaponRange.CanLoad(_world, c, weapon))
+        {
+            s.Unloaded = weapon.Id;
+            ForkManeuvers.Tell(_world, c, "You need a free hand to load this weapon.");
+            return false;
+        }
         if (c.Area != null)
             foreach (var o in c.Area.Objects.ToList())
                 if (o is Creature foe && Threatens(foe, c)) AttackOfOpportunity(foe, c);

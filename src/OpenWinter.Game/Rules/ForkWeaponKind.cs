@@ -1,4 +1,5 @@
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
@@ -61,6 +62,20 @@ public static class ForkWeaponKind
         if (row == Unknown || Sheet(w) is not { } table) return "";
         string cell = table.Get(row, small ? "DmgS" : "DmgM").Trim();
         return cell == "****" ? "" : cell;
+    }
+
+    /// <summary>
+    /// The weapon's own inventory icon (接口 510): the optional <c>Icon</c> column of its row, lower case, when it names one; empty
+    /// otherwise (no table, no <see cref="KindField"/>, no such column, <c>****</c>, or the classic rules). Whether the icon exists
+    /// is for the caller to check, which then goes back to the borrowed base item's icon.
+    /// </summary>
+    public static string Icon(World w, Item item)
+    {
+        if (!ForkClassRules.Pnp(w)) return "";
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Icon") < 0) return "";
+        string icon = table.Get(row, "Icon").Trim().ToLowerInvariant();
+        return icon == "****" ? "" : icon;
     }
 
     public static string Name(World w, Item item)

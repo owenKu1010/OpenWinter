@@ -1152,7 +1152,7 @@ public sealed partial class CastSpellAction : GameAction
             && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell)   // channeled from another list
             || _slot == null && UsesSlot && StolenClass >= 0 && classes.GetInt(StolenClass, "Arcane") != 0;   // an arcane spell a Spellthief stole
         if (arcane && !IsPower && classes.GetInt(_slot?.Class ?? StolenClass, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
-            chance += CreatureRules.ArcaneSpellFailure(world, c, skipArmour: Rules.ForkSpellthief.IgnoresArmourFailure(world, c, _slot?.Class ?? -1));
+            chance += CreatureRules.ArcaneSpellFailure(world, c, skipArmour: Rules.ForkSpellthief.IgnoresArmourFailure(world, c, _slot?.Class ?? -1) || Rules.ForkMaterial.ColdArcaneFree(world, c, Rules.ForkDescriptorResistance.Descriptors(world, c, Spell)));   // request 580: blue ice, cold spells
         var k = EffectConstants.Of(world);
         int school = SpellTable.School(world, Spell);
         foreach (var e in EffectQueries.Active(c, k["EFFECT_TYPE_SPELL_FAILURE"]))

@@ -130,6 +130,59 @@ public class ForkApiTests
         Assert.Equal(0f, w.Module.Locals.Floats.GetValueOrDefault("y"), 3);
     }
 
+    /// <summary>需求 523: a curse-marked paralysis is still a paralysis, and counts as a curse to Remove Curse.</summary>
+    [DataFact]
+    public void ACurseMarkedParalysisIsBothAParalysisAndACurse()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        w.Register(c);
+        w.Module.Locals.Objects["c"] = c.Id;
+        Run(w, """
+            object o = GetModule(); object c = GetLocalObject(o, "c");
+            effect e = OW_EffectCurse(SupernaturalEffect(EffectParalyze()));
+            SetLocalInt(o, "plainCurse", OW_GetIsCurseEffect(EffectParalyze()));
+            SetLocalInt(o, "markedCurse", OW_GetIsCurseEffect(e));
+            SetLocalInt(o, "ownCurse", OW_GetIsCurseEffect(EffectCurse()));
+            SetLocalInt(o, "type", GetEffectType(e) == EFFECT_TYPE_PARALYZE);
+            SetLocalInt(o, "sub", GetEffectSubType(e));
+            ApplyEffectToObject(DURATION_TYPE_PERMANENT, e, c);
+            effect f = GetFirstEffect(c);
+            SetLocalString(o, "tag", GetEffectTag(f));
+            SetLocalInt(o, "stored", GetEffectType(f) == EFFECT_TYPE_PARALYZE);
+            """);
+        var i = w.Module.Locals.Ints;
+        Assert.Equal((0, 1, 1), (i["plainCurse"], i["markedCurse"], i["ownCurse"]));
+        Assert.Equal(1, i["type"]);
+        Assert.Equal(1, i["stored"]);
+        Assert.Equal("OW_CURSE", w.Module.Locals.Strings["tag"]);
+    }
+
+    /// <summary>需求 537: OW_SizeChange pushes in the order the engine pops (creature, step, seconds, caster, level).</summary>
+    [DataFact]
+    public void TheIncludeChangesSizeForTheTargetFromACaster()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var c = new Creature { Size = 3, RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        var caster = new Creature { Size = 3, RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        w.Register(c);
+        w.Register(caster);
+        w.Module.Locals.Objects["c"] = c.Id;
+        w.Module.Locals.Objects["k"] = caster.Id;
+        Run(w, """
+            object o = GetModule(); object c = GetLocalObject(o, "c"); object k = GetLocalObject(o, "k");
+            SetLocalInt(o, "big", OW_SizeChange(c, 1, 60.0, k, 7));
+            SetLocalInt(o, "size", GetCreatureSize(c));
+            SetLocalInt(o, "back", OW_SizeChange(c, -1, 60.0));
+            SetLocalInt(o, "none", OW_SizeChange(OBJECT_INVALID, 1, 60.0));
+            """);
+        var i = w.Module.Locals.Ints;
+        Assert.Equal((OW_SIZE_DONE, 4, OW_SIZE_CANCELLED, OW_SIZE_NOT_APPLICABLE), (i["big"], i["size"], i["back"], i["none"]));
+        Assert.Equal(3, c.Size);
+    }
+
+    const int OW_SIZE_DONE = 1, OW_SIZE_NOT_APPLICABLE = 2, OW_SIZE_CANCELLED = 3;
+
     static World Scripted()
     {
         var world = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));

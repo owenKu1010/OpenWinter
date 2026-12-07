@@ -34,7 +34,7 @@ public sealed partial class ForkWeatherSystem
     const string RestedLocal = "OW_UNTIL_REST_DRY";
     /// <summary>The hours beside the Constitution score, by the severity of the heat.</summary>
     static readonly int[] DryHours = [Day, 12, 6, 3, 0, 0];
-    const int RaceElemental = 16, RaceOutsider = 20, CareDc = 15, WorseDc = 5, Day = 24, FoodLimit = 3 * Day, NeedDc = 10, ForageDc = 10, ForagePer = 2, SizeSmall = 2, SizeLarge = 4, Whole = 2;
+    const int CareDc = 15, WorseDc = 5, Day = 24, FoodLimit = 3 * Day, NeedDc = 10, ForageDc = 10, ForagePer = 2, SizeSmall = 2, SizeLarge = 4, Whole = 2;
     const float Foot = 0.3048f;
 
     /// <summary>One of the two needs: where it goes unmet, what counts it, what meets it.</summary>
@@ -59,10 +59,12 @@ public sealed partial class ForkWeatherSystem
         + Day * (c.Locals.Ints.GetValueOrDefault(DryDaysLocal) + _world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDryDays", 0));
 
     /// <summary>
-    /// Whether the creature needs food and drink: not elementals and outsiders (they needn't eat), nor warforged (they needn't eat,
+    /// Whether the creature needs food and drink: not elementals and outsiders (they needn't eat; by creature type, so a monster race or
+    /// a race with ForkPnpType counts too), nor constructs and the undead, nor warforged (they needn't eat,
     /// Eberron Campaign Setting p. 20). The books' "needn't eat" is taken as needing no sustenance at all, water included.
     /// </summary>
-    public bool NeedsFood(Creature c) => c.Race is not (RaceElemental or RaceOutsider) && !ForkFatigue.LivingConstruct(_world, c);
+    public bool NeedsFood(Creature c) => CreatureRules.CreatureType(_world, c) is not ("Elemental" or "Outsider" or "Construct" or "Undead")
+        && !ForkFatigue.LivingConstruct(_world, c);
 
     /// <summary>Whether the creature needs water: the same as <see cref="NeedsFood"/>.</summary>
     public bool NeedsWater(Creature c) => NeedsFood(c);

@@ -264,6 +264,7 @@ public static partial class CreatureRules
         ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
         Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
+        ForkTemplateClass.Sync(w, c);                    // a template class goes back a stage (request 549)
         return true;
     }
 

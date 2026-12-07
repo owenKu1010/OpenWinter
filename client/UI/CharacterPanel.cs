@@ -104,6 +104,31 @@ public partial class CharacterPanel : UiTheme.Window
         Session.Request("character");
     }
 
+    /// <summary>
+    /// PRC8's /relevel (back to level 1, XP kept, to level again) and /resetSpells (every PRC class's spell choices made
+    /// again) as a menu: each asks first, then sends PRC8's command twice, as its chat script wants it said twice to confirm.
+    /// </summary>
+    Control StartOverMenu()
+    {
+        var menu = new MenuButton { Text = UiLanguage.T("Rebuild character"), Name = "StartOver", Flat = false, ThemeTypeVariation = "GhostButton" };
+        menu.TooltipText = UiLanguage.T("Level again from level 1, or choose your spells again.");
+        var popup = menu.GetPopup();
+        popup.AddItem(UiLanguage.T("Level again from level 1…"), 0);
+        popup.AddItem(UiLanguage.T("Choose spells again…"), 1);
+        popup.IdPressed += id =>
+        {
+            var (title, text, command) = id == 0
+                ? ("Level again from level 1", "Your character goes back to level 1 and keeps all experience, then levels up again from the start. Your classes, feats, skills and spells are chosen again.", "/relevel")
+                : ("Choose spells again", "Every spell choice of all PRC classes is cleared, to be chosen again.", "/resetSpells");
+            Dialogs.Confirm(GetParent(), title, UiLanguage.T(text), "Confirm", () =>
+            {
+                Session.Send(new ChatSendMessage { Text = command }.Write());
+                GetTree().CreateTimer(0.5).Timeout += () => Session.Send(new ChatSendMessage { Text = command }.Write());
+            }, danger: true);
+        };
+        return menu;
+    }
+
     /// <summary>Shows a tab (0 skills, 1 feats, 2 details).</summary>
     public void ShowTab(int tab)
     {
@@ -314,6 +339,7 @@ public partial class CharacterPanel : UiTheme.Window
         var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(GetParent(), Session));
         planner.TooltipText = UiLanguage.T("Lay out your next levels and see when a prestige class can be taken.");
         bottom.AddChild(planner);
+        bottom.AddChild(StartOverMenu());
         if (S(d, "race").Contains("kobold", StringComparison.OrdinalIgnoreCase) || S(d, "race").Contains("狗头"))
         {
             var rite = Ui.Button("Dragon rite", () => KoboldRiteWindow.Show(GetParent(), Session));
@@ -972,7 +998,11 @@ public partial class CharacterPanel : UiTheme.Window
         Fact("Race", S(d, "baseRace") is { Length: > 0 } br ? br : S(d, "race"));
         Fact("Subrace", S(d, "subrace"));
         Fact("Gender", S(d, "gender"));
-        Fact("Age", I(d, "age") > 0 ? I(d, "age").ToString() : "");
+        Fact("Age", I(d, "age") > 0
+            ? (I(d, "ageStage") is >= 1 and <= 3 and var stage
+                ? UiLanguage.F("{0} ({1})", I(d, "age"), UiLanguage.T(stage switch { 1 => "middle age", 2 => "old", _ => "venerable" }))
+                : I(d, "age").ToString())
+            : "");
         Fact("Deity", S(d, "deity") is { Length: > 0 } deity ? deity : "None");
         Fact("Alignment", S(d, "alignment"));
 

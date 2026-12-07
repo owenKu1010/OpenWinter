@@ -144,7 +144,7 @@ public static class SaveGameRequests
             if (pick.Creature == null) return null;
             unclaimed.Remove(pick);
             return pick.Creature;
-        });
+        }, own => loaded.Restored.PartyControl.GetValueOrDefault(own));
         old.System<PersistenceSystem>().Dispose();
         // Later saves record the module this game now runs.
         if (loaded.Info.ModulePath.Length > 0 && loaded.World.Resources != old.Resources) server.Options.ModulePath = loaded.Info.ModulePath;

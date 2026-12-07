@@ -18,13 +18,13 @@ public static class ForkMithral
     public static bool Is(World w, Item? item) => ForkMaterial.Of(w, item) != null;
 
     /// <summary>Check penalty (positive) after the material's cut.</summary>
-    public static int Check(World w, Item item, int penalty) => ForkMaterial.Of(w, item) is { } m ? Math.Max(0, penalty - m.CheckCut) : penalty;
+    public static int Check(World w, Item item, int penalty) => Math.Max(0, (ForkMaterial.Of(w, item) is { } m ? penalty - m.CheckCut : penalty) + ForkGear.CheckAdd(w, item) - (ForkMaterial.AlwaysMasterwork(w, item) ? 1 : 0));
 
     /// <summary>Arcane spell failure percent after the material's cut.</summary>
-    public static int Failure(World w, Item item, int percent) => ForkMaterial.Of(w, item) is { } m ? Math.Max(0, percent - m.AsfCut) : percent;
+    public static int Failure(World w, Item item, int percent) => Math.Max(0, (ForkMaterial.Of(w, item) is { } m ? percent - m.AsfCut : percent) + ForkGear.ArcaneAdd(w, item));
 
     /// <summary>Maximum Dexterity bonus (100 or more: none) after the material's raise.</summary>
-    public static int MaxDex(World w, Item item, int max) => ForkMaterial.Of(w, item) is { } m && max < 100 ? max + m.DexUp : max;
+    public static int MaxDex(World w, Item item, int max) => max < 100 ? Math.Max(0, max + (ForkMaterial.Of(w, item)?.DexUp ?? 0) + ForkGear.DexAdd(w, item)) : max;
 
     /// <summary>The item's weight in percent of the normal (50 for mithral).</summary>
     public static int WeightPct(World w, Item item) => ForkMaterial.Of(w, item)?.WeightPct ?? 100;

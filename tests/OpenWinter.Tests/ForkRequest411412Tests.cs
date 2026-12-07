@@ -133,4 +133,24 @@ public class ForkRequest411412Tests
         Assert.Equal(SwimmingSystem.NoAirGiven, SwimmingSystem.NoAir(w, again, 0));
         Assert.False(again.Locals.Ints.ContainsKey(SwimmingSystem.LocalNoAirUntil));
     }
+
+    [DataFact]
+    public void ATemplateColumnGivesAbilitiesWithoutAMarkerFeat()
+    {
+        var w = Make($"    Race Feat Template Spell AtWill Uses CL DcAbility MinHD\n0   **** **** half_fey {Darkness} 0 3 HALF **** ****\n1   **** **** half_fey;other {Light} 1 **** **** **** ****\n");
+        var c = Member(w, levels: 6);
+        ForkSpellLikeTable.Sync(w, c);
+        Assert.Empty(c.SpellAbilities);
+        c.Locals.Strings[ForkTemplates.ListLocal] = "half_fey";
+        ForkSpellLikeTable.Sync(w, c);
+        Assert.Equal(3, c.SpellAbilities.Count(a => a.Spell == Darkness));      // all of the templates are needed for the second row
+        Assert.DoesNotContain(c.SpellAbilities, a => a.Spell == Light);
+        Assert.Equal(3, c.SpellAbilities.First().CasterLevel);
+        c.Locals.Strings[ForkTemplates.ListLocal] = "half_fey;other";
+        ForkSpellLikeTable.Sync(w, c);
+        Assert.Contains(c.SpellAbilities, a => a.Spell == Light && a.AtWill);
+        c.Locals.Strings.Remove(ForkTemplates.ListLocal);
+        ForkSpellLikeTable.Sync(w, c);
+        Assert.Empty(c.SpellAbilities);
+    }
 }

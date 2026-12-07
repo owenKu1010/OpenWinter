@@ -14,6 +14,15 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
 {
     public sealed record Sys(string Code, string Name, string Desc, bool On, bool Locked, bool? Record);
     public sealed record Tmpl(string Label, string Name, int La);
+    /// <summary>One of every template (F8-81): Kind 1 inherited, 2 acquired, 3 by events; From, the templates whose blow (Hit) passes
+    /// it on; Can, the server's ForkTemplates.CanTake answer for this character (1 yes, -2 has it, -3 conflicts, -4 race, -7 alignment).</summary>
+    public sealed record Cat(string Label, string Name, int Kind, int La, IReadOnlyList<string> From, string Hit, int Can);
+
+    /// <summary>Every template and how it is gained, while the tabletop templates are played (else empty).</summary>
+    public IReadOnlyList<Cat> Catalog { get; init; } = [];
+    /// <summary>F8-82: players may take templates from the handbook's list; and this player may switch that (single player or a DM, the module leaving it open).</summary>
+    public bool FreePick { get; init; }
+    public bool CanSetFree { get; init; }
 
     /// <summary>The server runs the Curio Bazaar (request 435): the handbook's shop card opens it.</summary>
     public bool Bazaar { get; init; }
@@ -51,9 +60,15 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
             if (d.TryGetProperty("templates", out var tl) && tl.ValueKind == JsonValueKind.Array)
                 foreach (var t in tl.EnumerateArray())
                     templates.Add(new Tmpl(S(t, "label"), S(t, "name"), I(t, "la")));
+            var catalog = new List<Cat>();
+            if (d.TryGetProperty("catalog", out var cl) && cl.ValueKind == JsonValueKind.Array)
+                foreach (var t in cl.EnumerateArray())
+                    catalog.Add(new Cat(S(t, "label"), S(t, "name"), I(t, "kind"), I(t, "la"),
+                        t.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [],
+                        S(t, "hit"), I(t, "can")));
             int la = 0; bool pnpLa = false;
             if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object) { la = I(l, "total"); pnpLa = B(l, "pnp"); }
-            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops") };
+            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops"), Catalog = catalog, FreePick = B(d, "freePick"), CanSetFree = B(d, "canSetFree") };
         }
         catch (JsonException) { return null; }
     }

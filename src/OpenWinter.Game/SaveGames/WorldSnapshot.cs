@@ -89,7 +89,12 @@ public static class WorldSnapshot
 
         var players = new JsonArray();
         foreach (var pc in Players.FamiliarPossession.Players(world))
-            players.Add(new JsonObject { ["obj"] = w.KeyOf(pc), ["player"] = (pc.Player ?? pc.FamiliarController)?.PlayerName ?? "", ["vaultFile"] = pc.VaultFile });
+        {
+            var entry = new JsonObject { ["obj"] = w.KeyOf(pc), ["player"] = (pc.Player ?? pc.FamiliarController)?.PlayerName ?? "", ["vaultFile"] = pc.VaultFile };
+            // 接口 505: the companion this player was driving (party control); a save without the key is back to her own character.
+            if (Players.ForkPartyControl.DrivenBy(pc) is { } driven && world.Get(driven.Id) == driven) entry["control"] = w.KeyOf(driven);
+            players.Add(entry);
+        }
 
         warnings = w.Warnings;
         return new JsonObject
@@ -113,6 +118,8 @@ public static class WorldSnapshot
     public sealed class Restored
     {
         public readonly List<(Creature Creature, string Player)> Players = new();
+        /// <summary>Saved party control (接口 505): a player character and the companion she was driving.</summary>
+        public readonly Dictionary<Creature, Creature> PartyControl = new();
         public readonly SortedSet<string> Warnings = new(StringComparer.Ordinal);
     }
 
@@ -200,7 +207,11 @@ public static class WorldSnapshot
 
         foreach (var p in (snap["players"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
             if (objects.TryGetValue(p["obj"]!.GetValue<string>(), out var o) && o is Creature c)
+            {
                 result.Players.Add((c, p["player"]?.GetValue<string>() ?? ""));
+                if (p["control"]?.GetValue<string>() is { } driven && objects.TryGetValue(driven, out var d) && d is Creature companion && companion != c)
+                    result.PartyControl[c] = companion;
+            }
         foreach (var warning in reader.Warnings) result.Warnings.Add(warning);
         return result;
     }
