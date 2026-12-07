@@ -11333,3 +11333,83 @@ Rashemi	莱瑟曼
 Another of the people of Rashemen.	另一名拉什曼同族。
 The character is stored as it is now. Others then recruit it with its own build, gear and look.	角色以现在的样子存入名单，之后别人能以它自己的配置、装备与外观招募它。
 It is stored as it is now, with its gear and look.	会以现在的样子连同装备与外观存入名单。
+Effects and conditions	效果与状态
+Daily uses	每日次数
+Level record	升级记录
+Touch AC	接触 AC
+Flat-footed AC	措手不及 AC
+Grapple	擒抱
+Power resistance	异能抗力
+Light load	轻载
+Medium load	中载
+Heavy load	重载
+No penalty.	没有减值。
+Light load up to	轻载上限
+Medium load up to	中载上限
+{0} (beaten)	{0}（被同类覆盖）
+Table-top rules	桌面规则
+until removed	直到解除
+{0:0.#} h left	剩 {0:0.#} 小时
+{0:0} min left	剩 {0:0} 分钟
+{0:0} s left	剩 {0:0} 秒
+Cast by you	你施放的
+Bonus language	额外语言
+Learned	学会的
+cannot read	不识字
+{0} more languages to learn	还能学 {0} 种语言
+Save DC {0} + spell level	豁免 DC {0} + 法术环级
+Spell DCs use {0}.	法术 DC 用{0}。
+Spells per day (spontaneous)	每日法术（自发）
+Spells prepared per day	每日准备法术
+Domains	领域
+Specialist: {0}	专精：{0}
+Prohibited: {0}	禁制：{0}
+Spellcasting: {0}	施法：{0}
+{0}/{1} per encounter	每场遭遇 {0}/{1}
+{0}/{1} per rest	每次休息 {0}/{1}
+{0}/{1} per day	每日 {0}/{1}
+Effective character level {0}	有效角色等级 {0}
+Multiclass experience penalty	多职业经验惩罚
+Your classes are more than one level apart (the favored class does not count): you earn less experience.	你的职业等级相差超过一级（偏好职业不算）：获得的经验减少。
+Highest-level class	最高等级的职业
+Favored class	偏好职业
++{0} HP	+{0} 生命
+{0} skill points	{0} 技能点
+{0} +1	{0} +1
+Ability drain	属性吸取
+Who acts first in a fight: d20 + this, highest first.	战斗中谁先行动：d20 + 此值，高者先。
+Against touch attacks and rays: armour, shield and natural armour do not count.	对抗接触攻击与射线：护甲、盾牌与天生护甲不算。
+Before you have acted in a fight, or when you cannot react: no Dexterity bonus and no dodge bonus.	战斗中还没行动前，或无法反应时：没有敏捷加值与闪避加值。
+Grapple checks: base attack + Strength + the size's grapple modifier.	擒抱检定：基本攻击 + 力量 + 体型擒抱修正。
+A hostile psionic power must roll d20 + manifester level to reach this number before it can affect you.	敌对异能须以 d20 + 显能者等级达到此值，才能影响你。
+Maximum Dexterity bonus +3, check penalty -3, speed 20 ft (from 30), run ×4.	敏捷加值上限 +3，检定减值 -3，速度 20 尺（原 30），奔跑 ×4。
+Maximum Dexterity bonus +1, check penalty -6, speed 20 ft (from 30), run ×3.	敏捷加值上限 +1，检定减值 -6，速度 20 尺（原 30），奔跑 ×3。
+More than your heavy load: you can barely move.	超过重载上限：几乎无法移动。
+Natural armor bonus	天生护甲加值
+Armor bonus	护甲加值
+Shield bonus	盾牌加值
+Morale bonus	士气加值
+Luck bonus	幸运加值
+Sacred bonus	神圣加值
+Profane bonus	亵渎加值
+Insight bonus	洞察加值
+Competence bonus	表现加值
+Resistance bonus	抗力加值
+Circumstance bonus	环境加值
+Racial bonus	种族加值
+Inherent bonus	天赋加值
+Alchemical bonus	炼金加值
+Untyped	无类型
+Base save	基础豁免
+Ability modifier	属性调整值
+Natural armor	天生护甲
+Combat mode	战斗模式
+Two-weapon fighting	双武器战斗
+Special attack	特殊攻击
+Situation	情境
+Iterative attack	多次攻击
+Other (feats, class and race)	其他（专长、职业与种族）
+Drain	吸取
+Inherent	天赋
+Learn languages	学习语言
+{0}/{1} per week	每周 {0}/{1}

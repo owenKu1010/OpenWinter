@@ -151,6 +151,7 @@ public partial class CharacterPanel : UiTheme.Window
         }
         if (m.Kind == VariantPickWindow.Kind) { VariantPickWindow.Take(m); return; }
         if (m.Kind == RacePickWindow.Kind) { RacePickWindow.Take(m); return; }
+        if (TakeNumbers(m)) return;
         if (m.Kind != "character-sheet" || m.Subject != Session.ControlledId) return;
         using (var feats = JsonDocument.Parse(m.Json))
             if (feats.RootElement.TryGetProperty("feats", out var fs) && fs.ValueKind == JsonValueKind.Array)
@@ -160,6 +161,7 @@ public partial class CharacterPanel : UiTheme.Window
         _last = JsonDocument.Parse(m.Json);
         Fill(_last.RootElement);
         AskVariantPicks(_last.RootElement);
+        AskNumbers();
     }
 
     /// <summary>
@@ -489,7 +491,14 @@ public partial class CharacterPanel : UiTheme.Window
             var rows = new List<(string, string, Color?)> { ("Modifier", Signed(mod), null), ("Base score", bas.ToString(), null) };
             if (plain != bas) rows.Add(("From the creature skin", Signed(plain - bas), null));
             if (score != plain) rows.Add(("From effects and items", Signed(score - plain), score > plain ? Palette.Success : Palette.Danger));
-            card.Tooltip = () => Tip.Card(AbilityFull[index], $"Score {score}", AbilityAffects[index], rows: rows);
+            // 772-2: ability damage and drain; the breakdown (when the engine gives ability:N) replaces the rows above
+            int damage = I(a, "damage"), drain = I(a, "drain");
+            if (damage > 0) rows.Add(("Ability damage", $"-{damage}", Palette.Danger));
+            if (drain > 0) rows.Add(("Ability drain", $"-{drain}", Palette.Danger));
+            if (damage > 0 || drain > 0) color = Palette.Danger;
+            big.AddThemeColorOverride("font_color", color);
+            card.Tooltip = () => Tip.Card(AbilityFull[index], $"Score {score}", AbilityAffects[index],
+                rows: BreakdownRows($"ability:{index}") is { } br ? br.Prepend(("Modifier", Signed(mod), (Color?)null)) : rows);
             grid.AddChild(card);
         }
 
@@ -510,7 +519,7 @@ public partial class CharacterPanel : UiTheme.Window
             int b = bases.ValueKind == JsonValueKind.Object ? I(bases, key) : value;
             int abilityMod = ability < abil.Length ? abil[ability] : 0;
             var tile = StatTile(title.ToUpperInvariant(), Signed(value), null, new Vector2(78, 64));
-            tile.Tooltip = () => Tip.Card(title + " save", Signed(value), what, rows: new (string, string, Color?)[]
+            tile.Tooltip = NumberTip(title + " save", Signed(value), what, key == "fortitude" ? "fort" : key, new (string, string, Color?)[]
             {
                 ("Class base", Signed(b), null), ($"{AbilityFull[ability]} modifier", Signed(abilityMod), null),
                 ("Feats, items and effects", Signed(value - b - abilityMod), null),
@@ -551,7 +560,7 @@ public partial class CharacterPanel : UiTheme.Window
                     if (I(parts, k) != 0) rows.Add((label, Signed(I(parts, k)), null));
                 if (I(parts, "penalty") != 0) rows.Add(("Penalties", $"-{I(parts, "penalty")}", Palette.Danger));
             }
-            return Tip.Card("Armor Class", $"AC {ac}", "How hard you are to hit: an attack hits when its roll plus attack bonus reaches your AC.", rows: rows);
+            return Tip.Card("Armor Class", $"AC {ac}", "How hard you are to hit: an attack hits when its roll plus attack bonus reaches your AC.", rows: (IEnumerable<(string, string, Color?)>?)BreakdownRows("ac") ?? rows);
         };
         vitals.AddChild(acTile);
 
@@ -597,6 +606,8 @@ public partial class CharacterPanel : UiTheme.Window
                 };
                 var row = StatRow("combat", label, attack,
                     UiLanguage.F("{0} · damage {1}", weaponName, damage), UiLanguage.T("Weapon attack bonus"));
+                if (hand != "natural")   // 744: the first attack of the hand, line by line
+                    row.Tooltip = NumberTip(UiLanguage.T("Weapon attack bonus"), attack, UiLanguage.F("{0} · damage {1}", weaponName, damage), hand == "main" ? "attack" : "attack-off");
                 var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, 13);
                 chevron.MouseFilter = MouseFilterEnum.Ignore;
                 ((HBoxContainer)row.GetChild(0)).AddChild(chevron);
@@ -631,7 +642,11 @@ public partial class CharacterPanel : UiTheme.Window
         // 基本攻击加值只显示 BAB 本身（固定值：10 级战士 +10、10 级法师 +5）；
         // 多次攻击的完整命中链在上面主手/副手的攻击加值里。
         list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
-        list.AddChild(StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance")));
+        AddMoreCombat(list, d);
+        var sr = StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance"));
+        sr.Tooltip = NumberTip(UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), "sr");
+        list.AddChild(sr);
+        AddPowerResistance(list, d);
         AddProtections(list, d);
         int asf = I(d, "arcaneFailure");
         list.AddChild(StatRow("book", "Arcane failure", asf + "%", "The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.", "Arcane failure",
@@ -642,7 +657,8 @@ public partial class CharacterPanel : UiTheme.Window
         float run = d.TryGetProperty("runSpeed", out var rs) ? rs.GetSingle() : 0;
         list.AddChild(StatRow("boots", "Speed", $"{run:0.0} m/s", "How fast you run. Walking, stealth and detect mode are slower.", "Movement speed"));
 
-        // Carried weight against capacity.
+        // Carried weight: the 3.5 loads when load-actions has answered, otherwise against the game's capacity.
+        if (Load35() is { } load35) { list.AddChild(load35); return col; }
         int weight = I(d, "weight"), normal = I(d, "carryNormal"), heavy = I(d, "carryHeavy");
         var load = Ui.VBox(4);
         load.MouseFilter = MouseFilterEnum.Ignore;
@@ -1113,6 +1129,7 @@ public partial class CharacterPanel : UiTheme.Window
         align.AddChild(Ui.Section("Alignment"));
         align.AddChild(new AlignmentGrid { LawChaos = I(d, "lawChaos", 50), GoodEvil = I(d, "goodEvil", 50), CustomMinimumSize = new Vector2(150, 150), TooltipText = $"Law–chaos {I(d, "lawChaos", 50)}, good–evil {I(d, "goodEvil", 50)}" });
 
+        AddRecord(box, d);
         box.AddChild(Ui.Section("Description"));
         var text = S(d, "description");
         var desc = Ui.Text(text.Length > 0 ? text : "No description.", text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 18);
