@@ -64,6 +64,38 @@ public static class ForkRangedWind
         return worst;
     }
 
+    /// <summary>Request 766: object int: not 0, the wind wall (it has a length) also stops Tiny or smaller flyers and gaseous creatures (PHB, wind wall).</summary>
+    public const string ZoneBlocksLocal = "OW_WIND_ZONE_BLOCKS";
+
+    /// <summary>The wind wall between two spots of an area, seen from above, that gases can't pass; null when there is none.</summary>
+    public static GameObject? WallBetween(OpenWinter.Game.Areas.Area area, System.Numerics.Vector3 from, System.Numerics.Vector3 to)
+    {
+        var a = new System.Numerics.Vector2(from.X, from.Y);
+        var b = new System.Numerics.Vector2(to.X, to.Y);
+        foreach (var o in area.Objects)
+            if (!o.IsDestroyed && o.Locals.Ints.GetValueOrDefault(ZoneBlocksLocal) != 0
+                && o.Locals.Floats.GetValueOrDefault(ZoneLengthLocal) > 0 && Crosses(o, a, b)) return o;
+        return null;
+    }
+
+    /// <summary>The wind wall that stops this step: for a flyer of Tiny size or smaller and one in gaseous form (OW_WIND_BLOWN) only.</summary>
+    public static GameObject? BarsMove(Creature c, System.Numerics.Vector3 to)
+    {
+        if (c.Area is not { } area) return null;
+        bool gas = c.Locals.Ints.GetValueOrDefault("OW_WIND_BLOWN") != 0;
+        if (!gas && !(c.Size <= 1 && (Rules.CreatureRules.IsFlying(c) || Rules.ForkFlight.IsAloft(c)))) return null;
+        return WallBetween(area, c.Position, to);
+    }
+
+    /// <summary>WindWallBetween (push the area, x1, y1, x2, y2; pops the wall object between the two spots, or invalid).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "WindWallBetween")]
+    static void BetweenCall(Nwnx.NwnxCall n)
+    {
+        float y2 = n.PopFloat(), x2 = n.PopFloat(), y1 = n.PopFloat(), x1 = n.PopFloat();
+        var area = n.PopObject<OpenWinter.Game.Areas.Area>();
+        n.PushObject((area == null ? null : WallBetween(area, new(x1, y1, 0), new(x2, y2, 0)))?.Id ?? GameObject.InvalidId);
+    }
+
     static bool Crosses(GameObject zone, System.Numerics.Vector2 from, System.Numerics.Vector2 to)
     {
         var centre = new System.Numerics.Vector2(zone.Position.X, zone.Position.Y);
