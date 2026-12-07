@@ -1,3 +1,5 @@
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using Xunit;
 
@@ -45,5 +47,64 @@ public class LegacyDiscoveryTests
     public void Nothing_fits_after_level_twenty()
     {
         Assert.Equal([19, 20, 0], Levels("IAA"));
+    }
+
+    static void Table(ForkManeuversTests.Scene s, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text));
+        s.W.Resources.AddFirst(source);
+        s.W.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void An_unearthed_legacy_is_woken_raised_and_given_up()
+    {
+        using var s = new ForkManeuversTests.Scene(table: false);
+        Table(s, LegacyDiscovery.AbilityTable, "   Label Name List Kind Param1 Param2 UsesPerDay CL DC Desc Prop\r\n" +
+            "0  Enh Enh A PROP enh_weapon 1/1 **** 5 **** **** ****\r\n" +
+            "1  Resist Resist D PROP save_resist 1/5 **** 10 **** **** ****\r\n");
+        string rows = "";
+        for (int level = 5; level <= 20; level++)
+            rows += $"{level - 5}  T1 T1 1500 11000 39000 {level} {(level == 5 ? "1" : "****")} **** **** **** **** **** {(level == 11 ? "4" : "****")} **** **** ****\r\n";
+        Table(s, LegacyDiscovery.CostTable, "   Table Name Least Lesser Greater Level Attack Save OneSave Skill CasterLevel ManifesterLevel HitPoints SkillPoints PowerPoints SpellSlot\r\n" + rows);
+        Table(s, LegacyAbilities.ItemTable, "   ItemTag Ability LegacyLevel\r\n");
+        var pc = s.Pc;
+        pc.Classes[0].Level = 12;
+        var sword = s.W.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        List<(int, int)> picks = [(0, -1), (1, -1)];
+
+        pc.Gold = 100;
+        Assert.Equal("You need 1500 gold.", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
+        Assert.False(ForkLegacyCost.Has(pc));
+
+        pc.Gold = 50000;
+        Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
+        Assert.Equal(48500, pc.Gold);
+        Assert.Contains(LegacyWeapons.FeatLeast, pc.Feats);
+        Assert.Equal([(1, 0, 5), (2, 1, 11)], LegacyAbilities.Slots(s.W, sword));
+        Assert.Equal(1, ForkLegacyCost.Attack(pc));
+        Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
+        Assert.Contains(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
+        Assert.DoesNotContain(sword, LegacyDiscovery.Candidates(s.W, pc));
+        Assert.Equal("You already have a legacy item.", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
+
+        var next = LegacyDiscovery.Next(s.W, pc)!;
+        Assert.Equal((2, 11000), (next.Tier, next.Cost));
+        Assert.Equal("", LegacyDiscovery.PerformNext(s.W, pc));
+        Assert.Equal(37500, pc.Gold);
+        Assert.Equal(4, ForkLegacyCost.HitPoints(pc));
+        Assert.Null(LegacyDiscovery.Next(s.W, pc));                       // nothing of the greater tier was planned
+
+        Assert.Equal("", LegacyDiscovery.Abandon(s.W, pc));
+        Assert.Equal(36500, pc.Gold);
+        Assert.False(ForkLegacyCost.Has(pc));
+        Assert.Equal(0, ForkLegacyCost.Attack(pc));
+        Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
+        Assert.DoesNotContain(LegacyWeapons.FeatLeast, pc.Feats);
+        Assert.DoesNotContain(LegacyWeapons.FeatLesser, pc.Feats);
+        Assert.Empty(LegacyAbilities.Slots(s.W, sword));
+        Assert.DoesNotContain(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
+        Assert.Contains(sword, LegacyDiscovery.Candidates(s.W, pc));
     }
 }
