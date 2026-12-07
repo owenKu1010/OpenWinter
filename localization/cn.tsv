@@ -9659,3 +9659,25 @@ Dismiss for good? It hands you what it carries and leaves.	确定永久解散？
 Dismiss	解散
 Dismiss cohort	解散追随者
 You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
+Open the runescars	打开符纹
+Left arm	左上臂
+Left chest	左胸
+Right arm	右上臂
+Right chest	右胸
+New runescars	新版符纹
+The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.	符痕狂战士的符纹改由引擎按《Unapproachable East》原书运作。关闭：使用 PRC8 脚本。
+The new runescars are not in play.	这一局没有使用新版符纹。
+Only a runescarred berserker can scribe runescars.	只有符痕狂战士能刻写符纹。
+There is no such place on the body.	身上没有这个部位。
+That place already carries a runescar.	这个部位已经有符纹。
+That spell can't be scribed as a runescar.	这个法术不能刻成符纹。
+You can't scribe runescars of that spell level yet.	你还不能刻写这一环的符纹。
+You have no runescar of that spell level left to scribe until you rest.	这一环今天的符纹刻写次数用完了，休息后恢复。
+Your Wisdom is too low for that spell level.	你的感知不足以刻写这一环。
+That caster level is not possible for this runescar.	这个符纹不能用这个施法者等级。
+You don't have the gold for the materials.	你没有足够的金币购买材料。
+Scribing it would cost you a level.	刻写它需要的经验会让你掉级。
+You can't scribe a runescar while fighting.	战斗中不能刻写符纹。
+You don't have a runescar there.	那个部位没有符纹。
+Choose which form of the spell the runescar releases.	请选择这个符纹要释放哪一种形式。
+The runescar needs a weapon you carry.	这个符纹需要一件你携带的武器。

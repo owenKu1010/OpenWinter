@@ -4098,6 +4098,10 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 - **魂能面板要的资料**（G9，`Players/ForkIncarnumPanel.cs`；不改规则）：请求 `incarnum-state` 回 `incarnum-state` 通知（职业、魂能池、已塑的灵魂融合、可塑清单）；`incarnum-shape`、`incarnum-invest` 走与脚本相同的检查，回 `incarnum-result` 再回新状态。见 NOTIFY.md。
 
+## 符痕狂战士的符纹（引擎版）
+
+系统开关 `RUNESCARS`（默认关）。开着时放射选单的铭刻符纹（法术 2777）与七个部位专长（2778–2784）不跑 PRC8 脚本，规则照 Unapproachable East（`ForkRunescars`）。请求 `runescar-state`、`runescar-scribe { place, spell, casterLevel }`、`runescar-use { place, form, item }`、`runescar-preset { op }`，回应见 `NOTIFY.md` 的 `runescar-*`。符纹存在生物变量 `OW_RS_<1–7>`（法术号＋1）、`OW_RS_CL_<1–7>`；当天已刻数 `OW_RS_USED_<环>`，完整休息清掉。
+
 ## 雜項请求（需求 459 第二批）
 
 给玩家自己的生物和它的同伴（`target`；别人的一律拒绝并给一行讯息）。每个请求之后都回传通知 `ccoh-misc` `{ target, deity, vfx:[特效号], wings, scabbards:[{baseItem, setting}], autoIdentify }`。
