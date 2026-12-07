@@ -43,6 +43,19 @@ public static partial class OpenWinterPlugin
         n.Push(t != null ? (int)t.Kind : 0);
     }
 
+    /// <summary>TraceAlignment (push as Trace; pops good-evil, then law-chaos, 0 to 100 or -1): request 706-12.</summary>
+    [NwnxFunc("OpenWinter", "TraceAlignment")]
+    static void TraceAlignment(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int kinds = n.PopInt();
+        int index = n.PopInt();
+        var list = ForkTraces.Of(n.World, n.PopObject(), (ForkTraceKind)kinds, seconds);
+        var t = index >= 0 && index < list.Count ? list[index] : null;
+        n.Push(t?.LawChaos ?? -1);
+        n.Push(t?.GoodEvil ?? -1);
+    }
+
     /// <summary>AddTrace (push the actor, the number, the text, the other or an invalid object; pops 1 kept, 2 not: no actor or recording is off).</summary>
     [NwnxFunc("OpenWinter", "AddTrace")]
     static void AddTrace(NwnxCall n)

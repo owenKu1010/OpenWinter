@@ -196,6 +196,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         e.Budget.Begin(FlagsOf(c), oneAction: _order!.SurpriseRound);
         _world.System<Rules.ForkTimeRewind>().TurnBegan(c);   // request 706-13
         Raise(TurnBeginScript, c.Id);
+        RaiseRound(c.Id);   // request 706-14
         Poke();
         return c;
     }

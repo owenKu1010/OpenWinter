@@ -28,6 +28,8 @@ public enum ForkTraceKind
     Lose = 64,
     /// <summary>A module script's own (<see cref="ForkTraces.Add"/>; Value: the script's number, Text: its words).</summary>
     Custom = 128,
+    /// <summary>A creature only walked through (request 706-12): kept on the area, a spot every <see cref="ForkTracePasses.Metres"/>.</summary>
+    Pass = 256,
 }
 
 /// <summary>One recorded deed: who did what, where and when. Names, race, gender and age are of the moment it happened.</summary>
@@ -40,6 +42,8 @@ public sealed record ForkTrace
     public string ActorName = "";
     /// <summary>The actor's racialtypes row, gender and age in years (-1 when it is not a creature).</summary>
     public int Race = -1, Gender = -1, Age = -1;
+    /// <summary>The actor's alignment then, 0 to 100 (request 706-12; -1 when it is not a creature or was not kept).</summary>
+    public int GoodEvil = -1, LawChaos = -1;
     /// <summary>The other one: the one attacked, the spell's target, where an item came from, or the item itself on a creature's or area's record.</summary>
     public uint Other = GameObject.InvalidId;
     public string OtherName = "";
@@ -72,7 +76,7 @@ public static class ForkTraces
     public const string MaxLocal = "OW_TRACE_MAX";
     public const string HoursLocal = "OW_TRACE_HOURS";
     public const string OffLocal = "OW_TRACE_OFF";
-    public const int DefaultMax = 100, DefaultHours = 24;
+    public const int DefaultMax = 100, DefaultHours = 24, MaxPasses = 20;
     /// <summary>Further blows between the same two within this many seconds are the same fight.</summary>
     public const double FightGapSeconds = 30;
     const float Foot = 0.3048f;
@@ -136,6 +140,8 @@ public static class ForkTraces
         {
             t.Race = c.Race;
             t.Gender = c.Gender;
+            t.GoodEvil = c.GoodEvil;
+            t.LawChaos = c.LawfulChaotic;
             t.Age = ForkAgeRules.Of(w).Info(c).Years;
         }
         return t;
@@ -159,6 +165,9 @@ public static class ForkTraces
         int drop = 0;
         while (drop < list.Count - 1 && (list.Count - drop > max || list[drop].Time < oldest)) drop++;
         if (drop > 0) list.RemoveRange(0, drop);
+        // Passers-by never crowd out the deeds.
+        for (int spare = list.Count(x => x.Kind == ForkTraceKind.Pass) - MaxPasses; spare > 0; spare--)
+            list.RemoveAt(list.FindIndex(x => x.Kind == ForkTraceKind.Pass));
         string raw = ToText(list);
         o.Locals.Strings[Local] = raw;
         o.Locals.Touch(Local);
@@ -199,6 +208,13 @@ public static class ForkTraces
         var t = Make(w, entered ? ForkTraceKind.Enter : ForkTraceKind.Leave, c);
         t.From = new Location(area.Id, c.Position, c.FacingDegrees);
         Keep(w, t, c, area);
+    }
+
+    /// <summary>A creature walked past here: kept on the area only.</summary>
+    public static void Passed(World w, Creature c)
+    {
+        if (Off(w) || c.Area is not { } area) return;
+        Keep(w, Make(w, ForkTraceKind.Pass, c), area);
     }
 
     /// <summary>An attack: kept on both and the area, once per pair per <see cref="FightGapSeconds"/>.</summary>
@@ -261,7 +277,7 @@ public static class ForkTraces
               .Append('\t').Append(N(t.Other)).Append('\t').Append(Clean(t.OtherName)).Append('\t').Append(N(t.Value));
             Loc(sb, t.From);
             Loc(sb, t.To);
-            sb.Append('\t').Append(Clean(t.Text)).Append('\n');
+            sb.Append('\t').Append(Clean(t.Text)).Append('\t').Append(N(t.GoodEvil)).Append('\t').Append(N(t.LawChaos)).Append('\n');
         }
         return sb.ToString();
     }
@@ -281,6 +297,7 @@ public static class ForkTraces
                     Kind = (ForkTraceKind)I(p[0]), Time = long.Parse(p[1], CultureInfo.InvariantCulture), Actor = U(p[2]), ActorName = p[3],
                     Race = I(p[4]), Gender = I(p[5]), Age = I(p[6]), Other = U(p[7]), OtherName = p[8], Value = I(p[9]),
                     From = L(p, 10), To = L(p, 15), Text = p[20],
+                    GoodEvil = p.Length > 22 ? I(p[21]) : -1, LawChaos = p.Length > 22 ? I(p[22]) : -1,
                 });
             }
             catch (FormatException) { }
@@ -291,5 +308,28 @@ public static class ForkTraces
         static uint U(string s) => uint.Parse(s, NumberStyles.Integer, CultureInfo.InvariantCulture);
         static float Fl(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
         static Location L(string[] p, int i) => new(U(p[i]), new Vector3(Fl(p[i + 1]), Fl(p[i + 2]), Fl(p[i + 3])), Fl(p[i + 4]));
+    }
+}
+
+/// <summary>Request 706-12: notes the creatures that only walk by, each time one has gone <see cref="Metres"/> from its last spot.</summary>
+public sealed class ForkTracePasses(World world) : IWorldSystem
+{
+    public const float Metres = 10f;
+    const float Every = 3f;
+    readonly Dictionary<uint, (uint Area, Vector3 At)> _last = new();
+    float _wait;
+
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < Every) return;
+        _wait = 0;
+        foreach (var c in world.AllObjects.OfType<Creature>())
+        {
+            if (c.Area is not { } area || c.IsDestroyed || c.IsDead) continue;
+            if (!_last.TryGetValue(c.Id, out var was) || was.Area != area.Id) { _last[c.Id] = (area.Id, c.Position); continue; }
+            if (Vector3.Distance(was.At, c.Position) < Metres) continue;
+            _last[c.Id] = (area.Id, c.Position);
+            ForkTraces.Passed(world, c);
+        }
     }
 }
