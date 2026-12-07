@@ -65,7 +65,7 @@ public sealed class InteractAction : GameAction
                 p.LastUsedBy = pc.Id;
                 var dlg = p.Template.GetString("Conversation");
                 if (dlg.Length > 0 && Talk) convo.Start(p, pc, dlg);
-                else if (p.Useable)
+                else if (p.Useable && !Rules.ForkOutOfTime.IsOut(p))
                 {
                     // A portal or planar merchant set by locals alone (request 266): as DoorService.Use does for a
                     // scripted ActionUseObject, which doesn't come through here.

@@ -886,6 +886,7 @@ public sealed partial class CastSpellAction : GameAction
             // 招式：放出去的这一刻算「已消耗」（架势除外，NoteManeuverCast 自己跳过）
             OpenWinter.Game.Rules.PrcManeuvers.NoteManeuverCast(world, stanceCaster, Spell);
         }
+        if (OpenWinter.Game.Rules.ForkScry.OldSpell(world, owner as Creature, Spell, world.Get(Target), TargetLocation)) return;
         if (!CastEvent(world, owner)) return;
         // "X casts <spell>" at the release, before the impact's own lines (castlines).
         if (_castingLines != null) CastingLines.Release(world, owner, Spell, _castingLines);
