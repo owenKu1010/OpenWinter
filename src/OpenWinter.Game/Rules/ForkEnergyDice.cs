@@ -26,7 +26,7 @@ public static class ForkEnergyDice
     sealed class State
     {
         public readonly Dictionary<uint, (int Sides, int Count, double At)> Rolled = new();
-        public readonly List<(uint Creator, int Spell, int Dice, double Until)> Using = new();
+        public readonly List<(uint Creator, int Spell, int Dice, double Until, int Count)> Using = new();
     }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, State> States = new();
     static State Of(World w) => States.GetValue(w, _ => new State());
@@ -74,7 +74,7 @@ public static class ForkEnergyDice
             if (w.Get(e.Creator) is not Creature source || Find(w, source) is not var (bearer, carrier, wanted)) return e;
             w.System<EffectSystem>().Remove(bearer, carrier);
             dice = Resisted(w, bearer, source, carrier.CasterLevel) ? 0 : wanted;
-            st.Using.Add((e.Creator, e.SpellId, dice, now + window));
+            st.Using.Add((e.Creator, e.SpellId, dice, now + window, rolled.Count));
         }
         if (dice == 0) return e;
         var copy = e.Clone();
@@ -86,6 +86,21 @@ public static class ForkEnergyDice
             copy.Ints[0] = copy.Ints[0] * (rolled.Count - less) / rolled.Count;
         }
         return copy;
+    }
+
+    /// <summary>
+    /// Request 642 item 7: the other variable numbers of an ability that is being weakened (its ability damage) lose the same
+    /// share as its dice. Only after the ability's energy damage has met the effect. (Empowered numbers need nothing: the share
+    /// is taken as a proportion.)
+    /// </summary>
+    public static int Lessen(World w, uint creator, int spell, int amount)
+    {
+        if (spell < 0 || amount <= 0) return amount;
+        var st = Of(w);
+        int at = st.Using.FindIndex(u => u.Creator == creator && u.Spell == spell && u.Until > w.Time);
+        if (at < 0 || st.Using[at].Dice >= 0) return amount;
+        var u = st.Using[at];
+        return amount * (u.Count - Math.Min(-u.Dice, u.Count)) / u.Count;
     }
 
     /// <summary>The effect that changes this creature's ability: its own (no range), else the nearest in range.</summary>

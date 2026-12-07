@@ -299,6 +299,12 @@ public sealed partial class EffectSystem : IWorldSystem
     bool AbilityDamageTaken(Effect e, Creature c)
     {
         if (e.Ints[0] is >= 0 and <= 2 && ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility)) return false;   // request 565 item 6
+        // Request 642 item 7: a weakened energy ability also does less ability damage.
+        if (e.Ints[1] > 0 && ForkEnergyDice.Lessen(_world, e.Creator, e.SpellId, e.Ints[1]) is var kept && kept < e.Ints[1])
+        {
+            e.Ints[1] = kept;
+            if (kept <= 0) return false;
+        }
         // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
         if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
         {
