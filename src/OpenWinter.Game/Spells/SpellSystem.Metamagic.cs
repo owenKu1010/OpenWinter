@@ -114,6 +114,7 @@ public sealed partial class SpellSystem
         if (ForkRaceWords.CureOrInflict(_world, _world.Get(e.Creator), e.SpellId, heal: false) is > 0 and var harm) { e = e.Clone(); e.Ints[0] += harm; }
         // Smiting Spell and the like: more damage on the next damaging spell, once on each target.
         if (Rules.ForkNextSpellDamage.Extra(_world, e.Creator, e.SpellId, target.Id, ContextSeconds) is > 0 and var smite) { e = e.Clone(); e.Ints[0] += smite; }
+        if (Combat.ThrallGrazztRules.Extra(_world, e.Creator, e.SpellId, target, ContextSeconds) is > 0 and var betrayal) { e = e.Clone(); e.Ints[0] += betrayal; }   // Spell Betrayal and Spell Strike
         var ctx = ContextFor(e, target);
         if (ctx == null)
         {
