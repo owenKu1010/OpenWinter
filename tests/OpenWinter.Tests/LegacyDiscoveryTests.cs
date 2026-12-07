@@ -58,6 +58,17 @@ public class LegacyDiscoveryTests
         Assert.True(LegacyDiscovery.Works("PROP", "deflect"));
     }
 
+    /// <summary>A recipe's spell is the spell of that name, not another whose label merely starts the same way.</summary>
+    [DataFact]
+    public void A_recipe_spell_is_not_matched_in_the_middle_of_a_word()
+    {
+        using var s = new ForkManeuversTests.Scene(table: false);
+        Table(s, "spells", "   Label Name\r\n0 Flying_Debris 1\r\n1 MountainFortressStance 1\r\n2 Antimagic_Field 1\r\n3 ZH_Fly 1\r\n");
+        Assert.Equal(3, ConstructMaking.SpellNamed(s.W, "fly"));
+        Assert.Equal(-1, ConstructMaking.SpellNamed(s.W, "mount"));
+        Assert.Equal(2, ConstructMaking.SpellNamed(s.W, "antimagic"));
+    }
+
     static void Table(ForkManeuversTests.Scene s, string name, string text)
     {
         var source = new MemorySource(name);
