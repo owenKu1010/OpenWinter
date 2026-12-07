@@ -3229,6 +3229,10 @@ float OW_OutOfTimeLeft(object oObject);
 int OW_IncorporealFor(object oCreature, float fSeconds);
 // The seconds left on that timer (0 when none).
 float OW_IncorporealLeft(object oCreature);
+// time on the road (接口 629; DMG p.164 Forced March; tabletop rules)
+// The game seconds oCreature (a player) has spent moving on land since it last rested: not flying, swimming, burrowing or clinging; the count starts over
+// after a rest. The same number is its int OW_WALKED_SECONDS. Whoever sets the Constitution checks reads it.
+int OW_WalkedSeconds(object oCreature);
 // moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
 // Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
 int OW_AreaOfEffectMove(object oAoE, location lTo);
@@ -7764,4 +7768,11 @@ float OW_IncorporealLeft(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "IncorporealLeft");
     return NWNXPopFloat();
+}
+
+int OW_WalkedSeconds(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "WalkedSeconds");
+    return NWNXPopInt();
 }
