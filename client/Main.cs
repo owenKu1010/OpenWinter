@@ -467,6 +467,8 @@ public partial class Main : Node3D
         hud.AddChild(bazaar);
         dialog.OpenBazaar = bazaar.Open;
         dialog.OpenDragonRite = rite.Open;
+        dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
+        dialog.HostsRules = () => _server != null;
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
@@ -540,6 +542,9 @@ public partial class Main : Node3D
         hud.AddChild(UI.WishWindow.Create(_session, _interaction));   // K: limited wish (wish-pick / wish-answer)
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
+        hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
+        hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)
+        hud.AddChild(UI.PickAskWindow.Create(_session));   // 655: a script asks for a place or a creature (places / known-creatures, ask)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
@@ -555,6 +560,7 @@ public partial class Main : Node3D
         // PRC8's spellbook: ours instead (its spells, and the runescar and soulmeld buttons in its header), unless the character
         // still needs PRC8's (it plays PRC8's incarnum, or the server has not said yet).
         var prcBook = new UI.PrcNativeWindows.PrcSpellbookGate(_session);
+        UI.MartialWindow.OpenSpellbook = () => { if (!Spellbook.Visible) Spellbook.Toggle(); };
         Nui.ReplacedWith[UI.PrcNativeWindows.PrcSpellbook] = _ =>
         {
             if (prcBook.Needed) return false;
@@ -564,6 +570,7 @@ public partial class Main : Node3D
         // PRC8 runescar scribing: ours while the server plays RUNESCARS (A4), else PRC8's drawn as ours.
         Nui.ReplacedWith[UI.Nui.Model.RunescarScribeLayout.WindowId] = _ => UI.RunescarWindow.ReplacesPrc(_session);
         Nui.Skinned[UI.Nui.Model.RunescarScribeLayout.WindowId] = UI.PrcRunescarWindow.Show;   // PRC8 runescar scribing, drawn as ours
+        Nui.ReplacedWith[UI.Nui.Model.BinderPactsLayout.WindowId] = _ => UI.BinderWindow.ReplacesPrc(_session);   // ours under BINDING (A14)
         Nui.Skinned[UI.Nui.Model.BinderPactsLayout.WindowId] = UI.PrcBinderWindow.Show;   // PRC8 vestige pacts, drawn as ours
                AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);

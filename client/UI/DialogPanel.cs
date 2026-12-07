@@ -22,6 +22,14 @@ public partial class DialogPanel : Control
     public Action? OpenLook;
     /// <summary>Opens the dragonblood rebirth (request 425), a card of the handbook's "Your character" under the tabletop rules.</summary>
     public Action? OpenDragonRite;
+    /// <summary>
+    /// Opens the game's own rules page (the options' Rules, where PRC8's switches are the finer rules): the handbook's
+    /// "Alter code switches" card opens it instead of PRC8's switch pages. Set only where this game is hosted here (the host
+    /// decides the rules); otherwise the card opens PRC8's pages as before.
+    /// </summary>
+    public Action? OpenRules;
+    /// <summary>Whether this game is hosted here (OpenRules applies only then).</summary>
+    public Func<bool>? HostsRules;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>

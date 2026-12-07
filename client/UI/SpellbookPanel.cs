@@ -213,6 +213,8 @@ public partial class SpellbookPanel : UiTheme.Window
             if (_descPopup is { Visible: true } && _descSpell == (key >= 0 ? key : id)) FillDescription();
             return;
         }
+        // J4 e8cb8c65: the Augmentation feat under the tabletop rules opens the book's augmentation (in place of PRC8's psi_augment_conv).
+        if (m.Kind == "psi-augment-open") { ShowPsionics(); return; }
         if (m.Kind == "spellbook-error" && m.Subject == Session.ControlledId)
         {
             using var e = JsonDocument.Parse(m.Json);
