@@ -33,6 +33,9 @@ int OW_Rule(string sName, int nDefault = 0);
 // 0 when PRC8's is (always under the classic rules).
 int OW_SystemOn(string sCode);
 
+// How many times oCreature took nFeat: 0 without it (or on an older engine), more than 1 only for a GAINMULTIPLE feat.
+int OW_FeatCount(object oCreature, int nFeat);
+
 // How long a bonus lasts (OW_Grant).
 const string OW_LASTS_SESSION = "Session";  // until the character leaves; a saved game keeps it. Give it again on entering
 const string OW_LASTS_REST = "Rest";        // until it rests, too
@@ -931,6 +934,14 @@ int OW_CreatureInfo(object oCreature, string sName, int nDefault = 0)
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_FeatCount(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "FeatCount");
+    return NWNXPopInt();
 }
 
 int OW_SystemOn(string sCode)

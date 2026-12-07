@@ -69,7 +69,8 @@ public static class ForkPsicrystal
         int level = ForkPsionics.HighestManifesterLevel(w, master);
         for (int feat = FeatImproved1; feat <= FeatImproved3; feat++)
             if (CreatureRules.HasFeat(w, master, feat, ignoreUses: true)) level++;
-        return level;
+        // taken again and again as one GAINMULTIPLE feat (request 774): each further time is one more
+        return level + Math.Max(0, CreatureRules.FeatCount(w, master, FeatImproved1) - 1);
     }
 
     static int Steps(World w, Creature master) => Math.Max(0, (Level(w, master) - 1) / 2);

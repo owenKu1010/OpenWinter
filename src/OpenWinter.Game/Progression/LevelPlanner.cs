@@ -387,6 +387,8 @@ public static partial class ProgressionRules
         // Spell-level requirements look at the character before a later level (prog_feats: a fighter's first wizard
         // level takes no Combat Casting), at a new character as it will be (a first-level wizard can: menu capture c27).
         var spellsFrom = before.TotalLevel > 0 ? before : null;
+        // powers learnt at this level count for a feat that needs them (PHB p.87: gained the same level)
+        var learning = ch.Spells.Values.SelectMany(l => l).ToHashSet();
         var chosen = new List<int>();
         // 招式不走进专长（PRC 用专长只是没别的办法）；这里按「已知法术」的模型处理，见下方 SpellPick。
         var maneuverFeats = new List<int>();
@@ -415,7 +417,7 @@ public static partial class ProgressionRules
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
-                var unmet = !asGeneral && !asBonus && asGroups.All(g => g.NoPrereq) ? new List<RuleError>() : FeatPrerequisiteErrors(w, s, f, others, spellsFrom);     // 380: PickFree
+                var unmet = !asGeneral && !asBonus && asGroups.All(g => g.NoPrereq) ? new List<RuleError>() : FeatPrerequisiteErrors(w, s, f, others, spellsFrom, learning);     // 380: PickFree
                 if (unmet.Count > 0)
                 {
                     string prefix = FeatName(w, f) + ": ";
@@ -440,7 +442,7 @@ public static partial class ProgressionRules
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
             if (!(isGrouped && !isGeneral && !isBonus && plan.PickGroups.Where(g => g.Offers(f, cc.Level)).All(g => g.NoPrereq)))     // 380: PickFree
-                plan.Errors.AddRange(FeatPrerequisiteErrors(w, s, f, others, spellsFrom));
+                plan.Errors.AddRange(FeatPrerequisiteErrors(w, s, f, others, spellsFrom, learning));
             if (isGrouped) grouped.Add((f, isGeneral));
             else if (isGeneral && isBonus) either++;
             else if (isGeneral) onlyGeneral++;

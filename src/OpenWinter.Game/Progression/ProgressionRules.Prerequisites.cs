@@ -216,6 +216,15 @@ public static partial class ProgressionRules
         var list = new List<ClassPrerequisite>();
         var t = Sub(w, ForkPnpClassTables.PreReqTable(w, cls));   // tabletop rules: ForkPnpPreReq when filled
         var needs = new Dictionary<string, int>();
+        // In a group that counts its rows, a feat that counts as others (ForkCountsAs) fills one of them only.
+        var aliased = new Dictionary<string, HashSet<int>>();
+        bool CountedFeat(string group, int feat)
+        {
+            if (HasFeatItself(w, c, feat)) return true;
+            if (!aliased.TryGetValue(group, out var used)) aliased[group] = used = new HashSet<int>();
+            int from = AliasOf(w, c, feat, used);
+            return from >= 0 && used.Add(from);
+        }
         var order = new List<string>();
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -345,7 +354,7 @@ public static partial class ProgressionRules
                     Yes(HasDeity(c, p1), "", string.Join(" or ", DeityNames(p1)));
                     In(type);
                     break;
-                case "FEATGRP": Yes(HasPrerequisiteFeat(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "FEATGRP": Yes(CountedFeat($"G{i2}", i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "CLASSGRP": Yes(CreatureRules.ClassLevel(c, i1) > 0, "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "RACEGRP": Yes(c.IsRace(i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "DOMAINGRP": Yes(HasDomain(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
@@ -370,7 +379,7 @@ public static partial class ProgressionRules
                 }
                 case "FEATOF":
                     needs[$"FEATOF:{i2}"] = i2;
-                    Yes(HasPrerequisiteFeat(w, c, i1), "", FeatName(w, i1));
+                    Yes(CountedFeat($"FEATOF:{i2}", i1), "", FeatName(w, i1));
                     In($"FEATOF:{i2}");
                     break;
                 case "SCHOOLSPELLS":

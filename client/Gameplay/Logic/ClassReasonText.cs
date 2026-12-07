@@ -77,6 +77,7 @@ public static class ClassReasonText
     static readonly (Regex Pattern, string Template)[] FeatTable =
     [
         R(@"^requires base attack bonus \+(\d+)\.$", "requires base attack bonus +{0}."),
+        R(@"^requires the power (.+)\.$", "requires the power {0}."),
         R(@"^requires (STR|DEX|CON|INT|WIS|CHA) (\d+)\.$", "requires {0} {1}."),
         R(@"^requires the ability to cast level (\d+) spells\.$", "requires the ability to cast level {0} spells."),
         R(@"^requires one of (.+)\.$", "requires one of {0}."),

@@ -7227,6 +7227,7 @@ ClassReason: Requires one of: {0}.	需要以下任一项：{0}
 ClassReason: Requires {0} of: {1}.	需要以下其中 {0} 项：{1}
 ClassReason: Expanded Knowledge gives {0} of these powers: only they may come from another list, and they must be below your highest power level.	其中 {0} 个名额来自扩展知识：只有它们能选别的清单的异能，而且位阶要低于你能展现的最高位阶
 ClassReason: requires base attack bonus +{0}.	需要基本攻击加值 +{0}
+ClassReason: requires the power {0}.	需要掌握异能{0}
 ClassReason: requires {0} {1}.	需要{0} {1}
 ClassReason: requires the ability to cast level {0} spells.	需要能施放 {0} 级法术
 ClassReason: requires one of {0}.	需要以下任一专长：{0}
