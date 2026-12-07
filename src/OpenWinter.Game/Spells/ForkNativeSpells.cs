@@ -76,7 +76,7 @@ public static class ForkNativeSpells
 public sealed class NativeSpell
 {
     public const int Fortitude = 1, Reflex = 2, Will = 3;
-    public const int ShapeSphere = 1, ShapeCone = 4, ShapeLine = 0;   // as SHAPE_SPHERE, SHAPE_SPELLCONE, SHAPE_SPELLCYLINDER
+    public const int ShapeSphere = 4, ShapeCone = 3, ShapeLine = 0;   // SHAPE_SPHERE 4, SHAPE_SPELLCONE 3 (from the caster at the target), SHAPE_SPELLCYLINDER 0
 
     public World World { get; }
     public GameObject Caster { get; }
