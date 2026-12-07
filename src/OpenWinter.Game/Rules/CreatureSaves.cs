@@ -360,7 +360,7 @@ public static partial class CreatureRules
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
         rank += ForkVersusCreature.SkillBonus(w, c, skill, versus) + ForkFeatTables.SkillVersus(w, c, skill, versus);   // 接口 261, request 416
-        rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill);   // 278
+        rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill) + ForkDragonCraft.Intimidate(w, c, versus, skill);   // 278, 636
         rank += ForkLanguageEffects.TakeSkillPenalty(w, c, versus, skill);   // request 348 L2-L4
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
