@@ -7704,6 +7704,15 @@ int OW_GetEffectiveClassLevel(object oCreature, int nClass)
     return NWNXPopInt();
 }
 
+// Request 699: how many times oCreature has nFeat: 0 without it, more than 1 when a class variant let it be picked again.
+int OW_GetFeatTimes(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "FeatTimes");
+    return NWNXPopInt();
+}
+
 // Request 691: whirlwind armour: oCreature becomes a whirlwind (again while it lasts: ends it). Uses left today, -1 can't.
 int OW_ElemWhirl(object oCreature)
 {

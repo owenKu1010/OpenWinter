@@ -87,7 +87,10 @@ public static class LevelApplier
             if (!gained.Contains(f) && !c.Feats.Contains(f)) gained.Add(f);
         // The level's history lists the chosen feats, then every feat the class grants at the level, also one the
         // creature had already (nwserver nwnx_creature_levels: a rogue level lists Light Armour Proficiency again).
-        var listed = ch.Feats.Concat(plan.AllGrantedFeats).Distinct().ToList();
+        // Request 699: a repeat pick is counted, and listed apart so that taking the level back leaves the feat held before.
+        var listed = ch.Feats.Concat(plan.AllGrantedFeats).Distinct()
+            .Where(f => !(plan.RepeatPicks.Contains(f) && c.Feats.Contains(f))).ToList();
+        foreach (int f in plan.RepeatPicks) ForkPickGroups.AddRepeat(c, f, 1);
         c.Feats.AddRange(gained);
         GreatAbilities.Gain(c, gained);
 
@@ -211,6 +214,8 @@ public static class LevelApplier
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             GreatAbilities.Mark(e);
+            if (plan.RepeatPicks.Count > 0)
+                e.SetList(ForkPickGroups.RepeatField, plan.RepeatPicks.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
             history.Add(e);
             entry = e;
             foreach (var k in c.Classes) k.CastAdvance = null;

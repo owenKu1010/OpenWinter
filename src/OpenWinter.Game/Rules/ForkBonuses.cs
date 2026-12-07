@@ -231,6 +231,7 @@ public static class ForkBonuses
             if (Types.FirstOrDefault(x => x.Equals(t.Get(r, "Type").Trim(), StringComparison.OrdinalIgnoreCase)) is not { } type) type = "untyped";
             string cond = t.Get(r, "Cond").Trim();
             all ??= own.ToList();
+            amount *= Progression.ForkPickGroups.Times(c, feat);                            // request 699: picked again
             all.Add(new Bonus($"featgrant/{feat}/{r}", item, type, amount, Lasts.Keep, cond is "****" ? "" : cond));
         }
         return all ?? own;

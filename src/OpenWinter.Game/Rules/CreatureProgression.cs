@@ -240,6 +240,8 @@ public static partial class CreatureRules
         var skills = entry.GetList("SkillList");
         for (int i = 0; i < skills.Count && i < c.Skills.Length; i++)
             c.Skills[i] = Math.Max(0, c.Skills[i] - (sbyte)skills[i].GetInt("Rank"));
+        foreach (var f in entry.GetList(Progression.ForkPickGroups.RepeatField))
+            Progression.ForkPickGroups.AddRepeat(c, (int)f.GetInt("Feat"), -1);
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");

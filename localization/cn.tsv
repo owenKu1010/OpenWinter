@@ -10407,3 +10407,5 @@ Class this level raises	本级提升的职业
 This level raises no class of your choice.	这一级不能选择提升职业。
 Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
+The {0} pick of this level must be a new one.	本级的{0}只能选新的。
+Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。

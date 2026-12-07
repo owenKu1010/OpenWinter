@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 462 | 需求 699：职业变体的自选名额按等级给不同数量、可重复挑（只 PnP）。`fork_variant` 的 `PickCount` 可写 `数量@职业等级;…`（如 `1@1;2@5`，纯数字照旧）；新选填栏 `Repeat`：`1`＝已经有的专长可以再挑，`BOOST`＝一级给两个以上时其中正好一个是再挑、其余要新的（UA 偏好自然环境）。再挑次数记在生物整数 `OW_FEATSTACK_<专长>`，`fork_feat_grant` 的 Amount 按次数相乘；脚本 `OW_GetFeatTimes`（NWNX `OpenWinter.FeatTimes`）。需求 699 |
 | 461 | 需求 693：进阶职业提升原有职业的职业能力（传古斗士，两套规则）。classes.2da 新列 `ForkClassAdvance`＝本职业哪些等级提升（如 `2,3,4,5,6,8,9,10`）；每级选一个原有职业（`LevelChoice` `classAdvance`，计划里 `classAdvance` {choices, chosen}；NPC 取等级最高的），记在升级纪录里（掉级自动收回）。该职业的专长表、奖励专长、驱散、fork_* 表等按“有效等级”算；生命骰、BAB、豁免、技能点、`GetLevelByClass` 不变；施法仍走 `ForkCastAdvance`，跟同一个选择。脚本 `OW_GetEffectiveClassLevel(生物, 职业)`。先决条件新类型 `CHARLEVEL`（ReqParam1＝最低角色等级）。 |
 | 460 | 需求 691：旋风盔甲。`fork_elembound` 选填列 `WhirlRounds`、`WhirlUses`（每日）、`WhirlSize`（空＝4 大型：DC 16、2d6）。脚本 `OW_ElemWhirl(生物)`、客户端请求 `elem-whirl`：穿戴者化为旋风（照 MM 风元素旋风，不占生物自己的 `OW_WHIRLWIND`、不设 10 分钟冷却）；持续中再用一次提前结束，脱下盔甲也结束。返回今天剩余次数，不能用返回 -1。 |
 | 459 | 需求 690：祈愿术的附魔模式（PHB p.302）。脚本 `OW_WishEnchant(玩家, 施法者等级=0)` 打开一次附魔页：免制作专长、先决法术、金币和天数，经验＝平常的两倍＋5000（不能掉级），物品施法者等级＝祈愿施法者等级；加值上限等其余限制照旧。页面可“凭空造”一件可附魔的普通物品（武器、盔甲、盾、戒指、穿戴物；一次一件，没用就随祈愿消失）。请求 `wish-conjure` {baseItem}、`wish-close`；通知 `enchant-pick` 多 `wish`、`blanks`:[{baseItem,resref,name}]，`enchant-item` 多 `wish`。 |
@@ -551,6 +552,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.FeatTimes` | 生物、专长 | 它有这个专长几次：0 没有，1，再挑过则更多（需求 699）。包装 `OW_GetFeatTimes` |
 | `OpenWinter.EffectiveClassLevel` | 压入生物、职业行号；弹出职业能力用的有效等级（461） |
 | `OpenWinter.ElemWhirl` | 压入生物；弹出剩余次数或 -1（460） |
 | `OpenWinter.WishEnchant` | 压入玩家、施法者等级；弹出 1 表示页面已开（459） |
@@ -3616,6 +3618,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_FEATSTACK_` | 生物整数（后接专长行号，引擎内部）：该专长被再挑的次数（`fork_variant` 的 Repeat，需求 699；降级时扣回） |
 | `OW_ELEMWHIRL_DAY` / `OW_ELEMWHIRL_USED` | 盔甲整数：旋风盔甲当日与已用次数（460） |
 | `OW_WISH_ENCHANT` | 角色整数：开着的祈愿附魔，值＝施法者等级（459） |
 | `OW_WISH_BLANK` | 物品整数：祈愿凭空造出、还没附魔的物品（459） |
