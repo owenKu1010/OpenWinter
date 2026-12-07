@@ -10303,3 +10303,12 @@ No spell of this level to choose.	这一环没有可以指定的法术。
 Choose a thematic spell?	指定专旨法术？
 {0} becomes your level {1} thematic spell. This can't be changed.	{0}将成为你的第 {1} 环专旨法术。之后不能更改。
 Choose a thematic spell for each spell level, and the look of your casting.	为每一环指定专旨法术，并选择施法外观。
+Casting gesture	施法手势
+Projectile	飞行物
+Impact	命中
+Theme preset	主题预设
+Your own mix	自选组合
+All as they were	全部原样
+As it was	原样
+{0}: as the spell itself shows it.	{0}：保持法术原本的样子。
+{0}: {1} (a light or sound, no model to show)	{0}：{1}（光效或声音，没有模型可预览）
