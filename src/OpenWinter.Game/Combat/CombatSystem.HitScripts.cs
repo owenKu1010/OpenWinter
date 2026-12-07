@@ -58,7 +58,7 @@ public sealed partial class CombatSystem
         }
         if (att.Locals.Strings.GetValueOrDefault(NextHitScriptLocal) is { Length: > 0 } next
             && att.Locals.Strings.GetValueOrDefault(NextHitKindLocal) is var kind
-            && OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(string.IsNullOrWhiteSpace(kind) ? "any" : kind, a.Weapon, a.CreatureWeapon))
+            && OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(string.IsNullOrWhiteSpace(kind) ? "any" : kind, a.Weapon, a.CreatureWeapon, att))
         {
             foreach (var name in next.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 if (!chosen.Contains(name)) chosen.Add(name);
