@@ -161,6 +161,30 @@ public class ForkPsiMetaTests
     }
 
     [DataFact]
+    public void TheExtraSwiftActionAndANormalActionCannotBothManifestInOneRound()
+    {
+        var (f, w, pc) = Setup(powerRow: "meta_log 0 **** **** Swift -"); using var _ = f;
+        var te = OpenWinter.Game.Combat.TurnEconomy.Swift;
+        pc.InCombat = true;
+        // normal first, then the extra: refused
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        pc.Locals.Ints[OpenWinter.Game.Combat.TurnEconomy.ExtraSwift] = 1;
+        Assert.NotNull(ForkPsionics.MultitaskRefusal(w, pc, te));
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(1, w.Module.Locals.Ints["runs"]);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        // the extra first, then a normal one: refused
+        OpenWinter.Game.Combat.TurnEconomy.Note(w, pc, te);
+        pc.Locals.Ints[OpenWinter.Game.Combat.TurnEconomy.ExtraSwift] = 1;
+        Assert.Null(ForkPsionics.MultitaskRefusal(w, pc, te));
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.ExtraManifested));
+        Assert.NotNull(ForkPsionics.MultitaskRefusal(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Null(ForkPsionics.MultitaskRefusal(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+    }
+
+    [DataFact]
     public void ExpandedKnowledgeAddsOnePickFromAnotherList()
     {
         var (f, w, pc) = Setup(8); using var _ = f;

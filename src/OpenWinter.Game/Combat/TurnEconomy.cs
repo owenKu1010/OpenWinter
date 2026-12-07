@@ -78,6 +78,8 @@ public static class TurnEconomy
         c.Locals.Ints.Remove(ExtraSwiftUsed);
         c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
         c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
+        c.Locals.Ints.Remove(Rules.ForkPsionics.ExtraManifested);           // request 599
+        c.Locals.Ints.Remove(Rules.ForkPsionics.NormalManifested);
         Rules.ForkBeholder.NewRound(c);
         SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
     }
