@@ -653,6 +653,25 @@ public class ForkMiscApi393Tests
         Assert.False(foe.IsDestroyed);
     }
 
+    /// <summary>714: a fire with a difficulty takes a full-round action and a save; one nobody plays tries by itself.</summary>
+    [Fact]
+    public void AlchemicalFireIsPutOutByASave()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        foe.CurrentHitPoints = foe.MaxHitPoints = 100;
+        var fire = s.W.System<ForkBurning>();
+        Assert.True(fire.Ignite(s.Pc, 1, foe, 1, 4, 255));
+        Assert.Contains(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.Contains(fire.Douse(s.Pc), new[] { ForkBurning.Failed, ForkBurning.Done });   // only a natural 20 passes
+        fire.Extinguish(s.Pc);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.True(fire.Ignite(foe, 3, s.Pc));
+        for (int i = 0; i < 80 && fire.IsBurning(foe); i++) s.F.Server.Tick(.1f);
+        Assert.False(fire.IsBurning(foe));   // its move action put it out before the first round burned
+        Assert.Equal(100, foe.CurrentHitPoints);
+    }
+
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
     [Fact]
     public void AVoiceHeardCanBeImitated()

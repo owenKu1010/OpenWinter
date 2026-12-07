@@ -847,6 +847,8 @@ public static class AbilityRequests
             turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
+            // request 714: she or her companion is on fire: its radial puts it out
+            burning = cr != null && BurningRequests.Own(pc, cr) && w.System<Rules.ForkBurning>().IsBurning(cr),
             canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
             // request 677: an eye or a hand of one's own that is out
             severedEye = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Eye) != null,
