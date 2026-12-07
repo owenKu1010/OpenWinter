@@ -101,7 +101,8 @@ public class LegacyDiscoveryTests
         Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
         Assert.Contains(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
         Assert.DoesNotContain(sword, LegacyDiscovery.Candidates(s.W, pc));
-        Assert.Equal("You already have a legacy item.", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
+        var second = s.W.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        Assert.Equal("You already have a legacy item.", LegacyDiscovery.Perform(s.W, pc, second.Id, "T1", picks, 0));
 
         var next = LegacyDiscovery.Next(s.W, pc)!;
         Assert.Equal((2, 11000), (next.Tier, next.Cost));
@@ -110,13 +111,32 @@ public class LegacyDiscoveryTests
         Assert.Equal(4, ForkLegacyCost.HitPoints(pc));
         Assert.Null(LegacyDiscovery.Next(s.W, pc));                       // nothing of the greater tier was planned
 
+        // more abilities later: they take the next free levels, at no price
+        Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "", [(1, -1)], 0));
+        Assert.Equal(37500, pc.Gold);
+        Assert.Equal((5, 1, 12), LegacyAbilities.Slots(s.W, sword)[^1]);
+
+        // destroyed: the costs come back; the remains are bound again by redoing the highest ritual
+        LegacyDiscovery.Broken(s.W, sword);
+        Assert.True(LegacyDiscovery.IsRemains(sword));
+        Assert.False(ForkLegacyCost.Has(pc));
+        Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
+        Assert.Empty(LegacyAbilities.Slots(s.W, sword));
+        Assert.DoesNotContain(LegacyWeapons.FeatLeast, pc.Feats);
+        Assert.Equal("", LegacyDiscovery.Reforge(s.W, pc, sword, 0));
+        Assert.Equal(26500, pc.Gold);
+        Assert.False(LegacyDiscovery.IsRemains(sword));
+        Assert.Equal(5, LegacyAbilities.Slots(s.W, sword).Count);
+        Assert.Contains(LegacyWeapons.FeatLesser, pc.Feats);
+        Assert.Equal(4, ForkLegacyCost.HitPoints(pc));
+
         var companion = s.Spawn(2, 0);
         companion.Master = pc.Id;
         companion.Locals.Ints[LegacyAbilities.CompanionLocal] = 1;
         Assert.Equal("", LegacyDiscovery.Abandon(s.W, pc));
         Assert.True(companion.IsDestroyed || companion.Destroying);
         Assert.False(sword.Locals.Ints.ContainsKey(LegacyAbilities.ItemIntLocal));
-        Assert.Equal(36500, pc.Gold);
+        Assert.Equal(25500, pc.Gold);
         Assert.False(ForkLegacyCost.Has(pc));
         Assert.Equal(0, ForkLegacyCost.Attack(pc));
         Assert.Equal(0, ForkLegacyCost.HitPoints(pc));

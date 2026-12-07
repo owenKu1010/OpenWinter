@@ -34,12 +34,43 @@ public partial class LegacyWindow
         static string S(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         _master = B(r, "master"); _masterActive = B(r, "masterActive");
         _swapping = -1; _swapRows = [];
+        _remains = r.TryGetProperty("remains", out var left) && left.ValueKind == JsonValueKind.Array
+            ? left.EnumerateArray().Select(x => ((uint)I(x, "id"), S(x, "name"), I(x, "tier"), I(x, "cost"), B(x, "can"),
+                x.GetProperty("why").EnumerateArray().Select(y => y.GetString() ?? "").ToList(), B(x, "needSave"))).ToList()
+            : [];
         _canTransfer = B(r, "canTransfer"); _moving = -1; _moveItems = [];
         static List<string> L(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [];
         _abilities = r.TryGetProperty("abilities", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Select(a => new AbilityInfo(I(a, "i"), S(a, "name"), I(a, "level"), B(a, "unlocked"), I(a, "uses"), I(a, "max"), S(a, "kind"), S(a, "desc"),
                 B(a, "canSwap"), B(a, "canAdd"), B(a, "lent"), L(a, "picks"), L(a, "chosen"))).ToList()
             : [];
+    }
+
+    List<(uint Id, string Name, int Tier, int Cost, bool Can, List<string> Why, bool NeedSave)> _remains = [];
+
+    /// <summary>Remains of destroyed legacy items: repaired, they can be reforged with a ritual.</summary>
+    void FillRemains()
+    {
+        foreach (var (id, name, tier, cost, can, why, needSave) in _remains)
+        {
+            var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.AddChild(Ui.Text(UiLanguage.F("Remains of {0}: {1}, {2} gold.", name, UiLanguage.T(TierName(tier)), cost), Ui.TextStyle.Caption));
+            OptionButton? save = null;
+            if (needSave)
+            {
+                save = new OptionButton { FitToLongestItem = false };
+                foreach (var s in new[] { "Fortitude", "Reflex", "Will" }) save.AddItem(UiLanguage.T(s));
+                row.AddChild(save);
+            }
+            uint item = id; int price = cost;
+            var go = Ui.Ghost(UiLanguage.T("Reforge"), () => Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Reforge"),
+                UiLanguage.F("Pay {0} gold to reforge the legacy item? Its personal costs are paid again.", price),
+                UiLanguage.T("Reforge"), () => _session.Request("legacy-reforge", new { item, save = save == null ? 0 : save.Selected + 1 })));
+            go.Disabled = !can;
+            row.AddChild(go);
+            _own.AddChild(row);
+            foreach (var reason in why) _own.AddChild(Ui.Text(Reason(reason), Ui.TextStyle.Caption, Palette.Danger));
+        }
     }
 
     void SwapListed(JsonElement r)

@@ -15,7 +15,7 @@ public static class LegacyDiscoveryRequests
             code = t.Code, name = t.Name, least = t.Least, lesser = t.Lesser, greater = t.Greater,
             levels = t.Levels.Select(l => new[] { l.Level, l.Attack, l.Save, l.OneSave, l.Skill, l.CasterLevel, l.ManifesterLevel, l.HitPoints, l.SkillPoints, l.PowerPoints, l.SpellSlot }).ToArray(),
         }).ToArray();
-        var abilities = LegacyDiscovery.Abilities(w).Select(a => new { row = a.Row, name = a.Name, list = a.List.ToString(), cl = a.CasterLevel, text = a.Text, known = a.Known, choice = LegacyDiscovery.ChoiceKind(a) }).ToArray();
+        var abilities = LegacyDiscovery.Abilities(w).Select(a => new { row = a.Row, name = a.Name, list = a.List.ToString(), cl = a.CasterLevel, text = a.Text, known = a.Known, choice = LegacyDiscovery.ChoiceKind(a), enhancement = a.Param is "enh_weapon" or "enh_armor" }).ToArray();
         var skills = w.Resources.TwoDA("skills");
         var choices = new Dictionary<string, object[]>
         {
@@ -25,7 +25,29 @@ public static class LegacyDiscoveryRequests
             ["skill"] = Enumerable.Range(0, skills.RowCount).Where(i => (skills.Get(i, "Label") ?? "").Length > 0)
                 .Select(i => (object)new { value = i, name = Progression.ProgressionRules.SkillName(w, i) }).ToArray(),
         };
-        w.Output?.Notify("legacyforge-open", r.Player, new { items, tables, abilities, choices }, r.Player);
+        // one's unearthed legacy: more abilities may be added to it
+        object? owned = null;
+        if (LegacyDiscovery.ItemOf(w, r.Player) is { } mine)
+        {
+            var all = LegacyDiscovery.Abilities(w).ToDictionary(a => a.Row);
+            owned = new
+            {
+                id = mine.Id, name = mine.Name.Resolve(w.Resources.Talk), resref = mine.ResRef, table = r.Player.Locals.Strings.GetValueOrDefault(ForkLegacyCost.TableLocal, ""),
+                abilities = LegacyAbilities.Slots(w, mine).Where(s => all.ContainsKey(s.Row)).Select(s => new { level = s.Level, name = all[s.Row].Name }).ToArray(),
+            };
+        }
+        w.Output?.Notify("legacyforge-open", r.Player, new { items, tables, abilities, choices, owned }, r.Player);
+    }
+
+    /// <summary>The special abilities an enhancement slot may give on that item: {item}; answers legacyforge-specials {item, rows[{value, name, plus}]}.</summary>
+    [ClientRequest("legacyforge-specials")]
+    static void Specials(Request r)
+    {
+        var w = r.World;
+        if (r.Obj<Objects.Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
+        var rows = LegacyDiscovery.Specials(w, item).Select((s, i) => new { value = i, plus = s.Plus, name = Examine.PropertyText(w, ItemEnchanting.Parse(s.Spec)!) })
+            .Where(x => x.name.Length > 0).ToArray();
+        w.Output?.Notify("legacyforge-specials", r.Player, new { item = item.Id, rows }, r.Player);
     }
 
     /// <summary>picks = "row:choice" in the order chosen, comma separated; choice -1 when none is made or asked.</summary>
