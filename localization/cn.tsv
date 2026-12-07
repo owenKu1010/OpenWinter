@@ -10551,3 +10551,58 @@ Blank staff	空白法杖
 Blank scepter	空白短杖
 Empty vial	空小瓶
 Herb	药草
+Your armour can't turn you into a whirlwind now.	现在无法借盔甲化为旋风。
+You become a whirlwind ({0} uses left today).	你化为旋风（今天还能用 {0} 次）。
+You are no longer a whirlwind.	你恢复了原形。
+Vessel	载具
+The item's making waits: today's power points are needed.	物品制作暂停：需要今天的灵能点。
+You need {0} power points today.	今天需要 {0} 点灵能点。
+You don't have the power points for it today.	你今天的灵能点不够。
+A relic's base effect works for anyone of its god's alignment or one step from it.	圣物的基础效果，阵营与其神祇相同或只差一步的人都能使用。
+Its relic powers work only for a worshipper with the divine connection: give up a spell slot of the tier's level until you rest (a paladin only a slot of level 4 or more).	圣物之力只对建立了神圣联系的信徒生效：交出一个对应阶位环级的法术位，直到休息为止（圣武士只能交出 4 环以上的法术位）。
+With the feat True Believer, a character of high enough level has the connection without giving up a slot.	拥有“虔诚信徒”专长、且角色等级够高的人，不用交出法术位就有联系。
+Making one takes Sanctify Relic and the feat for that kind of item: half the price in gold, 1/25 in experience, a day for each 1,000 gp, at caster level 20.	制作圣物需要“致崇圣物”专长和该类物品的制造专长：付一半价格的金币和 1/25 的经验值，每 1000 金币要一天，施法者等级为 20。
+These are the tabletop rules; under the classic rules a relic is an item like any other.	以上是桌面规则；经典规则下圣物和一般物品没有两样。
+Relic rules	圣物规则
+Hold Shift, then point at it, for the full text	按住 Shift 再指向它，可看完整说明
+Become a whirlwind	化为旋风
+Whirlwind elemental armour only: once a day; use it again to stop	仅限旋风元素盔甲：每日一次；再按一次结束
+Alignment lapses cost class powers	阵营不符失去职业能力
+On: a class whose alignment you no longer have loses what its book says. Everything (abilities and spells, not proficiencies): paladin, druid, cleric (more than one step from the deity), hexblade, healer, incarnate, soulborn, enlightened spirit, holy scourge, holy liberator, antipaladin; companions, mounts and familiars of that class leave. Part: a lawful barbarian loses rage, an unlawful samurai the Charisma tricks. Where the book asks an atonement it is needed once the game has such a spell. Off: powers stay whatever the alignment.	开：阵营不再符合职业要求时，照各职业原书失去能力。全部失去（能力与法术，擅长保留）：圣武士、德鲁伊、牧师（与神祇阵营差超过一步）、魔剑客、治疗师、魂能师、天魂者、启迪之魂、神圣鞭笞者、神圣解放者、反圣武士；该职业的动物伙伴、坐骑、魔宠会离开。部分失去：变守序的野蛮人失去狂暴，变非守序的武士失去以魅力为基础的能力。书上要求赎罪术的职业，等游戏里有这个法术后才会要求。关：不论阵营能力都保留。
+You have lost this class's powers: the spell fails.	你已失去这个职业的能力：法术失败。
+# ---- K2 传古物品 ----
+Unearth a legacy	发掘传古
+Make one of your own items a legacy item, paid for with gold and part of yourself	把自己的一件物品变成传古物品，代价是金币和自己的一部分
+Table of personal costs	个人代价表
+The legacy tables aren't in the game's data yet.	传古数据表还没进游戏资料。
+Rituals: {0} / {1} / {2} gp	仪式费用（初级／次级／高级）：{0} / {1} / {2} 金币
+Legacy abilities	传古能力
+Lists A–C are least, D–F lesser, G–I greater. In its own tier, B, E and H take two slots and C, F and I three.	清单A–C为初级，D–F为次级，G–I为高级。在本级中，B、E、H占两个能力位，C、F、I占三个。
+Not in the game	尚无
+List {0} · caster level {1}	清单{0} · 施法者等级{1}
+Legacy item	传古物品
+Pick abilities in the middle; each takes the next free level.	在中间选能力，按顺序放到下一个空位。
+All saves	全部豁免
+One save	单项豁免
+Skill checks	技能检定
+Manifester level	显能者等级
+Spell slot (circle)	失去法术位（环级）
+Choose the item to become your legacy.	请选择要成为传古的物品。
+Choose a table of personal costs.	请选择个人代价表。
+Choose the legacy abilities.	请选择传古能力。
+There is no such legacy ability.	没有这项传古能力。
+No legacy ability slot is left for it.	没有剩下的传古能力位。
+Too few slots are left in that tier for it.	这一级剩下的能力位不够。
+Only a weapon can take that ability.	只有武器能放这项能力。
+Only armour or a shield can take that ability.	只有护甲或盾牌能放这项能力。
+Armour and shields can't take that ability.	护甲和盾牌不能放这项能力。
+That ability can only be chosen once.	这项能力只能选一次。
+The game can't apply a legacy's abilities and costs yet, so the ritual can't be done.	游戏还不能套用传古能力和代价，暂时无法完成仪式。
+Class this level raises	本级提升的职业
+This level raises no class of your choice.	这一级不能选择提升职业。
+Requires character level {0}.	需要角色等级 {0}。
+The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
+Crafting is turned off.	制作已被关闭。
+Crafting is turned off in this area.	这个区域禁止制作。
+Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
+The powers of your class are yours again.	你的职业能力恢复了。

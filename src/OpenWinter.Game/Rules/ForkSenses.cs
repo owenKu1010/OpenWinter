@@ -82,7 +82,7 @@ public static class ForkSenses
             int rf = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1);
             if (rf < 0 && cls < 0) continue;
             if (rf >= 0 && !CreatureRules.HasFeat(w, c, rf, ignoreUses: true)) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
             return true;
         }
         return false;
@@ -101,7 +101,7 @@ public static class ForkSenses
             int feat = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1);
             if (feat < 0 && cls < 0) continue;
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
             rows.Add((t.GetInt(r, "Feet", 0), t.GetInt(r, "Extra", 0)));
         }
         if (rows.Count == 0) return has;

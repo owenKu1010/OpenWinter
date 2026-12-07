@@ -376,7 +376,7 @@ public sealed partial class CreatureCombatRules
     public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
         int ranger = ForkClassRules.Pnp(_w) ? ForkFavoredEnemy.Bonus(_w, attacker, target)
-            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
+            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.EffectiveClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
         // the Ultimate Ranger's own bonus, the same under both rules, where it is the better one
         return ranger > 0 ? Math.Max(ranger, UltimateRangerRules.FoeBonus(_w, attacker)) : 0;
     }
@@ -394,8 +394,8 @@ public sealed partial class CreatureCombatRules
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
         int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
-            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.ClassLevel(c, NwRules.ClassPaladin)
-                : CreatureRules.ClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.ClassLevel(c, ClassChampionBane));
+            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.EffectiveClassLevel(c, NwRules.ClassPaladin)
+                : CreatureRules.EffectiveClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.EffectiveClassLevel(c, ClassChampionBane));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;

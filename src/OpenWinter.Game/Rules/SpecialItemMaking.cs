@@ -112,6 +112,7 @@ public static class SpecialItemMaking
         var known = rec.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
         var missing = groups.Where(g => !g.Any(sp => rec.Psionic ? known.Contains(sp) : w.System<ItemCreationJobs>().CanCast(maker, sp))).ToList();
         if (missing.Count > 0) why.Add(rec.Psionic ? "A power it needs isn't one you know." : "A spell it needs isn't at hand.");
+        else if (rec.Psionic && ItemCreationJobs.PowerCost(w, maker, groups) is > 0 and var points && ForkPsionics.PointsLeft(w, maker) < points) why.Add($"You need {points} power points today.");
         return new Plan(rec.Price, q.Gold, q.Xp, q.Days, rec.CasterLevel, groups, missing, why);
     }
 
@@ -120,7 +121,7 @@ public static class SpecialItemMaking
         var plan = Evaluate(w, maker, label);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
-        var groups = Recipes(w).Any(r => r.Label == label && r.Psionic) ? "" : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
+        var groups = Recipes(w).Any(r => r.Label == label && r.Psionic) ? ItemCreationJobs.PowerGroups(plan.Groups) : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell it needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);

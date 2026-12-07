@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// stops (the feats its feat table grants, the powers it manifests, its power points), the class takes no more levels, and
 /// the weapon and armor proficiency feats and the general feats PRC puts in every class's table (<see cref="ProgressionRules.IsUniversalClassFeat"/>) stay. Restoring it (atonement, by script) brings everything back. Tabletop rules only.
 /// </summary>
-public static class ForkFallen
+public static partial class ForkFallen
 {
     /// <summary>Local-name prefix; the class row follows.</summary>
     public const string Prefix = "OW_FALLEN_";
@@ -27,7 +27,7 @@ public static class ForkFallen
 
     /// <summary>Whether the class is fallen on the creature (tabletop rules; classic rules never know a fall).</summary>
     public static bool Is(World w, Creature c, int cls) =>
-        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls));
+        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls) || Lapsed(w, c, cls));
 
     /// <summary>
     /// A class whose mantles come from a deity (the divine mind, <see cref="ForkMantles.ByDeity"/>) with no deity left to draw on is the book's
@@ -58,6 +58,7 @@ public static class ForkFallen
     /// </summary>
     public static bool Lost(World w, Creature c, int feat)
     {
+        if (AlignmentTakes(w, c, feat)) return true;
         if (!Any(w, c) || Proficiency(w, feat) || ProgressionRules.IsUniversalClassFeat(w, feat)) return false;   // request 477: the general feats every class table grants stay
         bool fallenGives = false;
         foreach (var k in c.Classes)

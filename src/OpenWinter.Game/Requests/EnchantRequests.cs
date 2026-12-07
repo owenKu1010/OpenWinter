@@ -387,12 +387,21 @@ static class EnchantRequests
         r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't flare now." : $"Your armour bursts into flame ({left} uses left today).");
     }
 
+    /// <summary>Whirlwind armour's command (interface 691).</summary>
+    [ClientRequest("elem-whirl")]
+    static void ElemWhirl(Request r)
+    {
+        int left = ForkElemBound.Whirl(r.World, r.Player);
+        r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't turn you into a whirlwind now."
+            : OpenWinter.Game.Combat.ForkWhirlwind.Whirling(r.Player) ? $"You become a whirlwind ({left} uses left today)." : "You are no longer a whirlwind.");
+    }
+
     [ClientRequest("bind-open")]
     static void BindOpen(Request r)
     {
         var w = r.World;
         var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
-        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
+        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price, vessel = p.Vessel }).OrderBy(p => p.price).ToArray();
         w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
     }
 

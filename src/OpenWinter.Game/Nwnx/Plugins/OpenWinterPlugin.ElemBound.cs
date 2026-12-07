@@ -18,4 +18,8 @@ public static partial class OpenWinterPlugin
     /// <summary>ElemFlare (push the creature; pops the uses left after this one, -1 when its armour can't flare).</summary>
     [NwnxFunc("OpenWinter", "ElemFlare")]
     static void ElemFlare(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkElemBound.Flare(n.World, c) : -1);
+
+    /// <summary>ElemWhirl (request 691): push the creature; pops the uses left today, -1 when it can't.</summary>
+    [NwnxFunc("OpenWinter", "ElemWhirl")]
+    static void ElemWhirl(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkElemBound.Whirl(n.World, c) : -1);
 }

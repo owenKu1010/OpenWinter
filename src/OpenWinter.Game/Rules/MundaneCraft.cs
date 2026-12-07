@@ -306,7 +306,8 @@ public static class MundaneCraft
             }
         }
         int price = option.Price + surcharge + mighty * MightyGpPerPoint;
-        int raw = (int)Math.Ceiling((price + mw + dragonGp) / 3m);
+        int raw = ForkCraftSwitches.Scaled(w, (int)Math.Ceiling((price + mw + dragonGp) / 3m));
+        if (ForkCraftSwitches.Refusal(w, maker) is { } refused) why.Add(refused);
         bool instant = !settings.TakesTime;
         int dc = (ownItem ? dragonDc : mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
         int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill) + ToolMod(w, maker));

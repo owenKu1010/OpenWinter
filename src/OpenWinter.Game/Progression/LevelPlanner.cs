@@ -98,6 +98,9 @@ public sealed class LevelPlan
     /// <summary>The spellcasting class this level raises by choice (-1 none), and the classes it could raise.</summary>
     public int CastAdvance = -1;
     public readonly List<int> CastAdvanceChoices = new();
+    /// <summary>The class whose features this level raises and those it could (ForkClassAdvance, request 693).</summary>
+    public int ClassAdvance = -1;
+    public readonly List<int> ClassAdvanceChoices = new();
     /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
     public int CastAdvanceDivine = -1;
     public readonly List<int> CastAdvanceDivineChoices = new();
@@ -272,6 +275,7 @@ public static partial class ProgressionRules
             }
         }
 
+        PlanClassAdvance(w, s, ch, plan, cc);
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
         PlanFeats(w, c, s, ch, plan, cc);
         GreatAbilities.Gain(s, s.Feats.Except(c.Feats));
@@ -392,6 +396,22 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
+        // Request 693: the class raised gives what its next level would of feats and bonus feats.
+        int raised = plan.ClassAdvance, raisedLevel = raised >= 0 ? CreatureRules.EffectiveClassLevel(s, raised) : 0, raisedSlots = 0;
+        if (raised >= 0)
+        {
+            var kept = ForkVariants.SuppressedFeats(w, s, raised);
+            foreach (int f in GrantedFeats(w, s.Race, raised, raisedLevel, false).Where(f => !kept.Contains(f))
+                         .Concat(ForkVariants.GrantedFeats(w, s, raised, raisedLevel)).Concat(ForkClassExtend.DueFeats(w, s, raised, raisedLevel)).ToList())
+            {
+                if (s.Feats.Contains(f)) continue;
+                plan.AllGrantedFeats.Add(f);
+                plan.GrantedFeats.Add(f);
+                s.Feats.Add(f);
+            }
+            raisedSlots = Math.Max(0, (ForkClassExtend.BonusFeatSlots(w, s, raised, raisedLevel) ?? BonusFeatSlots(w, raised, raisedLevel)) - ForkVariants.BonusFeatsLost(w, s, raised, raisedLevel));
+        }
+        bool BonusPick(int f) => IsBonusFeat(w, cls, f, cc.Level) || raisedSlots > 0 && IsBonusFeat(w, raised, f, raisedLevel);
         plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)) + Rules.ForkDraconicRepair.OwedTo(before))
             + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
@@ -401,6 +421,7 @@ public static partial class ProgressionRules
             s.Feats.Add(f);
         }
         plan.BonusFeatSlots = Math.Max(0, (ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level)) - ForkVariants.BonusFeatsLost(w, s, cls, cc.Level));
+        plan.BonusFeatSlots += raisedSlots;
         plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
         plan.BonusFeatSlots += plan.OwedBonusFeats;
         plan.PickGroups.AddRange(ForkPickGroups.For(w, s, cls, cc.Level));
@@ -434,7 +455,7 @@ public static partial class ProgressionRules
             {
                 if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || !Rules.ForkSystems.Offers(w, "feat", f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
-                bool asBonus = plan.BonusFeatSlots > 0 && !reserved.Contains(f) && IsBonusFeat(w, cls, f, cc.Level);
+                bool asBonus = plan.BonusFeatSlots > 0 && !reserved.Contains(f) && BonusPick(f);
                 var asGroups = plan.PickGroups.Where(g => g.Offers(f, cc.Level)).ToList();
                 if (!asGeneral && !asBonus && asGroups.Count == 0) continue;
                 if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) continue;
@@ -459,7 +480,7 @@ public static partial class ProgressionRules
         {
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
-            bool isGeneral = IsGeneralFeat(w, s, f), isBonus = !reserved.Contains(f) && IsBonusFeat(w, cls, f, cc.Level);
+            bool isGeneral = IsGeneralFeat(w, s, f), isBonus = !reserved.Contains(f) && BonusPick(f);
             bool isGrouped = plan.PickGroups.Any(g => g.Offers(f, cc.Level));
             if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f) || !Rules.ForkPsionics.DisciplineAllowed(w, cls, f, have)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
             if (!isGeneral && !isBonus && !isGrouped) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
@@ -660,6 +681,31 @@ public static partial class ProgressionRules
     /// A level of a class that raises one existing spellcasting class (CreatureRules.AdvancesOneClass): which one. The
     /// planned copy counts it from here on, so the slots and the spells learnt below follow.
     /// </summary>
+    /// <summary>Request 693: which earlier class's features this level raises; written on the copy's level history so that it counts from here on.</summary>
+    static void PlanClassAdvance(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
+    {
+        ForkClassAdvance.Forget(s);
+        bool raises = ForkClassAdvance.Raises(w, ch.Class, cc.Level) && ch.ClassAdvance != LevelChoice.CastAdvanceOldWay;
+        if (raises) plan.ClassAdvanceChoices.AddRange(ForkClassAdvance.Targets(w, s, ch.Class));
+        if (plan.ClassAdvanceChoices.Count == 0)
+        {
+            if (ch.ClassAdvance >= 0) plan.Errors.Add(new("class-advance", "This level raises no class of your choice."));
+            return;
+        }
+        if (ch.ClassAdvance >= 0 && !plan.ClassAdvanceChoices.Contains(ch.ClassAdvance))
+        {
+            plan.Errors.Add(new("class-advance", $"{ClassName(w, ch.ClassAdvance)} can't be raised by this level."));
+            return;
+        }
+        if (ch.ClassAdvance >= 0 && ch.CastAdvance >= 0 && ch.CastAdvance != ch.ClassAdvance)
+            plan.Errors.Add(new("class-advance", "The class features and the spellcasting this level raises must be the same class's."));
+        plan.ClassAdvance = ch.ClassAdvance >= 0 ? ch.ClassAdvance
+            : plan.ClassAdvanceChoices.Contains(ch.CastAdvance) ? ch.CastAdvance : plan.ClassAdvanceChoices[0];
+        var history = s.Template.GetList("LvlStatList");
+        if (history.Count > 0 && history.Count == s.TotalLevel) history[^1].SetWord(ForkClassAdvance.Field, plan.ClassAdvance);
+        ForkClassAdvance.Forget(s);
+    }
+
     static void PlanCastAdvance(World w, Creature c, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc)
     {
         // The copy carries what each class was given so far.
@@ -687,7 +733,9 @@ public static partial class ProgressionRules
         }
         // ponytail: with nothing chosen the highest caster level gets it (the list's order), so levelling works before
         // the level-up screen asks; 3.5 leaves it to the player.
-        plan.CastAdvance = ch.CastAdvance >= 0 ? ch.CastAdvance : plan.CastAdvanceChoices[0];
+        // Request 693: one class gives both; when the features went to a class that doesn't cast, no casting is raised.
+        if (ch.CastAdvance < 0 && plan.ClassAdvance >= 0 && !plan.CastAdvanceChoices.Contains(plan.ClassAdvance)) return;
+        plan.CastAdvance = ch.CastAdvance >= 0 ? ch.CastAdvance : plan.ClassAdvance >= 0 ? plan.ClassAdvance : plan.CastAdvanceChoices[0];
         cc.CastAdvance![plan.CastAdvance] = cc.CastAdvance.GetValueOrDefault(plan.CastAdvance) + 1;
     }
 

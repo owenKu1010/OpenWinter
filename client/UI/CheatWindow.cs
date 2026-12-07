@@ -52,7 +52,7 @@ public partial class CheatWindow : UiTheme.Window
 
     public static CheatWindow Create(ClientSession session)
     {
-        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 680), "dice");
+        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 760), "dice");
         w._session = session;
         w.MinSize = new Vector2(660, 440);
         w.MaxSize = new Vector2(1200, 1400);
@@ -444,7 +444,7 @@ public partial class CheatWindow : UiTheme.Window
             "known" => UiLanguage.F("Known: {0}", Tlk("spells", int.TryParse(rest[(rest.IndexOf(':') + 1)..], out int sp) ? sp : -1, "Name")),
             "iprp" => UiLanguage.T("Properties"),
             "skill" when Tlk("skills", row, "Name") is { Length: > 0 } s => s,
-            "feat" when Tlk("feat", row, "FEAT") is { Length: > 0 } f => f,
+            "feat" when Tlk("feat", row, "FEAT") is { Length: > 0 } f => FirstLine(f),
             "charges" => UiLanguage.T("Charges"),
             "identify" => UiLanguage.T("Identified"),
             "flag" => UiLanguage.T(rest switch
@@ -476,7 +476,8 @@ public partial class CheatWindow : UiTheme.Window
             string Value(string name) => P(name + "Text")?.ToString() is { Length: > 0 } words ? NwnText.Strip(words) : P(name)?.ToString() ?? "";
             string before = Value("before"), after = Value("after");
             uint target = P("target") is { } t && t.TryGetUInt32(out var tv) ? tv : 0;
-            string who = target == _session.ControlledId ? UiLanguage.T("Yourself") : _session.Objects.TryGetValue(target, out var o) && o.DisplayName.Length > 0 ? o.DisplayName : $"#{target}";
+            string who = target == _session.ControlledId ? UiLanguage.T("Yourself") : _session.Objects.TryGetValue(target, out var o) && o.DisplayName.Length > 0 ? o.DisplayName
+                : _items.FirstOrDefault(it => it.Id == target) is { } held ? NwnText.Strip(held.Name) : $"#{target}";
             var row = Ui.HBox(Palette.Space2);
             var l = Ui.Text($"{n}.  {who}  ·  {KeyName(key)}:  {before} → {after}", Ui.TextStyle.Small);
             l.SizeFlagsHorizontal = SizeFlags.ExpandFill;

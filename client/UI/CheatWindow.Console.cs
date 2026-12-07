@@ -361,7 +361,8 @@ public partial class CheatWindow
         var box = _typeBox;
         OptionButton? Picker(string field, string label)
         {
-            var rows = Each(t, field).ToList();
+            // the tables' "Random" row is for loot generation, not a strength one can choose
+            var rows = Each(t, field).Where(r => !Str(r, "name").Equals("Random", StringComparison.OrdinalIgnoreCase)).ToList();
             if (rows.Count == 0) return null;
             var row = Ui.HBox(Palette.Space2);
             var l = Ui.Text(label, Ui.TextStyle.Body);
@@ -550,7 +551,9 @@ public partial class CheatWindow
             l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(l);
             var plane = id;
-            row.AddChild(Ui.Button("Go", () => Do("cheat-jump", new { plane })));
+            var go = Ui.Button("Go", () => Do("cheat-jump", new { plane }));
+            go.Disabled = areas == 0;
+            row.AddChild(go);
             _planeList.AddChild(row);
         }
     }

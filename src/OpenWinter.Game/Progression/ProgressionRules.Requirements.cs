@@ -108,6 +108,7 @@ public static partial class ProgressionRules
                 case "FEAT": Add("feat", $"{i1}", 0, NeedsFeat(w, i1)); break;
                 case "SKILL": Add("skill", $"{i1}", i2, NeedsSkill(w, i1, i2)); break;
                 case "BAB": Add("bab", "", i1, NeedsAttack(i1)); break;
+                case "CHARLEVEL": Add("charlevel", "", i1, $"Requires character level {i1}."); break;
                 case "ARCSPELL": Add("arcane", "", i1, NeedsArcane(i1)); break;
                 case "SPELL": Add("spell", "", i1, NeedsSpells(i1)); break;
                 case "DIVSPELL": Add("divine", "", i1, NeedsDivine(i1)); break;

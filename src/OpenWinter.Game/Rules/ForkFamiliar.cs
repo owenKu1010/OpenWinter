@@ -46,7 +46,7 @@ public static class ForkFamiliar
     {
         if (t.Get(r, "Kind").Length == 0) return false;
         if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && !master.Feats.Contains(feat)) return false;
-        if (t.GetInt(r, "Class", -1) is >= 0 and var cls && CreatureRules.ClassLevel(master, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) return false;
+        if (t.GetInt(r, "Class", -1) is >= 0 and var cls && CreatureRules.EffectiveClassLevel(master, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) return false;
         return true;
     }
 
@@ -144,7 +144,7 @@ public static class ForkFamiliar
         var counted = engine ? new HashSet<int>(FamiliarStats.CountedClasses(w, master)) : new HashSet<int> { NwRules.ClassWizard, NwRules.ClassSorcerer };
         foreach (int r in Rows(w, master))
             if (t.Get(r, "Kind") == "LEVELS" && t.GetInt(r, "Class", -1) is >= 0 and var cls && counted.Add(cls))
-                level += CreatureRules.ClassLevel(master, cls);
+                level += CreatureRules.EffectiveClassLevel(master, cls);
         return level;
     }
 
@@ -229,7 +229,7 @@ public static class ForkFamiliar
         int level = 0;
         foreach (int r in Rows(w, master, companion: true))
             if (t.Get(r, "Kind") == "LEVELS" && t.GetInt(r, "Class", -1) is >= 0 and var cls && counted.Add(cls))
-                level += CreatureRules.ClassLevel(master, cls);
+                level += CreatureRules.EffectiveClassLevel(master, cls);
         return level;
     }
 }

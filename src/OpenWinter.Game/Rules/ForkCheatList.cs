@@ -5,7 +5,7 @@ using OpenWinter.Game.Progression;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Request 687 C: the cheat console's lists. list = spell, feat, item, creature, area or template; search matches the name, the resref or the
+/// Request 687 C: the cheat console's lists. list = spell, feat, item, creature, area, template, or one of <see cref="ForkCheatSystems.Lists"/> (L); search matches the name, the resref or the
 /// row number; source = nwn, prc8 or ow; group = a key of the groups answered; level = a spell's innate level; page from 0, <see cref="PageSize"/>
 /// rows each. The answer is {list, groups:[{key,name,count}] (counted before the group filter), rows:[{id,resref,name,group,source,note}], page, pages, total}.
 /// Spell groups: psionic, invocation, utterance, mystery, maneuver, "school:&lt;letter&gt;" for spells and "ability" for the other rows; feat groups are the
@@ -32,7 +32,7 @@ public static class ForkCheatList
             "item" => Items(w),
             "creature" => Creatures(w),
             "template" => Templates(w),
-            _ => null,
+            _ => ForkCheatSystems.Lists.Contains(list) ? Learnable(w, list) : null,
         };
         if (found != null) kept[list] = found;
         return found;
@@ -72,7 +72,7 @@ public static class ForkCheatList
             string feats = classes.Get(cls, "FeatsTable").ToLowerInvariant();
             if (feats.Length > 8)
             {
-                var powers = w.Resources.TwoDA("cls_psipw_" + feats[8..]);
+                var powers = w.Resources.TwoDA("cls_psipw" + feats[8..]);
                 for (int r = 0; r < powers.RowCount; r++)
                     if (powers.GetInt(r, "RealSpellID", -1) is >= 0 and var power) kinds.TryAdd(power, "psionic");
             }
@@ -192,6 +192,15 @@ public static class ForkCheatList
         }
         return list;
     }
+
+    // ------------------------------------------------------------------ the other systems
+
+    /// <summary>The lists of cheat-know: grouped by the class whose list names the row (the same row once per class).</summary>
+    static List<Entry> Learnable(World w, string list) => ForkCheatSystems.Catalog(w, list)
+        .Select(x => new Entry(x.Id, "", ForkCheatSystems.Name(w, list, x.Id), x.Class >= 0 ? "class:" + x.Class : list,
+            x.Class >= 0 ? ProgressionRules.ClassName(w, x.Class) : list == "epic" ? "传奇法术" : "语言",
+            list is "language" or "epic" ? "" : ForkSpellOrigin.Of(w, x.Id), x.Level >= 0 ? x.Level + " 级" : "", x.Level))
+        .Where(e => e.Name.Length > 0).OrderBy(e => e.Group, StringComparer.Ordinal).ThenBy(e => e.Level).ThenBy(e => e.Id).ToList();
 
     // ------------------------------------------------------------------ templates
 

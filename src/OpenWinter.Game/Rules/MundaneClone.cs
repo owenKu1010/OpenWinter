@@ -55,6 +55,7 @@ public static class MundaneClone
     {
         var why = new List<string>();
         if (w.Inventory.Owner(template) != maker) why.Add("The item has to be yours.");
+        if (ForkCraftSwitches.Refusal(w, maker) is { } refused) why.Add(refused);
         var added = Abilities(template);
         if (PlainResref(w, template.BaseItem) is not { } resref || w.Items.FromBlueprint(resref) is not { } blank)
         {

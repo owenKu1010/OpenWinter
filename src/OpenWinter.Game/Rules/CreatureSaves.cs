@@ -353,11 +353,8 @@ public static partial class CreatureRules
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 命运之证 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
-<<<<<<< HEAD
         if (saveType == NwRules.SaveTypeFear && target is Creature tested) ForkRelicEffects.FearSave(w, tested, ok);   // request 651
-=======
         w.System<ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, ok);   // 689
->>>>>>> zh-api-combat
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
         if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;

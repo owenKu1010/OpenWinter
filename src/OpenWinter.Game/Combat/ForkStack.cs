@@ -34,7 +34,7 @@ public static class ForkStack
             if (t.Get(i, "What").Equals(what, StringComparison.OrdinalIgnoreCase)
                 && (baseClass < 0 || t.GetInt(i, "Base", -1) == baseClass)
                 && (match == null || t.Get(i, "Match").Equals(match, StringComparison.OrdinalIgnoreCase)))
-                sum += CreatureRules.ClassLevel(c, t.GetInt(i, "Class", -1));
+                sum += CreatureRules.EffectiveClassLevel(c, t.GetInt(i, "Class", -1));
         return sum;
     }
 
@@ -54,7 +54,7 @@ public static class ForkStack
             int baseClass = t.GetInt(i, "Base", -1);
             string match = t.Get(i, "Match");
             if (baseClass < 0 || match.Length == 0 || (t.GetInt(i, "Class", -1) != cls && baseClass != cls)) continue;
-            int own = CreatureRules.ClassLevel(c, baseClass), more = Levels(w, c, Feats, baseClass, match);
+            int own = CreatureRules.EffectiveClassLevel(c, baseClass), more = Levels(w, c, Feats, baseClass, match);
             if (own <= 0 || more <= 0) continue;
             var granted = CreatureRules.ClassTable(w, baseClass, "FeatsTable");
             for (int r = 0; r < granted.RowCount; r++)
@@ -91,7 +91,7 @@ public static class ForkStack
             if (!t.Get(i, "What").Equals(Feats, StringComparison.OrdinalIgnoreCase)) continue;
             int baseClass = t.GetInt(i, "Base", -1);
             string match = t.Get(i, "Match");
-            if (match.Length == 0 || !label.Contains(match, StringComparison.OrdinalIgnoreCase) || CreatureRules.ClassLevel(c, baseClass) <= 0) continue;
+            if (match.Length == 0 || !label.Contains(match, StringComparison.OrdinalIgnoreCase) || CreatureRules.EffectiveClassLevel(c, baseClass) <= 0) continue;
             int more = Levels(w, c, Feats, baseClass, match);
             if (more <= 0) continue;
             var outer = _script;
@@ -186,7 +186,7 @@ public static class ForkStack
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
             if (t.Get(i, "What").Equals(DruidArmor, StringComparison.OrdinalIgnoreCase)
-                && CreatureRules.ClassLevel(c, t.GetInt(i, "Class", -1)) > 0
+                && CreatureRules.EffectiveClassLevel(c, t.GetInt(i, "Class", -1)) > 0
                 && t.GetInt(i, "Base", -1) is var only && (only < 0 || only == spellClass)) return true;
         return false;
     }
@@ -227,7 +227,7 @@ public static class ForkStack
         for (int i = 0; i < t.RowCount; i++)
         {
             int cls = t.GetInt(i, "Class", -1);
-            if (CreatureRules.ClassLevel(c, cls) <= 0 || Levels(w, c, DruidArmor) <= 0) continue;
+            if (CreatureRules.EffectiveClassLevel(c, cls) <= 0 || Levels(w, c, DruidArmor) <= 0) continue;
             if (t.Get(i, "What").Equals(Feats, StringComparison.OrdinalIgnoreCase))
             {
                 string match = t.Get(i, "Match");
