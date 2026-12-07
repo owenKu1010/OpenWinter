@@ -80,6 +80,7 @@ public partial class EnchantWindow : Control
             case "enchant-item": using (var d = JsonDocument.Parse(m.Json)) ShowItem(d.RootElement); break;
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
+            case "rune-open": using (var d = JsonDocument.Parse(m.Json)) ShowRune(d.RootElement); break;
             case "relicdesign-open": using (var d = JsonDocument.Parse(m.Json)) ShowDesign(d.RootElement); break;
             case "relic-open": using (var d = JsonDocument.Parse(m.Json)) ShowRelic(d.RootElement); break;
             case "schema-open": using (var d = JsonDocument.Parse(m.Json)) ShowSchema(d.RootElement); break;
@@ -228,6 +229,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a contingent spell"), UiLanguage.T("A spell stored in a creature, let off when something happens to it"), () => Session.Request("contingent-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a minor schema"), UiLanguage.T("A spell of up to 6th circle, let off once a day by whoever reads it"), () => Session.Request("schema-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Sanctify a relic"), UiLanguage.T("One of your god's relics, made at caster level 20"), () => Session.Request("relic-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Cut a rune circle"), UiLanguage.T("A circle cut into the ground that helps whoever stands in it"), () => Session.Request("rune-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Design a relic"), UiLanguage.T("Make one of your own items a relic of your god, with spells used a few times a day"), () => Session.Request("relicdesign-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a power stone"), UiLanguage.T("A power you know, used once"), () => Session.Request("psi-open", new { kind = 0 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a dorje"), UiLanguage.T("A power you know, fifty charges"), () => Session.Request("psi-open", new { kind = 1 })));
@@ -395,23 +397,24 @@ public partial class EnchantWindow : Control
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
             return;
         }
-        string title = _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
-        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" || _mode == "psi" || _mode == "schema" || _mode == "relic" || _mode == "design" ? _contSpell < 0 : _picks.Count == 0))
+        string title = _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" || _mode == "psi" || _mode == "schema" || _mode == "relic" || _mode == "design" || _mode == "rune" ? _contSpell < 0 : _picks.Count == 0))
         {
             ClearSlip();
             SlipHead(title);
-            foreach (var h in _mode is "staff" or "contingent" or "skull" or "psi" or "schema" or "relic" or "design" ? [] : _have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
+            foreach (var h in _mode is "staff" or "contingent" or "skull" or "psi" or "schema" or "relic" or "design" or "rune" ? [] : _have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Choose abilities to see the cost."), CraftArt.InkMuted, 14));
             return;
         }
         var problems = q.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
         var needs = q.GetProperty("spells").EnumerateArray().Select(g => string.Join(UiLanguage.T(" or "), g.EnumerateArray().Select(x => x.GetString() ?? ""))).ToList();
-        WriteSlip(title, _mode is "staff" or "contingent" or "skull" or "psi" or "schema" or "relic" or "design" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
+        WriteSlip(title, _mode is "staff" or "contingent" or "skull" or "psi" or "schema" or "relic" or "design" or "rune" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
             q.GetProperty("xp").GetInt32(), q.GetProperty("days").GetInt32(), q.GetProperty("casterLevel").GetInt32(), needs, 0, problems, () =>
         {
             if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
             else if (_mode == "contingent") Session.Request("contingent-start", ContingentArgs());
             else if (_mode == "skull") Session.Request("skull-start", SkullArgs());
+            else if (_mode == "rune") Session.Request("rune-start", new { ring = _runeLabel });
             else if (_mode == "design") Session.Request("relicdesign-start", DesignArgs());
             else if (_mode == "relic") Session.Request("relic-start", new { relic = _relicCode });
             else if (_mode == "schema") Session.Request("schema-start", new { spell = _contSpell });
@@ -765,6 +768,34 @@ public partial class EnchantWindow : Control
             b.Alignment = HorizontalAlignment.Left;
             _middle.AddChild(b);
         }
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a rune circle
+
+    string _runeLabel = "", _runeName = "";
+
+    void ShowRune(JsonElement d)
+    {
+        _mode = "rune"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
+        var rings = d.GetProperty("rings").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("radius").GetInt32())).ToList();
+        Frame(UiLanguage.T("Cut a rune circle"), "magic");
+        _left.AddChild(BackButton());
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no rune circle you can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            for (int i = 0; i < rings.Count; i++)
+            {
+                int row = i;
+                var ring = rings[i];
+                box.AddChild(CraftArt.Line(ring.Item2, () => { _runeLabel = ring.Item1; _runeName = ring.Item2; _contSpell = row; Fill(); Session.Request("rune-quote", new { ring = ring.Item1 }); },
+                    chosen: _contSpell == row, badge: UiLanguage.F("{0} ft", ring.Item4)));
+            }
+        }
+        Fill();
         BuildRight();
     }
 

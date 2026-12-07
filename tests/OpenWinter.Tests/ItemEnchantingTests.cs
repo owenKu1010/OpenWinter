@@ -531,4 +531,13 @@ public class ItemEnchantingTests
         Assert.Equal(("SaveFear", 4), (back[0].Abilities[0].Code, back[0].Abilities[0].Value));
         Assert.Equal(new[] { 0, 1, 2, 2, 3, 3 }, new[] { 3, 4, 5, 6, 7, 8 }.Select(RelicDesign.WeaponBudget).ToArray());
     }
+
+    [Fact]
+    public void ARuneCircleNeedsAChosenRing()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the rune circle to make.", RuneCircleMaking.Evaluate(w, maker, "").Problems);
+        Assert.Empty(RuneCircleMaking.Rings(w));
+    }
 }

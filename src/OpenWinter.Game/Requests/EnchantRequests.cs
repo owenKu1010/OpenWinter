@@ -290,6 +290,35 @@ static class EnchantRequests
         if (RelicDesign.Begin(r.World, r.Player, (uint)r.Int("item", 0), RelicDesign.FromWire(r.Str("tiers")))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ rune circles
+
+    [ClientRequest("rune-open")]
+    static void RuneOpen(Request r)
+    {
+        var w = r.World;
+        var rings = RuneCircleMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("rune-open", r.Player, new { rings }, r.Player);
+    }
+
+    [ClientRequest("rune-quote")]
+    static void RuneQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RuneCircleMaking.Evaluate(w, r.Player, r.Str("ring"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("rune-start")]
+    static void RuneStart(Request r)
+    {
+        if (RuneCircleMaking.Begin(r.World, r.Player, r.Str("ring"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
