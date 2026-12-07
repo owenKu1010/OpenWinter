@@ -11,10 +11,32 @@ namespace OpenWinter.Game.Requests;
 /// </summary>
 static class MundaneCraftRequests
 {
-    static readonly (string Key, string Name)[] Materials =
-    [
-        (ItemMaterials.Mithral, "Mithral"), (ItemMaterials.Adamantine, "Adamantine"), (ItemMaterials.ColdIron, "Cold iron"), (ItemMaterials.Silver, "Alchemical silver"),
-    ];
+    /// <summary>
+    /// The materials the window offers: the four with their own rules, then every other row of fork_material.2da that an armor, shield or weapon may be made of
+    /// (the Armor and Weap columns; Note is the table's own words on what it is for). 待 zh 同步: pricing and making of the table rows is K2's ItemMaterials
+    /// (branch claude/k2-craft-b08153); until it is in zh the server answers "can't be made of that material" for them.
+    /// </summary>
+    static object[] MaterialList(World w)
+    {
+        var list = new List<object>
+        {
+            new { key = ItemMaterials.Mithral, name = "Mithral", armor = true, weapon = true, note = "" },
+            new { key = ItemMaterials.Adamantine, name = "Adamantine", armor = true, weapon = true, note = "" },
+            new { key = ItemMaterials.ColdIron, name = "Cold iron", armor = false, weapon = true, note = "" },
+            new { key = ItemMaterials.Silver, name = "Alchemical silver", armor = false, weapon = true, note = "" },
+        };
+        string[] own = ["mithral", "adamantine", "cold_iron", "alchemical_silver"];
+        if (ForkMaterial.Sheet(w) is { } t)
+            for (int r = 0; r < t.RowCount; r++)
+            {
+                string label = t.Get(r, "Label").Trim();
+                bool armor = t.Get(r, "Armor").Trim() == "1", weapon = t.Get(r, "Weap").Trim() == "1";
+                if (label.Length == 0 || own.Contains(label, StringComparer.OrdinalIgnoreCase) || !(armor || weapon)) continue;
+                string name = t.Get(r, "Name").Trim();
+                list.Add(new { key = label, name = name.Length > 0 ? name : label, armor, weapon, note = t.Get(r, "Note").Trim().Replace("****", "") });
+            }
+        return list.ToArray();
+    }
 
     static string SkillName(World w, int skill) => skill == MundaneCraft.SkillArmor ? "Craft Armor" : skill == MundaneCraft.SkillWeapon ? "Craft Weapon"
         : skill >= 0 && w.Resources.TwoDA("skills").Get(skill, "Label").Equals("CraftPoison", StringComparison.OrdinalIgnoreCase) ? "Craft (poison)" : "Craft (alchemy)";
@@ -52,13 +74,21 @@ static class MundaneCraftRequests
         w.Output?.Notify("mcraft", r.Player, new
         {
             gold = r.Player.Gold, takesTime = ItemCrafting.Current(w).TakesTime, classic = w.ClassicRules, items,
-            materials = Materials.Select(m => new { key = m.Key, name = m.Name }).ToArray(), jobs,
+            materials = MaterialList(w), jobs,
         }, r.Player);
     }
 
     static string Describe(World w, string key) => MundaneCraft.Find(w, key)?.Name ?? "?";
 
-    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : "";
+    /// <summary>A material key: one of the four, or a Label of fork_material.2da (待 zh 同步: until K2's ItemMaterials is in zh those answer "can't be made of that material").</summary>
+    static string Material(Request r)
+    {
+        string m = r.Str("material");
+        if (ItemMaterials.All.Contains(m)) return m;
+        if (m.Length > 0 && ForkMaterial.Sheet(r.World) is { } t)
+            for (int row = 0; row < t.RowCount; row++) if (t.Get(row, "Label").Trim() == m) return m;
+        return "";
+    }
 
     [ClientRequest("mcraft-quote")]
     static void Quote(Request r)

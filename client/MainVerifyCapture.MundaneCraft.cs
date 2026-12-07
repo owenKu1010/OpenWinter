@@ -26,7 +26,7 @@ public partial class Main
              {"key":"item:16","baseItem":16,"model":"nw_aarcl012","name":"全身板甲","part":"armor","price":1500,"dc":18,"skill":25,"skillName":"Craft Armor","rank":3,"takesMighty":false},
              {"key":"ammo:20","baseItem":20,"model":"nw_wamar001","name":"箭 ×20","part":"ammo","price":20,"dc":12,"skill":26,"skillName":"Craft Weapon","rank":8,"takesMighty":false},
              {"key":"alch:x1_wmgrenade001","baseItem":-1,"model":"x1_wmgrenade001","name":"强酸（扁瓶装）","part":"alchemical","price":10,"dc":15,"skill":34,"skillName":"Craft (alchemy)","rank":6,"takesMighty":false}],
-             "materials":[{"key":"mithral","name":"Mithral"},{"key":"adamantine","name":"Adamantine"},{"key":"coldiron","name":"Cold iron"},{"key":"silver","name":"Alchemical silver"}],
+             "materials":[{"key":"mithral","name":"Mithral","armor":true,"weapon":true,"note":""},{"key":"adamantine","name":"Adamantine","armor":true,"weapon":true,"note":""},{"key":"coldiron","name":"Cold iron","armor":false,"weapon":true,"note":""},{"key":"byeshk","name":"拜拾克金","armor":true,"weapon":true,"note":"高手艺 DC：武器 +5，护甲 +8"}],
              "jobs":[{"name":"长剑","progress":120,"price":150,"component":0,"hurry":false,"weeksDone":1}]}
             """ });
         await Wait(0.5);

@@ -163,6 +163,22 @@ public static class MundaneCraft
         int Dc, int MasterworkCheckDc, int Skill, int SkillTotal, int Weeks, bool Instant, List<string> Problems, int Mighty = 0);
 
     /// <summary>What it would cost this maker and how long (weeks) it would take if he rolled as he does on average (the check's 10.5).</summary>
+    /// <summary>
+    /// What a special material adds to the Craft DC: the optional columns CraftDcAdd (weapons and the rest) and CraftDcAddArmor (armor, shields) of
+    /// fork_material.2da, found by the material's Label (empty or missing: 0). The row is the one whose Label equals the material key.
+    /// </summary>
+    public static int MaterialDcAdd(World w, string material, Option option)
+    {
+        if (material.Length == 0 || w.ClassicRules || option.Part is Part.Alchemical or Part.Poison or Part.Ammo || ForkMaterial.Sheet(w) is not { } table) return 0;
+        for (int row = 0; row < table.RowCount; row++)
+        {
+            if (!string.Equals(table.Get(row, "Label").Trim(), material, StringComparison.OrdinalIgnoreCase)) continue;
+            string cell = table.Get(row, option.Part is Part.Armor or Part.Shield ? "CraftDcAddArmor" : "CraftDcAdd").Trim();
+            return int.TryParse(cell, out int add) ? Math.Max(0, add) : 0;
+        }
+        return 0;
+    }
+
     public static Plan Evaluate(World w, Creature maker, string key, string material, bool masterwork, bool hurry, int mighty = 0)
     {
         var why = new List<string>();
@@ -193,7 +209,7 @@ public static class MundaneCraft
         int price = option.Price + surcharge + mighty * MightyGpPerPoint;
         int raw = (int)Math.Ceiling((price + mw) / 3m);
         bool instant = !settings.TakesTime;
-        int dc = (mighty > 0 ? 15 + 2 * mighty : option.Dc) + (hurry && !instant ? HurryDc : 0);
+        int dc = (mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
         int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill));
         if (maker.Gold < raw) why.Add($"You need {raw} gold.");
         if (instant && total + 10 < dc && skill >= 0) why.Add($"The work needs a Craft check of {dc}.");
