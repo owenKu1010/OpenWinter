@@ -27,3 +27,7 @@ rules. Everybody sees them; one without the row's `Feat` reads its `Need` and ca
 (rounded down). Nothing goes into the pack: the finished work sets `Bit` in the maker's int `Local`. `Instant` = 1 is one check at
 `DC` (a miss by 5 or more loses half the materials). Columns: Label, Name, DC, PriceGp, Skill, Feat, Need, Local, Bit, Instant,
 Preview (a model name); a table may carry more for its scripts (SpeedFeet, Seats, Vfx).
+
+## Suits of armor
+
+All suits share one base item, so the plain list offered only one. `MundaneCraft.ArmorOptions` adds the stock suits (`nw_aarcl001`-`012`) with keys `armor:<resref>`; `MundaneCraft.Plain` makes the right plain item for an option.
