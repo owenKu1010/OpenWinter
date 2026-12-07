@@ -825,6 +825,7 @@
 | `OpenWinter.RollObject` | 编号、0 掷骰者／1 对象 | 对象。包装 `OW_RollObject` |
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
+| `OpenWinter.QuickRecovery` | 生物 | 需求 702 快速恢复（只 PnP）：震慑或晕眩时用移动动作重做豁免（用造成它的那次豁免种类与 DC；没有豁免的效果用意志，DC 10＋施放者½HD＋魅力调整）。0 没有震慑晕眩；1 解除；2 失败；3 移动动作用掉了 |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -3464,6 +3465,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WALL_BREAK` `OW_WALL_WEAK` | 墙（放置物）局部字符串（需求 417 第 7 项）：`OW_WALL_BREAK`＝一串法术号（逗号隔开），带这些法术号的伤害打到墙上它当场倒；`OW_WALL_WEAK`＝「DAMAGE_TYPE_* 位 百分比」（分号隔开几组），那些类型的伤害按百分比算。用 `OpenWinter.WallBreakers`、`OpenWinter.WallWeakness` 改，随墙存档。 |
 | `OW_KILL_SPELL` | 死者（生物或放置物、门）局部整数（需求 677 G）：杀死它的法术／祈唤在 spells.2da 的行号＋1；不是法术杀的没有。引擎在死亡时写，OnDeath 和 `CreatureDied` 时已经在。C#：`HitPoints.KillingSpell(o)`（没有为 -1） |
 | `ZH_VOICE_MIMICRY`／`OW_VOICE_MIMICRY` | 生物局部整数（需求 695，蓝龙声音模仿）：大于 0 时可模仿听过的嗓音（最近 20 个，不存档）。聊天 `/mimic 名字`、`/mimic off`。听者各做一次意志豁免（DC 10＋½HD＋魅力调整），失败看到被模仿者名字，成功看到「真名（模仿某某）」；归 0 自动还原 |
+| `OW_VERMINFRIEND` | 生物局部整数（需求 702 虫之友，只 PnP）：大于 0 时，虫类要攻击它先过它的魅力检定（DC 15＋虫 HD/4），成功则该虫 24 小时不能攻击它；它攻击这种虫就失效 24 小时。引擎另写 `OW_VERMIN_TURNED_`、`OW_VERMIN_TRIED_`（后接虫的对象编号）、`OW_VERMIN_SPOILED`（到期游戏秒） |
+| `OW_VERMIN_TURNED_`、`OW_VERMIN_TRIED_`、`OW_VERMIN_SPOILED` | 引擎写在持虫之友者身上（需求 702）：前两个后接虫的对象编号，值是到期的游戏秒（被劝退／本轮已检定过）；SPOILED 是专长失效到期 |
+| `OW_CHEAT_EFFECT` | `cheat-effect` 挂上的效果的标记（需求 687 补三） |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |

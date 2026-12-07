@@ -296,6 +296,7 @@ public sealed partial class CombatSystem : IWorldSystem
         // The dead and the absent can't be fought: taking them as a target would end the round at once, every tick.
         if (attacker == target || attacker.IsDead || target.IsDestroyed || HitPoints.IsDead(target) || target.Area != attacker.Area) return;
         if (!_world.PvpAllows(attacker, target)) return; // the server's PvP setting forbids it
+        if (OpenWinter.Game.Rules.ForkAberrantFeats.TurnsAway(_world, attacker, target)) return;   // request 702: Verminfriend
         var s = State(attacker);
         if (s.Target != target.Id && TargetChange(attacker, s.Target, target, automatic: false) is { } chosen) target = chosen;
         s.Target = target.Id;

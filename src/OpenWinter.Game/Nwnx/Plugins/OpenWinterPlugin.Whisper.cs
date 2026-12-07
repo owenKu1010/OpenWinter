@@ -29,6 +29,14 @@ public static partial class OpenWinterPlugin
 public static partial class OpenWinterPlugin
 {
     /// <summary>
+    /// QuickRecovery (push the creature; pops 0 not stunned or dazed, 1 recovered, 2 the save failed, 3 its move action is spent):
+    /// request 702.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "QuickRecovery")]
+    static void QuickRecovery(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkAberrantFeats.QuickRecovery(n.World, c) : 0);
+
+    /// <summary>
     /// MimicVoice (push the creature and the one to imitate; OBJECT_INVALID for its own voice; pops 1 done, 0 no such power or never
     /// heard): request 695, for monsters' scripts. Players use /mimic.
     /// </summary>
