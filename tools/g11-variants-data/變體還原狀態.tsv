@@ -386,7 +386,7 @@ SubRilkanRogueL3_2	SUBLEVEL	8	PART	28633(奖励专长)
 SubRilkanRogueL10	SUBLEVEL	8	PART	28634(幸运反射(EX))
 SubSkarnMonkL1	SUBLEVEL	5	NONE	28494(棘刺攻击(EX))
 SubSkarnMonkL5	SUBLEVEL	5	PART	28635(防御洞察(Su))
-SubSkarnMonkL10	SUBLEVEL	5	PART	
+SubSkarnMonkL10	SUBLEVEL	5	FULL	
 BardScholar	ALT	1	PART	28637(吟游贤者博学)
 SorcererAnimalCompanion	ALT	9	PART	28639(术士动物伙伴)
 WizardAnimalCompanion	ALT	10	PART	28640(法师动物伙伴)
