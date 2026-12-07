@@ -3126,9 +3126,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BALANCE_DROP` `OW_BALANCE_OK` `OW_BALANCE_QUICK` `OW_BALANCE_ROUND` `OW_BALANCE_STEADY` `OW_BALANCE_TUMBLE` | 生物：平衡检定的内部记录（ForkBalance，OW_BALANCE_DC 的同伴）：掉落、通过、快速、回合、稳住、翻滚；引擎自己写，脚本只读。 |
 | `OW_DRAC_FEATS_OWED` `OW_DRAC_FLY_KEPT` | 生物：龙族专长的内部记录（F8-81，ForkDraconicFeats）：还欠几个龙族专长要补、重生后保留的飞行速度；引擎写，脚本只读。 |
 | `OW_MCRAFT_JOBS` | 生物：普通手艺制作的进行中工单（MundaneCraftJobs，U 线），引擎写，脚本只读。 |
-| `OW_CRAFT_TOOLS` | 模块：设 1 就启用手艺「工具」判定（PHB p.70：没工具 −2）；身上物品带这个整数（1 普通工具、2 精制工具 +2）算有工具（MundaneCraft.ToolMod，U 线）。 |
+| `OW_CRAFT_TOOLS` | 物品：手艺「工具」判定（PnpRule.CraftTools，默认开、经典规则无效；PHB p.70：没工具 −2）；身上物品带这个整数（1 普通工具、2 精制工具 +2）算有工具（MundaneCraft.ToolMod，U 线）。 |
 | `OW_DRAGONCRAFT` | 物品字符串：这件是龙类手工艺品，值＝fork_dragoncraft.2da 的 Label（MundaneDragoncraft，U 线）；引擎写，脚本只读。成品另带 OW_MATERIAL、OW_DRAGON_ENERGY、OW_DRAGON_KIND。 |
-| `OW_WORKSHOP` | 置物：整数 1／2，放了它，10 米内的人制作手艺物品算有工具（2 ＝精制 +2）；DM 设定用，只在 OW_CRAFT_TOOLS 开着时有用（U 线）。 |
+| `OW_WORKSHOP` | 置物：整数 1／2，放了它，10 米内的人制作手艺物品算有工具（2 ＝精制 +2）；DM 设定用，只在 PnpRule.CraftTools 开着时有用（U 线）。 |
 | `OW_NATURAL_STEP` | 生物：天生武器已经升到 `fork_naturalup` 表的第几级（NaturalWeapons），引擎写。 |
 | `OW_ONATTACK_CRIT` `OW_ONATTACK_SLOT` | 攻击时脚本（ForkOnAttack）的上下文：这一击是否重击、用的是哪个栏位；在 OW_ONATTACK_SCRIPT 被调用时可读。 |
 | `OW_TEMPLATE_FREE_HOST` | 模组：整数，开 OW_TEMPLATE_FREE 时由主持人选的模板宿主选项（ForkTemplates）。 |
