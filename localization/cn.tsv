@@ -9379,3 +9379,10 @@ Choose the item to make.	请选择要制作的物品。
 Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
 Lesser iceheart	次级冰心
 Greater iceheart	高级冰心
+Temples identify relics	神殿代鉴定圣物
+On: a temple servant the module marks identifies a relic for 110 gold (the project's own price, not from the books). Your own Lore check still works.	开启：模组指定的神殿侍者收 110 金币代为鉴定圣物（价格是本作自定，并非原书）。自己用学识检定鉴定照旧可用。
+Temple identification	神殿鉴定
+The temple identifies one relic for {0} gold. This price is not from the books.	神殿收取 {0} 金币鉴定一件圣物。此价格并非原书所定。
+You carry no unidentified relic.	你身上没有未鉴定的圣物。
+You are too far from the temple servant.	你离神殿侍者太远了。
+The relic is identified.	圣物已鉴定。
