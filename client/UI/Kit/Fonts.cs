@@ -42,13 +42,13 @@ public static class Fonts
     }
 
     /// <summary>
-    /// Chinese title faces: Source Han Serif SC when it ships in Assets/Fonts (SourceHanSerifSC.otf, a subset,
-    /// OFL), else the system's serif CJK face (SimSun is on every Windows), then the sans for anything missing.
+    /// Chinese title faces: Noto Serif SC Bold, shipped in Assets/Fonts (NotoSerifSC-Bold.otf: the characters of cn.tsv, the Chinese dialog.tlk and GB2312,
+    /// OFL; Source Han Serif under its Google name, which reserves no font name), else the system's serif CJK face (SimSun is on every Windows), then the sans for anything missing.
     /// </summary>
     static Godot.Collections.Array<Font> SerifFallbacks(int weight)
     {
         var list = new Godot.Collections.Array<Font>();
-        if (LoadFile("SourceHanSerifSC.otf", quiet: true) is { } shipped)
+        if (LoadFile("NotoSerifSC-Bold.otf", quiet: true) is { } shipped)
         {
             var v = new FontVariation { BaseFont = shipped };
             v.VariationOpentype = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("wght"), weight } };
