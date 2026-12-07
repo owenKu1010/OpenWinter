@@ -184,6 +184,15 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat) : 0);
     }
 
+    /// <summary>WardOff (push the presenter, the creature, "holy", "garlic" or "mirror"; pops 1 it recoils): request 672.</summary>
+    [NwnxFunc("OpenWinter", "WardOff")]
+    static void WardOff(NwnxCall n)
+    {
+        string kind = n.PopString();
+        var target = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } presenter && target != null && ForkTemplateVampire.WardOff(n.World, presenter, target, kind) ? 1 : 0);
+    }
+
     /// <summary>SunMoonAsk (push the creature; pops 1 asked): request 604, the sun-and-moon slot windows.</summary>
     [NwnxFunc("OpenWinter", "SunMoonAsk")]
     static void SunMoonAsk(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkSunMoon.Ask(n.World, c) ? 1 : 0);

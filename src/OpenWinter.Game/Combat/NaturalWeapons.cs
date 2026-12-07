@@ -340,6 +340,9 @@ public static class NaturalWeapons
     /// <summary>Item local string NdM (request 409): the dice a natural weapon strikes with, read before its monster damage property (which only has the dice iprp_monstcost lists).</summary>
     public const string DiceLocal = "OW_NATURAL_DICE";
 
+    /// <summary>Item local int (fork_natural SaveHalf Will): a Will save (10 + half Hit Dice + Charisma) halves its damage.</summary>
+    public const string SaveHalfLocal = "OW_NATURAL_SAVEHALF";
+
     // Not in the world: a creature weapon with the row's dice as its monster damage.
     static Item Make(World w, int row, int strength, int extra = 0, int steps = 0, int fixedDice = 0)
     {
@@ -352,6 +355,7 @@ public static class NaturalWeapons
         item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
+        if (t.ColumnIndex("SaveHalf") >= 0 && t.Get(row, "SaveHalf").Trim().Equals("Will", StringComparison.OrdinalIgnoreCase)) item.Locals.Ints[SaveHalfLocal] = 1;   // request 672: the lich's damaging touch
         // Request 470 item 4: Poison, a poison.2da row the bite carries (a viper's); each hit poisons as an on hit poison property does.
         if (t.GetInt(row, "Poison", -1) is >= 0 and var poison) item.Properties.Add(new ItemProperty { Type = CombatK.IpOnHit, SubType = PoisonOnHit, Param1Value = poison });
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)

@@ -42,11 +42,13 @@ public sealed partial class CreatureCombatRules
 
         int bonusTotal = 0;
         bool pnp = ForkClassRules.Pnp(_w);
+        bool halved = pnp && a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.SaveHalfLocal) == 1 && a.Target is Creature saver
+            && _w.System<CombatSystem>().SavingThrow(saver, NwRules.SaveWill, 10 + c.TotalLevel / 2 + Rules.CreatureRules.AbilityModifier(_w, c, NwRules.AbilityCha), NwRules.SaveTypeNegative, c) != 0;
         for (int m = 0; m < mult; m++)
         {
             int rolled = DifficultyDice(a, s);
             d.WeaponRoll += rolled;
-            d.Add(baseType, rolled + perRoll);
+            d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             if (m == 0)
                 foreach (var (type, amount) in ForkNaturalEnergy.Hit(_w, c, a.Weapon, a.CreatureWeapon, a.Dice)) d.Add(type, amount);   // request 643

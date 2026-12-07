@@ -88,6 +88,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 352 | 需求 672 引擎侧（只 PnP、新模板）：`fork_template` 新栏 `HDStep`（种族生命骰升几档，职业骰不动，上限 d12）、`WingsMinSize`（体型达到才有这一行的飞行；半龙填 4＝大型）、`Weakness`（`sun;water;holy;garlic;mirror`：阳光下一轮只剩单一动作、第二轮毁灭；流水中每轮失三分之一生命、第三轮毁灭——区域整数 `OW_RUNNING_WATER`＝1 时踩水面算流水，或触发器给生物设 `OW_IN_RUNNING_WATER`；圣徽／大蒜／镜子用 `OW_WardOff` 逼退一轮，不能攻击出示者）、`BloodDrain`（擒抱压制中每轮吸取体质的骰，自身回 5）、`SpawnMax`（`4` 或 `2HD`：同时最多几个衍体）。`fork_rebirth` 选填 `Hours`（按小时返回：吸血鬼回棺填 1，Anchor 写 `{tag}_coffin`；被阳光或流水毁掉的不回来）。`fork_spelllike` 选填 `MinAbil`（`Int:8;Wis:8`，任一达到）。`fork_natural` 选填 `SaveHalf`＝`Will`（巫妖损伤之触：意志 10＋HD/2＋魅力减半）。阶段列不叠加：模板职业升级时先撤掉上一阶段的行，它给的专长一起撤，所以按专长挂的吐息／类法术／灵光／天生武器自然只剩当前级。 |
 | 351 | 需求 671（《龙之书》表 3-21，只 PnP）：新表 `fork_dragonla.2da`（Race、Step、HD、LA、Star、Years），有行的种族用当前步的 LA（`OW_CreatureInfo(o,"LevelAdjustment")`），盖过 `fork_dragon` 的 LA 栏；走完最后一步保持最后值。下一步 Star=1 时升龙类等级只加等级调整：不加生命骰、攻击、豁免、技能、专长，不跑 OnPlayerLevelUp，但照样占掉一级的经验（下一级门槛后移一级）。走过的星号步数记在生物整数 `OW_DRAGON_LASTEPS`。升级资料的职业行多 `laOnly`。 |
 | 350 | 需求 665 第 1、2、3、5 项（只 PnP）：蓝图变量即可用——生物字符串 `OW_LINKPOOL`＝同一个词且相距 100 尺内的生物共享生命池（伤害平分，池空一起毁）；`OW_HURL_RESREF`（＋`OW_HURL_COUNT` 默认 6）＝战斗中的怪物以标准动作远程接触（250 尺）把这些生物投到敌人周围（攻击与豁免照投掷者生命骰，24 小时或投掷者毁掉时消失），之后用移动动作再长出，每只自伤 10；`OW_PLANARBURST`＝DC：每 7 轮把 120 尺内的灵体生物拉回并震慑 1d4 轮（意志豁免）。第 5 项疯狂光环不用新接口：`fork_auraeffect` 的 Effect 本来就有 `confusion`（Radius=10、Save=Will、SaveType=mind、DC=10+HD/2+Wis、Param=1、Period=round）。引擎另用 `OW_HURL_SPENT`、`OW_HURL_OWNER`、`OW_HURL_UNTIL`、`OW_PLANARBURST_NEXT`。 |
 | 349 | 需求 668（XPH 心智分裂）：生物整数 `OW_SCHISM`＝1 时，本轮标准动作已用掉（攻击过或已展现异能）后，再展现一个标准动作的异能由“次要心智”做：立即生效、不引发借机攻击、不占动作，每轮一次；显能者等级低 6（灵能点上限随之降低），灵能点从同一池扣。整轮的异能不行。原书次要心智从下一轮开始行动：脚本请延后一轮再设 `OW_SCHISM`，到期清掉。两套规则。引擎用 `OW_SCHISM_USED`（本轮已用）、`OW_SCHISM_MIND`（次要心智显能中）。 |
@@ -1051,6 +1052,7 @@
 | `OpenWinter.SlaMetaChoose` | 生物、专长、法术 | 选类法术能力超魔专长对应的能力，1 选定（需求 628）。包装 `OW_SlaMetaChoose` |
 | `OpenWinter.SlaMetaCast` | 生物、专长、目标、施法者等级、法术环数 | 用超魔形式施放，1 成功。包装 `OW_SlaMetaCast` |
 | `OpenWinter.SlaMetaLeft` | 生物、专长 | 今天剩余次数。包装 `OW_SlaMetaLeft` |
+| `OpenWinter.WardOff` | 出示者、目标、"holy"／"garlic"／"mirror" | 目标有这项弱点就退缩一轮；1＝成功（需求 672）。包装 `OW_WardOff` |
 | `OpenWinter.SunMoonAsk` | 生物 | 弹出设日月法术位的窗口（需求 604）。包装 `OW_SunMoonAsk` |
 | `OpenWinter.SunMoonSet` | 生物、职业、环、槽、日法术、月法术 | 直接设好日月法术位；1＝成功。包装 `OW_SunMoonSet` |
 | `OpenWinter.TransmuteMemoryAsk` | 生物 | 弹出转换记忆的窗口（需求 604）。包装 `OW_TransmuteMemory` |
@@ -3174,6 +3176,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PLANARBURST` | 生物，整数：位面分离爆发的意志 DC（需求 665，蓝图写） |
 | `OW_PLANARBURST_NEXT` | 生物，浮点：下次能爆发的游戏时间（引擎写） |
 | `OW_DRAGON_LASTEPS` | 生物，整数：真龙已走过几个只加等级调整的步（需求 671，引擎写） |
+| `OW_SUNLIT` | 生物，整数：吸血鬼已晒了一轮（引擎写） |
+| `OW_RUNNING_WATER` | 区域，整数：1＝这里的水面是流水（需求 672，建模组者写） |
+| `OW_IN_RUNNING_WATER` | 生物，整数：1＝正站在流水里（触发器写） |
+| `OW_WARDED_BY` | 生物，对象：被谁用圣徽等逼退（引擎写） |
+| `OW_WARDED_UNTIL` | 生物，浮点：逼退到什么游戏时间（引擎写） |
+| `OW_SPAWN_MASTER` | 生物，对象：是谁的攻击给了它扩散模板（引擎写） |
+| `OW_REBIRTH_NEVER` | 生物，整数：1＝彻底毁灭，不返魂（引擎写） |
+| `OW_NATURAL_SAVEHALF` | 天生武器物品，整数：意志豁免伤害减半（引擎写） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

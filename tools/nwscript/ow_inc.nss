@@ -7793,6 +7793,16 @@ int OW_SlaMetaLeft(object oCreature, int nFeat)
 }
 
 // Request 634: a feat taken several times has a slot for each time, each with its own ability and its own uses. How many slots oCreature has for nFeat (0 without it). ApiLevel 342.
+// Request 672: oPresenter strongly presents "holy" (symbol), "garlic" or "mirror"; 1 when oTarget is weak to it and recoils for a round.
+int OW_WardOff(object oPresenter, object oTarget, string sKind)
+{
+    NWNXPushObject(oPresenter);
+    NWNXPushObject(oTarget);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "WardOff");
+    return NWNXPopInt();
+}
+
 // Request 604: asks the player to set up a sun-and-moon slot; 1 when the window was shown.
 int OW_SunMoonAsk(object oPC)
 {
