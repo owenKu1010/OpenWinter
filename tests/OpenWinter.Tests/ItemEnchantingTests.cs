@@ -490,4 +490,17 @@ public class ItemEnchantingTests
         Assert.Equal(3, ConstructMaking.Find("soulbreaker")!.Count);
         Assert.All(table.Where(k => k.Key.StartsWith("topiary")), k => Assert.True(k.NeedsBlueprint));
     }
+
+    [Fact]
+    public void ARelicNeedsAChosenRelicAndTheMakersOwnGod()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the relic to make.", RelicMaking.Evaluate(w, maker, "").Problems);
+        maker.Deity = "Pelor";
+        Assert.True(RelicMaking.Worships(maker, "Heironeous | pelor"));
+        Assert.False(RelicMaking.Worships(maker, "Kord"));
+        maker.Deity = "";
+        Assert.False(RelicMaking.Worships(maker, "Kord"));
+    }
 }
