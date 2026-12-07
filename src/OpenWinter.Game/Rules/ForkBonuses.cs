@@ -166,7 +166,7 @@ public static class ForkBonuses
     /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
-    const string RageTable = "fork_rage", RageCondition = "Rage";
+    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow";
     static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
@@ -381,6 +381,13 @@ public static class ForkBonuses
                 all.Add($"{TurnCondition}:{id}:{Round(giver)}:{ms}");
                 continue;
             }
+            if (p.Length == 3 && p[0].Equals(HpBelowCondition, StringComparison.OrdinalIgnoreCase))   // request 607
+            {
+                if (all.Count >= MaxConditions || !int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int row) || row >= w.Resources.TwoDA("classes").RowCount
+                    || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out int each) || each <= 0) return null;
+                all.Add($"{HpBelowCondition}:{row}:{each}");
+                continue;
+            }
             var numbers = new int[p.Length];
             for (int i = 1; i < p.Length; i++)
                 if (!int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return null;
@@ -404,6 +411,8 @@ public static class ForkBonuses
             {
                 "Focus" => PsionicFocus.Has(c),
                 "Rage" => ForkRage.Raging(c),
+                // request 607 (berserker strength): below so many hit points for each level of that class
+                HpBelowCondition => Number(1) >= 0 && Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) is > 0 and var levels && c.CurrentHitPoints < Number(2) * levels,
                 "Turn" => p.Length == 4 && uint.TryParse(p[1], out uint giverId) && int.TryParse(p[2], out int round) && long.TryParse(p[3], out long until)
                     && w.Time * 1000 < until && (w.Get(giverId) is not Creature giver || Round(giver) == round),
                 "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)

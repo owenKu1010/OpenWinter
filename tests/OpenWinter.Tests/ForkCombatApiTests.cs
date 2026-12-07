@@ -1554,6 +1554,22 @@ public class ForkCombatApiTests
         Assert.False(ForkNextAttack.Touches(s.Pc, foe));
     }
 
+    [DataFact]
+    public void ADoubleDamageTagAddsOneMultiplierToTheBlow()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|DOUBLE" });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.DoubleTag });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+    }
+
     // ------------------------------------------------------------------ 86: feint
 
     [DataFact]
