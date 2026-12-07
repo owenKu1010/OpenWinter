@@ -7,8 +7,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// The book's ready-made epic spells the game's tables lack (SRD epic spells). They are developed and cast like the
 /// caster's own (<see cref="ForkEpicDesign.Design.Book"/>), at the book's DC and cost. Only those the engine can act out
-/// are here: not the living vault, eclipse, eidolon, epic counterspell, kinetic control, lord of nightmares, the
-/// achaierai, peripety, raise island, safe time, soul scry, summon behemoth or time duplicate.
+/// are here: not the living vault, eclipse, eidolon, epic counterspell, lord of nightmares, the achaierai, raise
+/// island, soul scry, summon behemoth or time duplicate.
 /// </summary>
 public static class ForkEpicBookSpells
 {
@@ -34,12 +34,20 @@ public static class ForkEpicBookSpells
         new("VENGEFUL", "Vengeful Gaze of God", 419, 0, 200, 3, 12000, false, [10]) { Act = c => c.Ruin(305) },
         new("VERDIGRIS", "Verdigris", 58, 0, 0, 60, 300, false, [7]) { Act = c => Overgrow(c, 100, 10) },
         new("TSUNAMI", "Verdigris Tsunami", 170, 10000, 0, 600, 1500, false, [7]) { Act = c => Overgrow(c, 1000, 40) },
+        // the three that wait on a blow (ForkEpicShields)
+        new("SAFETIME", "Safe Time", 64, 0, 0, 60, 0, false, [26]) { Act = c => Wait(c, ForkEpicShields.SafeTime, 0) },
+        new("PERIPETY", "Peripety", 27, 0, 0, 60, 0, true, [19]) { Act = c => Wait(c, ForkEpicShields.Peripety, 12) },
+        new("KINETIC", "Kinetic Control", 100, 0, 0, 60, 0, true, [27, 19]) { Act = c => Wait(c, ForkEpicShields.Kinetic, 12) },
     ];
 
     public static BookSpell? Get(string? id) => All.FirstOrDefault(s => s.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     public static void Run(World w, Creature caster, BookSpell spell, GameObject? target, Location at) =>
         spell.Act(new ForkEpicReadyMade.Cast(w, caster, target, at));
+
+    /// <summary>On the target (the caster for a personal one) for so many game hours; 0 until it goes off.</summary>
+    static void Wait(ForkEpicReadyMade.Cast c, string tag, int hours) =>
+        ForkEpicShields.Raise(c.W, c.Target as Creature ?? c.Caster, tag, hours * c.W.Clock.MinutesPerHour * 60f, c.Caster.Id);
 
     /// <summary>1,000 biting vermin around the caster for 20 rounds. Each round those within 10 feet, the weakest first,
     /// are bitten to death by as many as it takes; a Reflex save keeps it to 10d10 bites.</summary>
