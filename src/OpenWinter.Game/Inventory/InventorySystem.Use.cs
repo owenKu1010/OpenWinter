@@ -98,6 +98,8 @@ public sealed partial class InventorySystem
             }
             else
             {
+            // request 672: a holy symbol, garlic or a mirror presented
+            if (user is Creature presenter) OpenWinter.Game.Rules.ForkTemplateVampire.Present(_world, presenter, item, targetObj as Creature);
             // A made rod (fork_rod, request 397) is the engine's: a metamagic rod arms itself, and spends nothing when it can't.
             if (item.Locals.Ints.ContainsKey(OpenWinter.Game.Rules.ForkRods.Local) && !OpenWinter.Game.Rules.ForkRods.Use(_world, user, item, targetObj)) return false;
             // Unique Power: the spell's script just signals the module; do that directly.

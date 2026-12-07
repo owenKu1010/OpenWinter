@@ -292,11 +292,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
-            if (!MaySpawn(w, att, target, row)) continue;   // request 672: SpawnMax
+            bool bound = MaySpawn(w, att, target, row);    // request 672: SpawnMax; one over it rises free-willed (MM p.253)
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
-            target.Locals.Objects[SpawnMasterLocal] = att.Id;
+            if (bound) target.Locals.Objects[SpawnMasterLocal] = att.Id; else target.Locals.Objects.Remove(SpawnMasterLocal);
+            target.Locals.Touch(SpawnMasterLocal);
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
-            if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
+            if (hours <= 0) { if (Apply(w, target, spread, bound ? att : null) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (pending.Any(p => p.StartsWith(spread + "@", StringComparison.OrdinalIgnoreCase))) continue;
             pending.Add(spread + "@" + (w.GameTime + hours * 3600).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
@@ -326,7 +327,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         {
             int at = p.IndexOf('@');
             if (at > 0 && double.TryParse(p[(at + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var due) && due > w.GameTime) { keep.Add(p); continue; }
-            if (at > 0) Apply(w, c, p[..at]);
+            if (at > 0) Apply(w, c, p[..at], w.Get<Creature>(c.Locals.Objects.GetValueOrDefault(SpawnMasterLocal, GameObject.InvalidId)));
         }
         if (keep.Count > 0) c.Locals.Strings[PendingLocal] = string.Join(";", keep);
         else c.Locals.Strings.Remove(PendingLocal);

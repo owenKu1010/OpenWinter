@@ -147,6 +147,7 @@ public sealed partial class ForkTemplates
             locals[AlsoRaceLocal] = 1;
             locals[AlsoRacePrefix + race] = 1;
         }
+        if (Int(w, row, "GhostGear") == 1) locals[Combat.ForkIncorporeal.GhostGearLocal] = 1;   // request 672
         if (Cell(w, row, "Vision").Equals("lowlight", StringComparison.OrdinalIgnoreCase)) locals[LowLightOnlyLocal] = 1;
         foreach (var name in List(Cell(w, row, "Untrained")))
             if (SkillRow(w, name) is >= 0 and var skill) locals[UntrainedPrefix + skill] = 1;
