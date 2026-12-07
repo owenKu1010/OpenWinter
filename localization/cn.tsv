@@ -10397,3 +10397,6 @@ Only contact and injury poisons on weapons	武器只能涂接触与创伤毒
 On: only contact and injury poisons go on weapons. Off: inhaled and ingested ones too.	开：只有接触型与创伤型毒药能涂在武器上。关：吸入型与食入型也可以。
 No cap on attack bonus	攻击加值不设上限
 On: the attack bonus has no cap. Off: capped as in the original game.	开：攻击加值没有上限。关：照原版游戏设上限。
+Alignment lapses cost class powers	阵营不符失去职业能力
+On: a paladin no longer lawful good, or a druid with no neutral part in their alignment, loses that class's abilities and spells (not its proficiencies); a barbarian turned lawful loses rage. All of it comes back with the alignment. A lawful bard or an unlawful monk keeps everything and only takes no more levels, on or off. Off: powers stay whatever the alignment.	开：不再守序善良的圣武士、阵营两轴都不含中立的德鲁伊，失去该职业的能力与法术（武器防具擅长保留）；变成守序的野蛮人失去狂暴。阵营改回来就全部恢复。变守序的吟游诗人、变非守序的武僧能力照旧，只是不能再升该职业（这点开关都一样）。关：不论阵营能力都保留。
+You have lost this class's powers: the spell fails.	你已失去这个职业的能力：法术失败。

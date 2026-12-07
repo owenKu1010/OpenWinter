@@ -195,7 +195,7 @@ public static partial class ProgressionRules
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
         // A fallen class (request 420): listed only when it refuses.
-        if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
+        if (Rules.ForkFallen.Is(w, c, cls) && !(!aligned && Rules.ForkFallen.OutOfAlignment(w, c, cls))) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
         list.AddRange(TablePrerequisites(w, c, cls, checkVariables && !racialDice));
         return list;
     }

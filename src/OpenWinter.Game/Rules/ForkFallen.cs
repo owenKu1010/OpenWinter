@@ -27,7 +27,8 @@ public static class ForkFallen
 
     /// <summary>Whether the class is fallen on the creature (tabletop rules; classic rules never know a fall).</summary>
     public static bool Is(World w, Creature c, int cls) =>
-        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls));
+        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls)
+            || cls is NwRules.ClassPaladin or NwRules.ClassDruid && OutOfAlignment(w, c, cls));
 
     /// <summary>
     /// A class whose mantles come from a deity (the divine mind, <see cref="ForkMantles.ByDeity"/>) with no deity left to draw on is the book's
@@ -36,6 +37,17 @@ public static class ForkFallen
     /// </summary>
     static bool LostItsDeity(World w, Creature c, int cls) =>
         c.Deity.Length == 0 && c.Classes.Any(k => k.Class == cls && k.Level > 0) && ForkMantles.ByDeity(w, cls);
+
+    /// <summary>
+    /// With <see cref="PnpRule.ExClassAlignment"/> on, a creature with levels in a PHB base class whose alignment it no longer
+    /// has. An ex-paladin and an ex-druid fall (every ability and spell of the class; <see cref="Is"/>), an ex-barbarian loses
+    /// rage alone (<see cref="Lost"/>); an ex-bard and ex-monk keep everything and only take no more levels, which the
+    /// level-up alignment check does already. All comes back with the alignment: the book asks an atonement of paladin and
+    /// druid too, but the game has no way sure to give one.
+    /// </summary>
+    public static bool OutOfAlignment(World w, Creature c, int cls) =>
+        w.Pnp(PnpRule.ExClassAlignment) && CreatureRules.ClassLevel(c, cls) > 0
+        && !ProgressionRules.AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
 
     /// <summary>Whether any class of the creature is fallen.</summary>
     public static bool Any(World w, Creature c)
@@ -58,6 +70,7 @@ public static class ForkFallen
     /// </summary>
     public static bool Lost(World w, Creature c, int feat)
     {
+        if (feat == Combat.ForkClassRules.FeatBarbarianRage && OutOfAlignment(w, c, NwRules.ClassBarbarian)) return true;
         if (!Any(w, c) || Proficiency(w, feat) || ProgressionRules.IsUniversalClassFeat(w, feat)) return false;   // request 477: the general feats every class table grants stay
         bool fallenGives = false;
         foreach (var k in c.Classes)
