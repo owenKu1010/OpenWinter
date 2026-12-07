@@ -30,7 +30,7 @@ public sealed record SkinColors
 /// </summary>
 public sealed class UiSkin
 {
-    public const string OriginalId = "original", HandbookId = "handbook", StoneId = "stone";
+    public const string OriginalId = Preferences.SkinIds.Original, HandbookId = Preferences.SkinIds.Handbook, StoneId = Preferences.SkinIds.Stone;
     public const string DefaultId = HandbookId;
 
     public required string Id { get; init; }
