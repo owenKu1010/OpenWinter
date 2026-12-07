@@ -53,10 +53,11 @@ public partial class GameMenu : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        Theme = GameTheme.Theme;
+        Theme = GameTheme.HudTheme;
         _blur = new ShaderMaterial { Shader = new Shader { Code = BlurShader } };
         AddChild(new ColorRect { AnchorRight = 1, AnchorBottom = 1, Material = _blur, MouseFilter = MouseFilterEnum.Ignore });
         AddChild(new Atmosphere { Smoke = 0, LeftShade = 0.3f, Vignette = 0.7f, Embers = 0.45f });

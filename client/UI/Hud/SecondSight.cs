@@ -25,6 +25,7 @@ public partial class SecondSight : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
         AnchorLeft = AnchorRight = 1;

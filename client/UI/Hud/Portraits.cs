@@ -84,6 +84,7 @@ public static class Portraits
 
     public static void Show(TextureRect view, ClientContent? content, string resref, bool dead = false)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var size = view.CustomMinimumSize;
         var tex = Get(content, resref, (int)size.Y, size.X / size.Y);
         view.Texture = tex ?? Icons.Get("character", 128);

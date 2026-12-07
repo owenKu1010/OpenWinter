@@ -347,7 +347,7 @@ public partial class OptionsView : VBoxContainer
         var next = IconButton.Create("arrows", "Next", 34, 14);
         next.Icon = GameTheme.Svg("<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14'><path d='M5 2l5 5-5 5' stroke='#ffffff' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>", 14);
         var valuePanel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        valuePanel.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.3f), Palette.RadiusSmall, Palette.Line, 1, 10, 6));
+        valuePanel.AddThemeStyleboxOverride("panel", Styles.Box(Styles.IsLight ? Styles.Well : new Color(0, 0, 0, 0.3f), Palette.RadiusSmall, Palette.Line, 1, 10, 6));
         var v = Ui.Text(options[index].Name, Ui.TextStyle.Strong, enabled ? Palette.Text : Palette.TextMuted, 14);
         v.HorizontalAlignment = HorizontalAlignment.Center;
         valuePanel.AddChild(v);
@@ -495,6 +495,8 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
+        Choice("Interface skin", "The look of the modern interface: Original is brass on near-black; Adventurer's Handbook prints windows like a character sheet on a deep blue table; Dungeon Stone carves them in slate with torchlight. Windows that are already open take it when they are next opened.",
+            UiSkin.All.Select(k => (k.Id, k.Name)).ToList(), i.Skin, v => i.Skin = v);
         Choice("Right-click wheel", "Classic is the right-click menu of NWN:EE (its own art, 8 directions, a 56 px disc); Modern is OpenWinter's own wheel (sectors with text labels). Nothing else changes either way; it takes effect at once.",
             new List<(bool, string)> { (true, "Classic"), (false, "Modern") }, i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);

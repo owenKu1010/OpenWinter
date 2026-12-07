@@ -58,6 +58,7 @@ public partial class CombatText : Control
 
     void Attack(JsonElement d)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         uint target = d.GetProperty("target").GetUInt32();
         string? word = Flag(d, "parried") ? "Parried" : Flag(d, "deflected") ? "Deflected" : Flag(d, "concealed") ? "Concealed"
             : Flag(d, "epicDodge") ? "Dodged" : null;
@@ -77,6 +78,7 @@ public partial class CombatText : Control
 
     void HpChange(JsonElement d)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (d.TryGetProperty("combat", out var c) && c.GetBoolean()) return; // shown by the attack notify
         uint target = d.GetProperty("target").GetUInt32();
         int amount = d.GetProperty("amount").GetInt32();
@@ -111,6 +113,7 @@ public partial class CombatText : Control
 
     void Spawn(uint target, string text, Color color, int size, double life, float pop = 0.15f, bool bold = true)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (!Session.Objects.TryGetValue(target, out var view)) return;
         var label = Ui.Overlay(text, size, color, bold ? Fonts.UiBold : Fonts.UiMedium);
         label.AddThemeConstantOverride("outline_size", size >= 30 ? 8 : 6);

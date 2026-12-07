@@ -46,6 +46,7 @@ public partial class InitiativeBar : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         TurnFeed.Changed += Refresh;
         var box = Ui.VBox(3);
         box.MouseFilter = MouseFilterEnum.Stop;
@@ -143,6 +144,7 @@ public partial class InitiativeBar : Control
 
     Control Cell(StatusEntry e, CellState state)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         uint id = IdOf(e);
         string name = NwnText.Strip(e.Title);
         bool here = state == CellState.Current, mine = Flag(e, TurnFeed.RowMine);

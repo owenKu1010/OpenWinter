@@ -32,6 +32,7 @@ public partial class NarrationBanner : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Name = "NarrationBanner";
         // A column in the upper middle: wide enough for a sentence, narrow enough to read at a glance.
         AnchorLeft = 0.27f; AnchorRight = 0.73f; AnchorTop = AnchorBottom = 0.19f;
@@ -81,6 +82,7 @@ public partial class NarrationBanner : Control
 
     void Next()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (_waiting.Count == 0) { _band.Visible = false; return; }
         var (text, style, from) = _waiting.Dequeue();
         bool title = style == 1, whisper = style == 2;

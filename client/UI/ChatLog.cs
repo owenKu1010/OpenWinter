@@ -24,6 +24,7 @@ public partial class ChatLog : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         AnchorTop = 1; AnchorBottom = 1;
         OffsetLeft = 16; OffsetRight = 424; OffsetTop = -300; OffsetBottom = -56; // the chat entry line sits below
         Ui.Glass(this, Styles.Hud(8, Palette.Radius), 0.8f);
@@ -89,6 +90,7 @@ public partial class ChatLog : PanelContainer
 
     public void Add(ChatMessage m)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Remember(m, "", "");
         var color = m.Channel switch
         {
@@ -144,6 +146,7 @@ public partial class ChatLog : PanelContainer
     /// <summary>Colours the result tokens of a combat line.</summary>
     static string Combat(string text)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var t = NwnText.ToBbcode(text);
         t = t.Replace("*critical hit*", $"[color={Palette.Hex(new Color("ff9a3c"))}]{UiLanguage.T("*critical hit*")}[/color]")
             .Replace("*hit*", $"[color={Palette.Hex(Palette.Success)}]{UiLanguage.T("*hit*")}[/color]")

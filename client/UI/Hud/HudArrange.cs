@@ -18,9 +18,10 @@ public partial class HudArrange : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        Theme = GameTheme.Theme;
+        Theme = GameTheme.HudTheme;
         Visible = false;
         _bar = Ui.HBox(12);
         var panel = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f, GrowHorizontal = GrowDirection.Both, GrowVertical = GrowDirection.Both };
@@ -93,6 +94,7 @@ public partial class HudArrange : Control
 
     public override void _Draw()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.25f));
         foreach (var p in UiLayout.Pieces)
         {

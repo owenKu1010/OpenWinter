@@ -82,6 +82,7 @@ public partial class MoonDial : Control
     /// <summary>Draws the moon's disc in a phase at a centre (also what the lycanthrope's panel uses).</summary>
     public static void Paint(CanvasItem ci, Vector2 c, float r, int phase, bool full)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         ci.DrawCircle(c, r, Night, true, -1, true);
         DrawLit(ci, c, r, phase);
         ci.DrawArc(c, r, 0, MathF.Tau, 40, Palette.AccentDim, 1f, true);
