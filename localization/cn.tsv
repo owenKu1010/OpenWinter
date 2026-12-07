@@ -9284,3 +9284,12 @@ Class Quests	职业任务
 Always in effect	常驻能力
 Nothing to use yet; this class's gifts come with its levels.	暂时没有可主动使用的能力；这个职业的天赋会随等级到来。
 Class gifts	职业天赋
+Sanctify a relic	致崇圣物
+One of your god's relics, made at caster level 20	你所信奉神祇的圣物，以施法者等级20制作
+Your god has no relic you can make.	你的神祇没有你能制作的圣物。
+The relic belongs to a god you don't worship.	这件圣物属于你不信奉的神祇。
+Choose the relic to make.	请选择要制作的圣物。
+You don't have the feat to make this kind of item.	你没有制作这类物品的专长。
+This relic can't be made yet.	这件圣物暂时还不能制作。
+There are already as many of this relic as there can be.	这件圣物在世上的数量已达上限。
+A relic can't be improved for now.	圣物暂时不能改良。

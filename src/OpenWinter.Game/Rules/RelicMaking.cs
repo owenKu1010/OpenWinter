@@ -9,14 +9,14 @@ namespace OpenWinter.Game.Rules;
 /// the maker pays half in gold and 1/25 in experience, and it takes a day for each 1,000 gp (the book's "制造花费": 4,500 gp is 2,250 gp, 180 XP, 5 days).
 /// Wanted: the feat Sanctify Relic (ZH_SanctifyRelic) and the feat of the relic's kind (MakeFeat: Wondrous, ArmsArmor, Rod, Ring, Staff), the maker's
 /// caster level for that feat, the spells the relic is made with (each one at hand), and the god the relic belongs to as her own. The made item is the
-/// relic's blueprint, marked with the local OW_RELIC (the relic's code) for the relic interface (接口 568, ApiLevel 289/290). Not done yet: the free
-/// design of a relic of one's own, the limit on how many of a relic there are (MaxCount), the improving of a relic.
+/// relic's blueprint, marked with the local OW_RELIC (the relic's code) for the relic interface (接口 568, ApiLevel 289/290). A relic can't be improved for now (ItemEnchanting refuses it; the book's theme check is a later phase).
+/// Not done yet: the free design of a relic of one's own.
 /// </summary>
 public static class RelicMaking
 {
     public const string FeatLabel = "ZH_SanctifyRelic", Table = "fork_relic", RelicLocal = "OW_RELIC", DeityLocal = "OW_RELIC_DEITY";
 
-    public sealed record Relic(int Row, string Code, string Name, string Deity, string Blueprint, int Price, int[] Spells, CraftKind Kind);
+    public sealed record Relic(int Row, string Code, string Name, string Deity, string Blueprint, int Price, int[] Spells, CraftKind Kind, int MaxCount = 5);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -37,7 +37,7 @@ public static class RelicMaking
             var spells = t.Get(r, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray();
             var kind = Enum.TryParse<CraftKind>(t.Get(r, "MakeFeat"), true, out var k) ? k : CraftKind.Wondrous;
-            list.Add(new Relic(r, code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Deity"), t.Get(r, "Blueprint"), t.GetInt(r, "Price", 0), spells, kind));
+            list.Add(new Relic(r, code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Deity"), t.Get(r, "Blueprint"), t.GetInt(r, "Price", 0), spells, kind, t.GetInt(r, "MaxCount", 5) is > 0 and var mc ? mc : 5));
         }
     }
 
@@ -52,6 +52,11 @@ public static class RelicMaking
         return row >= 0 && CreatureRules.HasFeat(w, maker, row);
     }
 
+    /// <summary>How many of the relic there are in the world: made ones lying about or carried, and ones still being made.</summary>
+    public static int InWorld(World w, string code) =>
+        w.AllObjects.OfType<Item>().Count(i => !i.IsDestroyed && i.Locals.Strings.GetValueOrDefault(RelicLocal) == code)
+        + w.System<ItemCreationJobs>().Jobs.Count(j => j.Kind == (int)CraftKind.Relic && j.Props.Split('|')[0] == code);
+
     public static Plan Evaluate(World w, Creature maker, string code)
     {
         var s = ItemCrafting.Current(w);
@@ -59,6 +64,7 @@ public static class RelicMaking
         var none = new List<int[]>();
         if (All(w).FirstOrDefault(r => r.Code == code) is not { } relic) { why.Add("Choose the relic to make."); return new Plan(0, 0, 0, 0, none, none, why); }
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(relic.Price, s));
+        if (InWorld(w, code) >= relic.MaxCount) why.Add("There are already as many of this relic as there can be.");
         if (!Worships(maker, relic.Deity)) why.Add("The relic belongs to a god you don't worship.");
         if (s.NeedFeat)
         {
