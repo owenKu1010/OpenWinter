@@ -44,7 +44,7 @@ public static class ForkNature
     /// <summary>The wild empathy level and the flat bonus (0, 0: the creature has no wild empathy).</summary>
     public static (int Level, int Bonus) Empathy(World w, Creature c)
     {
-        int level = CreatureRules.ClassLevel(c, DruidClass) + CreatureRules.ClassLevel(c, RangerClass), bonus = 0;
+        int level = CreatureRules.EffectiveClassLevel(c, DruidClass) + CreatureRules.EffectiveClassLevel(c, RangerClass), bonus = 0;
         var t = w.Resources.TwoDA("fork_wildempathy");
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -53,7 +53,7 @@ public static class ForkNature
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (cls >= 0)
             {
-                int l = CreatureRules.ClassLevel(c, cls);
+                int l = CreatureRules.EffectiveClassLevel(c, cls);
                 if (l <= 0) continue;
                 if (cls != DruidClass && cls != RangerClass) level += l;
             }
@@ -75,7 +75,7 @@ public static class ForkNature
             int feat = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1), ability = t.GetInt(r, "Ability", -1);
             if (ability is < 0 or > 5 || feat < 0 && cls < 0) continue;
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) <= 0) continue;
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) <= 0) continue;
             if (CreatureRules.AbilityModifier(w, c, ability) is var mod && mod > bestMod) (best, bestMod) = (ability, mod);
         }
         return best >= 0 ? best : NwRules.AbilityCha;

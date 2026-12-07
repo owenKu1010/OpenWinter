@@ -185,6 +185,7 @@ public static class LevelApplier
             // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
             if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
             if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
+            if (plan.ClassAdvance >= 0) e.SetWord(Rules.ForkClassAdvance.Field, plan.ClassAdvance);   // request 693
             // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
             if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
                 e.SetInt("OwLearnInto", learnPick.LearnInto);
@@ -213,6 +214,7 @@ public static class LevelApplier
             history.Add(e);
             entry = e;
             foreach (var k in c.Classes) k.CastAdvance = null;
+            Rules.ForkClassAdvance.Forget(c);
         }
 
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;

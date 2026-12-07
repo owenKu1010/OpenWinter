@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// Request 459 batch 4: the cheat console. Only a single-player host (<c>GameServer.Options.SaveGames</c>) or a dungeon
 /// master may use it. Every change is written to a log on the player (<see cref="LogLocal"/>, JSON) with what it was
 /// before, and <see cref="Undo"/> puts the last (or a numbered) change back. A change is one key on one object:
-/// <c>xp gold lc ge hp ability:N skill:N feat:N known:class:spell charges flag:NAME identify iprp visual:N</c>, values as text.
+/// <c>xp gold lc ge hp ability:N skill:N feat:N known:class:spell know:list:id:class charges flag:NAME identify iprp visual:N</c>, values as text.
 /// Experience goes through <see cref="CreatureRules.SetXP"/> (levels are lost, the level-up notice comes). Item properties are logged whole,
 /// so taking a change back keeps what was temporary temporary, with its tag, uses and maker (request 687).
 /// </summary>
@@ -54,6 +54,7 @@ public static class ForkCheat
             if (key == "hp") return c.CurrentHitPoints.ToString();
             if (key == "flag:noprereq") return c.Locals.Ints.GetValueOrDefault(NoPrereqLocal) != 0 ? "1" : "0";
             if (key.StartsWith("ability:") && int.TryParse(key[8..], out int ab) && ab is >= 0 and < 6) return c.Abilities[ab].ToString();
+            if (key.StartsWith("know:")) return Knowing(key) is var (system, id, _) && ForkCheatSystems.Catalog(w, system).Any(x => x.Id == id) ? ForkCheatSystems.Has(w, c, system, id) ? "1" : "0" : null;
             if (Known(c, key) is var (book, learnt) && book != null) return book.KnownSpells.Any(l => l.Contains(learnt)) ? "1" : "0";
             if (key.StartsWith("skill:") && int.TryParse(key[6..], out int sk) && sk >= 0 && sk < c.Skills.Length) return c.Skills[sk].ToString();
             if (key.StartsWith("feat:") && int.TryParse(key[5..], out int ft) && ft >= 0) return c.Feats.Contains(ft) ? "1" : "0";
@@ -81,6 +82,13 @@ public static class ForkCheat
         var p = key.Split(':');
         return p.Length == 3 && p[0] == "known" && int.TryParse(p[1], out int cls) && int.TryParse(p[2], out int spell) && spell >= 0
             ? (c.Classes.FirstOrDefault(k => k.Class == cls), spell) : (null, -1);
+    }
+
+    /// <summary>The parts of a key "know:list:id:class" (class -1: whichever has it); ("", -1, -1) when it is not one.</summary>
+    static (string System, int Id, int Class) Knowing(string key)
+    {
+        var p = key.Split(':');
+        return p.Length == 4 && p[0] == "know" && int.TryParse(p[2], out int id) && int.TryParse(p[3], out int cls) ? (p[1], id, cls) : ("", -1, -1);
     }
 
     static string Short(IEnumerable<ItemProperty> list) => string.Join(";", list.Select(p => $"{p.Type},{p.SubType},{p.CostTable},{p.CostTableValue},{p.Param1},{p.Param1Value}"));
@@ -117,6 +125,7 @@ public static class ForkCheat
                 w.MarkChanged(c);
                 return true;
             }
+            if (key.StartsWith("know:")) return Knowing(key) is var (system, id, cls) && ForkCheatSystems.Set(w, c, system, id, cls, flag);
             if (Known(c, key) is var (book, learnt) && book != null)
             {
                 if (!flag) foreach (var level in book.KnownSpells) level.Remove(learnt);

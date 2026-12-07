@@ -18,6 +18,8 @@ namespace OpenWinter.Game.Spells;
 /// </summary>
 public sealed partial class CastSpellAction : GameAction
 {
+    public const string FallenMessage = "You have lost this class's powers: the spell fails.";
+
     /// <summary>瞬发（超魔位 8）是迅捷动作，其余施法是标准动作。</summary>
     public int TurnCostOverride;
     public override int TurnCost => TurnCostOverride != 0 ? TurnCostOverride : 1;
@@ -27,6 +29,11 @@ public sealed partial class CastSpellAction : GameAction
     /// <summary>METAMAGIC_* (255 = any).</summary>
     public int MetaMagic = SpellSlots.MetaAny;
     public bool Cheat, Instant, Fake, Spontaneous;
+    /// <summary>
+    /// The cheat console's own casts (request 687): nothing a casting needs or may be refused for is asked — components, focus,
+    /// payment, voice, the plane's magic, whatever disturbs casting. A script's cheat cast (<see cref="Cheat"/>) is not this.
+    /// </summary>
+    public bool Free;
     /// <summary>The release step of a PRC spellbook cast: instant, and left out of the player's action queue display.</summary>
     public bool BookRelease;
     const int CheatCasterLevel = 10;
@@ -841,27 +848,27 @@ public sealed partial class CastSpellAction : GameAction
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))
             return Lose(world, owner, "failure");
-        if (!Fake && owner is Creature deaf && DeafFailure(world, deaf))
+        if (!Fake && !Free && owner is Creature deaf && DeafFailure(world, deaf))
             return Lose(world, owner, "deaf");
         // The plane's magic traits (G8 planes): dead, limited, impeded and wild magic.
         var aimedAt = (_info?.Target, _info?.TargetLocation);
-        var planar = !Fake && FeatId < 0 && _info != null && owner is Creature pc
+        var planar = !Fake && !Free && FeatId < 0 && _info != null && owner is Creature pc
             ? world.System<Rules.ForkPlaneSystem>().Magic.Check(pc, _info, IsItem) : Rules.ForkPlaneMagic.Outcome.Go;
         if (planar == Rules.ForkPlaneMagic.Outcome.Lost) return Lose(world, owner, "failure");
         if (planar == Rules.ForkPlaneMagic.Outcome.Kept) return Lose(world, owner, "failure", spend: false);
         if (_info != null && aimedAt != (_info.Target, _info.TargetLocation)) (Target, TargetLocation) = (_info.Target, _info.TargetLocation);
         // An aura near the caster that disturbs casting (Rules.ForkInterference; PnP only).
-        if (!Fake && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
+        if (!Fake && !Free && !IsItem && owner is Creature disturbed && Rules.ForkInterference.Check(world, disturbed, Rules.ForkInterference.KindSpell, Spell, _info?.SpellLevel ?? 0))
             return Lose(world, owner, "interfered");
         // A psionic static field's surcharge (Rules.ForkPsiSenses.PayStatic; PnP only): unpaid, nothing is spent.
-        if (StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
+        if (!Free && StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
-        if (!Fake && !IsItem && owner is Creature pre && _info != null
+        if (!Fake && !Free && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
             return Lose(world, owner, preWhy, spend: preWhy is not ("grappledslow" or "components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
+            if (!Free) Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
             _info.PreCastDone = true;
         }
         Spend(world, owner);
@@ -1239,6 +1246,13 @@ public sealed partial class CastSpellAction : GameAction
             if (applies) chance += e.Ints[0];
         }
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
+        // Tabletop rules: a fallen class casts none of its spells.
+        if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
+            && Rules.ForkFallen.Is(world, c, _slot.Class))
+        {
+            if (c.IsPC) world.Output?.SendMessage(c, FallenMessage);
+            return true;
+        }
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
             && (!Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class) || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))

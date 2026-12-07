@@ -354,6 +354,7 @@ public sealed partial class CombatSystem
             WorldObjects.VoiceService.Play(_world, tc, 13 + VoiceDice.Roll(3), caption: false);
 
         o.Landed = true;
+        _world.System<Rules.ForkRollLog>().Attacked(o);   // 689
         Report(o);
         AttackResolved?.Invoke(o);
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
@@ -701,7 +702,9 @@ public sealed partial class CombatSystem
         }
         int bonus = CreatureRules.SavingThrow(_world, target, save, saveType, versus) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);   // versus: the source of the save (a trap, a hazard, an enemy)
         int roll = Dice.Roll(20);
-        return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
+        bool made = roll == 20 || (roll != 1 && roll + bonus >= dc);
+        _world.System<Rules.ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, made);   // 689
+        return made ? 1 : 0;
     }
 
     /// <summary>A skill check on the combat dice (d20 + rank against a DC).</summary>

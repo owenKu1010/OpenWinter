@@ -226,6 +226,14 @@ object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCaste
 object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel);
 // Request 676: a psionic seal on a door or chest. 1 placed, 0 it cannot be.
 int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLevel);
+// Request 689: the d20 rolls of the last 12 seconds, newest first (index 0). Fields of OW_RollInt: "kind" (1 attack,
+// 2 critical confirmation, 3 save), "roll", "bonus", "dc", "success", "spell", "save", "age". OW_RollObject: 0 who
+// rolled, 1 whom against. OW_RollAgain: 0 no such roll, 1 same result, 2 changed and applied, 3 changed, not applied.
+int OW_RollCount();
+int OW_RollId(int nIndex);
+int OW_RollInt(int nId, string sField);
+object OW_RollObject(int nId, int nWhich);
+int OW_RollAgain(int nId);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -3286,6 +3294,9 @@ object OW_AstralMember(object oLeader, int nIndex);
 // Request 669: oCreature uses the rune circle it stands in: "gnomecharm" (oTarget), "goliathword" (oTarget in another circle
 // of words, sMessage) or "reply" (sMessage, back to whoever sent the last word). "" done, else why not.
 string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJECT_INVALID, string sMessage = "");
+// Request 690: opens oPC's enchanting page for one wish (no feat, spells, gold or days; twice the experience and 5000 more).
+// nCasterLevel 0: the running spell's. Don't charge the spell's experience yourself. TRUE when it opened.
+int OW_WishEnchant(object oPC, int nCasterLevel = 0);
 // Request 657: changing shape by a fork_shiftprofile row ("wild", "changeshape" ...) into a creature blueprint, for fSeconds
 // (0: until changed back). nKeepGear chooses for a profile whose gear is chosen. 0 done, 1 not the new system or classic,
 // 2 no such blueprint, 3 no such profile, 4 refused, 5 an OW_ON_SHIFT_BEFORE script skipped it.
@@ -4826,6 +4837,42 @@ int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLe
     NWNXPushInt(nSpell);
     NWNXPushInt(nManifesterLevel);
     NWNXCall("NWNX_OpenWinter", "PsiSealPlace");
+    return NWNXPopInt();
+}
+
+int OW_RollCount()
+{
+    NWNXCall("NWNX_OpenWinter", "RollCount");
+    return NWNXPopInt();
+}
+
+int OW_RollId(int nIndex)
+{
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "RollId");
+    return NWNXPopInt();
+}
+
+int OW_RollInt(int nId, string sField)
+{
+    NWNXPushInt(nId);
+    NWNXPushString(sField);
+    NWNXCall("NWNX_OpenWinter", "RollInt");
+    return NWNXPopInt();
+}
+
+object OW_RollObject(int nId, int nWhich)
+{
+    NWNXPushInt(nId);
+    NWNXPushInt(nWhich);
+    NWNXCall("NWNX_OpenWinter", "RollObject");
+    return NWNXPopObject();
+}
+
+int OW_RollAgain(int nId)
+{
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "RollAgain");
     return NWNXPopInt();
 }
 
@@ -7692,6 +7739,23 @@ int OW_ElemFlare(object oCreature)
     return NWNXPopInt();
 }
 
+// Request 693: the level oCreature's features of class nClass go by (GetLevelByClass plus what a Legacy Champion gave it).
+int OW_GetEffectiveClassLevel(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "EffectiveClassLevel");
+    return NWNXPopInt();
+}
+
+// Request 691: whirlwind armour: oCreature becomes a whirlwind (again while it lasts: ends it). Uses left today, -1 can't.
+int OW_ElemWhirl(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ElemWhirl");
+    return NWNXPopInt();
+}
+
 // Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
 // PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
 int OW_CanTeleport(object oCreature, location lTo)
@@ -8457,6 +8521,14 @@ string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJE
     NWNXPushString(sMessage);
     NWNXCall("NWNX_OpenWinter", "RuneCircleUse");
     return NWNXPopString();
+}
+
+int OW_WishEnchant(object oPC, int nCasterLevel = 0)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "WishEnchant");
+    return NWNXPopInt();
 }
 
 int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds = 0.0, int nKeepGear = FALSE)

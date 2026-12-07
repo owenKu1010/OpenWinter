@@ -19,8 +19,8 @@ public static partial class CreatureRules
 
     /// <summary>The level of a summoned associate: familiars follow wizard + sorcerer levels, companions the greater of druid and ranger levels.</summary>
     public static int AssociateLevel(Creature c, int associateType) => associateType == NwRules.AssociateFamiliar
-        ? ClassLevel(c, NwRules.ClassWizard) + ClassLevel(c, NwRules.ClassSorcerer)
-        : Math.Max(ClassLevel(c, NwRules.ClassDruid), ClassLevel(c, NwRules.ClassRanger));
+        ? EffectiveClassLevel(c, NwRules.ClassWizard) + EffectiveClassLevel(c, NwRules.ClassSorcerer)
+        : Math.Max(EffectiveClassLevel(c, NwRules.ClassDruid), EffectiveClassLevel(c, NwRules.ClassRanger));
 
     /// <summary>
     /// The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR). Under the tabletop
@@ -34,7 +34,7 @@ public static partial class CreatureRules
     /// <summary><see cref="AssociateLevel(World, Creature, int)"/> before a stronger PnP companion takes its levels off.</summary>
     public static int MasterLevel(World w, Creature c, int associateType) =>
         (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
-            ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
+            ? EffectiveClassLevel(c, NwRules.ClassDruid) + EffectiveClassLevel(c, NwRules.ClassRanger) / 2
             : AssociateLevel(c, associateType))
         + (associateType == NwRules.AssociateFamiliar ? 0 : Combat.UltimateRangerRules.CompanionLevels(w, c) + Progression.ForkVariantEffects.CompanionLevels(w, c) + ForkFamiliar.CompanionLevels(w, c))   // 378, 380
         + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
