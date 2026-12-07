@@ -48,6 +48,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
         Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
+        if (target is Door) _world.Events.Tried(target, _world.Get(caster), DoorAttempt.Spell, spell);   // 677 C: knock, dispel
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
 

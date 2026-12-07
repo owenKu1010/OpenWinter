@@ -3386,6 +3386,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PASSAGE_` `OW_PASSAGE_NEXT` | 穿墙通道（需求 92）：区域字符串 `OW_PASSAGE_` 接编号＝起点 xyz、朝向、深度、宽度、剩余秒数、能用的生物编号；模组整数 `OW_PASSAGE_NEXT`＝最后发出的编号。由 `ForkPassage` 写，随存档；不要自己改，用 `OpenWinter.Passage`。 |
 | `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）、可选的第五个数（接口 291：1 可穿过、2 可看穿、3 两样）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
 | `OW_WALL_BREAK` `OW_WALL_WEAK` | 墙（放置物）局部字符串（需求 417 第 7 项）：`OW_WALL_BREAK`＝一串法术号（逗号隔开），带这些法术号的伤害打到墙上它当场倒；`OW_WALL_WEAK`＝「DAMAGE_TYPE_* 位 百分比」（分号隔开几组），那些类型的伤害按百分比算。用 `OpenWinter.WallBreakers`、`OpenWinter.WallWeakness` 改，随墙存档。 |
+| `OW_KILL_SPELL` | 死者（生物或放置物、门）局部整数（需求 677 G）：杀死它的法术／祈唤在 spells.2da 的行号＋1；不是法术杀的没有。引擎在死亡时写，OnDeath 和 `CreatureDied` 时已经在。C#：`HitPoints.KillingSpell(o)`（没有为 -1） |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
 | `OW_SECRET` `OW_SECRET_FOUND` | 门或放置物整数（需求 417 第 11 项）：`OW_SECRET`＝搜索难度，大于 0 就是暗物件，没人找到前不告知玩家客户端；`OW_SECRET_FOUND`＝1 找到了，所有玩家看得到。用 `OpenWinter.SecretMark`、`OpenWinter.SecretFound` 改，随物件存档。 |
 | `OW_SUMMON_KEEP` | 召唤者整数（接口 246）：套用 `EffectSummonCreature` 那一刻是 1，新召唤物就不赶走原来的，可以同时有好几个（元素侍者多一个、异界同伴第二名、活化植物每 3 级一株）；每个各照自己的效果到期、离开。召唤时读，召唤完就可以清掉；上限由脚本自己算；之后没设的召唤照旧把全部赶走。ow_inc：OW_SummonExtra（召唤者、蓝图、地点、秒数、视觉效果：由召唤者自己套用，用完清掉） |
@@ -4352,5 +4353,9 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 脚本：OW_RacePick(生物, 组, 专长)、OW_RacePicked(生物, 组)、OW_RacePickFinished(生物, 组)。
 
 ## 传奇法术研发（引擎版）
-
 系统开关 `EPICSPELLS`（默认关，等客户端窗口）。开着时手册的传奇法术页由引擎做（`ForkEpicSpells`，《传奇等级手册》p.71）：有传奇施法专长（4073）、会法术要的全部种子（`epicspellseeds.2da`），付金币（难度×9000）、经验（金币÷25）与时间（每 5 万金币 1 天，进位）就研发成功，不掷骰、不需要法术书。开关 `PRC_EPIC_GOLD_MULTIPLIER`、`PRC_EPIC_XP_FRACTION`、`PRC_EPIC_CONVO_LEARNING_DISABLE` 照用。已知法术（`EpicSpellKnown_<行>`）、种子（`EpicSeedKnown_<行>`）、放射选单专长（皮肤上的额外专长，最多 7 个）、名额都存在 PRC8 原来的地方，施放照旧走 `ss_ep_*` 脚本。请求 `epic-state`、`epic-develop { spell }`、`epic-radial { spell, on }`、`epic-release`，回应见 `NOTIFY.md`。
+需求 677 C、G（只给 C# 用的接口）：
+- 墙结束事件：`world.System<ForkWall>().Ended`（墙, `ForkWall.End` Destroyed／Broken／Expired, 法术行号或 -1）。Broken 是被它的破除法术（`BreakBy`）拆掉（解除、解离）。要挡视线、法术和吐息的力墙用默认的不通行、不透明（Open 位 0 或只加 4 隐形）：挡视线就挡指定目标和带视线检查的范围。
+- 门尝试事件：`world.Events.DoorTried`（门, 谁, `DoorAttempt` Open／Unlock／Spell, 法术行号）。回 true 挡下开门或开锁；Spell（敲击术、解除魔法等对门施放）只是通知。从哪一面由处理者按位置判断。
+- 推撞：`Movement.Push(world, 生物, 方向, 米, out 阻挡物)` 回实际移动距离；阻挡物是门、墙或别的放置物、生物，地形本身为 null。
+- 传讯链接：`ForkMessageLink.Relay(world, 说话者, 文字, 前缀, accepts)`；`accepts(对方)` 回 false 就不送给他，反弹效果在回调里做。
