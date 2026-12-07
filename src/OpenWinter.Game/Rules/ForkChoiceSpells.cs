@@ -107,9 +107,10 @@ public static class ForkChoiceSpells
         int perLevel = Math.Max(1, w.Module.Locals.Ints.GetValueOrDefault("PRC_SUMMON_ROUND_PER_LEVEL"));
         float seconds = Combat.CombatSystem.RoundSeconds * Math.Max(1, n.CasterLevel) * perLevel * ((n.Meta & NwRules.MetaExtend) != 0 ? 2 : 1);
         int spell = n.SpellId;
-        ForkPrompt.Choose(w, c, "Which creature do you call through the gate? (1000 XP)", GateCreatures.Select(g => g.Name).ToList(), i =>
+        int price = FromItem(n) ? 0 : GateXp;
+        ForkPrompt.Choose(w, c, "Which creature do you call through the gate?" + (price > 0 ? " (1000 XP)" : ""), GateCreatures.Select(g => g.Name).ToList(), i =>
         {
-            if (!SpendXp(w, c, GateXp)) return;
+            if (!SpendXp(w, c, price)) return;
             var k = EffectConstants.Of(w);
             var summon = new Effect { Type = k.SummonCreature, SubType = k.Magical, Creator = c.Id, SpellId = spell };
             summon.Ints[0] = k["VFX_FNF_SUMMON_GATE"];
@@ -119,10 +120,13 @@ public static class ForkChoiceSpells
         return true;
     }
 
+    /// <summary>Cast from a scroll, wand or other item: its XP was paid when it was made (DMG 3.5), so the caster pays none.</summary>
+    static bool FromItem(NativeSpell n) => n.Info.CastItem != GameObject.InvalidId;
+
     /// <summary>Pays an XP cost chosen after the cast, for a caster that pays components; false (with a line) when it would lose a level.</summary>
     static bool SpendXp(World w, Creature c, int xp)
     {
-        if (!ForkPreCast.Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return true;
+        if (xp <= 0 || !ForkPreCast.Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return true;
         if (c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel))
         {
             Tell(w, c, $"You lack the experience this spell needs: {xp} XP.");
@@ -214,6 +218,8 @@ public static class ForkChoiceSpells
     sealed class Pending
     {
         public int Id, Caster, Class, CasterLevel;
+        /// <summary>The wish's own XP: none when an item cast it.</summary>
+        public int Xp;
         public List<(int Spell, int Level)> Spells = new();
     }
 
@@ -226,18 +232,18 @@ public static class ForkChoiceSpells
     static bool Wish(NativeSpell n)
     {
         if (!WishWindowReady || !Asks(n, out var c)) return false;
-        Ask(n.World, c, n.Info.ClassType, n.CasterLevel);
+        Ask(n.World, c, n.Info.ClassType, n.CasterLevel, FromItem(n));
         return true;
     }
 
     /// <summary>Opens the wish window for a caster.</summary>
-    public static void Ask(World w, Creature c, int cls, int casterLevel)
+    public static void Ask(World w, Creature c, int cls, int casterLevel, bool fromItem = false)
     {
-        var p = new Pending { Id = ++_next, Class = cls, CasterLevel = casterLevel, Spells = WishList(w, c, cls) };
+        var p = new Pending { Id = ++_next, Class = cls, CasterLevel = casterLevel, Xp = fromItem ? 0 : WishXp, Spells = WishList(w, c, cls) };
         Waiting.AddOrUpdate(c, p);
         w.Output?.Notify(WishNotify, c, new
         {
-            id = p.Id, xp = WishXp,
+            id = p.Id, xp = p.Xp,
             spells = p.Spells.Select(s => new
             {
                 spell = s.Spell, level = s.Level,
@@ -266,7 +272,7 @@ public static class ForkChoiceSpells
         if (c.IsDead || c.Area == null) return false;
         if (spell < 0)
         {
-            if (target is not Creature who || who.Area != c.Area || !SpendXp(w, c, WishXp)) return false;
+            if (target is not Creature who || who.Area != c.Area || !SpendXp(w, c, p.Xp)) return false;
             Done(w, c, id);
             var k = EffectConstants.Of(w);
             int[] harm = [k["EFFECT_TYPE_CONFUSED"], k["EFFECT_TYPE_CURSE"], k["EFFECT_TYPE_CHARMED"], k["EFFECT_TYPE_DOMINATED"], k["EFFECT_TYPE_FRIGHTENED"]];
@@ -283,7 +289,7 @@ public static class ForkChoiceSpells
         var (gold, xp) = ForkPreCast.Cost(w, spell, -1, c, aim?.Id ?? GameObject.InvalidId);
         if (gold <= WishFreeGold || !ForkPreCast.Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) gold = 0;
         if (gold > c.Gold) { Tell(w, c, $"You lack the material this spell needs: {gold} gold."); return false; }
-        if (!SpendXp(w, c, WishXp + xp)) return false;
+        if (!SpendXp(w, c, p.Xp + xp)) return false;
         if (gold > 0) w.Inventory.ChangeGold(c, -gold);
         Done(w, c, id);
         return ForkCastAs.Cast(w, c, spell, aim, new Location(c.Area.Id, point, c.Location.FacingDegrees), p.CasterLevel, p.Class, WishLevel);
