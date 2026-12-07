@@ -23,6 +23,7 @@ public partial class MundaneCraftWindow : Control
     ParchmentSlip _slip = null!;
     HBoxContainer _slipFoot = null!;
     PanelContainer _standBox = null!;
+    Label _noModel = null!;
     DM.DmBlueprintPreview? _stand;
     JsonElement _data;
     bool _has, _cloneMode, _repair;
@@ -97,7 +98,7 @@ public partial class MundaneCraftWindow : Control
         var root = Ui.VBox(Palette.Space3);
         _panel.AddChild(root);
         var head = Ui.HBox(Palette.Space3);
-        head.AddChild(CraftArt.Plate("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week")));
+        head.AddChild(CraftArt.Plate("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Plain weapons, armor, accessories, ammunition, alchemy and poisons: made by hand, one check a week")));
         head.AddChild(Ui.Spacer());
         var close = Ui.Ghost(UiLanguage.T("Close"), () => Visible = false);
         close.Name = "CraftClose";
@@ -113,7 +114,7 @@ public partial class MundaneCraftWindow : Control
         mid.CustomMinimumSize = new Vector2(330, 0);
         mid.SizeFlagsVertical = SizeFlags.ExpandFill;
         cols.AddChild(mid);
-        _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 160), Visible = false };
+        _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 190) };
         _standBox.AddThemeStyleboxOverride("panel", Styles.Box(new Color("120d09"), 6, CraftArt.Stitch with { A = 0.5f }, 1, 2));
         if (_session.Content is { } content)
         {
@@ -121,6 +122,10 @@ public partial class MundaneCraftWindow : Control
             _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
             _standBox.AddChild(_stand);
         }
+        _noModel = Ui.Text(UiLanguage.T("Nothing to show yet."), Ui.TextStyle.Caption, Palette.TextMuted);
+        _noModel.HorizontalAlignment = HorizontalAlignment.Center;
+        _noModel.VerticalAlignment = VerticalAlignment.Center;
+        _standBox.AddChild(_noModel);
         mid.AddChild(_standBox);
         _mid = Column(mid, 330);
         _slip = new ParchmentSlip { CustomMinimumSize = new Vector2(290, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -139,6 +144,9 @@ public partial class MundaneCraftWindow : Control
     {
         _data = JsonDocument.Parse(m.Json).RootElement.Clone();
         _has = true;
+        // something is always on the stand: the first thing of the list until the player picks
+        var keys = _data.GetProperty("items").EnumerateArray().Select(i => Str(i, "key")).ToList();
+        if (!keys.Contains(_key)) { _key = keys.FirstOrDefault() ?? ""; _hasQuote = false; }
         Rebuild();
         if (_key.Length > 0 && !_cloneMode) AskQuote();
     }
@@ -158,7 +166,8 @@ public partial class MundaneCraftWindow : Control
     {
         _clones = JsonDocument.Parse(m.Json).RootElement.Clone();
         _cloneMode = true;
-        if (!_clones.GetProperty("items").EnumerateArray().Any(i => i.GetProperty("id").GetUInt32() == _cloneId)) _cloneId = 0;
+        var ids = _clones.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetUInt32()).ToList();
+        if (!ids.Contains(_cloneId)) _cloneId = ids.FirstOrDefault();
         Rebuild();
     }
 
@@ -167,7 +176,7 @@ public partial class MundaneCraftWindow : Control
 
     void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind });
 
-    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), _ => UiLanguage.T("Weapons") };
+    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), _ => UiLanguage.T("Weapons") };
 
     void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
     {
@@ -182,6 +191,7 @@ public partial class MundaneCraftWindow : Control
         foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
         var tabs = Ui.HBox(6);
         var mk = CraftArt.Line(UiLanguage.T("Make"), () => { _cloneMode = false; _repair = false; Rebuild(); }, !_cloneMode);
+        mk.Name = "McraftMakeTab";
         mk.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var cp = CraftArt.Line(UiLanguage.T("Copy"), () => _session.Request("mcraft-clone-open", new { }), _cloneMode && !_repair);
         cp.Name = "McraftCopyTab";
@@ -216,7 +226,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var it in group)
             {
                 string key = Str(it, "key");
-                var b = CraftArt.Line(Str(it, "name"), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
+                var b = CraftArt.Line(UiLanguage.T(Str(it, "name")) + (Bool(it, "old") ? $" [{UiLanguage.T("Old version")}]" : ""), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
                 b.Name = $"McraftItem{key}";
                 b.TooltipText = UiLanguage.F("DC {0} · {1}: {2}", Int(it, "dc"), UiLanguage.T(Str(it, "skillName")), Int(it, "rank"));
                 _list.AddChild(b);
@@ -226,14 +236,24 @@ public partial class MundaneCraftWindow : Control
     }
 
     /// <summary>The stand above the middle column: the thing being made, turning slowly.</summary>
-    void ShowModel(string resref)
+    void ShowModel(JsonElement thing)
     {
         if (_stand == null) return;
-        if (string.IsNullOrEmpty(resref)) { _standBox.Visible = false; return; }
-        _stand.Visible = true;
-        _stand.Show("item", resref);
-        _standBox.Visible = _stand.HasModel;
+        _stand.Show("item", Str(thing, "model"));
+        if (!_stand.HasModel && Str(thing, "standIn") is { Length: > 0 } other) _stand.Show("item", other);
+        _stand.Visible = _stand.HasModel;
+        _noModel.Visible = !_stand.HasModel;
     }
+
+    void ClearStand()
+    {
+        _stand?.Clear();
+        if (_stand != null) _stand.Visible = false;
+        _noModel.Visible = true;
+    }
+
+    /// <summary>For the verify harness: whether the stand shows a model.</summary>
+    public bool StandHasModel => _stand is { HasModel: true };
 
     void RebuildSide()
     {
@@ -252,7 +272,7 @@ public partial class MundaneCraftWindow : Control
         var jobs = _data.GetProperty("jobs").EnumerateArray().ToList();
         if (_key.Length == 0)
         {
-            _standBox.Visible = false;
+            ClearStand();
             _mid.AddChild(Ui.Text(UiLanguage.T("Pick an item on the left."), Ui.TextStyle.Body, Palette.TextSecondary));
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Order"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
             _right.AddChild(CraftArt.Rule());
@@ -262,9 +282,9 @@ public partial class MundaneCraftWindow : Control
         {
             var picked = _data.GetProperty("items").EnumerateArray().First(i => Str(i, "key") == _key);
             string name = Str(picked, "name");
-            ShowModel(Str(picked, "model"));
+            ShowModel(picked);
             _mid.AddChild(CraftArt.Heading(name));
-            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:");
+            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:") || _key.StartsWith("misc:");
             var mw = new CheckBox { Name = "McraftMasterwork", Text = UiLanguage.T("Masterwork"), ButtonPressed = _masterwork, FocusMode = FocusModeEnum.None };
             mw.Toggled += on => { _masterwork = on; _hasQuote = false; AskQuote(); };
             if (!plain) _mid.AddChild(mw);
@@ -394,7 +414,7 @@ public partial class MundaneCraftWindow : Control
     void ShowClones()
     {
         var shown = _clones.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("id").GetUInt32() == _cloneId).Cast<JsonElement?>().FirstOrDefault();
-        if (shown is { } sh) ShowModel(Str(sh, "model")); else _standBox.Visible = false;
+        if (shown is { } sh) ShowModel(sh); else ClearStand();
         _mid.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{Int(_clones, "gold")}", Palette.Accent));
         var hint = Ui.Text(UiLanguage.T(_repair ? "Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials." : "A copy is a second making: a new plain item enchanted with the same abilities, at the book's price in gold, experience and days. Its special material is not copied."), Ui.TextStyle.Caption, Palette.TextMuted);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;

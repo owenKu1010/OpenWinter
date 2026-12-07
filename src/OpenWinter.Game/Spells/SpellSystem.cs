@@ -30,7 +30,7 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); Progression.ForkChoice.Poll(_world); Rules.ForkPsiImmune.Poll(_world); Rules.ForkVeil.Poll(_world); Players.ForkSeveredPart.Poll(_world); }
     }
     float _contingencyLook;
 
@@ -48,6 +48,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
         Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
+        if (target is Door) _world.Events.Tried(target, _world.Get(caster), DoorAttempt.Spell, spell);   // 677 C: knock, dispel
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
 
@@ -123,6 +124,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if ((script.Length == 0 && !ForkNativeSpells.Has(info.SpellId)) || _world.Scripts == null) return;   // request 621: a registered handler needs no script
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
+        if (Rules.ForkCraftTalk.Take(_world, caster, info, script)) return;   // PRC8's crafting power: the game's windows
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full))
             .Set("SpellCast", info);

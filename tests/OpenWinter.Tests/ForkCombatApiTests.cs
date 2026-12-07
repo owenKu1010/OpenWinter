@@ -3124,6 +3124,7 @@ public class ForkCombatApiTests
         var rake = NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false);
         Assert.Equal(2, rake.Count);
         Assert.All(rake, p => Assert.True(p.Rake && p.Weapon != null && p.Penalty == 0));
+        Assert.Equal("cslashweapon", s.W.Resources.TwoDA("baseitems").Get(rake[0].Weapon!.BaseItem, "label"), ignoreCase: true);   // MM: a rake slashes
         Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: true));                      // not holding anyone
         Assert.DoesNotContain(((CreatureCombatRules)s.Combat.Rules).PlanRound(s.Pc), p => p.Rake);
         s.Pc.Locals.Strings[NaturalWeapons.RakeLocal] = "banana";

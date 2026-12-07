@@ -23,3 +23,5 @@ RisenholmRpc	特定模組的遠端呼叫底層
 ServerAdministration	伺服器管理（封鎖、密碼）；不給模型碰
 ServerEventsSystem	城主的節奏觸發就是聽它（AiDmSystem），它是事件來源不是能力
 ForkCheat	作弊指令；不給模型碰
+ForkCheatList	作弊台的清單；不給模型碰
+ForkScriptFeats	只決定模組腳本看不看得到某專長；城主沒有要看或要做的

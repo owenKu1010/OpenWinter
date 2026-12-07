@@ -1,0 +1,116 @@
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Requests;
+using OpenWinter.Game.Rules;
+using Xunit;
+using Error = OpenWinter.Game.Rules.ForkEpicSpells.Error;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Developing epic spells in the engine (Epic Level Handbook).</summary>
+[Collection("Static rule toggles")]
+public class ForkEpicSpellTests
+{
+    const int Wizard = 10;
+
+    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup(bool on = true, bool feat = true)
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Epic");
+        var w = f.Server.World; w.EnableScripts();
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.EpicSpells)] = on ? ForkSystems.New : ForkSystems.Prc;
+        var pc = session.Creature!;
+        // PRC8's two tables, cut to what the tests need; the radial spell grants a feat the base game has a property for.
+        var granted = w.Resources.TwoDA("iprp_feats");
+        int property = Enumerable.Range(1, granted.RowCount - 1).First(i => granted.GetInt(i, "FeatIndex", -1) > 0);
+        int cast = granted.GetInt(property, "FeatIndex", -1);
+        var source = new MemorySource("epic");
+        void Set(string name, string text) => source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.Latin1.GetBytes(text));
+        Set(ForkEpicSpells.Table, $"""
+            2DA V2.0
+
+            LABEL SpellFeatID ResFeatID SpellFeatIPID DC CastingXP School PrereqSeed1 PrereqSeed2 PrereqSeed3 PrereqSeed4 PrereqSeed5 Prereq1 Prereq2 Prereq3 Prereq4
+            0 ONE {cast} 30001 {property} 41 0 T 1 0 **** **** **** **** **** **** ****
+            1 TWO 30002 30003 1 60 0 T 1 **** **** **** **** {cast} **** **** ****
+            """);
+        Set(ForkEpicSpells.SeedTable, """
+            2DA V2.0
+
+            LABEL DC FeatID
+            0 FIRST 14 30010
+            1 SECOND 23 30011
+            """);
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Equipment[EquipSlot.CreatureArmour] = w.Inventory.CreateOn("nw_cloth027", pc, 1, "")!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Wizard, Level = 25 });
+        CreatureRules.EnsureInit(w, pc);
+        if (feat) pc.Feats.Add(ForkEpicSpells.Feat);
+        w.Inventory.AddGold(pc, 2_000_000);
+        CreatureRules.SetXP(w, pc, CreatureRules.XPForLevel(w, 25) + 100_000);
+        return (f, w, pc);
+    }
+
+    static ForkEpicSpells.Spell Cheapest(World w) => ForkEpicSpells.Get(w, 0)!;
+
+    static void Learn(World w, Creature pc, ForkEpicSpells.Spell s)
+    {
+        foreach (int seed in s.Seeds) PrcPsionics.Write(w, pc, ForkEpicSpells.SeedVariable + seed, 1);
+    }
+
+    [DataFact]
+    public void DevelopingPaysTheBooksPriceWithNoRoll()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Assert.Equal(2, ForkEpicSpells.Spells(w).Count());
+        Assert.Equal(2, ForkEpicSpells.Seeds(w).Count());
+        var s = Cheapest(w);
+        Assert.Equal(Error.Seeds, ForkEpicSpells.Develop(w, pc, s.Row));
+        Learn(w, pc, s);
+        int gold = pc.Gold, xp = pc.Experience;
+        Assert.Equal(Error.None, ForkEpicSpells.Develop(w, pc, s.Row));
+        Assert.Equal(gold - s.Dc * 9000, pc.Gold);
+        Assert.Equal(xp - s.Dc * 9000 / 25, pc.Experience);
+        Assert.Equal((s.Dc * 9000 + 49999) / 50000, ForkEpicSpells.Days(w, s));
+        Assert.True(ForkEpicSpells.Knows(w, pc, s));
+        Assert.Equal(Error.Known, ForkEpicSpells.Develop(w, pc, s.Row));
+        // The second asks for the first: knowing it is enough, wherever its feat is.
+        Assert.Equal(Error.None, ForkEpicSpells.Check(w, pc, 1));
+    }
+
+    [DataFact]
+    public void KnownSpellsGoOnAndOffTheRadialMenu()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var s = Cheapest(w);
+        Assert.Equal(Error.Unknown, ForkEpicSpells.SetRadial(w, pc, s.Row, true));
+        Learn(w, pc, s);
+        Assert.True(ClientRequests.Handle(w, pc, "epic-develop", $"{{\"spell\":{s.Row}}}"));
+        Assert.True(ClientRequests.Handle(w, pc, "epic-radial", $"{{\"spell\":{s.Row},\"on\":1}}"));
+        Assert.True(ForkEpicSpells.OnRadial(w, pc, s));
+        Assert.Equal(1, ForkEpicSpells.RadialCount(w, pc));
+        Assert.True(ClientRequests.Handle(w, pc, "epic-radial", $"{{\"spell\":{s.Row},\"on\":0}}"));
+        Assert.False(ForkEpicSpells.OnRadial(w, pc, s));
+        Assert.Equal(Error.NotOnRadial, ForkEpicSpells.SetRadial(w, pc, s.Row, false));
+        Assert.Contains("\"known\":true", System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Players.ForkEpicSpellPanel.State(w, pc)));
+    }
+
+    [DataFact]
+    public void WhoMayNotAndTheContingencyAndPrcsVersion()
+    {
+        var (f, w, pc) = Setup(feat: false); using var _ = f;
+        var s = Cheapest(w);
+        Assert.Equal(Error.NotCaster, ForkEpicSpells.Check(w, pc, s.Row));
+        Assert.Equal(Error.Nothing, ForkEpicSpells.ReleaseContingentRez(w, pc));
+        pc.Locals.Ints[ForkEpicSpells.ContingentRezLocal] = 1;
+        Assert.Equal(Error.None, ForkEpicSpells.ReleaseContingentRez(w, pc));
+        Assert.False(ForkEpicSpells.HasContingentRez(pc));
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.EpicSpells)] = ForkSystems.Prc;
+        Assert.Equal(Error.Off, ForkEpicSpells.Develop(w, pc, s.Row));
+    }
+}

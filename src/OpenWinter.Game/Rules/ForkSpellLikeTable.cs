@@ -4,7 +4,7 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// Request 412 (a creature type's spell-like abilities from a table), tabletop rules only: fork_spelllike.2da
-/// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). A creature of the racialtypes row Race, or holding the feat
+/// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). Spell may be "choice:Label", the spell picked in the fork_choice row of that Label (request 685). A creature of the racialtypes row Race, or holding the feat
 /// Feat, or a Template (request 587: fork_template labels, ";" between, all needed) (give several and it needs all; at least one), with at least MinHD hit dice, has Spell as a spell-like ability:
 /// AtWill 1 = as often as it likes (a use is never spent, resting or not), else Uses uses a day (empty = 1, "AGE" = the dragon's age category number, request 460), made ready
 /// by resting. CL (above 0) is the caster level, "AGE" the higher of the dragon's age category number and its sorcerer levels, "HALF" (or "HD/2") half its hit dice rounded down, at least 1 (request 470: githyanki,
@@ -91,11 +91,24 @@ public static class ForkSpellLikeTable
         if (changed) w.MarkChanged(c);
     }
 
+    /// <summary>MinAbil ("Int:8;Wis:8"): any one of the ability scores reaches its number; empty always.</summary>
+    static bool MeetsAbility(World w, Creature c, Aurora.Formats.TwoDA t, int r)
+    {
+        if (t.ColumnIndex("MinAbil") < 0 || t.Get(r, "MinAbil").Trim() is not { Length: > 0 } cell || cell == "****") return true;
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        return cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(part =>
+            part.Split(':') is [var name, var score] && Array.FindIndex(names, n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is >= 0 and var a
+            && int.TryParse(score, out int min) && CreatureRules.AbilityScore(w, c, a, effects: false) >= min);
+    }
+
     /// <summary>Whether row <paramref name="r"/> of the table gives the creature an ability now, with its spell and caster level.</summary>
     static bool Gives(World w, Creature c, Aurora.Formats.TwoDA t, int r, out int spell, out int cl)
     {
         spell = -1; cl = 0;
-        if (!int.TryParse(t.Get(r, "Spell").Trim(), out spell) || !Spells.SpellTable.Exists(w, spell)) return false;
+        string cell = t.Get(r, "Spell").Trim();
+        if (cell.StartsWith("choice:", StringComparison.OrdinalIgnoreCase)) spell = Progression.ForkChoice.Values(c, cell[7..].Trim()).FirstOrDefault(-1);   // request 685: the spell picked
+        else if (!int.TryParse(cell, out spell)) spell = -1;
+        if (spell < 0 || !Spells.SpellTable.Exists(w, spell)) return false;
         int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
         // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
         string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
@@ -109,6 +122,7 @@ public static class ForkSpellLikeTable
         if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
         if (race >= 0 && feat < 0 && templates.Length == 0 && variant.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) return false;   // request 592: StripKind
         if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
+        if (!MeetsAbility(w, c, t, r)) return false;   // request 672: MinAbil
         string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
         cl = clText == "AGE" ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))
             : clText is "HALF" or "HD/2" ? Math.Max(1, c.TotalLevel / 2)

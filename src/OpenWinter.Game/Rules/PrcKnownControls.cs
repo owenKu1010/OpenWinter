@@ -79,7 +79,7 @@ public static class PrcKnownControls
             foreach (var (real, (spell, feat)) in byReal)
             {
                 string script = Script(real);
-                if (script == "inv_blastessence" && real != LordSpell)
+                if ((script == "inv_blastessence" || OwnEssence(w, cls, real)) && real != LordSpell)
                 {
                     essences.Add(new { spell, real, feat, slot = real == one ? 1 : real == two ? 2 : 0 });
                     shown.Add(spell);
@@ -115,6 +115,14 @@ public static class PrcKnownControls
                 if (feats.Contains(f) && !Switches.Any(x => x.Feat == f) && f != BlastFeat && !(f >= 23530 && f <= 23540 && system == PrcKnownSystem.Invocation))
                     Castings(spells, featRows, f, abilities, shown);
         return switches.Count == 0 && blast == null && dragon == null && abilities.Count == 0 ? null : new { switches, blast, dragon, abilities };
+    }
+
+    /// <summary>Request 677 I: an essence of ours that PRC8 does not have (fork_invocation Kind 1, no PrcSpell).</summary>
+    static bool OwnEssence(World w, int cls, int spell)
+    {
+        if (PrcKnownLearning.NativeRows(w, cls).All(r => r.Spell != spell)) return false;
+        var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
+        return Enumerable.Range(0, t.RowCount).Any(r => t.GetInt(r, "Spell", -1) == spell && t.GetInt(r, "Kind", 0) == (int)ForkInvocations.Kind.Essence);
     }
 
     /// <summary>The eldritch blast or one of its shapes thrown by the native handler (ForkInvocationsCast): what a metamagic feat chosen for the blast may throw.</summary>
@@ -225,6 +233,34 @@ public static class PrcKnownControls
             dice += extra;
         }
         return Math.Max(dice, 1);
+    }
+
+    /// <summary>
+    /// What a spellbook card of the native truename or shadow magic shows (A16, for C): Resist, an utterance's Law of Resistance
+    /// successes today (its DC is that many times +2 higher); Uses and UsesMax, a mystery's uses spent today and allowed
+    /// (-1: at will); Mode, how the mystery is used (1 arcane, 2 spell-like, 3 supernatural). Nulls while PRC8's version is played.
+    /// </summary>
+    public sealed record NativeCard(int? Resist, int? Uses, int? UsesMax, int? Mode);
+
+    public static NativeCard CardOf(World w, Creature c, int cls, int spell, int level)
+    {
+        var system = PrcKnownLearning.SystemOf(cls);
+        int real = PrcKnownLearning.RealSpell(w, cls, spell);
+        if (real <= 0) real = spell;
+        if (system == PrcKnownSystem.Utterance && ForkTruenames.On(w))
+        {
+            int normal = ForkShadowcastingCast.Master(w, real);
+            return new(c.Locals.Ints.GetValueOrDefault(ForkTruenamesCast.ResistanceLocal + normal), null, null, null);
+        }
+        if (system == PrcKnownSystem.Mystery && ForkShadowcasting.On(w))
+        {
+            int sl = Math.Max(1, PrcKnownLearning.Level(w, c, cls));
+            int mlevel = ForkShadowcastingCast.RowOf(w, real)?.Level ?? level;
+            int max = ForkShadowcastingCast.UsesPerDay(sl, mlevel);
+            int used = c.Locals.Ints.GetValueOrDefault(ForkShadowcastingCast.UsesLocal + ForkShadowcastingCast.Master(w, real));
+            return new(null, used, max == int.MaxValue ? -1 : max, (int)ForkShadowcasting.ModeOf(sl, mlevel));
+        }
+        return new(null, null, null, null);
     }
 
     public const string SequenceLocal = "PRC_LawOfSequence";

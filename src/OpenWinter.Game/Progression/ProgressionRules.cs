@@ -74,6 +74,7 @@ public static partial class ProgressionRules
     /// </summary>
     public static List<RuleError> ClassErrors(World w, Creature c, int cls, bool player, bool checkVariables = true)
     {
+        if (c.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0 && ClassExists(w, cls)) return new();   // request 687: a test character
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
         var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
@@ -97,6 +98,19 @@ public static partial class ProgressionRules
         if (hd <= 0 || rc < 0 || cls == rc) return null;
         int left = hd - CreatureRules.ClassLevel(c, rc);
         return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cls"/> is the race's own class with racial Hit Dice still owed (request 347). Such a class is
+    /// open to a player whatever its table says, as with forced racial Hit Dice: Monstrous, Humanoid and the other racial
+    /// classes aren't player classes, and an Arkamoi (4 Hit Dice of Monstrous) was refused every class at its second level.
+    /// </summary>
+    public static bool RacialClassOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return false;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        return hd > 0 && cls == rc && CreatureRules.ClassLevel(c, rc) < hd;
     }
 
     /// <summary>
@@ -474,6 +488,7 @@ public static partial class ProgressionRules
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
         if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
+        if (after.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0) return errors;   // request 687
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
@@ -511,7 +526,7 @@ public static partial class ProgressionRules
             int min = t.GetInt(feat, "MinLevel");
             int cls = t.GetInt(feat, "MinLevelClass", -1);
             if (min >= NeverLevel) Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
-            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) < min : after.TotalLevel < min)
+            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) + Rules.ForkMartial.FighterLevelsFor(w, after, cls) < min : after.TotalLevel < min)
                 Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");

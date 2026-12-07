@@ -208,7 +208,8 @@ public class ForkIncarnumTests
 19 SkarnShape 28228 SHAPE List:77;Level:5;Ability:WIS **** **** 0 0
 20 Share 28229 SHARE **** **** **** 0 0
 21 Talent 28216 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
-22 Meta 28217 CONTAINER **** **** **** 0 0");
+22 Meta 28217 CONTAINER **** **** **** 0 0
+23 Crystal 28218 CRYSTAL **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -236,6 +237,38 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
         Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));
         Assert.Equal(2, ForkBonuses.Extra(w, pc, "PowerPoints"));      // a 4th-level incarnate links the crown
+    }
+
+    [DataFact]
+    public void TheGeneratedRequest630RowsReadAsTheyShould()   // rows as class_port/newsys_g9_feats.py and newsys_g9_melds.py write them (Cond, Needs)
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        var source = new MemorySource("generated 630 rows");
+        source.Set(ResKey.Of("fork_inc_feat", ResType.TwoDA), Encoding.UTF8.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Feat Kind Arg Items Type Flat Per Name Cond\r\n" +
+            "0 IncarnumFortifiedBody 28232 FORTIFIED **** **** **** 0 0 \"Incarnum-Fortified Body\" ****\r\n" +
+            "1 CobaltRage 28248 CONTAINER **** Damage|Melee|Will insight 0 1 \"Cobalt Rage\" Rage\r\n" +
+            "2 MidnightMetamagic 28255 CONTAINER **** **** **** 0 0 \"Midnight Metamagic\" ****\r\n" +
+            "3 SapphireSprint 28261 CONTAINER IF:Feet:RunKeepDex:1;IF:Feet:RunAooAC:1 RunSpeed untyped 0 5 \"Sapphire Sprint\" ****\r\n" +
+            "4 FortifiedBodyMassive 28232 PERMELD **** MassiveSave untyped 4 0 \"Incarnum-Fortified Body\" ****\r\n"));
+        source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.UTF8.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds Spell Needs\r\n" +
+            "0 MidnightExtend \"Midnight extend\" F28255 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** **** **** 2 12\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Add(28232);
+        pc.Feats.Add(28255);
+        pc.Feats.Add(28261);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28255)] = 1, [ForkIncarnum.ContainerOf(28261)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));             // Sapphire Sprint: 5 feet a point
+        Assert.Equal(4, ForkBonuses.Extra(w, pc, "MassiveSave"));          // Incarnum-Fortified Body: a flat +4, whatever the essentia
+        Assert.Equal(1, ForkBonuses.Extra(w, pc, "RunAooAC"));             // IF:Feet: a 4th-level incarnate can link the feet
+        Assert.Equal(1, ForkBonuses.Extra(w, pc, "RunKeepDex"));
+        Assert.Equal(ForkIncarnum.ActError.NoSuchAct, ForkIncarnum.UseAct(w, pc, "MidnightExtend", null));   // Needs: Extend Spell
+        pc.Feats.Add(12);
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "MidnightExtend", null));
     }
 
     [DataFact]
@@ -1002,6 +1035,32 @@ public class ForkIncarnumTests
         links.Reconcile(pc);
         Assert.Equal(2, ForkBonuses.ToSkill(w, beast, tumble));
         Assert.Equal(2, ForkBonuses.ToSkill(w, pc, tumble));                             // the master keeps them too
+    }
+
+    [DataFact]
+    public void PsycarnumCrystalGivesOneEssentiaWhileThePsicrystalIsWithinReach()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var crystal = new Creature { RulesInitialised = true, BaseHitPoints = 10 };
+        w.Register(crystal);
+        w.AddToArea(crystal, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0, exact: true);
+        ForkPsicrystal.Bond(w, crystal, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Boots, Incarnate, Chakra.Feet)]).Ok);
+        int pool = ForkIncarnum.Pool(w, pc);
+        pc.Feats.Add(28218);
+        Assert.Equal(pool + 1, ForkIncarnum.Pool(w, pc));
+        Assert.True(ForkIncarnum.CrystalNear(w, pc));
+        int room = ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]);
+        pc.Locals.Ints[ForkIncarnum.LocalDamage] = ForkIncarnum.Pool(w, pc) - room;      // the whole pool fits in the boots
+        Assert.Equal(room, ForkIncarnum.Pool(w, pc));
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [room], null, spend: false).Error);
+        crystal.Position = pc.Position + new System.Numerics.Vector3(6, 0, 0);
+        Assert.Equal(room - 1, ForkIncarnum.Pool(w, pc));                                // out of reach: the point is gone
+        w.System<ForkIncarnumLinks>().Reconcile(pc);
+        Assert.Equal(room - 1, ForkIncarnum.Invested(pc));                               // and what was in it with it
+        crystal.Position = pc.Position + new System.Numerics.Vector3(1, 0, 0);
+        Assert.Equal(room, ForkIncarnum.Pool(w, pc));
     }
 
     [DataFact]

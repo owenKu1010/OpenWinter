@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Requests;
 /// can show and aim it. Classes that prepare spells also get their memorisation slots and the
 /// spells they could prepare at each level ("spell-memorize" fills or clears a slot).
 /// </summary>
-public static class SpellbookRequests
+public static partial class SpellbookRequests
 {
     /// <summary>Feats that let a caster prepare a spell with a metamagic (METAMAGIC_* bit → FEAT_*).</summary>
     public static readonly (int Meta, int Feat, string Name)[] MetaFeats =
@@ -782,9 +782,12 @@ public static class SpellbookRequests
         // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
         var maneuverLevels = new Dictionary<int, (int Level, string Discipline)>();
         var classes = new List<object>();
-        for (int ci = 0; ci < c.Classes.Count; ci++)
+        // request 667: a talent's powers show under the class they are manifested with, which the creature has no level in
+        var listed = c.Classes.ToList();
+        if (ForkPsionics.TalentOnly(w, c) is var talent && talent != NwRules.ClassInvalid && listed.All(k => k.Class != talent)) listed.Add(new CreatureClass { Class = talent });
+        for (int ci = 0; ci < listed.Count; ci++)
         {
-            var cl = c.Classes[ci];
+            var cl = listed[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
             var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
             bool prcPsi = manifest == null && PrcPsionics.Active(w, cl.Class); // PRC8's psionics: powers cast by their feats
@@ -822,7 +825,7 @@ public static class SpellbookRequests
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
-                        bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
+                        bool can = ForkPsionics.FindPowerOf(w, c, cl.Class, spell) != null;
                         // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate; amount: {min, max, value} of the number entered (psi-amount), null for none
                         entries.Add(new
                         {
@@ -858,7 +861,10 @@ public static class SpellbookRequests
                         {
                             used.Add(shown);
                             // ForkAtWill: an ordinary cast of the known spell, no slot spent; without it PRC8's feat casts it
-                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence });
+                            // A16 native truename / shadow magic: resist (Law of Resistance today), uses/usesMax (-1 at will), mode (1 arcane 2 spell-like 3 supernatural); null under PRC8
+                            var card = PrcKnownControls.CardOf(w, c, cl.Class, shown, level);
+                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence,
+                                resist = card.Resist, uses = card.Uses, usesMax = card.UsesMax, mode = card.Mode });
                         }
                     }
                 }

@@ -44,7 +44,7 @@ public static class ForkInvocationsCast
         if (realSpell <= 0) return "";
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.Get(r, "Label");
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.Get(r, "Label");
         return "";
     }
 
@@ -76,13 +76,14 @@ public static class ForkInvocationsCast
             return true;
         }
         if (SpellFailed(w, c)) return true;
+        n.Info.CasterLevel += PowerBonus(w, c);
         new Blast(n, c, plan, essence, ForkHellfire.BeginBlast(w, c), ForkDivineGift.TakeBlast(c)).Go();
         return true;
     }
 
     static NativeSpell Handmade(World w, Creature c, GameObject target) => new(w, c, new SpellCastInfo
     {
-        SpellId = BlastSpell, CasterLevel = Math.Max(1, PrcKnownLearning.Level(w, c, ForkInvocationsClass.Warlock)),
+        SpellId = BlastSpell, CasterLevel = Math.Max(1, PrcKnownLearning.Level(w, c, ForkInvocationsClass.Warlock)) + PowerBonus(w, c),
         Target = target.Id, TargetLocation = target.Location, ClassType = NwRules.ClassInvalid,
     }, 0);
 
@@ -156,20 +157,29 @@ public static class ForkInvocationsCast
         bool focus = AbilityFocus(w, c, BlastSpell) || AbilityFocus(w, c, essence) || AbilityFocus(w, c, spell);
         var plan = ForkInvocationsBlast.Build(level, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), e, LevelOf(w, essence), s, LevelOf(w, spell), focus);
         // the dice as PRC8 counts them: the epic levels and Epic Eldritch Blast feats (CAr p.7 stops at 20th level)
-        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c) };
+        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c), Dc = plan.Dc + PowerBonus(w, c) };
     }
+
+    /// <summary>Fey Power and Fiendish Power (CM p.43): a warlock's invocations at +1 caster level and +1 to their save DCs.</summary>
+    public const int FeyPower = 29348, FiendishPower = 29353;
+
+    /// <summary>
+    /// What Fey Power or Fiendish Power adds to an invocation (tabletop rules; the two are never both had, heritage feats exclude each other). The caster
+    /// level is added to the cast's own (its spell resistance roll, its durations), not to the blast's dice, which follow the invoker level.
+    /// </summary>
+    public static int PowerBonus(World w, Creature c) => ForkRaceGaps.Tabletop(w) && (c.Feats.Contains(FeyPower) || c.Feats.Contains(FiendishPower)) ? 1 : 0;
 
     static int LevelOf(World w, int realSpell)
     {
         if (realSpell <= 0 || realSpell == BlastSpell) return 0;
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.GetInt(r, "SpellLevel", 0);
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.GetInt(r, "SpellLevel", 0);
         return 0;
     }
 
     /// <summary>PRC8 splits Ability Focus by invocation: FEAT_ABFOC_ and the invocation's label. One is enough (the blast is one ability).</summary>
-    static bool AbilityFocus(World w, Creature c, int realSpell)
+    internal static bool AbilityFocus(World w, Creature c, int realSpell)
     {
         string label = realSpell == BlastSpell ? "ELDRITCH_BLAST" : LabelOf(w, realSpell).ToUpperInvariant();
         if (label.Length == 0) return false;
@@ -183,7 +193,7 @@ public static class ForkInvocationsCast
     /// Arcane spell failure of an invocation (CAr p.6; PRC8 InvocationASFCheck): a warlock ignores light armour's chance, and
     /// medium armour's with Battle Caster; a shield and the rest count. Failing shows the game's own line (52946).
     /// </summary>
-    static bool SpellFailed(World w, Creature c)
+    internal static bool SpellFailed(World w, Creature c)
     {
         int ac = c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? CreatureRules.ArmourItemAC(w, armour) : 0;
         bool free = ac <= 3 || ac <= 5 && c.Feats.Contains(BattleCaster);
@@ -308,6 +318,9 @@ public static class ForkInvocationsCast
                 if (healed.Race != CombatK.RaceUndead) { HitPoints.Heal(w, healed, damage); Visual(healed); return; }
             }
             if (plan.PerDie > 0 && t is Creature kin && VsRace(kin)) damage += plan.PerDie * plan.Dice;   // request 624 item 2: mind-fire against the undead, holy fire against evil outsiders
+            // request 677: Incarnum Blast, 1d6 more for each point of essentia in it against the living of an opposed alignment
+            if (plan.VsOpposed && t is Creature foe && Living(foe) && Opposed(c, foe) && ForkIncarnum.InvestedInInvocation(c, essence) is > 0 and var points)
+                damage += w.System<Combat.CombatSystem>().Dice.Roll(points, 6);
             Hurt(w, c, t, damage, type, n.SpellId, plan.Ghost);
             if (hellfireDice > 0 && t is Creature) n.Damage(t, ForkHellfire.Roll(w, hellfireDice), CombatK.DamageMagical);   // request 624 item 5: hellfire, not fire
             Visual(t);
@@ -341,12 +354,14 @@ public static class ForkInvocationsCast
         {
             if (plan.Effect.Length == 0) return;
             if (plan.Living && !Living(t)) return;
+            if (plan.VsOpposed && !(Living(t) && Opposed(c, t))) return;   // request 677
             float seconds = plan.EffectRounds * 6f;
             int save = plan.EffectSave.ToLowerInvariant() switch { "fort" => NativeSpell.Fortitude, "reflex" => NativeSpell.Reflex, "will" => NativeSpell.Will, _ => 0 };
             int saveType = plan.Mind ? k["SAVING_THROW_TYPE_MIND_SPELLS"] : 0;
             if (essence == Frightful) saveType = k["SAVING_THROW_TYPE_FEAR"];
             if (essence == Brimstone) saveType = k["SAVING_THROW_TYPE_FIRE"];
             if (save != 0 && n.Save(t, save, saveType, Dc) != 0) return;
+            if (plan.EssentiaLoss > 0 && ForkIncarnum.EssentiaPool(w, t) > 0) ForkIncarnum.Hurt(w, t, plan.EssentiaLoss);   // request 677
             switch (plan.Effect.ToLowerInvariant())
             {
                 case "shaken":
@@ -384,6 +399,11 @@ public static class ForkInvocationsCast
         }
 
         const string HellrimeTag = "OW_INV_HELLRIME";
+
+        /// <summary>Opposed on at least one axis: good against evil, lawful against chaotic; a neutral component opposes nothing.</summary>
+        static bool Opposed(Creature a, Creature b) => Against(a.GoodEvil, b.GoodEvil) || Against(a.LawfulChaotic, b.LawfulChaotic);
+
+        static bool Against(int a, int b) => a >= 70 && b <= 30 || a <= 30 && b >= 70;
 
         static bool Living(Creature t) => t.Race is not (CombatK.RaceUndead or CombatK.RaceConstruct);
 

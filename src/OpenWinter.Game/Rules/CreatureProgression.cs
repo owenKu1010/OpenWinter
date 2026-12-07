@@ -47,7 +47,10 @@ public static partial class CreatureRules
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && XPForLevel(w, c.TotalLevel + 1) is var need and < int.MaxValue && c.Experience >= need;
+    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
+
+    /// <summary>The experience the next level asks: a dragon's level-adjustment steps (request 671) have each used one up.</summary>
+    public static int NextLevelXP(World w, Creature c) => XPForLevel(w, c.TotalLevel + 1 + c.Locals.Ints.GetValueOrDefault(ForkDragons.LaStepsLocal));
 
     /// <summary>
     /// SetXP: sets experience. Raising it only makes level-ups available; lowering it below the
@@ -93,7 +96,7 @@ public static partial class CreatureRules
             {
                 xp,
                 level = c.TotalLevel,
-                nextLevelXp = c.TotalLevel < MaxLevel ? XPForLevel(w, c.TotalLevel + 1) : -1,
+                nextLevelXp = c.TotalLevel < MaxLevel ? NextLevelXP(w, c) : -1,
                 canLevelUp = canLevel,
                 levelLost = lost,
                 // A level just became available: the client floats this over the player and plays gui_level_up.
@@ -302,6 +305,7 @@ public static partial class CreatureRules
         }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        Progression.ForkChoice.Rested(w, c);                 // request 670: choices made anew after a rest
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
         ForkRestTime.Mark(w, c);
         ForkFatigue.SleptInArmour(w, c);

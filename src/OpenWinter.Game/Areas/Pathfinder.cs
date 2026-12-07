@@ -17,8 +17,10 @@ public sealed class Pathfinder
 
     readonly Area _area;
     readonly bool _passClosedDoors, _swim, _fly;
+    bool _squeeze;
     /// <summary>The ground this finder plans over: swimmers' includes deep water, fliers' lava and pits too.</summary>
-    Walkmesh Ground => _ethereal ? _area.Walkmesh.Ethereal : _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
+    public static Pathfinder Squeezing(Area area) => new(area, passClosedDoors: true) { _squeeze = true };
+    Walkmesh Ground => _squeeze ? _area.Walkmesh.Squeezing : _ethereal ? _area.Walkmesh.Ethereal : _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
         : _fly ? _area.Walkmesh.Flying : _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
     readonly int _w, _h;
     readonly float[] _height; // NaN = not walkable
@@ -530,6 +532,10 @@ public sealed partial class Area
     Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder, _flyPathfinder, _flyMovementPathfinder;
 
     Pathfinder? _climbPathfinder, _climbMovementPathfinder, _burrowPathfinder, _etherealPathfinder;
+
+    Pathfinder? _squeezePathfinder;
+    /// <summary>564-10: plans over <see cref="Walkmesh.Squeezing"/>.</summary>
+    public Pathfinder SqueezePathfinder => _squeezePathfinder ??= Areas.Pathfinder.Squeezing(this);
 
     /// <summary>The finder for a mover: through closed doors or not, over deep water too for swimmers.</summary>
     public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false, bool climb = false, bool burrow = false, bool ethereal = false) =>

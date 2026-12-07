@@ -69,5 +69,64 @@ public partial class Main
         await Wait(0.8);
         await Shot(dir, "mcraft_3_copy");
         GD.Print($"[verify] mcraft: start button {(All(win).OfType<Button>().Any(b => b.Name.ToString() == "McraftStart") ? "present" : "absent")}, copy buttons {All(win).OfType<Button>().Count(b => b.Name.ToString().StartsWith("McraftClone"))}");
+        // Dragoncraft: the sword's dragoncraft drop-down and the dragon picker.
+        All(win).OfType<Button>().First(x => x.Name.ToString() == "McraftMakeTab").EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(0.3);
+        win.TakeList(new OpenWinter.Net.NotifyMessage { Kind = UI.MundaneCraftWindow.Kind, Json = """
+            {"gold":9000,"takesTime":true,"classic":false,"items":[
+             {"key":"item:1","baseItem":1,"model":"nw_wswls001","name":"长剑","part":"weapon","price":15,"dc":15,"skill":26,"skillName":"Craft Weapon","rank":8,"takesMighty":false,"dragon":[{"key":"dragonfang","name":"龙牙武器","note":"每次命中多 1 点能量伤害","price":300}]},
+             {"key":"drg:zh_dc_elixir","baseItem":-1,"model":"","name":"龙血药剂","part":"dragon","price":1400,"dc":25,"skill":34,"skillName":"Craft (alchemy)","rank":6,"takesMighty":false,"dragon":[]}],
+             "materials":[],"jobs":[],"dragons":[{"key":"red","name":"红龙"},{"key":"gold","name":"金龙"}]}
+            """ });
+        await Wait(0.5);
+        win.Select("drg:zh_dc_elixir");
+        win.TakeQuote(new OpenWinter.Net.NotifyMessage { Kind = UI.MundaneCraftWindow.QuoteKind, Json = """
+            {"key":"drg:zh_dc_elixir","material":"","masterwork":false,"hurry":false,"price":1400,"rawGold":467,"dc":25,"masterworkGold":0,"masterworkDc":0,"rank":6,"weeks":4,"instant":false,"problems":[],"mighty":0,"ownPart":false}
+            """ });
+        await Wait(0.8);
+        await Shot(dir, "mcraft_4_dragon");
+        // PRC8's crafting power, the real round trip: on yourself the craftsman's window, on an item its enchanting page.
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } maker)
+        {
+            var world = _server.World;
+            win.Visible = false;
+            var self = new OpenWinter.Game.Objects.SpellCastInfo { SpellId = 2255, Target = maker.Id };
+            bool took = OpenWinter.Game.Rules.ForkCraftTalk.Take(world, maker, self, "prc_craft");
+            await Wait(1.5);
+            GD.Print($"[verify] mcraft prc self: taken {took}, window visible {win.Visible}");
+            await Shot(dir, "mcraft_5_prc_self");
+            // every single thing the real list offers must put a model on the stand
+            var names = All(win).OfType<Button>().Select(b => b.Name.ToString()).Where(n => n.StartsWith("McraftItem")).ToList();
+            var bare = new List<string>();
+            foreach (var n in names)
+            {
+                All(win).OfType<Button>().First(b => b.Name.ToString() == n && !b.IsQueuedForDeletion()).EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(0.05);
+                if (!win.StandHasModel) bare.Add(n);
+            }
+            GD.Print($"[verify] mcraft stand: {names.Count} things, {bare.Count} without a model {string.Join(" ", bare)}");
+            await Shot(dir, "mcraft_5b_stand");
+            foreach (var (part, shot) in new[] { ("misc", "mcraft_5c_misc"), ("festerbmb", "mcraft_5d_alchemy"), ("prc_agony", "mcraft_5e_old") })
+                if (All(win).OfType<Button>().FirstOrDefault(b => b.Name.ToString().Contains(part) && !b.IsQueuedForDeletion()) is { } one)
+                {
+                    one.EmitSignal(BaseButton.SignalName.Pressed);   // the list is rebuilt: the button is gone after this
+                    await Wait(1.0);
+                    var now = All(win).OfType<Button>().First(b => b.Name.ToString().Contains(part) && !b.IsQueuedForDeletion());
+                    Node? scroll = now.GetParent();
+                    while (scroll != null && scroll is not ScrollContainer) scroll = scroll.GetParent();
+                    (scroll as ScrollContainer)?.EnsureControlVisible(now);
+                    await Wait(0.5);
+                    await Shot(dir, shot);
+                }
+                else GD.Print($"[verify] mcraft: nothing named {part} in the list");
+            win.Visible = false;
+            if (world.Inventory.AllItems(maker).FirstOrDefault(i => i.BaseItem == 1) is { } sword)
+            {
+                took = OpenWinter.Game.Rules.ForkCraftTalk.Take(world, maker, new OpenWinter.Game.Objects.SpellCastInfo { SpellId = 2255, Target = sword.Id }, "prc_craft");
+                await Wait(1.5);
+                GD.Print($"[verify] mcraft prc item: taken {took}");
+                await Shot(dir, "mcraft_6_prc_item");
+            }
+        }
     }
 }

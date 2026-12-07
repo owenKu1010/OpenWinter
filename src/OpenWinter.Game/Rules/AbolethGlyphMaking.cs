@@ -36,11 +36,10 @@ public static class AbolethGlyphMaking
         return -1;
     }
 
-    /// <summary>The spells the maker could store ("spell:N", priced at its caster level) and the master glyphs of the table ("master:LABEL").</summary>
+    /// <summary>Listed for everyone; what is missing shows when one is chosen. The spells the maker could store ("spell:N", priced at its caster level) and the master glyphs of the table ("master:LABEL").</summary>
     public static List<Choice> Choices(World w, Creature maker, Func<int, string> spellName)
     {
         var list = new List<Choice>();
-        if (!ForkAbolethGlyph.IsAboleth(maker) || w.ClassicRules) return list;
         int cl = ItemEnchanting.MakerCasterLevel(w, maker);
         foreach (var c in StaffMaking.Candidates(w, maker))
             if (c.Level <= MaxSpellLevel) list.Add(new Choice($"spell:{c.Spell}", spellName(c.Spell), ForkAboleth.GlyphPrice(cl, c.Level)));
@@ -70,7 +69,7 @@ public static class AbolethGlyphMaking
             foreach (var part in Cell(t, row, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 int sp = int.TryParse(part, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", part);
-                if (sp >= 0) groups.Add([sp]);
+                if (sp >= 0) groups.Add([sp]); else why.Add("Something it needs isn't in the game yet.");
             }
         }
         if (price <= 0) { why.Add("Choose the glyph to draw."); return new Plan(0, 0, 0, 0, 0, [], [], why); }
@@ -79,7 +78,7 @@ public static class AbolethGlyphMaking
         int gold = (int)Math.Ceiling(q.Gold * percent / 100.0), xp = (int)Math.Ceiling(q.Xp * percent / 100.0);
         if (w.ClassicRules || !ForkAbolethGlyph.IsAboleth(maker)) why.Add("Only an aboleth can draw these glyphs.");
         if (s.NeedFeat && (w.Resources.TwoDA("feat").Find("LABEL", FeatLabel) is not (>= 0 and var feat) || !CreatureRules.HasFeat(w, maker, feat)))
-            why.Add("You don't have the feat to make this.");
+            why.Add("You need the Craft Aboleth Glyph feat.");
         if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < need) why.Add($"This needs caster level {need}.");
         if (maker.Area == null) why.Add("You have to be somewhere to cut a circle.");
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");

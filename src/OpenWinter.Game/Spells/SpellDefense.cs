@@ -66,6 +66,7 @@ public static class SpellDefense
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
         // Request 440: spell immunity of a creature by the book (golems): no spell that allows spell resistance gets through, but those on its exception list.
         if (spell >= 0 && MagicImmune(w, target, caster, spell, info.CasterLevel)) return ResistedByImmunity;
+        if (spell >= 0 && Rules.ForkPsiImmune.Immune(w, target, spell)) return ResistedByImmunity;   // request 665: immunity to psionics
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
         if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
@@ -158,6 +159,7 @@ public static class SpellDefense
     /// </summary>
     public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1, int spell = -1)
     {
+        if (spell >= 0 && Rules.ForkPsiImmune.Immune(w, target, spell)) return true;   // request 665
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
             ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
         if (sr <= 0) return false;

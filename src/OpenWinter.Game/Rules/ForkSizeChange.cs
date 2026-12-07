@@ -19,6 +19,8 @@ public static class ForkSizeChange
     public const int Smallest = 1, Largest = 5, Large = 4;
     /// <summary>How much larger the model is drawn a step up; a step down is its inverse.</summary>
     public const float ScaleStep = 2f;
+    /// <summary>Request 685: creature local ints: the size categories it has for good over its own (a template's), and how large they draw it (permille).</summary>
+    public const string OwnShiftLocal = "OW_SIZE_OWN", OwnScaleLocal = "OW_SIZE_OWNSCALE";
 
     static bool Ours(Effect e) => e.Tag is LargerTag or SmallerTag;
 
@@ -51,7 +53,7 @@ public static class ForkSizeChange
             End(w, c);
             return Countered;
         }
-        int own = c.Size - c.SizeShift;
+        int own = c.Size - c.SizeShift + c.Locals.Ints.GetValueOrDefault(OwnShiftLocal);
         int steps = Math.Clamp(own + step, Smallest, Largest) - own;                  // the categories stop at the ends
         if (steps == 0 && scale <= 0f) return NotApplicable;
         if (scale <= 0f) scale = MathF.Pow(ScaleStep, step);
@@ -92,6 +94,11 @@ public static class ForkSizeChange
     public static void Sync(World w, Creature c, Effect? without = null)
     {
         var (want, scale) = c.PolymorphForm != null ? (0, 1f) : Wanted(c, without);
+        if (c.PolymorphForm == null && c.Locals.Ints.GetValueOrDefault(OwnShiftLocal) is not 0 and var always)
+        {
+            want += always;
+            if (c.Locals.Ints.GetValueOrDefault(OwnScaleLocal) is > 0 and var drawn) scale *= drawn / 1000f;
+        }
         float was = c.SizeVisual == 0f ? 1f : c.SizeVisual;
         if (want == c.SizeShift && Math.Abs(scale - was) < 1e-4f) return;
         int by = want - c.SizeShift;

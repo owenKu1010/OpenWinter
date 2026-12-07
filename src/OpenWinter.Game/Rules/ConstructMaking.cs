@@ -50,7 +50,7 @@ public static class ConstructMaking
     ];
 
     // The constructs of the other books of the 3R set (MM3, MM4, MM5, City of Splendors, Libris Mortis, Book of Dragons, Eberron...), each made on a blueprint of its own
-    // from Q ("zh_con_*"; none, no work). Figures are the books' own (see 專案資料/k2_audit/構裝-*.md). A spell the module lacks is waived, as for the others; Craft skills the
+    // from Q ("zh_con_*"; none, no work). Figures are the books' own (see 專案資料/k2_audit/構裝-*.md). A spell the module lacks keeps the work listed but refused, as for the others; Craft skills the
     // game has no row for (woodworking, leatherworking, blacksmithing...) are not asked. Skills: 61 sculpting, 62 pottery, 63 stonemasonry, 25 Craft Armor, 26 Craft Weapon, 4 Heal.
     static Kind B(string key, string name, string blueprint, int price, int gold, int xp, int cl, string[] spells, int[] skills, int dc, int extraGold = 0, int maxExtra = 0, int count = 1)
         => new(key, name, blueprint, price, gold, xp, cl, spells, skills, dc, -1, 0, extraGold, 0, 0, 0, maxExtra, true, 0, "", count);
@@ -74,7 +74,7 @@ public static class ConstructMaking
         B("dragonbone", "Dragonbone golem", "zh_con_dragbone", 115000, 60000, 4400, 13, ["animatedead", "scare", "geas"], [4], 20),
         B("drakestone", "Drakestone golem", "zh_con_drakestn", 175000, 95000, 6400, 16, ["animateobject", "antimagic", "fleshtostone", "geas"], [63, 61], 25),
         B("ironwyrm", "Ironwyrm golem", "zh_con_ironwyrm", 225000, 125000, 8000, 18, ["animateobject", "antimagic", "geas", "incendiarycloud", "limitedwish"], [25, 26], 30),
-        B("coral", "Coral golem", "zh_con_coral", 124000, 78000, 4960, 14, ["geas", "regenerate", "symbolofstunning"], [61], 24),
+        B("coral", "Coral golem", "zh_con_coral", 124000, 78000, 4960, 14, ["geas", "regenerate", "symbolofstuning"], [61], 24),
         B("crawlingclaw", "Crawling claw swarm", "zh_con_crawlclw", 18000, 9250, 710, 7, ["animatedead", "catsgrace", "lessergeas"], [], 0),
         B("alchbeetle", "Alchemy beetle", "zh_con_alchbeet", 7000, 4000, 240, 5, ["fireball"], [], 15),
         B("shadowspy", "Shadow spy", "zh_con_shadowspy", 22000, 11000, 840, 7, ["shadowconjuration", "speakwithdead"], [SkillAlchemy], 15),
@@ -90,7 +90,7 @@ public static class ConstructMaking
         B("chest", "Treasure chest", "zh_con_chest", 2520, 1260, 93, 7, ["arcaneeye", "arcanelock", "mending"], [61], 14, 2000, 4),
         // The books' spells that have no row in the 3R-to-game name list are left out (the maker is asked for the others); noted in 交接-K2.
         B("ice", "Ice golem", "zh_con_ice", 60000, 32000, 2320, 10, ["wallofice", "coneofcold"], [61], 15),
-        B("tombstone", "Tombstone golem", "zh_con_tombstone", 135000, 70000, 5200, 14, ["antimagic", "geas", "slayliving", "symbolofstunning"], [63, 61], 17),
+        B("tombstone", "Tombstone golem", "zh_con_tombstone", 135000, 70000, 5200, 14, ["antimagic", "geas", "slayliving", "symbolofstuning"], [63, 61], 17),
         B("guardgoyle", "Guardgoyle", "zh_con_guardgoyl", 4000, 2500, 120, 7, ["alarm", "fly", "shout", "stoneshape"], [61, 63], 20),
         B("helmedhorror", "Helmed horror", "zh_con_helmedhor", 75000, 39150, 3000, 15, ["fly", "limitedwish", "spellturning"], [25], 0, 5000 / 2, 7),
         B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["fly", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
@@ -124,8 +124,25 @@ public static class ConstructMaking
             string label = new string(t.Get(r, "Label").Where(char.IsLetter).ToArray()).ToLowerInvariant();
             if (label.StartsWith(name)) return r;
         }
+        // the fork's and PRC8's own rows put a prefix before the book's name (ZH_TransmuteRockToMud, SPELL_LIMITED_WISH): the whole rest has to match
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.IsEmpty(r, "Name")) continue;
+            string label = t.Get(r, "Label");
+            int cut = label.StartsWith("ZH_", StringComparison.OrdinalIgnoreCase) ? 3 : label.StartsWith("SPELL_", StringComparison.OrdinalIgnoreCase) ? 6 : 0;
+            if (cut > 0 && new string(label[cut..].Where(char.IsLetter).ToArray()).ToLowerInvariant() == name) return r;
+        }
         return -1;
     }
+
+    /// <summary>The names of the spells some construct asks for and the game hasn't got, as the player reads them.</summary>
+    static readonly Dictionary<string, string> MissingNames = new()
+    {
+        ["mending"] = "修复术", ["wish"] = "祈愿术", ["spiderclimb"] = "蛛行术", ["illusoryscript"] = "迷幻手稿", ["arcanelock"] = "秘法锁",
+        ["alarm"] = "警报术", ["flameblade"] = "焰刃术", ["mindseed"] = "心智魔种", ["shambler"] = "蹒跚丘召唤术", ["permanency"] = "永久术",
+    };
+
+    public static string MissingName(string name) => MissingNames.GetValueOrDefault(name, name);
 
     public sealed record Plan(Kind Kind, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Left, List<string> Problems);
 
@@ -161,6 +178,7 @@ public static class ConstructMaking
             int sp = SpellNamed(w, name);
             if (sp < 0) left.Add(name); else groups.Add([sp]);
         }
+        if (left.Count > 0) why.Add("Something it needs isn't in the game yet.");
         if (k.Key == "grisgol")
         {
             picks ??= [];

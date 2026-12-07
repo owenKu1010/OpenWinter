@@ -92,9 +92,13 @@ public sealed class Walkmesh
 
     /// <summary>The walking view this one is the swimmers' or fliers' view of (null on the walking view itself).</summary>
     readonly Walkmesh? _land;
-    /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing, 5 ethereal.</summary>
+    /// <summary>0 walking, 1 swimming, 2 flying, 3 spider climbing (and flying), 4 burrowing, 5 ethereal, 6 squeezing.</summary>
     readonly int _view;
-    Walkmesh? _swimming, _flying, _climbing, _burrowing, _ethereal;
+    Walkmesh? _swimming, _flying, _climbing, _burrowing, _ethereal, _squeezing;
+    /// <summary>564-10: the walking ground for one that squeezes through cracks: owners <see cref="Cracked"/> says leave one are not in its way.</summary>
+    public Walkmesh Squeezing => _view == 6 ? this : (_land ?? this)._squeezing ??= new Walkmesh(_land ?? this, 6);
+    public Func<int, bool>? Cracked { get => (_land ?? this)._cracked; set => (_land ?? this)._cracked = value; }
+    Func<int, bool>? _cracked;
     /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
     public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
     bool _openSky;
@@ -370,6 +374,7 @@ public sealed class Walkmesh
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             if (_view == 4 && t.Owner != 0) continue;      // under whatever stands on the ground
+            if (_view == 6 && t.Owner != 0 && Cracked?.Invoke(t.Owner) == true) continue;   // 564-10: through the crack
             if (_view == 5 && (t.Owner == 0 || !Solid(t.Owner))) continue;   // through all but force
             if (passage && (t.Owner == 0 || _closedDoorOwners.Contains(t.Owner))) continue;   // through walls and doors
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);

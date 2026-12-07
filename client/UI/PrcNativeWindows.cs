@@ -99,28 +99,37 @@ public static partial class PrcNativeWindows
     {
         var row = new HBoxContainer { Name = "PrcClassWindows" };
         row.AddThemeConstantOverride("separation", 6);
-        Button Make(string name, string label, string tip)
-        {
-            var b = Ui.Ghost(UiLanguage.T(label), () => session.Request("prc-window", new { name }));
-            b.Name = "PrcWindow_" + name;
-            b.TooltipText = UiLanguage.T(tip);
-            b.Visible = false;
-            row.AddChild(b);
-            return b;
-        }
         var rune = Ui.Ghost(UiLanguage.T("Scribe a runescar"), () => RunescarWindow.OpenFor(session));   // ours under RUNESCARS, else PRC8's
         rune.Name = "PrcWindow_runescar";
         rune.TooltipText = UiLanguage.T("Cut a new runescar: choose the place, the tier and the spell.");
         rune.Visible = false;
         row.AddChild(rune);
-        var pact = Make("binder", "Vestige pacts", "Contact and bind vestiges, or expel one.");
+        var pact = Ui.Ghost(UiLanguage.T("Vestige pacts"), () => BinderWindow.OpenFor(session));   // ours under BINDING, else PRC8's
+        pact.Name = "PrcWindow_binder";
+        pact.TooltipText = UiLanguage.T("Contact and bind vestiges, or expel one.");
+        pact.Visible = false;
+        row.AddChild(pact);
         // The engine's incarnum: its soulmeld window, opened as the class panel's row opens it (ForkIncarnumPanel's act).
         var soul = Ui.Ghost(UiLanguage.T("Soulmelds"), () => session.Request("status-act", new { act = "incarnum-open", id = "incarnum/open" }));
         soul.Name = "PrcWindow_incarnum";
         soul.TooltipText = UiLanguage.T("Shape soulmelds, bind chakras and move essentia.");
         soul.Visible = false;
         row.AddChild(soul);
-        row.Visible = false;
+        // A7 / 659: the engine's shapechange window, for a character with a way to change shape (ShapeWindow asks once).
+        var shape = Ui.Ghost(UiLanguage.T("Shapechange"), () => ShapeWindow.Instance?.Open());
+        shape.Name = "PrcWindow_shape";
+        shape.TooltipText = UiLanguage.T("Change into a form you know, set your quick slots, or turn back.");
+        shape.Visible = ShapeWindow.HasShapes;
+        row.AddChild(shape);
+        void Shapes()
+        {
+            if (!GodotObject.IsInstanceValid(row)) return;
+            shape.Visible = ShapeWindow.HasShapes;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
+        }
+        ShapeWindow.ShapesChanged += Shapes;
+        row.TreeExiting += () => ShapeWindow.ShapesChanged -= Shapes;
+        row.Visible = shape.Visible;
         void OnNotify(NotifyMessage m)
         {
             if (m.Kind != "abilities" || m.Subject != session.ControlledId || !GodotObject.IsInstanceValid(row)) return;
@@ -130,7 +139,7 @@ public static partial class PrcNativeWindows
             rune.Visible = names.Contains("runescar");
             pact.Visible = names.Contains("binder");
             soul.Visible = names.Contains("incarnum");
-            row.Visible = rune.Visible || pact.Visible || soul.Visible;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
         }
         session.NotifyReceived += OnNotify;
         row.TreeExiting += () => session.NotifyReceived -= OnNotify;

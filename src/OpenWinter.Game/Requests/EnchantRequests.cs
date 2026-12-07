@@ -27,21 +27,25 @@ static class EnchantRequests
     [ClientRequest("enchant-open")]
     static void Open(Request r)
     {
-        var w = r.World;
-        if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
+        if (r.Obj<Item>("item") is { } item && r.World.Inventory.Owner(item) == r.Player) ShowItem(r.World, r.Player, item);
+    }
+
+    /// <summary>Opens the enchanting page of an item <paramref name="pc"/> owns.</summary>
+    internal static void ShowItem(World w, Creature pc, Item item)
+    {
         var kind = ItemEnchanting.KindOf(w, item);
-        if (kind == null) { w.Output?.SendMessage(r.Player, "This item can't be enchanted."); return; }
+        if (kind == null) { w.Output?.SendMessage(pc, "This item can't be enchanted."); return; }
         var types = ItemProperties.Choices(w, item.BaseItem, item)
             .Select(c => new { type = c.Type, name = TypeName(w, c.Type), subs = c.SubTypes.Length == 1 && c.SubTypes[0] < 0 ? 0 : c.SubTypes.Length })
             .Where(t => t.name.Length > 0)
             .ToArray();
-        w.Output?.Notify("enchant-item", r.Player, new
+        w.Output?.Notify("enchant-item", pc, new
         {
             item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
             masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
             have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
             types,
-        }, r.Player);
+        }, pc);
     }
 
     /// <summary>The values one kind of ability takes on this item: its subtypes, its strengths, its parameter.</summary>
@@ -50,9 +54,14 @@ static class EnchantRequests
     {
         var w = r.World;
         if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
-        int type = r.Int("type", -1);
+        if (TypePayload(w, item, r.Int("type", -1)) is { } values) w.Output?.Notify("enchant-type", r.Player, values, r.Player);
+    }
+
+    /// <summary>What <c>enchant-type</c> answers (the cheat console asks the same); null when the item can't take the kind.</summary>
+    internal static object? TypePayload(World w, Item item, int type)
+    {
         var c = ItemProperties.Choices(w, item.BaseItem, item).FirstOrDefault(x => x.Type == type);
-        if (c == null) return;
+        if (c == null) return null;
         var def = w.Resources.TwoDA("itempropdef");
         string sub = def.Get(type, "SubTypeResRef");
         var costTables = w.Resources.TwoDA("iprp_costtable");
@@ -60,11 +69,11 @@ static class EnchantRequests
         string cost = c.CostTable > 0 && c.CostTable < costTables.RowCount ? costTables.Get(c.CostTable, "Name") : "";
         string param = c.ParamTable >= 0 && c.ParamTable < paramTables.RowCount ? paramTables.Get(c.ParamTable, "TableResRef") : "";
         object[] Rows(string table, int[] rows) => rows.Length == 1 && rows[0] < 0 ? [] : rows.Select(row => (object)new { row, name = RowName(w, table, row) }).ToArray();
-        w.Output?.Notify("enchant-type", r.Player, new
+        return new
         {
             type, name = TypeName(w, type), costTable = c.CostTable, paramTable = c.ParamTable,
             subs = Rows(sub, c.SubTypes), costs = Rows(cost, c.CostValues), @params = Rows(param, c.ParamValues),
-        }, r.Player);
+        };
     }
 
     /// <summary>What the chosen abilities would cost the player, and what stands in the way.</summary>
@@ -175,14 +184,16 @@ static class EnchantRequests
         var powers = PsionicItemMaking.Known(w, r.Player)
             .Select(p => new { spell = p.Spell, name = SpellName(w, p.Spell), level = p.Level })
             .OrderBy(p => p.level).ThenBy(p => p.name).ToArray();
-        w.Output?.Notify("psi-open", r.Player, new { powers, kind = r.Int("kind", 0) }, r.Player);
+        var marks = PsiKind(r) == PsionicItemMaking.Kind.Seal
+            ? PsionicItemMaking.SealTargets(w, r.Player).Select(o => new { id = o.Id, name = o.Name.Resolve(w.Resources.Talk) }).ToArray() : [];
+        w.Output?.Notify("psi-open", r.Player, new { powers, kind = r.Int("kind", 0), marks }, r.Player);
     }
 
     [ClientRequest("psi-quote")]
     static void PsiQuote(Request r)
     {
         var w = r.World;
-        var plan = PsionicItemMaking.Evaluate(w, r.Player, PsiKind(r), r.Int("spell", -1));
+        var plan = PsionicItemMaking.Evaluate(w, r.Player, PsiKind(r), r.Int("spell", -1), r.Id("target") is var on && on != GameObject.InvalidId ? on : 0);
         w.Output?.Notify("enchant-quote", r.Player, new
         {
             item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
@@ -193,7 +204,7 @@ static class EnchantRequests
     [ClientRequest("psi-start")]
     static void PsiStart(Request r)
     {
-        if (PsionicItemMaking.Begin(r.World, r.Player, PsiKind(r), r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+        if (PsionicItemMaking.Begin(r.World, r.Player, PsiKind(r), r.Int("spell", -1), r.Id("target") is var on && on != GameObject.InvalidId ? on : 0)) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
     // ------------------------------------------------------------------ minor schemas
@@ -233,8 +244,8 @@ static class EnchantRequests
     static void RelicOpen(Request r)
     {
         var w = r.World;
-        var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
-            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code) }).OrderBy(x => x.price).ToArray();
+        var relics = RelicMaking.All(w)
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, resref = x.Blueprint, text = RelicMaking.Summary(w, x.Code), basic = RelicMaking.BaseLines(w, x.Blueprint).ToArray() }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
     }
 
@@ -263,11 +274,11 @@ static class EnchantRequests
     static void RelicDesignOpen(Request r)
     {
         var w = r.World;
-        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
         var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
             .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
         var abilities = Enumerable.Range(RelicDesign.MinSlot, RelicDesign.MaxSlot - RelicDesign.MinSlot + 1)
-            .SelectMany(slot => RelicDesign.For(w, r.Player, slot).Select(a => new { slot, code = a.Code, name = a.Name, kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
+            .SelectMany(slot => RelicDesign.For(w, slot).Select(a => new { slot, code = a.Code, name = RelicDesign.ThemeFits(w, r.Player.Deity, a.Theme) ? a.Name : a.Name + "（你的神祇不给这类能力）", kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
         w.Output?.Notify("relicdesign-open", r.Player, new { items, spells, abilities }, r.Player);
     }
 
@@ -296,7 +307,7 @@ static class EnchantRequests
     static void RuneOpen(Request r)
     {
         var w = r.World;
-        var rings = RuneCircleMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
+        var rings = RuneCircleMaking.Rings(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius, appearance = x.Appearance }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("rune-open", r.Player, new { rings }, r.Player);
     }
 
@@ -362,7 +373,7 @@ static class EnchantRequests
     static void BindOpen(Request r)
     {
         var w = r.World;
-        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
         var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
         w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
     }
@@ -427,7 +438,7 @@ static class EnchantRequests
     static void SpecialOpen(Request r)
     {
         var w = r.World;
-        var items = SpecialItemMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        var items = SpecialItemMaking.Recipes(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, resref = x.Blueprint }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
     }
 
@@ -571,13 +582,13 @@ static class EnchantRequests
         if (r.Bool("fresh"))
         {
             var fresh = new List<(string Name, object Row)>();
-            foreach (var (baseItem, _) in ItemMaterials.PlainBlueprints(w))
+            foreach (var (baseItem, blueprint) in ItemMaterials.PlainBlueprints(w))
             {
                 if (ItemMaterials.PlainItem(w, baseItem) is not { } plain) continue;
                 string why = ItemMaterials.Reason(w, plain, material) ?? "";
                 int total = ItemMaterials.NewGold(w, plain, material);
                 if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
-                fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
+                fresh.Add((ItemName(w, plain), new { baseItem, resref = blueprint, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
             }
             w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
             return;
@@ -585,7 +596,7 @@ static class EnchantRequests
         var items = w.Inventory.AllItems(r.Player)
             .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
-            .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
+            .Select(x => new { id = x.item.Id, resref = x.item.ResRef, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
         w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
@@ -624,7 +635,7 @@ static class EnchantRequests
             return new
             {
                 key = k.Key, name = k.Name, price = k.Price, picks = k.Key == "grisgol" ? picks : null, choices = k.Key == "grisgol" ? choices.Select(l => l.Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell) }).ToArray()).ToArray() : null, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
-                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
+                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.Select(ConstructMaking.MissingName).ToArray(), problems = plan.Problems,
             };
         }).ToArray();
         w.Output?.Notify("construct-open", r.Player, new { constructs = list }, r.Player);
@@ -689,11 +700,12 @@ static class EnchantRequests
 
     static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : "?";
 
-    static string TypeName(World w, int type)
+    internal static string TypeName(World w, int type)
     {
         var def = w.Resources.TwoDA("itempropdef");
-        int nameRef = def.GetInt(type, "GameStrRef", -1);
-        if (nameRef < 0) nameRef = def.GetInt(type, "Name", -1);
+        // the full name: GameStrRef is only the head of a description line ("Enhancement bonus vs:"), the same for several kinds
+        int nameRef = def.GetInt(type, "Name", -1);
+        if (nameRef < 0) nameRef = def.GetInt(type, "GameStrRef", -1);
         return nameRef >= 0 ? w.Resources.TlkString(unchecked((uint)nameRef)) : def.Get(type, "Label");
     }
 

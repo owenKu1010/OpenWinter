@@ -381,6 +381,7 @@ public partial class LevelUpWindow : UiTheme.Window
         var m = _model!;
         var rows = _summary!.Value.GetProperty("classes").EnumerateArray()
             .Select(c => (Id: c.GetProperty("id").GetInt32(), Level: c.GetProperty("level").GetInt32(), Available: c.GetProperty("available").GetBoolean(),
+                LaOnly: c.TryGetProperty("laOnly", out var only) && only.ValueKind == System.Text.Json.JsonValueKind.True,
                 Choice: c.TryGetProperty("choice", out var ch) && ch.ValueKind == System.Text.Json.JsonValueKind.Object ? ch.Clone() : default(System.Text.Json.JsonElement),
                 Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "")
                     .Select(r => ClassReasonText.HasChinese(m.ClassName(c.GetProperty("id").GetInt32())) ? ClassReasonText.Chinese(r) : r).ToList()))
@@ -396,7 +397,7 @@ public partial class LevelUpWindow : UiTheme.Window
         foreach (var c in rows)
         {
             var e = m.Classes.GetValueOrDefault(c.Id);
-            string sub = c.Level > 0 ? UiLanguage.F("Level {0}  →  {1}", c.Level, c.Level + 1) : c.Available ? UiLanguage.F("New class  ·  d{0} hit die", e?.Int("hitDie") ?? 0) : "Requirements not met";
+            string sub = c.LaOnly ? UiLanguage.T("Level adjustment +1 only (no Hit Die)") : c.Level > 0 ? UiLanguage.F("Level {0}  →  {1}", c.Level, c.Level + 1) : c.Available ? UiLanguage.F("New class  ·  d{0} hit die", e?.Int("hitDie") ?? 0) : "Requirements not met";
             var card = SelectCard.Create(m.ClassName(c.Id), sub, ChargenModel.Icon(Session.Content, e?.Icon ?? ""), 36);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == _choice.Class;

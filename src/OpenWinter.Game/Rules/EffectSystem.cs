@@ -455,7 +455,7 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
-        else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0);
+        else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0, e.SpellId);
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
@@ -546,6 +546,8 @@ public sealed partial class EffectSystem : IWorldSystem
 
     void OnRemoved(Effect e, GameObject target)
     {
+        ForkIncarnum.TempRemoved(_world, e, target);   // request 677
+        ForkCommands.Removed(_world, e, target);
         var k = K;
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
@@ -914,6 +916,12 @@ public sealed partial class EffectSystem : IWorldSystem
         LookChanged(item, copy.Type);
     }
 
+    /// <summary>An item whose list of properties was replaced as a whole (the cheat console): its temporary ones are still to run out.</summary>
+    public void TrackTemporaryProperties(Item item)
+    {
+        if (item.Properties.Any(p => p.DurationType == K.Temporary)) _tempProperties.Add(item);
+    }
+
     /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
     void LookChanged(Item item, int property)
     {
@@ -1275,18 +1283,19 @@ public sealed partial class EffectSystem : IWorldSystem
     /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
     /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
     /// </summary>
-    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick, bool onlyOne = false)
     {
         var k = K;
         var groups = target.Effects
             .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
-            .GroupBy(x => x.SpellId).ToList();
+            .GroupBy(x => x.SpellId).OrderByDescending(g => onlyOne ? g.Max(x => x.CasterLevel) : 0).ToList();   // an area dispel tries the strongest first (request 665)
         int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
         foreach (var g in groups)
         {
             if (OutOfReach(g, level) || Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
             RemoveLinks(target, g.ToList());
             ended++;
+            if (onlyOne) break;
         }
         return ended;
     }

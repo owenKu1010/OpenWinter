@@ -848,6 +848,9 @@ public static class AbilityRequests
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
             canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
+            // request 677: an eye or a hand of one's own that is out
+            severedEye = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Eye) != null,
+            severedHand = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Hand) != null,
         };
     }
 

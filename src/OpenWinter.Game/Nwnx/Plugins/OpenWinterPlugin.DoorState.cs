@@ -184,6 +184,47 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat) : 0);
     }
 
+    /// <summary>WardOff (push the presenter, the creature, "holy", "garlic" or "mirror"; pops 1 it recoils): request 672.</summary>
+    [NwnxFunc("OpenWinter", "WardOff")]
+    static void WardOff(NwnxCall n)
+    {
+        string kind = n.PopString();
+        var target = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } presenter && target != null && ForkTemplateVampire.WardOff(n.World, presenter, target, kind) ? 1 : 0);
+    }
+
+    /// <summary>TempEssentia (push the creature, the points, the seconds): request 677, temporary essentia that stacks and runs out.</summary>
+    [NwnxFunc("OpenWinter", "TempEssentia")]
+    static void TempEssentia(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int amount = n.PopInt();
+        if (n.PopObject<Creature>() is { } c) ForkIncarnum.AddTemp(n.World, c, amount, seconds);
+    }
+
+    /// <summary>Command (push the giver, the creature, the sentence, "suggestion", "lessergeas" or "geas", the game hours, the toll; pops 1 laid): request 677 F.</summary>
+    [NwnxFunc("OpenWinter", "Command")]
+    static void Command(NwnxCall n)
+    {
+        int toll = n.PopInt(), hours = n.PopInt();
+        string kind = n.PopString(), text = n.PopString();
+        var target = n.PopObject<Creature>();
+        var by = n.PopObject<Creature>();
+        n.Push(target != null && ForkCommands.Give(n.World, by, target, text, kind, hours, toll) ? 1 : 0);
+    }
+
+    /// <summary>CommandEnd (push the creature, a kind or ""; pops 1 ended).</summary>
+    [NwnxFunc("OpenWinter", "CommandEnd")]
+    static void CommandEnd(NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && ForkCommands.End(n.World, c, kind) ? 1 : 0);
+    }
+
+    /// <summary>CommandDefied (push the creature; pops 1 noted).</summary>
+    [NwnxFunc("OpenWinter", "CommandDefied")]
+    static void CommandDefied(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkCommands.Defy(n.World, c) ? 1 : 0);
+
     /// <summary>SunMoonAsk (push the creature; pops 1 asked): request 604, the sun-and-moon slot windows.</summary>
     [NwnxFunc("OpenWinter", "SunMoonAsk")]
     static void SunMoonAsk(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkSunMoon.Ask(n.World, c) ? 1 : 0);

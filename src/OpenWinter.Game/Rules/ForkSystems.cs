@@ -25,7 +25,7 @@ public sealed record ForkSystem(string Code, string Name, string Description, bo
 /// </summary>
 public static class ForkSystems
 {
-    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS", ChoiceSpells = "CHOICESPELLS", Runescars = "RUNESCARS";
+    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS", ChoiceSpells = "CHOICESPELLS", Runescars = "RUNESCARS", LaBuyoff = "LABUYOFF", EpicSpells = "EPICSPELLS";
     public const string VariablePrefix = "OW_SYS_", RecordPrefix = "OW_SYSVER_", LockedVariable = "OW_SYS_LOCKED";
     public const string ClassColumn = "ForkSystem", OnlyColumn = "ForkSystemOnly";
     /// <summary>The values of a system's module variable and of a character's record.</summary>
@@ -40,9 +40,12 @@ public static class ForkSystems
         new(Combat.ForkCombatFocus.System, "New combat form feats", "Combat Focus and the combat form feats (Player's Handbook II) in the engine: Will, Combat Stability, Combat Defense, Combat Vigor and Combat Awareness's blindsight. Combat Strike. Off: PRC8's scripts.", false),
         new(ForkCohortTalk.System, "New cohort window", "Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.", true),
         new(Runescars, "New runescars", "The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.", true),
-        new(ForkMartial.System, "New martial choices", "Tome of Battle's choices that PRC8 asked in conversations, by the engine: Sudden Recovery, Psychic Renewal, the warblade's Weapon Aptitude, the eternal blade's Eternal Training and the jade phoenix mage's Arcane Wrath and turned stances. Off: PRC8's conversations.", false),
+        new(ForkMartial.System, "New martial choices", "Tome of Battle's choices that PRC8 asked in conversations, by the engine: Sudden Recovery, Psychic Renewal, the warblade's Weapon Aptitude, the eternal blade's Eternal Training and the jade phoenix mage's Arcane Wrath and turned stances. Off: PRC8's conversations.", true),
+        new(ForkCraftTalk.System, "New crafting windows", "PRC8's crafting power opens the game's own windows: the craftsman's window (used on yourself) and the enchanting page (used on an item). Off: PRC8's conversation.", true),
+        new(EpicSpells, "New epic spell development", "The handbook's epic spell page in the engine, by the Epic Level Handbook: a spell whose seeds you have is developed for its gold, experience and time, with no roll and no book. Casting is unchanged. Off: PRC8's page.", true),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
         new(ChoiceSpells, "New spell choices", "True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.", true),
+        new(LaBuyoff, "New level adjustment buy-off", "Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count) lower it by one; no experience is paid. Off: PRC8's page.", true),
     ];
 
     /// <summary>The module variable of a system's choice (incarnum keeps the one it had before there were others).</summary>

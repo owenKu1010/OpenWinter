@@ -28,7 +28,12 @@ public partial class RunescarWindow : UiTheme.Window
     {
         public bool Open => PerDay > 0 && MaxCasterLevel >= MinCasterLevel;
     }
-    public sealed record State(bool Enabled, int Level, int Gold, int XpSpare, List<Place> Places, List<Tier> Tiers);
+    public sealed record Weapon(uint Item, string Name, bool Equipped);
+    public sealed record State(bool Enabled, int Level, int Gold, int XpSpare, List<Place> Places, List<Tier> Tiers)
+    {
+        /// <summary>The weapons carried a weapon scar can go into (A4 45f9a624; none from an older server: the main hand).</summary>
+        public List<Weapon> Weapons { get; init; } = [];
+    }
 
     ClientSession _session = null!;
     State? _state;
@@ -120,6 +125,7 @@ public partial class RunescarWindow : UiTheme.Window
                 {
                     "scribe" => "The runescar is cut. It took an hour.",
                     "use" => "The runescar is released as your next action.",
+                    "release" => "The runescar is released and fades from your skin.",
                     "preset-save" => "These seven places are saved as your set.",
                     "preset-scribe" => "Your set is scribed.",
                     "preset-clear" => "Your saved set is cleared.",
@@ -142,7 +148,10 @@ public partial class RunescarWindow : UiTheme.Window
         return new State(B(e, "enabled"), I(e, "level"), I(e, "gold"), I(e, "xpSpare"),
             L(e, "places", p => new Place(I(p, "place"), S(p, "name"), I(p, "spell", -1), S(p, "spellName"), I(p, "casterLevel"), L(p, "forms", F),
                 B(p, "weapon"), I(p, "presetSpell", -1), S(p, "presetName"), I(p, "presetCasterLevel"))),
-            L(e, "tiers", t => new Tier(I(t, "tier"), I(t, "perDay"), I(t, "left"), B(t, "wisdomOk"), I(t, "minCasterLevel"), I(t, "maxCasterLevel"), L(t, "spells", F))));
+            L(e, "tiers", t => new Tier(I(t, "tier"), I(t, "perDay"), I(t, "left"), B(t, "wisdomOk"), I(t, "minCasterLevel"), I(t, "maxCasterLevel"), L(t, "spells", F))))
+        {
+            Weapons = L(e, "weapons", x => new Weapon(x.TryGetProperty("item", out var it) && it.TryGetUInt32(out var id) ? id : 0, S(x, "name"), B(x, "equipped"))),
+        };
     }
 
     /// <summary>What a scar of this spell level and caster level costs (Unapproachable East): gold, experience, d6 of damage.</summary>
@@ -190,15 +199,26 @@ public partial class RunescarWindow : UiTheme.Window
                     form.TooltipText = UiLanguage.T("Choose which form of the spell the runescar releases.");
                     row.AddChild(form);
                 }
+                OptionButton? weapon = null;
+                var weapons = s.Weapons;
+                if (p.Weapon && weapons.Count > 0)
+                {
+                    weapon = new OptionButton { Name = "Weapon" + p.Number };
+                    foreach (var x in weapons) weapon.AddItem(x.Equipped ? UiLanguage.F("{0} (wielded)", x.Name) : x.Name);
+                    weapon.Selected = Math.Max(0, weapons.FindIndex(x => x.Equipped));
+                    weapon.TooltipText = UiLanguage.T("The weapon the runescar goes into.");
+                    row.AddChild(weapon);
+                }
                 int place = p.Number;
                 var forms = p.Forms;
                 var use = Ui.Ghost(UiLanguage.T("Release"), () =>
                 {
                     _message.Text = "";
                     int pick = form != null && form.Selected >= 0 && form.Selected < forms.Count ? forms[form.Selected].Spell : 0;
-                    _session.Request("runescar-use", new { place, form = pick, item = 0 });
+                    uint item = weapon != null && weapon.Selected >= 0 && weapon.Selected < weapons.Count ? weapons[weapon.Selected].Item : 0;
+                    _session.Request("runescar-use", new { place, form = pick, item });
                 });
-                use.TooltipText = UiLanguage.T(p.Weapon ? "A standard action. It goes into the weapon in your main hand." : "A standard action, as from the radial menu.");
+                use.TooltipText = UiLanguage.T(p.Weapon ? "A standard action. It goes into the weapon chosen (the main hand if none)." : "A standard action, as from the radial menu.");
                 use.Name = "Release" + p.Number;
                 row.AddChild(use);
             }

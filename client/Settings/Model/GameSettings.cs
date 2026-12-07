@@ -494,6 +494,8 @@ public sealed class GameplaySettings
     public int PnpOff { get; set; }
     /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
     public int PnpOff2 { get; set; }
+    /// <summary>The same for PnpRule 64 and up (bit 0 is rule 64); an older settings file has none.</summary>
+    public int PnpOff3 { get; set; }
     /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>

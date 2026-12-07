@@ -21,6 +21,7 @@ public sealed partial class CombatSystem
         a.Ranged = ranged;
         Rules.Prepare(a);
         int ab = Rules.AttackBonus(a) + ForkLuck.TakeLuck(_world, attacker, ForkLuck.Attack);   // request 100
+        ab += ForkOnceEffect.TakeAlways(_world, attacker, ForkOnceBonus.Attack);   // request 642
         int ac = Rules.ArmorClass(a) + CreatureRules.ForkSpellAc(_world, target, a.TargetDeniedDex || a.FlatFooted);   // fork_spellac
         if (target is Creature met) CreatureRules.UseUpNextArmor(_world, met, attacker);
         int roll = Dice.Roll(20);

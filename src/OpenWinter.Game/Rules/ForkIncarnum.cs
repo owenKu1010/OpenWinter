@@ -156,7 +156,7 @@ public static partial class ForkIncarnum
     {
         int n = c.Locals.Ints.GetValueOrDefault(LocalEssentia);
         foreach (int cls in ClassesOf(w, c)) n += Cell(w, c, cls, "Essentia");
-        n += FeatEssentia(w, c) + ForkSoulborn.Temp(w, c);
+        n += FeatEssentia(w, c) + ForkSoulborn.Temp(w, c) + StackedTemp(c);
         return Math.Max(0, n);
     }
 

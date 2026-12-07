@@ -12,7 +12,7 @@ static class CreatureAbilityFunctions
 
     [NwFunc("GetHasFeat")]
     static object? HasFeat(Call c) =>
-        Cr(c, 1) is { } cr && CreatureRules.HasFeat(c.World, cr, c.I(0), c.I(2) != 0) ? 1 : 0;
+        Cr(c, 1) is { } cr && !Rules.ForkScriptFeats.HiddenFrom(c.World, c.I(0), c.Thread.Program.Name) && CreatureRules.HasFeat(c.World, cr, c.I(0), c.I(2) != 0) ? 1 : 0;
 
     [NwFunc("GetFeatRemainingUses")]
     static object? FeatUses(Call c) =>
