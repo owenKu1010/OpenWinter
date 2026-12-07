@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 331 | 需求 628（类法术能力超魔与奥术掌握，只 PnP）：新表 `fork_slameta`（Feat Meta PerDay LevelCut）：类法术能力强效／极效／瞬发／增强专长，每拿一次选一个类法术能力（`OW_SlaMetaChoose(生物, 专长, 法术)`），`OW_SlaMetaCast(生物, 专长, 目标, 施法者等级, 法术环数)` 用超魔形式施放，用掉的是专长自己的每日次数（PerDay，书上 3 次，每个游戏日重置，`OW_SlaMetaLeft` 查剩余），不扣能力原本的次数；法术环数不得超过施法者等级÷2 减 LevelCut（强效、极效、增强 2，瞬发 4）；Meta 写 `Empower`、`Maximize`、`Quicken`、`Heighten:2` 或超魔数字；瞬发立即完成、每轮最多一次；增强把难度的环数加上去；超魔位交给脚本或原生处理器（`NativeSpell.Meta`）。奥术掌握：`fork_feat_grant` 的 Item 填 `CasterLevelTake10`，拿这个专长的施法者在突破法术抗力和解除魔法的施法者等级检定里骰子固定取 10。 |
 | 330 | 需求 603 剩余（坐骑名单、部属、灵体／黑暗夥伴、龙魔宠吐息，只 PnP）：新表 `fork_mount`（Label BASERESREF Class MinLevel Variant）与脚本 `OW_MountCall(主人, 行)`：主人在该职业（classes.2da 行 Class）有 MinLevel 级、拿了变体就召出坐骑；`fork_companion_mod` 的 Assoc 可填 `Mount`、`Cohort`，并加选填列 `Class`、`MinLevel`（主人在该职业的级数够才套这一行：圣武士坐骑随等级的 HD、天防、力量、智力、闪避、法术共享各一行），Variant 可空。新表 `fork_cohort`（Label BASERESREF Level LevelAdj Feat Variant）与 `OW_CohortCall(主人, 行)`、`OW_CohortLimit(主人)`：领导力得分＝等级＋魅力调整值＋生物整数 `OW_LEADER_MOD`（声誉等），按 DMG 领导力表得最高部属等级，且不超过自己等级−2。`fork_companion_mod` 的 Stat 再加 `Conceal`（隐蔽百分比，黑暗夥伴）、`Store`（灵体夥伴可存的法术环数，`OW_SpiritKeep`／`OW_SpiritSpend`）、`Breath`（龙魔宠吐息：Value 个 d6，Param 能量，`OW_BreathBlow(生物, 目标)` 吹 9 米锥，反射减半，间隔 1d4 轮）。 |
 | 329 | 需求 610 剩余（歌曲持续表演、共享优雅、共享闪避，只 PnP）：新表 `fork_song`（Label Feat Skill Rank Rounds）：要有该专长、该技能够等级才能唱；靠专注维持（受伤要检定），Rounds 到了或专注断了就停。`OW_SongBegin(生物, 标签)`／`OW_SongEnd(生物)`。`fork_auraeffect` 加选填列 `Song`：施法者正在唱该歌时才有这个光环（效果沿用 588：ac、save、attack、skill、fear…，如法术破除歌、激发敬畏、治疗圣歌）；Effect 加 `feat:专长行号`：光环里的盟友在范围内得到该专长（共享闪避：Radius 5、Target ally、Effect feat:闪避；共享优雅同理）。 |
 | 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面，或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
@@ -831,6 +832,9 @@
 | `OpenWinter.SpiritKeep` | 夥伴、法术环数 | 灵体夥伴存法术能量，1 存下。包装 `OW_SpiritKeep` |
 | `OpenWinter.SpiritSpend` | 夥伴、法术环数 | 取回法术能量，1 取到。包装 `OW_SpiritSpend` |
 | `OpenWinter.BreathBlow` | 生物、目标 | 龙魔宠吐息，返回伤到几个，-1 不能。包装 `OW_BreathBlow` |
+| `OpenWinter.SlaMetaChoose` | 生物、专长、法术 | 选类法术能力超魔专长对应的能力，1 选定（需求 628）。包装 `OW_SlaMetaChoose` |
+| `OpenWinter.SlaMetaCast` | 生物、专长、目标、施法者等级、法术环数 | 用超魔形式施放，1 成功。包装 `OW_SlaMetaCast` |
+| `OpenWinter.SlaMetaLeft` | 生物、专长 | 今天剩余次数。包装 `OW_SlaMetaLeft` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
@@ -2297,6 +2301,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
+| `OW_SLAMETA_` | 生物（整数）：`OW_SLAMETA_`＋专长行号＝这个专长选的类法术能力的法术号加 1（需求 628） |
+| `OW_SLAMETA_USED_` | 生物（整数）：`OW_SLAMETA_USED_`＋专长行号＝今天用了几次 |
+| `OW_SLAMETA_DAY_` | 生物（整数）：`OW_SLAMETA_DAY_`＋专长行号＝次数对应的游戏日加 1 |
+| `OW_SLAMETA_QROUND` | 生物（整数）：最近一次瞬发类法术能力所在的轮数加 1（每轮最多一次） |
 | `OW_FOLLOWER_KIND` | 生物（字符串）：`Mount` 或 `Cohort`，表示它是主人召的专用坐骑或部属（需求 603）；再召同种会换掉旧的 |
 | `OW_LEADER_MOD` | 生物（整数）：领导力的修正和（声誉、部属死亡等），加进领导力得分 |
 | `OW_SPIRIT_CAP` | 生物（整数）：灵体夥伴能存的法术环数 |
@@ -3477,6 +3485,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_auraeffect` | Label Feat Template Local Song Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
 | `fork_song` | Label Feat Skill Rank Rounds | 持续表演的歌曲（需求 610，`ForkSong`，只 PnP）：写法见 ApiLevel 329 |
 | `fork_mount` | Label BASERESREF Class MinLevel Variant | 专用坐骑名单（需求 603，`ForkFollowers`，只 PnP）：写法见 ApiLevel 330 |
+| `fork_slameta` | Feat Meta PerDay LevelCut | 类法术能力超魔专长（需求 628，`ForkSlaMeta`，只 PnP）：写法见 ApiLevel 331 |
 | `fork_cohort` | Label BASERESREF Level LevelAdj Feat Variant | 部属名单（需求 603）：写法见 ApiLevel 330 |
 | `fork_template_cond` | Template Cond Kind Param Period Penalty | 模板效果附条件（需求 589，`ForkTemplateCond`，只 PnP）：条件成立时模板才有这效果；`need:名字` 是要定期满足的需求，写法见 ApiLevel 305 |
 | `fork_companion_mod` | Variant Assoc Row Stat Value Param | 职业变体改伙伴、魔宠（需求 603，`ForkCompanionMod`，只 PnP）：写法见 ApiLevel 313 |

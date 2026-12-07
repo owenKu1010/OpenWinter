@@ -7355,6 +7355,38 @@ int OW_BreathBlow(object oCreature, object oTarget)
     return NWNXPopInt();
 }
 
+// Request 628 (tabletop rules): oCreature picks the spell-like ability nSpell for its feat nFeat (a row of fork_slameta: Empower, Maximize, Quicken or Heighten Spell-Like Ability). Returns 1 chosen. ApiLevel 331.
+int OW_SlaMetaChoose(object oCreature, int nFeat, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChoose");
+    return NWNXPopInt();
+}
+
+// Casts the ability chosen for nFeat in the feat's metamagic form at oTarget, at nCasterLevel, the ability being of nSpellLevel (it must be at most half the caster level less
+// the row's LevelCut). It spends the feat's own uses (PerDay, 3), not the ability's. Returns 1 cast.
+int OW_SlaMetaCast(object oCreature, int nFeat, object oTarget, int nCasterLevel, int nSpellLevel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaCast");
+    return NWNXPopInt();
+}
+
+// The uses of the feat nFeat's metamagic form left today.
+int OW_SlaMetaLeft(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaLeft");
+    return NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)

@@ -28,6 +28,24 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void ASpellLikeMetamagicFeatHasItsOwnUsesAndALevelCut()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkSlaMeta.Table, "  Feat Meta PerDay LevelCut\n0 9600 Maximize 3 2\n1 9601 Quicken 3 4\n");
+        Assert.Equal(4, ForkSlaMeta.MetaOf("Maximize"));
+        Assert.Equal(8, ForkSlaMeta.MetaOf("quicken"));
+        Assert.Equal(ForkMetaMagic.HeightenMeta(2), ForkSlaMeta.MetaOf("Heighten"));
+        Assert.False(ForkSlaMeta.Choose(s.W, s.Pc, 9600, 5));                  // without the feat
+        s.Pc.Feats.Add(9600);
+        Assert.True(ForkSlaMeta.Choose(s.W, s.Pc, 9600, 5));
+        Assert.Equal(5, ForkSlaMeta.Chosen(s.Pc, 9600));
+        Assert.Equal(3, ForkSlaMeta.Left(s.W, s.Pc, 9600));
+        Assert.False(ForkSlaMeta.Cast(s.W, s.Pc, 9600, null, default, 10, 4));  // level 4 over 10/2-2
+        Assert.Equal(3, ForkSlaMeta.Left(s.W, s.Pc, 9600));                     // nothing spent
+        Assert.False(ForkSlaMeta.Choose(s.W, s.Pc, 9999, 5));                   // no such row
+    }
+
+    [DataFact]
     public void ALeadershipScoreGivesACohortLevelAndSpiritEnergyHasARoom()
     {
         using var s = new ForkManeuversTests.Scene(false);
