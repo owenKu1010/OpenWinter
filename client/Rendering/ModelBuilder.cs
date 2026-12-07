@@ -89,8 +89,10 @@ public static class ModelBuilder
     /// <param name="shareMeshes">Every copy of the model uses the same meshes (made the first time), as an area's
     /// tiles do: building each tile's meshes again was a large part of loading an area. The meshes must then not be
     /// changed (per-instance surface overrides and transparency are fine).</param>
-    public static StaticModel BuildStatic(ModelData model, MaterialFactory materials, MaterialKind kind = MaterialKind.World, bool lights = true, bool emitters = true, bool meshes = true, bool effect = false, bool shareMeshes = false)
+    public static StaticModel BuildStatic(ModelData model, MaterialFactory materials, MaterialKind kind = MaterialKind.World, bool lights = true, bool emitters = true, bool meshes = true, bool effect = false, bool shareMeshes = false, IReadOnlySet<int>? leaveOut = null)
     {
+        // A model with parts drawn on their own (a tile's moving ones) keeps its meshes to itself.
+        if (leaveOut is { Count: > 0 }) shareMeshes = false;
         var root = new Node3D { Name = string.IsNullOrEmpty(model.Name) ? "Model" : model.Name };
         var result = new StaticModel { Root = root };
         var globals = model.RestGlobals();
@@ -106,7 +108,7 @@ public static class ModelBuilder
         {
             var part = model.Parts[i];
             var xf = Convert.T(globals[i]);
-            if (meshes && Drawable(part.Mesh))
+            if (meshes && Drawable(part.Mesh) && leaveOut?.Contains(i) != true)
             {
                 var mat = materials.Get(part.Mesh!, kind);
                 if (mat != null)
@@ -188,6 +190,79 @@ public static class ModelBuilder
             root.AddChild(mi);
             made?.Meshes.Add((name, mesh, role, edge));
         }
+    }
+
+    /// <summary>
+    /// The nodes <paramref name="moving"/> of a model that <see cref="BuildStatic"/> left out, each a node of its own under
+    /// its parent's rest place, with one looping player for each of <paramref name="play"/>.
+    /// </summary>
+    public static Node3D BuildMoving(ModelData model, MaterialFactory materials, IReadOnlySet<int> moving, IReadOnlyList<ModelAnimation> play)
+    {
+        var root = new Node3D { Name = "Moving" };
+        var globals = model.RestGlobals();
+        var nodes = new Dictionary<int, (Node3D Node, string Path)>();
+        foreach (int i in moving.OrderBy(i => i))
+        {
+            var part = model.Parts[i];
+            var node = new Node3D { Name = $"p{i}", Transform = Convert.Local(part.Position, part.Rotation) };
+            string path = node.Name;
+            if (part.Parent >= 0 && nodes.TryGetValue(part.Parent, out var up))
+            {
+                up.Node.AddChild(node);
+                path = $"{up.Path}/{path}";
+            }
+            else
+            {
+                var anchor = new Node3D { Name = $"at{i}", Transform = part.Parent < 0 ? Transform3D.Identity : Convert.T(globals[part.Parent]) };
+                root.AddChild(anchor);
+                anchor.AddChild(node);
+                path = $"{anchor.Name}/{path}";
+            }
+            nodes[i] = (node, path);
+            if (!Drawable(part.Mesh) || materials.Get(part.Mesh!, MaterialKind.World) is not { } mat) continue;
+            var batch = new Batch();
+            Append(batch, part.Mesh!, Transform3D.Identity, -1, WantsMeshSpace(mat), tangents: WantsTangents(mat));
+            var mi = new MeshInstance3D { Name = "Mesh", Mesh = Commit(new Dictionary<Material, Batch> { [mat] = batch }, false) };
+            DanglySway.Attach(mi);
+            node.AddChild(mi);
+        }
+        for (int n = 0; n < play.Count; n++)
+        {
+            var anim = new Animation { Length = Math.Max(play[n].Length, 0.01f), LoopMode = Animation.LoopModeEnum.Linear };
+            foreach (var (i, (_, path)) in nodes)
+            {
+                if (!play[n].Tracks.TryGetValue(model.Parts[i].Name, out var track)) continue;
+                int Add(Animation.TrackType type)
+                {
+                    int t = anim.AddTrack(type);
+                    anim.TrackSetPath(t, new NodePath(path));
+                    return t;
+                }
+                if (track.PositionTimes.Length > 0)
+                {
+                    int t = Add(Animation.TrackType.Position3D);
+                    for (int k = 0; k < track.PositionTimes.Length; k++) anim.PositionTrackInsertKey(t, track.PositionTimes[k], Convert.V(track.Positions[k]));
+                }
+                if (track.RotationTimes.Length > 0)
+                {
+                    int t = Add(Animation.TrackType.Rotation3D);
+                    for (int k = 0; k < track.RotationTimes.Length; k++) anim.RotationTrackInsertKey(t, track.RotationTimes[k], Convert.Q(track.Rotations[k]));
+                }
+                if (track.ScaleTimes.Length > 0)
+                {
+                    int t = Add(Animation.TrackType.Scale3D);
+                    for (int k = 0; k < track.ScaleTimes.Length; k++) anim.ScaleTrackInsertKey(t, track.ScaleTimes[k], Vector3.One * track.Scales[k]);
+                }
+            }
+            if (anim.GetTrackCount() == 0) continue;
+            var library = new AnimationLibrary();
+            library.AddAnimation("loop", anim);
+            var player = new AnimationPlayer { Name = $"Loop{n}" };
+            player.AddAnimationLibrary("", library);
+            player.Autoplay = "loop";
+            root.AddChild(player);
+        }
+        return root;
     }
 
     /// <summary>The tile edge a mesh lies on, from its model-space bounds.</summary>
