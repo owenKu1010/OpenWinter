@@ -57,7 +57,7 @@ public class ForkPlaceableVisualSeatTests : IDisposable
         Plc("ee", 12, 12).SetList("VisTransformList", [new GffStruct().SetInt("Scope", 0)
             .SetStruct("ScaleX", To(1.4f)).SetStruct("ScaleY", To(1.4f)).SetStruct("ScaleZ", To(1.4f))
             .SetStruct("RotateY", To(180)).SetStruct("TranslateZ", To(2.5f)).SetStruct("TranslateX", To(0)).SetStruct("AnimationSpeed", To(0.5f))]),
-        Plc("older", 14, 14).SetStruct("VisualTransform", new GffStruct().SetFloat("ScaleX", 1.1f).SetFloat("ScaleY", 1).SetFloat("ScaleZ", 1)),
+        Plc("older", 14, 14).SetStruct("VisualTransform", new GffStruct().SetFloat("ScaleX", 1.1f).SetFloat("ScaleY", -1).SetFloat("ScaleZ", 1)),
     ]);
 
     static GffStruct To(float value) => new GffStruct().SetInt("LerpType", 0).SetInt("TimerType", 0).SetFloat("ValueTo", value);
@@ -149,6 +149,7 @@ public class ForkPlaceableVisualSeatTests : IDisposable
         Assert.Equal(4, p.VisualTransforms!.Count);                       // a default is not a transform
         var older = Find(area, "older");
         Assert.Equal(1.1f, ForkVisualGit.Get(older, ForkVisualGit.ScaleX));
+        Assert.Equal(-1f, ForkVisualGit.Get(older, ForkVisualGit.ScaleY));   // flipped: each axis has its own
         Assert.Equal(1f, ForkVisualGit.Get(older, 10));
 
         // Put back by a script: written as the default, so the module's value does not return on loading.

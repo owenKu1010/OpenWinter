@@ -46,8 +46,8 @@ public static class ForkVisualGit
                 return float.IsFinite(v) ? v : def;
             }
             float x = Read("ScaleX", 1), y = Read("ScaleY", 1), z = Read("ScaleZ", 1);
-            // The same factor on all three axes is the object's scale, as GetObjectVisualTransform reports it.
-            if (x == y && y == z) { if (x != 1) yield return (scope, 10, x); }
+            // X alone, or the same factor on all three axes, is the object's scale, as GetObjectVisualTransform reports it.
+            if (y == z && (y == 1 || y == x)) { if (x != 1) yield return (scope, 10, x); }
             else
             {
                 if (x != 1) yield return (scope, ScaleX, x);
