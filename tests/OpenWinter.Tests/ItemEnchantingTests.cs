@@ -549,4 +549,15 @@ public class ItemEnchantingTests
         Assert.Contains("The item has to be yours.", ElementBindMaking.Evaluate(w, maker, 0, "burningweapon").Problems);
         Assert.Empty(ElementBindMaking.Properties(w));
     }
+
+    [Fact]
+    public void APhylacteryCostsWhatTheBookSaysAndNeedsCasterLevel11()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = PhylacteryMaking.Evaluate(w, maker);
+        Assert.Equal(PhylacteryMaking.GoldCost, (int)plan.Market);
+        Assert.Contains($"You need {plan.Gold} gold.", plan.Problems);
+        Assert.Equal("OW_PHYLACTERY", ConstructMaking.PhylacteryLocal);
+    }
 }

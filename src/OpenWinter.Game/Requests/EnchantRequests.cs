@@ -384,6 +384,28 @@ static class EnchantRequests
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ lich's phylactery
+
+    [ClientRequest("phylactery-open")]
+    static void PhylacteryOpen(Request r) => r.World.Output?.Notify("phylactery-open", r.Player, new { }, r.Player);
+
+    [ClientRequest("phylactery-quote")]
+    static void PhylacteryQuote(Request r)
+    {
+        var plan = PhylacteryMaking.Evaluate(r.World, r.Player);
+        r.World.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("phylactery-start")]
+    static void PhylacteryStart(Request r)
+    {
+        if (PhylacteryMaking.Begin(r.World, r.Player)) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ skull talismans
 
     [ClientRequest("skull-open")]
