@@ -276,4 +276,24 @@ public class ForkMiscApi393Tests
         Assert.Equal(0, ForkArmor.UnfamiliarPenalty(s.W, s.Pc));
         Assert.Equal(without + penalty, Attack());
     }
+
+    [DataFact]
+    public void OneThatSqueezesGoesThroughCracksButNotWhatIsAirtight()
+    {
+        using var s = new Scene();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkSqueeze.Mark] = 1;
+        Assert.True(ForkSqueeze.Is(s.W, s.Pc));
+        Assert.Same(s.Pc.Area!.Walkmesh.Squeezing, CreatureRules.GroundFor(s.W, s.Pc));
+        var door = new Door();
+        Assert.True(ForkSqueeze.Leaves(door));
+        door.Locals.Ints[ForkSqueeze.AirtightLocal] = 1;
+        Assert.False(ForkSqueeze.Leaves(door));
+        var thing = new Placeable();
+        Assert.False(ForkSqueeze.Leaves(thing));
+        thing.Locals.Ints[ForkSqueeze.BarsLocal] = 1;
+        Assert.True(ForkSqueeze.Leaves(thing));
+        s.Classic();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+    }
 }
