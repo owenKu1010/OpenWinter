@@ -32,6 +32,7 @@ public partial class Main
             // Other first-time reminders (the PRC options, the handbook, homes...) would cover the panel: in memory, they are gone.
             await Wait(1.0);
             foreach (var n in AllNodes(GetTree().Root).Where(n => n.GetType().Name.EndsWith("Notice") && n is not UI.ClassPanelNotice).ToList()) n.QueueFree();
+            if (_args.ContainsKey("class-panel-sections")) { await CaptureSections(w, pc, dir, Feed); GetTree().Quit(0); return; }
             Feed();
             await Wait(1.0);
             await Shot(dir, "class_panel_notice");
@@ -160,6 +161,67 @@ public partial class Main
         }
         else GD.PrintErr("[class-panel] no local game or no controlled creature");
         GetTree().Quit(code);
+    }
+
+    /// <summary>
+    /// --class-panel-sections (with --capture-class-panel): only the sections a character gets by its classes, one case a shot:
+    /// the deeds' progress, the state classes with nothing yet, classes with a section of their own (passive list at the end)
+    /// and a class's generic page. Touches neither the quickbar nor any file of the player's.
+    /// </summary>
+    async Task CaptureSections(OpenWinter.Game.World w, Creature pc, string dir, Action feed)
+    {
+        var table = w.Resources.TwoDA("classes");
+        int Find(string label)
+        {
+            string want = new([.. label.Where(char.IsLetterOrDigit)]);
+            for (int i = 0; i < table.RowCount; i++)
+                if (new string([.. table.Get(i, "Label").Where(char.IsLetterOrDigit)]).StartsWith(want, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
+        }
+        var classes = pc.Classes.ToList();
+        var feats = pc.Feats.ToList();
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 0;
+        async Task Case(string name, int level, bool give, params string[] labels)
+        {
+            pc.Classes.Clear(); pc.Feats.Clear();
+            foreach (var label in labels)
+            {
+                int i = Find(label);
+                if (i < 0) { GD.Print($"[class-panel] {name}: no class {label}"); continue; }
+                pc.Classes.Add(new CreatureClass { Class = i, Level = level });
+                if (!give) continue;
+                var ft = CreatureRules.ClassTable(w, i, "FeatsTable");
+                for (int r = 0; r < ft.RowCount; r++)
+                    if (ft.GetInt(r, "List", -1) == 3 && ft.GetInt(r, "GrantedOnLevel", 99) <= level && ft.GetInt(r, "FeatIndex", -1) is >= 0 and var f && !pc.Feats.Contains(f)) pc.Feats.Add(f);
+            }
+            feed();
+            await Wait(0.8);
+            if (!ClassPanel.Visible) ClassPanel.Toggle();
+            ClassPanel.ResizeTo(new Vector2(560, GetViewport().GetVisibleRect().Size.Y - 160));
+            await Wait(0.8);
+            foreach (var n in ClassPanel.GetParent().GetChildren().OfType<UI.ClassPanelNotice>()) n.QueueFree();
+            var scroll = AllNodes(ClassPanel).OfType<ScrollContainer>().First();
+            for (int page = 0; page < 5; page++)
+            {
+                scroll.ScrollVertical = (int)(page * (scroll.Size.Y - 40));
+                await Wait(0.4);
+                await Shot(dir, $"section_{name}_{page + 1}");
+                if (scroll.ScrollVertical + scroll.Size.Y >= scroll.GetVScrollBar().MaxValue - 4) break;
+            }
+            foreach (var g in ClassPanel.Groups)
+                GD.Print($"[class-panel] {name}: {g.Id} \"{g.Title}\": {string.Join(" | ", g.Rows.Select(r => r.Label + (r.Value.Length > 0 ? "=" + r.Value : "") + (r.Args.Length > 0 ? " [" + string.Join(",", r.Args) + "]" : "") + (r.Items.Length > 0 && r.Kind == "list" ? " {" + string.Join(",", r.Items) + "}" : "")))}");
+        }
+        await Case("state_locked", 1, false, "Lycanthrope", "Arcane Hierophant", "True Dragon");
+        await Case("own_martial", 10, true, "Kensai", "Occult Slayer");
+        await Case("own_other", 10, true, "Dragonkith", "Soulknife");
+        await Case("generic", 8, true, "Barbarian", "Rogue");
+        var deeds = w.Resources.TwoDA("fork_deed");
+        for (int i = 0; i < deeds.RowCount; i++)
+            pc.Locals.Ints[ForkDeedTable.Local(deeds.Get(i, "Deed")) + ForkDeedTable.CountSuffix] = 1;
+        GD.Print($"[class-panel] fork_deed rows {deeds.RowCount}");
+        await Case("deeds", 12, false, "Fighter");
+        pc.Classes.Clear(); pc.Classes.AddRange(classes);
+        pc.Feats.Clear(); pc.Feats.AddRange(feats);
     }
 
     /// <summary>
