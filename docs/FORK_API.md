@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 294 | 需求 553 第二级客户端：背包窗口（现代界面）在库存视图 fourArms 为真（或槽 20、21 里有东西）时多画两个武器格（右手2＝槽 20、左手2＝槽 21），装备请求照旧送槽号；整模外观里槽 20、21（ItemVisual.Slot＝0x100000／0x200000）的武器挂在 rhand2、lhand2，取代第一级的复制主副手外观，格子空着第二对手就空着。经典界面（--ui classic）的背包还没画这两格。需求 553 |
 | 293 | 需求 553 第一级（只画面，客户端）：整模外观（appearance.2da MODELTYPE F）的骨架里有 rhand2、lhand2 节点时（四臂种族），主手、副手武器的外观也在那里再挂一份；盾牌挂 lforearm2。没有这些节点的模型、没拿武器的手都不变。不增加攻击次数，规则面不变。第二级（多两个装备格）等 J3 定格式。需求 553 |
 | 292 | 需求 549、554 客户端：升级窗口的职业卡（levelup-data 的 classes）多一个 choice：没有该职业等级、也还没选的模板职业（Variants 的种类，kind＝template，options）和元素职业（教团与元素，kind＝element，sects），选好前不出现的就是 null。请求 class-choice-pick {class, kind, option 或 sect＋element} 做选定，服务端回一份新的 levelup-data。客户端点职业卡时弹出选色／选教团元素的小窗。没有新脚本函数，不影响存档。需求 549、554 |
 | 291 | 需求 552 客户端：法术书（法术列表数据 spellbook）里有拟似领域的职业多一块 pseudoDomain：每环剩下的领域位、每个领域各环的法术（点一下施放，已知不已知都行）、玩家可选的领域；请求 pseudodomain-choose {class, domains} 写回生物字符串 OW_PSDOM_<职业行号>（只收这职业给得起的领域、不超过 fork_pseudodomain 的 Pick 栏，默认 2，自带的与变体给的不算选）。客户端是法术书里的「领域法术」卡。没有新脚本函数，不影响存档。需求 552 |
