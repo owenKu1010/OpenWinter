@@ -104,7 +104,7 @@ public static class ForkEpicSpellPanel
         designs = ForkEpicDesign.All(pc).Select(d => new { slot = d.Slot, design = d.Design, dc = ForkEpicDesign.Dc(d.Design) }).ToArray(),
         books = ForkEpicBookSpells.All.Select(b => new
         {
-            book = b.Id, name = b.Name, dc = b.Dc, xp = b.Xp, personal = b.Personal,
+            book = b.Id, name = b.Name, dc = b.Dc, xp = b.Xp, personal = b.Personal, standIn = b.StandIn,
             known = b.Seeds.All(s => ForkEpicSpells.KnowsSeed(w, pc, s)),
         }).ToArray(),
         max = ForkEpicDesign.MaxDesigns,
@@ -154,6 +154,10 @@ public static class ForkEpicSpellPanel
         var error = ForkEpicCasting.Cast(r.World, r.Player, slot, target);
         r.World.Output?.Notify("epic-design-result", r.Player, new { op = "cast", code = (int)error, text = ForkEpicCasting.Text(error), slot }, r.Player);
     }
+
+    /// <summary>"epic-dismiss": ends the caster's dismissible epic effects. Answered with "epic-design-result" (op dismiss; slot is how many went).</summary>
+    [ClientRequest("epic-dismiss")]
+    static void OnDismiss(Request r) => AnswerDesign(r, "dismiss", null, ForkEpicDesign.Error.None, ForkEpicCasting.Dismiss(r.World, r.Player));
 
     [ClientRequest("epic-design-forget")]
     static void OnForget(Request r)

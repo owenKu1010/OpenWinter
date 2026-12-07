@@ -213,7 +213,7 @@ public class ForkEpicSpellTests
         Assert.Equal(26, Of(ForkEpicDesign.Transform, "cow"));
         Assert.Equal(35, Of(ForkEpicDesign.Transport, "timestop"));
         Assert.Equal(-1, Of(ForkEpicDesign.Transform, "dragon"));
-        Assert.Equal(0, ForkEpicDesign.Seed(7) + ForkEpicDesign.Seed(8) + ForkEpicDesign.Seed(9));   // nothing to act out
+        Assert.Equal(21 + 23 + 14, ForkEpicDesign.Seed(7) + ForkEpicDesign.Seed(8) + ForkEpicDesign.Seed(9));
     }
 
     [DataFact]
@@ -226,7 +226,8 @@ public class ForkEpicSpellTests
             ForkEpicCasting.Resolve(w, pc, new("x", [new(seed, choice)]), pc);
         Assert.True(Cast(ForkEpicDesign.Reveal));
         Assert.True(Cast(ForkEpicDesign.Reflect));
-        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicCasting.EffectTag));
+        Assert.Single(pc.Effects, e => e.Tag == ForkEpicCasting.EffectTag);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkEpicShields.ReflectSpell);
         Assert.True(Cast(ForkEpicDesign.AnimateDead, "zombie"));
         Assert.Contains(OpenWinter.Game.Society.AssociateService.AllAssociates(w, pc), a => a.Tag == ForkEpicCasting.UndeadTag);
         Assert.True(Cast(ForkEpicDesign.Summon));
@@ -242,9 +243,10 @@ public class ForkEpicSpellTests
             Assert.True(ForkEpicReadyMade.Has(label));
         ForkEpicReadyMade.Run(w, pc, "EP_M_AR", pc, pc.Location);
         ForkEpicReadyMade.Run(w, pc, "EP_SP_R", pc, pc.Location);
-        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicReadyMade.EffectTag));
+        Assert.Single(pc.Effects, e => e.Tag == ForkEpicReadyMade.EffectTag);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkEpicShields.ReflectAlways);
         ForkEpicReadyMade.Run(w, pc, "ET_FREE", pc, pc.Location);
-        Assert.Equal(8, pc.Effects.Count(e => e.Tag == ForkEpicReadyMade.EffectTag));
+        Assert.Equal(7, pc.Effects.Count(e => e.Tag == ForkEpicReadyMade.EffectTag));
         Assert.Equal((60f, true), ForkEpicSpells.BookCastTime(w, 4021));
         Assert.Equal((0f, false), ForkEpicSpells.BookCastTime(w, 4034));
         ForkEpicReadyMade.Run(w, pc, "MUMDUST", pc, pc.Location);
@@ -292,6 +294,56 @@ public class ForkEpicSpellTests
         Assert.Empty(Hit(60, false, false));
         Assert.Empty(Hit(5, false, false));                              // still out of time
         Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkEpicShields.SafeTime);
+    }
+
+    [Fact]
+    public void StandInsAreOnlyThoseTheGameCannotPlayInFull()
+    {
+        ForkEpicDesign.Design Of(string json) => ForkEpicDesign.Parse(json)!;
+        Assert.True(ForkEpicDesign.Compromise(Of("""{"name":"a","parts":[{"seed":9}]}""")));
+        Assert.True(ForkEpicDesign.Compromise(Of("""{"name":"a","parts":[],"book":"EIDOLON"}""")));
+        Assert.False(ForkEpicDesign.Compromise(Of("""{"name":"a","parts":[{"seed":19,"choice":"melee"}]}""")));
+        Assert.False(ForkEpicDesign.Compromise(Of("""{"name":"a","parts":[],"book":"COUNTER"}""")));
+        Assert.Equal(27 + 8, ForkEpicDesign.Dc(Of("""{"name":"a","parts":[{"seed":19,"choice":"melee","extra":2}]}""")));
+        Assert.Equal(14 + 4 - 6, ForkEpicDesign.Dc(Of("""{"name":"a","parts":[{"seed":27}],"factors":{"noVerbal":true,"noSomatic":true,"days":3}}""")));
+    }
+
+    [DataFact]
+    public void WardsSoakEachRoundAndReflectionSendsBack()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position, 0);
+        Dictionary<int, int> Hit(int amount, bool ranged, bool combat) =>
+            ForkEpicShields.Filter(w, pc, foe.Id, new() { [2] = amount }, ranged, combat);
+        ForkEpicShields.RaiseWard(w, pc, 100, pc.Id, 5, 2, 4);
+        Assert.Equal(0, Hit(3, false, false)[2]);
+        Assert.Equal(8, Hit(10, false, false)[2]);                       // 2 left of this round's 5
+        ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectMelee, 100, pc.Id, 1);
+        int before = HitPoints.Current(foe);
+        Assert.Empty(Hit(2, false, true));
+        Assert.True(HitPoints.Current(foe) < before || foe.IsDead);
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkEpicShields.ReflectMelee);
+        ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectSpell, 100, pc.Id, 3);
+        Assert.False(ForkEpicShields.TurnsSpell(w, pc, 4));
+        Assert.True(ForkEpicShields.TurnsSpell(w, pc, 3));
+        Assert.False(ForkEpicShields.TurnsSpell(w, pc, 3));              // spent
+        ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectAlways, 0, pc.Id, 9);
+        Assert.True(ForkEpicShields.TurnsSpell(w, pc, 9));
+        Assert.True(ForkEpicShields.TurnsSpell(w, pc, 9));
+        ForkEpicShields.Hold(w, foe, ForkEpicShields.Counter, 6, pc.Id, 40);
+        Assert.True(ForkEpicShields.Countered(w, foe, 10));
+        Assert.False(ForkEpicShields.Countered(w, foe, 10));             // one spell only
+    }
+
+    [DataFact]
+    public void AddedBookSpellsRun()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position, 0);
+        foreach (var book in ForkEpicBookSpells.All)
+            ForkEpicBookSpells.Run(w, pc, book, foe.IsDead || foe.IsDestroyed ? pc : foe, pc.Location);
     }
 
     [DataFact]

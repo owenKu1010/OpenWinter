@@ -83,6 +83,11 @@ public enum PnpRule
     ExClassAlignment = 70,
     /// <summary>Not a book rule (request 701): a player character bound to come back waits only fork_rebirth's PCShortHours (<see cref="Rules.ForkRebirth"/>). Off unless chosen. 71: 70 is ExClassAlignment on other lines.</summary>
     PlayerQuickRebirth = 71,
+    /// <summary>
+    /// Of the epic spells of one's own and the book's added ones (<see cref="Rules.ForkEpicDesign"/>): those the game can only act out
+    /// in part, with stand-ins, may be developed and cast. On unless left out. 72: 71 is PlayerQuickRebirth.
+    /// </summary>
+    EpicCompromise = 72,
 }
 
 public sealed partial class World
