@@ -764,12 +764,12 @@ public partial class EnchantWindow : Control
     // ------------------------------------------------------------------ a relic
 
     string _relicCode = "", _relicName = "";
-    List<(string Code, string Name, int Price)> _relics = new();
+    List<(string Code, string Name, int Price, string Text)> _relics = new();
 
     void ShowRelic(JsonElement d)
     {
         _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
-        _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32())).ToList();
+        _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Sanctify a relic"), "magic");
         _left.AddChild(BackButton());
         var box = Ui.VBox(Palette.Space1);
@@ -784,6 +784,7 @@ public partial class EnchantWindow : Control
                 var relic = _relics[i];
                 box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
+                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Ui.Text(relic.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
             }
         }
         Fill();

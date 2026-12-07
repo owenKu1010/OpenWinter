@@ -52,6 +52,19 @@ public static class RelicMaking
         return row >= 0 && CreatureRules.HasFeat(w, maker, row);
     }
 
+    /// <summary>What the relic does, in a line or two: the text of its first tier in fork_relicpower (empty when the table or row is missing).</summary>
+    public static string Summary(World w, string code)
+    {
+        try
+        {
+            var t = w.Resources.TwoDA("fork_relicpower");
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Relic") == code && t.GetInt(r, "Tier", 1) == 1) return t.Get(r, "Text");
+        }
+        catch (Exception) { }
+        return "";
+    }
+
     /// <summary>How many of the relic there are in the world: made ones lying about or carried, and ones still being made.</summary>
     public static int InWorld(World w, string code) =>
         w.AllObjects.OfType<Item>().Count(i => !i.IsDestroyed && i.Locals.Strings.GetValueOrDefault(RelicLocal) == code)

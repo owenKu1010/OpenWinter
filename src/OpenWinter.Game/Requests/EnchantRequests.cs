@@ -234,7 +234,7 @@ static class EnchantRequests
     {
         var w = r.World;
         var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
-            .Select(x => new { code = x.Code, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code) }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
     }
 
