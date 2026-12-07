@@ -31,8 +31,15 @@ public static class ForkWeapons
     {
         if (weapon == null) return 0;
         var t = w.Resources.TwoDA("fork_weaponuse");
+        // 586-3: a row may name its own weapon (optional column Weapon, a fork_weapons Label), so weapons made as the same base item keep their own rules;
+        // a row that names none stays the base item's.
+        int named = t.ColumnIndex("Weapon");
+        string label = named >= 0 ? OpenWinter.Game.Rules.ForkWeaponKind.Label(w, weapon) : "";
+        if (label.Length > 0)
+            for (int i = 0; i < t.RowCount; i++)
+                if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem && string.Equals(t.Get(i, "Weapon").Trim(), label, StringComparison.OrdinalIgnoreCase)) return t.GetInt(i, column, 0);
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem) return t.GetInt(i, column, 0);
+            if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem && (named < 0 || t.Get(i, "Weapon").Trim() is "" or "****")) return t.GetInt(i, column, 0);
         return 0;
     }
 
@@ -168,6 +175,7 @@ public static class ForkWeapons
     {
         // Four legs steady nobody in the air.
         if (CreatureRules.IsFlying(c)) return 0;
+        int gear = Rules.ForkGear.StableBonus(w, c);   // 586-9: stability weights
         var t = w.Resources.TwoDA("fork_stable");
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)
@@ -175,6 +183,6 @@ public static class ForkWeapons
             else if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
                 || t.GetInt(i, "Appearance", -1) is >= 0 and var look && c.AppearanceType == look
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
-        return best;
+        return best + gear;
     }
 }

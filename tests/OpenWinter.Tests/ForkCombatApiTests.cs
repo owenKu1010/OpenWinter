@@ -1517,6 +1517,25 @@ public class ForkCombatApiTests
         Assert.Equal(fighter, s.W.Module.Locals.Ints["fl"]);
     }
 
+    [DataFact]
+    public void ANextAttackTaggedTouchStrikesAsATouchAttackForThatTargetOnly()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var other = s.Foe(-1.2f, 0);
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|TOUCH" });
+        Assert.True(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(s.Combat.Rules.Context(s.Pc, foe, null, false, s.Combat.Dice).Touch);
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + ":" + other.Id.ToString("x") + "|TOUCH" });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(ForkNextAttack.Touches(s.Pc, other));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+    }
+
     // ------------------------------------------------------------------ 86: feint
 
     [DataFact]
@@ -2713,6 +2732,20 @@ public class ForkCombatApiTests
         Assert.True(s.Pc.Locals.Ints[ForkRetreat.UntilLocal] > s.W.Time);
         Assert.Contains(s.Pc.Actions.ToList(), a => a is MoveAction { Away: true });
         Assert.False(ForkRetreat.Begin(s.W, s.Pc, null, 5));
+    }
+
+    [DataFact]
+    public void AGraftHurtsItsBearerAndLosingItCostsConstitution()
+    {
+        using var s = new Scene();
+        var graft = s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));
+        graft.Locals.Ints[ForkWeaponGraft.Local] = 1;
+        int con = s.Pc.Abilities[NwRules.AbilityCon], hp = HitPoints.Current(s.Pc);
+        ForkWeaponGraft.Hurt(s.W, graft, 3, destroyed: false);
+        Assert.True(HitPoints.Current(s.Pc) < hp);
+        Assert.Equal(con, s.Pc.Abilities[NwRules.AbilityCon]);
+        ForkWeaponGraft.Hurt(s.W, graft, 0, destroyed: true);
+        Assert.Equal(Math.Max(1, con - 2), s.Pc.Abilities[NwRules.AbilityCon]);
     }
 
     [DataFact]
