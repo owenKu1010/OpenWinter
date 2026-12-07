@@ -234,6 +234,7 @@ public partial class Main : Node3D
             world.CharGenRoll = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.CharGenRoll;
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
             world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
+            world.PnpOff3Choice = Settings.Current.Gameplay.PnpOff3;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
             // PRC8's module switches: the host's values are written each time a module loads, a saved game's too.
             foreach (var (name, value) in Settings.Current.Gameplay.PrcSwitchChoices()) world.PrcSwitchChoices[name] = value;
@@ -249,6 +250,7 @@ public partial class Main : Node3D
                     _server.World.CharGenRoll = Mods.Enabled(Mods.Convenience) && s.Convenience.CharGenRoll;
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
                     _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
+                    _server.World.PnpOff3Choice = s.Gameplay.PnpOff3;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
                     var prc = s.Gameplay.PrcSwitchChoices();
                     if (!prc.OrderBy(p => p.Key).SequenceEqual(_server.World.PrcSwitchChoices.OrderBy(p => p.Key))) _server.World.ChoosePrcSwitches(prc);
