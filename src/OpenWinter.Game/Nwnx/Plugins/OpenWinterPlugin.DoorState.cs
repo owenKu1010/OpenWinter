@@ -158,6 +158,32 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c && target != null ? ForkFollowers.Breathe(n.World, c, target.Position) : -1);
     }
 
+    /// <summary>SlaMetaChoose (push the creature, the feat, the spell; pops 1 chosen): request 628, <see cref="ForkSlaMeta"/>.</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaChoose")]
+    static void SlaMetaChoose(NwnxCall n)
+    {
+        int spell = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkSlaMeta.Choose(n.World, c, feat, spell) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaCast (push the creature, the feat, the target, the caster level, the spell level; pops 1 cast).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaCast")]
+    static void SlaMetaCast(NwnxCall n)
+    {
+        int spellLevel = n.PopInt(), casterLevel = n.PopInt();
+        var target = n.PopObject<GameObject>();
+        int feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkSlaMeta.Cast(n.World, c, feat, target, target?.Location ?? c.Location, casterLevel, spellLevel) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaLeft (push the creature, the feat; pops the uses left today).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaLeft")]
+    static void SlaMetaLeft(NwnxCall n)
+    {
+        int feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat) : 0);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)
