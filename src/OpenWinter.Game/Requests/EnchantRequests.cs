@@ -166,7 +166,7 @@ static class EnchantRequests
 
     // ------------------------------------------------------------------ psionic items (power stone, dorje, tattoo)
 
-    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, _ => PsionicItemMaking.Kind.Stone };
+    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, 3 => PsionicItemMaking.Kind.Seal, _ => PsionicItemMaking.Kind.Stone };
 
     [ClientRequest("psi-open")]
     static void PsiOpen(Request r)
