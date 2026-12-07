@@ -311,6 +311,8 @@ int OW_EnergyDiceArm(object oCreature);
 int OW_BreathStealDice(object oCreature, int nDice = -1);
 // 用毒的危险（617，DMG 3.5）：nWhen 0＝抹毒（5%）、1＝抹毒武器攻击掷出自然 1（反射 DC 15）；毒到自己（把 nPoison 行的毒加在使用者身上）回 1。生物整数 OW_POISON_USE>0（卓尔用毒训练）或 fork_poison 的 Use=1 行符合则永不中招。只 PnP。
 int OW_PoisonMishap(object oUser, int nPoison, int nWhen);
+// 狱火灌注（624，狱火术师 2 级）：迅捷动作，下一次用物品施法套上 nKind＝1 强化、2 扩大、3 延长、10＋1～5 能量替换（酸冷电火音）；每天魅力调整值次。成功回 1。
+int OW_HellfireInfuse(object oWarlock, int nKind);
 // 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
 // 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
 int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
@@ -8045,5 +8047,13 @@ int OW_PoisonMishap(object oUser, int nPoison, int nWhen)
     NWNXPushInt(nPoison);
     NWNXPushInt(nWhen);
     NWNXCall("NWNX_OpenWinter", "PoisonMishap");
+    return NWNXPopInt();
+}
+
+int OW_HellfireInfuse(object oWarlock, int nKind)
+{
+    NWNXPushObject(oWarlock);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "HellfireInfuse");
     return NWNXPopInt();
 }

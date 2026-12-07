@@ -160,6 +160,7 @@ public sealed partial class CombatSystem
         }
         Crit();
         o.Hit = hit;
+        if (a.Kind == AttackKind.Normal || a.Kind == AttackKind.Opportunity) ForkHellfire.Shield(_world, a);   // request 624 item 5: a hellfire shield answers a melee attack
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
         else if (a.Kind == AttackKind.GreatCleave) o.Feedback.Insert(0, "Great Cleave");

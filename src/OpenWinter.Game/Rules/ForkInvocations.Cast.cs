@@ -55,9 +55,9 @@ public static class ForkInvocationsCast
     /// <summary>What PRC8 adds to the blast from elsewhere, which only its script does: then the script throws it.</summary>
     public static bool LeftToScript(World w, Creature c, int essence)
     {
-        if (!KnowsEssence(essence)) return true;
+        if (!KnowsEssence(essence) && ForkInvocationsBlast.Row(w, LabelOf(w, essence)) is not { Native: true }) return true;
         var l = c.Locals.Ints;
-        if (l.GetValueOrDefault(PrcKnownControls.Essence2) != 0 || l.GetValueOrDefault("INV_HELLFIRE") != 0 || l.GetValueOrDefault("ET_SPELL_CURRENT") != 0) return true;
+        if (l.GetValueOrDefault(PrcKnownControls.Essence2) != 0 || l.GetValueOrDefault("ET_SPELL_CURRENT") != 0) return true;
         if (c.Feats.Contains(EldritchSculptor) || c.Feats.Contains(PsionicShot) || c.Feats.Contains(GreaterPsionicShot)) return true;
         return c.Effects.Any(e => e.SpellId == WildFrenzy);
     }
@@ -76,8 +76,29 @@ public static class ForkInvocationsCast
             return true;
         }
         if (SpellFailed(w, c)) return true;
-        new Blast(n, c, plan, essence).Go();
+        new Blast(n, c, plan, essence, ForkHellfire.BeginBlast(w, c)).Go();
         return true;
+    }
+
+    public const string ExtraDiceTable = "fork_inv_dice";
+
+    /// <summary>
+    /// Request 624 item 2: dice the blast gains from a class that does not add to the invoker's level (Enlightened Soul: +1d6 at 2nd, 4th, 6th, 8th and 10th level). fork_inv_dice.2da: Class, From (the class level it starts at),
+    /// Every (levels between one die and the next, 1 by default), Dice (what each step gives, 1 by default), Max (the most steps, no limit by default). Each row counts alone; a creature without the class gets none.
+    /// </summary>
+    public static int ExtraDice(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ExtraDiceTable);
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int cls = t.GetInt(r, "Class", -1);
+            int level = cls < 0 ? 0 : CreatureRules.ClassLevel(c, cls);
+            if (level <= 0) continue;
+            int from = Math.Max(1, t.GetInt(r, "From", 1)), every = Math.Max(1, t.GetInt(r, "Every", 1)), dice = t.GetInt(r, "Dice", 1), max = t.GetInt(r, "Max", int.MaxValue);
+            if (level >= from) total += dice * Math.Min(max, (level - from) / every + 1);
+        }
+        return total;
     }
 
     /// <summary>The plan of this blast (null: a shape or essence the table does not have).</summary>
@@ -91,7 +112,7 @@ public static class ForkInvocationsCast
         bool focus = AbilityFocus(w, c, BlastSpell) || AbilityFocus(w, c, essence) || AbilityFocus(w, c, spell);
         var plan = ForkInvocationsBlast.Build(level, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), e, LevelOf(w, essence), s, LevelOf(w, spell), focus);
         // the dice as PRC8 counts them: the epic levels and Epic Eldritch Blast feats (CAr p.7 stops at 20th level)
-        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) };
+        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c) };
     }
 
     static int LevelOf(World w, int realSpell)
@@ -140,7 +161,7 @@ public static class ForkInvocationsCast
     };
 
     /// <summary>One throw: the targets, the rolls, the damage, the essence.</summary>
-    sealed class Blast(NativeSpell n, Creature c, ForkInvocationsBlast.Plan plan, int essence)
+    sealed class Blast(NativeSpell n, Creature c, ForkInvocationsBlast.Plan plan, int essence, int hellfireDice = 0)
     {
         readonly World w = n.World;
         readonly EffectConstants k = EffectConstants.Of(n.World);
@@ -233,10 +254,16 @@ public static class ForkInvocationsCast
             if (half) damage = Math.Max(1, damage / 2);
             bool resisted = !plan.IgnoreSR && Resisted(t);
             if (resisted) return;
+            if (plan.PerDie > 0 && t is Creature kin && VsRace(kin)) damage += plan.PerDie * plan.Dice;   // request 624 item 2: mind-fire against the undead, holy fire against evil outsiders
             n.Damage(t, damage, type);
+            if (hellfireDice > 0 && t is Creature) n.Damage(t, ForkHellfire.Roll(w, hellfireDice), CombatK.DamageMagical);   // request 624 item 5: hellfire, not fire
             Visual(t);
             if (t is Creature tc && !HitPoints.IsDead(tc)) Essence(tc, half);
         }
+
+        bool VsRace(Creature t) =>
+            plan.VsRace.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(r => int.TryParse(r, out int race) && t.Race == race)
+            || plan.VsEvil && t.Race == 20   /* RACIAL_TYPE_OUTSIDER */ && t.GoodEvil <= 30;
 
         // Penetrating blast (DrM): +4 on the caster level check against spell resistance, as a one-time bonus of request 345
         // (OW_NEXT_ROLL_BONUS_SPELLRESISTANCE) put back when the target had no resistance to roll against.

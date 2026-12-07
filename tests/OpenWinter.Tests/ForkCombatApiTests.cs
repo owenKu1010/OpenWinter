@@ -714,6 +714,24 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 90: flanking by position
 
     [DataFact]
+    public void AKinFlankingWithAnImprovedFlankerGetsTheSameExtra()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var ally = s.Spawn(1.2f, 1.4f);
+        s.Enemies(ally, foe);
+        s.Give(ally, EquipSlot.RightHand, s.Make(Longsword));
+        ally.InCombat = foe.InCombat = s.Pc.InCombat = true;
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(2.4f, 0, 0), 0, exact: true);   // opposite the attacker
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Locals.Ints[CreatureCombatRules.FlankAllyExtraLocal] = 2;
+        Assert.Equal(ForkRaceOverlay.TraitRace(ally) == ForkRaceOverlay.TraitRace(s.Pc) ? 2 : 0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Race = (ushort)(s.Pc.Race == 6 ? 0 : 6);
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));                                          // not of the same race
+    }
+
+    [DataFact]
     public void OnTheTabletopAFriendOppositeOrItsDesignatedSquareFlanks()
     {
         using var s = new Scene();

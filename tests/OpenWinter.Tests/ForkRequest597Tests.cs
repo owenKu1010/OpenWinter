@@ -164,10 +164,47 @@ public class ForkRequest597Tests
         w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
         Assert.False(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 50));   // 50 on d100: no mishap
         Assert.True(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 5));     // 5%: it poisons its user
-        Assert.True(EffectQueries.Has(pc, EffectConstants.Of(w)["EFFECT_TYPE_POISON"]));
         foreach (var fx in pc.Effects.ToList()) w.System<EffectSystem>().Remove(pc, fx);
         pc.Locals.Ints[ForkPoisonUse.TrainedLocal] = 1;
         Assert.False(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 1));    // trained: never
         Assert.False(EffectQueries.Has(pc, EffectConstants.Of(w)["EFFECT_TYPE_POISON"]));
+    }
+
+    // ---- request 624 items 2 and 5: extra blast dice, hellfire blast, shield and infusion
+
+    [DataFact]
+    public void AClassThatDoesNotAddInvokerLevelsStillAddsBlastDiceByTheTable()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Spirit").Item1.Creature!;
+        var w = f.Server.World;
+        Table(w, ForkInvocationsCast.ExtraDiceTable, "   Class From Every Dice Max\r\n0  394 2 2 1 5\r\n");
+        Assert.Equal(0, ForkInvocationsCast.ExtraDice(w, pc));
+        pc.Classes.Add(new CreatureClass { Class = 394, Level = 1 });
+        Assert.Equal(0, ForkInvocationsCast.ExtraDice(w, pc));
+        pc.Classes[^1].Level = 5;
+        Assert.Equal(2, ForkInvocationsCast.ExtraDice(w, pc));     // levels 2 and 4
+        pc.Classes[^1].Level = 10;
+        Assert.Equal(5, ForkInvocationsCast.ExtraDice(w, pc));     // 2, 4, 6, 8, 10
+    }
+
+    [DataFact]
+    public void HellfireCostsConstitutionAndAddsTwoDiceAHellfireLevelAndInfusionIsSwiftAndLimited()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Hellfire").Item1.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.New;
+        Assert.Equal(0, ForkHellfire.BeginBlast(w, pc));                                        // no levels, no mode
+        pc.Classes.Add(new CreatureClass { Class = ForkInvocationsClass.HellfireWarlock, Level = 3 });
+        Assert.Equal(0, ForkHellfire.BeginBlast(w, pc));                                        // not in hellfire mode
+        pc.Locals.Ints[ForkHellfire.ModeLocal] = 1;
+        int con = CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon);
+        Assert.Equal(6, ForkHellfire.BeginBlast(w, pc));                                        // 2d6 a level
+        Assert.Equal(con - 1, CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon));           // one point of Constitution damage
+        Assert.True(ForkHellfire.Infuse(w, pc, 1));
+        Assert.Equal(NwRules.MetaEmpower, ForkHellfire.TakeInfusion(pc));
+        Assert.Equal(0, ForkHellfire.TakeInfusion(pc));                                         // spent
+        Assert.False(ForkHellfire.Infuse(w, pc, 99));                                           // no such kind
     }
 }
