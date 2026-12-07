@@ -117,6 +117,9 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 398 | J3 26b970a2／ee564dc1（需求 700）：选择类法术接口的补充（ForkChoiceSpells）。 |
+| 397 | J3 e1ade64d／ee564dc1（需求 698）：武器擅长相关的战斗接口补充（ForkWeaponProf）。 |
+| 396 | J3 1afca8b7（需求 695）：声音模仿——用听过的人的声音说话。 |
 | 395 | J3 01e7608a（需求 689）：保留上一轮的攻击、重击与豁免掷骰，脚本可重掷一次（OpenWinter.Roll*）。 |
 | 394 | J3 94017168（需求 687 M、N）：作弊台请求（等待、完成制作、免费制作、位面、月相与环境标记）。 |
 | 393 | J3 c968d7ec（需求 687 G–J）：作弊台请求（生物、模板、职业、传送、时间、天气、附近有什么）。 |
