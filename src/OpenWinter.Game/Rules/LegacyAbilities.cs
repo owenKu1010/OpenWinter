@@ -133,7 +133,7 @@ public static partial class LegacyAbilities
             // PRC8's own ability is counted on its feat
             if (ability.Kind == "PRC" && int.TryParse(ability.Param1, out int feat) && max > 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
                 left = Math.Min(max, CreatureRules.RemainingFeatUses(w, c, feat));
-            list.Add(new Entry(i, ability, level, IsOpen(w, c, level), max, left, swapped > 0, extra));
+            list.Add(new Entry(i, ability, level, IsOpen(w, c, level) && ForkLegacyCost.Allows(w, c, item, level), max, left, swapped > 0, extra));
         }
         return list;
     }
@@ -348,6 +348,7 @@ public static partial class LegacyAbilities
     public static void Apply(World w, Creature c)
     {
         if (ItemOf(w, c) is not { } item) return;
+        ForkLegacyCost.Update(w, c);                      // request 697: a ritual just done has its levels paid first
         var effects = w.System<EffectSystem>();
         var open = List(w, c, item).Where(e => e.Open).ToList();
         StripExchanged(w, c, item);

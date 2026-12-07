@@ -42,7 +42,7 @@ public static partial class CreatureRules
             if (t.GetInt(r, "CapToLevel", 0) != 0 && casterLevel > 0) bonus = Math.Min(bonus, Math.Max(0, c.TotalLevel - casterLevel));
             total += bonus;
         }
-        if (kind == MagicCasterLevel) total -= ForkRacePact.CasterPenalty(w, c);
+        if (kind == MagicCasterLevel) total -= ForkRacePact.CasterPenalty(w, c) + ForkLegacyCost.CasterLevel(c);   // 697: a legacy's personal cost
         return total;
     }
 

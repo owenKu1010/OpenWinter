@@ -107,6 +107,7 @@ public static class ForkPsionics
         int raw = Math.Max(level, lent);
         // request 452: a pact paid takes levels off, but a manifester stays one
         if (raw > 0 && ForkRaceGaps.Tabletop(w)) raw = Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c));
+        if (raw > 0) raw = Math.Max(1, raw - ForkLegacyCost.ManifesterLevel(c));   // 697
         // request 668 (XPH Schism): the second mind manifests six levels lower
         return c.Locals.Ints.GetValueOrDefault(SchismMind) != 0 ? Math.Max(0, raw - 6) : raw;
     }
@@ -300,6 +301,7 @@ public static class ForkPsionics
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
         if (total > 0) total += ForkBonuses.Extra(w, c, "PowerPoints");   // request 630: Azure Talent, only on a reserve there already is
+        total -= ForkLegacyCost.PowerPoints(c);   // 697
         return Math.Max(0, total);
     }
 

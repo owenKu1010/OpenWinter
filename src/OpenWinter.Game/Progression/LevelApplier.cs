@@ -235,6 +235,7 @@ public static class LevelApplier
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         Rules.ForkCompanionTables.LevelGained(w, c);
+        Rules.ForkLegacyCost.Update(w, c);               // request 697: a level's price is paid at once
         Rules.LegacyAbilities.ApplyLater(w, c);          // request 694: PRC8 hands its legacy abilities out again at a level
         w.MarkChanged(c);
         return hd;
