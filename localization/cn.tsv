@@ -9615,3 +9615,19 @@ Range: medium	距离：中
 Range: long	距离：远
 Range: special	距离：特殊
 Wish sent. If it is refused, the reason is in the chat and you may pick again.	愿望已送出。若被拒绝，原因会显示在聊天栏，可以重新选择。
+Cohort	追随者
+Level {0} cohort	{0} 级追随者
+Tactics	战术
+Until the next fight	直到下一场战斗
+Stay close and defend me	留在身边保护我
+Identify items	鉴定物品
+You carry {0} unidentified items.	你身上有 {0} 件未鉴定的物品。
+You carry no unidentified items.	你身上没有未鉴定的物品。
+Have it identify them	让它鉴定
+Your cohort tries its Lore on each of them.	追随者对每件物品进行学识检定。
+Identified: {0}	已鉴定：{0}
+Spells, feats and gear: right-click your cohort, or take control of it.	施法、专长与装备：右键点追随者，或切换控制它。
+Dismiss for good? It hands you what it carries and leaves.	确定永久解散？它会把身上的物品交给你后离开。
+Dismiss	解散
+Dismiss cohort	解散追随者
+You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
