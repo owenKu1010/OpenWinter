@@ -97,7 +97,7 @@ public static partial class ForkIncarnum
         // An incarnum feat takes its essentia once a day and keeps it for 24 hours (Magic of Incarnum, chapter 3): a rest frees it.
         var before = Others(c);
         var changed = (others ?? new Dictionary<string, int>()).Where(p => IsFeatContainer(p.Key) && p.Value != before.GetValueOrDefault(p.Key)).Select(p => p.Key)
-            .Concat(before.Keys.Where(k => IsFeatContainer(k) && !(others?.ContainsKey(k) ?? false) && before[k] > 0)).Distinct().ToList();
+            .Concat(before.Keys.Where(k => IsFeatContainer(k) && !(others?.ContainsKey(k) ?? false) && before[k] > 0)).Distinct().Where(k => !IsReceptacle(w, c, k)).ToList();
         if (changed.Any(k => c.Locals.Ints.GetValueOrDefault(FeatLockPrefix + k) != 0)) return new(InvestError.FeatLocked, -1);
         if (spend && !TurnEconomy.Spend(w, c, TurnEconomy.Swift)) return new(InvestError.NoAction, -1);
         foreach (var k in changed) c.Locals.Ints[FeatLockPrefix + k] = 1;

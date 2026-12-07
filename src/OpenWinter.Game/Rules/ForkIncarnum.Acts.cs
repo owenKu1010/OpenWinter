@@ -37,7 +37,7 @@ public static partial class ForkIncarnum
         shaped = new Shaped(-1, -1, Chakra.None, Chakra.None, 0);
         // An incarnum feat's act: Meld is the receptacle's name, F<feat>.
         if (meldLabel.Length > 1 && meldLabel[0] == 'F' && int.TryParse(meldLabel[1..], out int feat))
-            return OwnedFeats(w, c).Any(f => f.Feat == feat && f.Kind == "CONTAINER") ? Others(c).GetValueOrDefault(meldLabel) : -1;
+            return OwnedFeats(w, c).Any(f => f.Feat == feat && f.Kind is "CONTAINER" or "RECEPTACLE") ? Others(c).GetValueOrDefault(meldLabel) : -1;
         foreach (var s in ShapedMelds(c))
             if (MeldOf(w, s.Meld) is { } m && string.Equals(m.Label, meldLabel, StringComparison.OrdinalIgnoreCase)) { shaped = s; return Counted(w, c, s); }
         return -1;
