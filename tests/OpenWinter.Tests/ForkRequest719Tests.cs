@@ -80,4 +80,91 @@ public class ForkRequest719Tests
         Assert.Equal(4, ForkTemplates.KinBonus(w, c, bear));
         Assert.Equal(1, ForkNature.WildEmpathy(w, c, bear, false).Code);
     }
+
+    [DataFact]
+    public void AnOptionWithAPrerequisiteIsOfferedOnlyToThoseWhoMeetIt()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        c.GoodEvil = 10;
+        c.Abilities[NwRules.AbilityStr] = 18;
+        Assert.True(ForkReq.Meets(w, c, "align:E;STR:17;living"));
+        Assert.False(ForkReq.Meets(w, c, "align:!E"));
+        Assert.False(ForkReq.Meets(w, c, "STR:19"));
+        Assert.True(ForkReq.Meets(w, c, "race:" + c.Race + "|99"));
+        Assert.False(ForkReq.Meets(w, c, "type:Dragon"));
+        Assert.False(ForkReq.Meets(w, c, "arcane:2"));
+    }
+
+    [DataFact]
+    public void ATemplateChangesAClericsDomainsAndMakesItRebuke()
+    {
+        var (f, w, c) = Setup(
+            (ForkTemplates.Table, "    Label\n0   huecuva\n"),
+            (ForkTemplates.ClassTable, "    Template Class MinLevel Domains Rebuke Fall\n0   huecuva  2     ****     3;5     1      ****\n1   huecuva  6     ****     ****    ****   1\n")); using var _ = f;
+        c.GoodEvil = 90;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 3, Domain1 = 1, Domain2 = 2 });
+        ForkTemplates.ApplyStage(w, c, "huecuva");
+        Assert.Equal((3, 5), (c.Classes[0].Domain1, c.Classes[0].Domain2));
+        Assert.True(ForkTurning.Rebukes(w, c));
+        c.Classes.Add(new CreatureClass { Class = 6, Level = 2 });
+        ForkTemplates.Refresh(w, c);
+        Assert.True(ForkFallen.Is(w, c, 6));
+        ForkTemplates.Remove(w, c, "huecuva");
+        Assert.Equal((1, 2), (c.Classes[0].Domain1, c.Classes[0].Domain2));
+        Assert.False(ForkFallen.Is(w, c, 6));
+        Assert.False(ForkTurning.Rebukes(w, c));
+    }
+
+    [DataFact]
+    public void ABrightBeastLearnsFasterAndATrackerBreedTracksBetter()
+    {
+        var (f, w, c) = Setup((ForkTemplates.Table, "    Label   TrickCap TrainDC TrainWeeks Tricks TrackBonus\n0   bright  8        -2      -1         1;2    ****\n1   tracker ****     ****    ****       ****   4\n")); using var _ = f;
+        var bred = ForkTemplates.Training(w, "bright;tracker");
+        Assert.Equal((8, -2, -1), (bred.TrickCap, bred.Dc, bred.Weeks));
+        Assert.Equal([1, 2], bred.Tricks);
+        ForkTemplates.ApplyStage(w, c, "tracker");
+        Assert.Equal(4, ForkTemplates.TrackBonus(w, c));
+    }
+
+    [DataFact]
+    public void AChosensTemplateTeachesLanguagesAndClassSkills()
+    {
+        var (f, w, c) = Setup((ForkTemplates.Table, "    Label  LanguagePicks ClassSkills\n0   chosen 3             Know*;Heal\n")); using var _ = f;
+        ForkTemplates.ApplyStage(w, c, "chosen");
+        Assert.Equal(3, c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Progression.ForkLanguages.FreeLocal));
+        var skills = w.Resources.TwoDA("skills");
+        int heal = Enumerable.Range(0, skills.RowCount).First(i => skills.Get(i, "Label").Equals("Heal", StringComparison.OrdinalIgnoreCase));
+        Assert.True(ForkTemplates.SkillAsClassSkill(w, c, heal));
+        ForkTemplates.Remove(w, c, "chosen");
+        Assert.False(c.Locals.Ints.ContainsKey(OpenWinter.Game.Progression.ForkLanguages.FreeLocal));
+        Assert.False(ForkTemplates.SkillAsClassSkill(w, c, heal));
+    }
+
+    [DataFact]
+    public void OneUndeadIsTurnedAloneAndTheGoodShunTheBranded()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        c.GoodEvil = 90;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 10 });
+        c.Feats.Add(NwRules.FeatTurnUndead);
+        var one = Goblin(w, c);
+        var other = Goblin(w, c);
+        one.Race = other.Race = NwRules.RacialTypeUndead;
+        var turning = w.System<ForkTurning>();
+        Assert.Equal(-1, turning.TurnOne(c, Goblin(w, c), 4));
+        Assert.Equal(1, turning.TurnOne(c, one, 4));
+        f.Server.Tick(0.1f);
+        Assert.False(other.IsDead);
+        Assert.DoesNotContain(other.Effects, e => e.Tag == ForkTurning.TurnedTag);
+
+        var viewer = Goblin(w, c);
+        viewer.GoodEvil = 90;
+        viewer.Locals.Ints[ForkNature.AttitudeLocal] = ForkNature.Indifferent;
+        Assert.Equal(ForkNature.Indifferent, ForkNature.Attitude(w, viewer, other));
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Tag = ForkNature.BrandTag }, k.Permanent, other, 0);
+        Assert.Equal(ForkNature.Indifferent - 1, ForkNature.Attitude(w, viewer, other));
+    }
 }

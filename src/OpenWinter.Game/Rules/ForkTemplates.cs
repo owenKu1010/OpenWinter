@@ -442,8 +442,16 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static bool SkillAsClassSkill(World w, Creature c, int skill)
     {
         if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        var skills = w.Resources.TwoDA("skills");
         foreach (var label in Of(c))
-            if (Row(w, label) is >= 0 and var row && int.TryParse(Cell(w, row, "SkillAs"), out int cls) && cls >= 0 && Progression.ProgressionRules.IsClassSkill(w, cls, skill)) return true;
+        {
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            if (int.TryParse(Cell(w, row, "SkillAs"), out int cls) && cls >= 0 && Progression.ProgressionRules.IsClassSkill(w, cls, skill)) return true;
+            // request 719, 9: ClassSkills, skill rows or Labels, "Know*" every one whose Label starts so
+            if (w.Resources.TwoDA(Table).ColumnIndex("ClassSkills") >= 0
+                && List(Cell(w, row, "ClassSkills")).Any(s => int.TryParse(s, out int one) ? one == skill
+                    : s.EndsWith('*') ? skills.Get(skill, "Label").StartsWith(s[..^1], StringComparison.OrdinalIgnoreCase) : skills.Get(skill, "Label").Equals(s, StringComparison.OrdinalIgnoreCase))) return true;
+        }
         return false;
     }
 
@@ -654,10 +662,33 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             SetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local, 1);   // request 533b: it is incorporeal while it carries the template
         ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
+        GiveLanguages(w, c, own, row);                            // request 719, 9: LanguagePicks
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         GrowOnLay(w, c, own, row);                                // request 685: SizeAdd
         Refresh(w, c);
         LayLaIf(w, c, row, own);                                  // request 622: the score-dependent part of the level adjustment, measured with the template on
+    }
+
+    const string LanguagesPrefix = "OW_TEMPLATE_LANG_";
+
+    /// <summary>LanguagePicks (a number, or INT for the Intelligence modifier): that many languages more to choose, as those a new character left unchosen.</summary>
+    static void GiveLanguages(World w, Creature c, string label, int row)
+    {
+        if (w.Resources.TwoDA(Table).ColumnIndex("LanguagePicks") < 0 || Cell(w, row, "LanguagePicks") is not { Length: > 0 } cell) return;
+        int n = cell.Equals("INT", StringComparison.OrdinalIgnoreCase) ? CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt) : int.TryParse(cell, out int v) ? v : 0;
+        if (n <= 0) return;
+        SetInt(c, Progression.ForkLanguages.FreeLocal, Math.Max(0, c.Locals.Ints.GetValueOrDefault(Progression.ForkLanguages.FreeLocal)) + n);
+        SetInt(c, LanguagesPrefix + label.ToUpperInvariant(), n);
+    }
+
+    /// <summary>Those not yet chosen go with the template; a language already learnt stays.</summary>
+    static void TakeLanguages(Creature c, string label)
+    {
+        string key = LanguagesPrefix + label.ToUpperInvariant();
+        if (!c.Locals.Ints.TryGetValue(key, out int n)) return;
+        int free = c.Locals.Ints.GetValueOrDefault(Progression.ForkLanguages.FreeLocal) - n;
+        if (free > 0) SetInt(c, Progression.ForkLanguages.FreeLocal, free); else ForgetInt(c, Progression.ForkLanguages.FreeLocal);
+        ForgetInt(c, key);
     }
 
     /// <summary>
@@ -754,6 +785,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
+        ClassRelease(w, c, own);                                  // request 719, 8
         ReleaseMaster(w, c, own);                                 // request 594
         ForkTemplatePick.Release(w, c, own, successor);           // request 591; 696: the next stage keeps its groups' picks
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
@@ -764,6 +796,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         RestoreFeats(c, own);                                     // request 533a
         RestoreHitDice(w, c, own);
         TakeRacial(w, c, own);
+        TakeLanguages(c, own);                                    // request 719, 9
         // The type: the one before the first template that changed it, once no template left changes it.
         ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
         ForgetInt(c, LaIfPrefix + own.ToUpperInvariant());        // request 622
@@ -789,6 +822,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     {
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
+        ClassSync(w, c);                                          // request 719, 8
         SyncPrc(w, c);
         Sync(w, c);                                               // request 533a: SetAbility, NoSkills, SingleAction
     }

@@ -177,6 +177,33 @@ public sealed partial class ForkTemplates
         return best;
     }
 
+    /// <summary>TrackBonus (request 719, 12): added to Survival checks to follow tracks, all templates together.</summary>
+    public static int TrackBonus(World w, Creature c) =>
+        w.Resources.TwoDA(Table).ColumnIndex("TrackBonus") < 0 ? 0 : Rows(w, c).Sum(row => Int(w, row, "TrackBonus"));
+
+    /// <summary>
+    /// What templates (";" labels) do for an animal being trained (request 719, 12): TrickCap (it may know that many tricks, if more
+    /// than three for each point of Intelligence), TrainDC and TrainWeeks (added to the DC and the weeks, -2 and -1: a bright
+    /// beast's), Tricks (";", fork_animaltrick rows it knows from the start).
+    /// </summary>
+    public static (int TrickCap, int Dc, int Weeks, List<int> Tricks) Training(World w, string templates)
+    {
+        int cap = 0, dc = 0, weeks = 0;
+        var tricks = new List<int>();
+        var t = w.Resources.TwoDA(Table);
+        foreach (var label in List(templates))
+        {
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            int Number(string column) => t.ColumnIndex(column) >= 0 ? Int(w, row, column) : 0;
+            cap = Math.Max(cap, Number("TrickCap"));
+            dc += Number("TrainDC");
+            weeks += Number("TrainWeeks");
+            if (t.ColumnIndex("Tricks") >= 0)
+                tricks.AddRange(List(Cell(w, row, "Tricks")).Select(s => int.TryParse(s, out int n) ? n : -1).Where(n => n >= 0));
+        }
+        return (cap, dc, weeks, tricks);
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 

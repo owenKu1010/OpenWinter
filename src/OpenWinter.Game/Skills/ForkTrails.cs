@@ -432,7 +432,8 @@ public sealed class ForkTrails : IWorldSystem
         else if (area.IsUnderground) { if (Knows("KnowDungeon")) extra += 2; }
         else if (area.IsNatural && Knows("KnowNature")) extra += 2;
         if (p != null) extra += Favored(c, skill, p);
-        return scent ? Math.Max(extra, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Skills.Bonus(c, skill)) : extra;
+        return (scent ? Math.Max(extra, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityWis) - Skills.Bonus(c, skill)) : extra)
+            + ForkTemplates.TrackBonus(_world, c);   // request 719, 12
     }
 
     /// <summary>What a check on this trail adds to the roll.</summary>

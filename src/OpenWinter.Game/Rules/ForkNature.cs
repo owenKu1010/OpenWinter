@@ -90,8 +90,17 @@ public static class ForkNature
         return null;
     }
 
-    /// <summary>The target's attitude toward <paramref name="toward"/> (1 hostile .. 5 helpful).</summary>
+    /// <summary>An effect tag: its bearer is branded evil for all to see (the Brand of Deneir, request 719, 9). A script lays it on; dispelling takes it off.</summary>
+    public const string BrandTag = "OW_BRAND_EVIL";
+
+    /// <summary>The target's attitude toward <paramref name="toward"/> (1 hostile .. 5 helpful); the good think one step worse of the branded.</summary>
     public static int Attitude(World w, Creature target, GameObject toward)
+    {
+        int plain = Unbranded(w, target, toward);
+        return target.GoodEvil >= 70 && toward is Creature marked && marked.Effects.Any(e => e.Tag == BrandTag) ? Math.Max(Hostile, plain - 1) : plain;
+    }
+
+    static int Unbranded(World w, Creature target, GameObject toward)
     {
         if (target.Locals.Ints.GetValueOrDefault(AttitudeLocal) is >= Hostile and <= Helpful and var set) return set;
         if (w.Factions.IsEnemyOf(target, toward)) return Hostile;

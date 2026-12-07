@@ -171,6 +171,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 575 | 719 (9): fork_template ClassSkills, LanguagePicks; OpenWinter.TurnOne; effect tag OW_BRAND_EVIL; fork_form SkillMod |
+| 574 | 719 (8, 12, 15): fork_template_class; fork_template TrickCap, TrainDC, TrainWeeks, Tricks, TrackBonus and fork_mountshop Template; fork_race_choice Req for template options; ForkReq race:, type:, align:, living, arcane:, divine:, ability terms |
 | 573 | 719 (1, 4, 10): fork_template_spread (several spreading rules for a template); OW_ATTACKED_MORALE; fork_template Kin, KinBonus and OW_SPECIES |
 | 572 | 需求 705：`mount-owned`／`mount-state` 每匹多 `trickNames`、`taskName`，`training` 多 `name` |
 | 571 | 需求 707 补遗：fork_template `SpreadTypes`（生物类型名或种族行号，被害者须属其一；命中传染与吸取致死起身都看） |
@@ -1185,6 +1187,7 @@
 | `OpenWinter.MountTrainCancel` | 角色、编号 | 取消训练。包装 `OW_MountTrainCancel` |
 | `OpenWinter.MountCount` | 角色 | 拥有几匹。包装 `OW_GetMountCount` |
 | `OpenWinter.MountIdAt` | 角色、序号（从 0） | 那一匹的编号，超出回 0。包装 `OW_GetMountId` |
+| `OpenWinter.TurnOne` | creature, target, bonus (int); returns int | one turn undead use against that one alone (`OW_TurnOne`) |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3549,6 +3552,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_MOUNT_EVENT` | 事件（需求 705），在主人上发出：`KIND`=bought/trained/failed/died/thrown、`ID`、`ROW` |
 | `OW_ATTACKED_MORALE` | creature int (a fork_form Specials or a script) | attack rolls against it take this morale penalty; not the undead or constructs; tabletop rules |
 | `OW_SPECIES` | creature string | names its species for a template's Kin |
+| `OW_TEMPLATE_CLASS_` | creature strings, prefix | what fork_template_class changed, to put back |
+| `OW_TEMPLATE_LANG_` | creature ints, prefix | languages a template added to choose |
+| `OW_BRAND_EVIL` | effect tag (a script) | good creatures take the bearer one attitude step worse |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
@@ -4230,6 +4236,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_animaltask` | Label Name DC Weeks Tricks MinInt Upgrade UpgradeWeeks | 需求 705：一般工作 |
 | `fork_saddle` | Label Name Price RideBonus StayChance Bags Exotic Pack Weight Slot | 需求 705：鞍座、鞍囊、马辔 |
 | `fork_template_spread` | Template, Spread, SpreadHit, SpreadTypes, SpreadDC, SpreadDelay, SpawnMax (as in fork_template), MinHD, MaxHD, MinAge, MaxAge (of the one struck down; age 0 wyrmling .. 11) | tried in order before the template row's own Spread; the first that fits is the only one that works |
+| `fork_template_class` | Template, Class (classes.2da row), MinLevel, Domains (";"), Rebuke, Fall, Feats (";") | what the template does to those levels; undone with the template |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |

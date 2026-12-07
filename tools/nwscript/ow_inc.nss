@@ -8950,3 +8950,14 @@ int OW_AbilityDcModifier(object oCreature, int nAbility)
     NWNXCall("NWNX_OpenWinter", "AbilityDcModifier");
     return NWNXPopInt();
 }
+
+// A Chosen of Deneir's advanced turning (request 719): one turn undead use against oTarget alone, nBonus on the check and damage.
+// 1 done, 0 no use left, -1 cannot be turned, -2 has yet to choose turn or rebuke, -5 classic rules.
+int OW_TurnOne(object oTurner, object oTarget, int nBonus = 4)
+{
+    NWNXPushInt(nBonus);
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oTurner);
+    NWNXCall("NWNX_OpenWinter", "TurnOne");
+    return NWNXPopInt();
+}
