@@ -3165,6 +3165,23 @@ string OW_GetForm(object oCreature);
 string OW_FormsAvailable(object oCreature);
 
 // ---------------------------------------------------------------------------------------------------------------
+// the journey through the Astral Plane (接口 597 item 13; XPH Astral Caravan; tabletop rules)
+// The leader begins a journey with the creatures that carry the creature int OW_ASTRAL_TRAVELER = 1 and hold hands with it
+// (nFlags 1: the membrane, no hand-holding, speed 40, a check each 12 hours). Moving everyone to the Astral Plane and to the
+// destination is the module's (OW_PlaneTravel). The engine keeps the chain (2 rounds apart: stranded), a Knowledge (Planes)
+// check against DC 20 (creature int OW_ASTRAL_DC) + nModifier every 24 hours (6 passes in 12 days: arrived, 10-1000 miles off,
+// the leader's int OW_ASTRAL_MILES), and the travelers' ints OW_ASTRAL_SPEED (feet) and OW_ASTRAL_CORD. When it ends the module
+// script named by the module string OW_ON_ASTRAL_END runs with the leader as OBJECT_SELF; its string OW_ASTRAL_RESULT says
+// arrived, stranded or the text OW_AstralEnd was given. Returns 1 begun, -2 already on a journey, -3 classic rules, -4 bad.
+int OW_AstralBegin(object oLeader, int nFlags = 0, int nModifier = 0);
+// Ends the leader's journey with that result text; 1, or 0 when it had none.
+int OW_AstralEnd(object oLeader, string sResult = "dismissed");
+// The passes in the last 12 days (-1 on no journey); the creatures on the journey, the leader first.
+int OW_AstralProgress(object oLeader);
+int OW_AstralMemberCount(object oLeader);
+object OW_AstralMember(object oLeader, int nIndex);
+
+// ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
 // resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
@@ -6127,6 +6144,45 @@ string OW_FormsAvailable(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "FormsAvailable");
     return NWNXPopString();
+}
+
+int OW_AstralBegin(object oLeader, int nFlags = 0, int nModifier = 0)
+{
+    NWNXPushObject(oLeader);
+    NWNXPushInt(nFlags);
+    NWNXPushInt(nModifier);
+    NWNXCall("NWNX_OpenWinter", "AstralBegin");
+    return NWNXPopInt();
+}
+
+int OW_AstralEnd(object oLeader, string sResult = "dismissed")
+{
+    NWNXPushObject(oLeader);
+    NWNXPushString(sResult);
+    NWNXCall("NWNX_OpenWinter", "AstralEnd");
+    return NWNXPopInt();
+}
+
+int OW_AstralProgress(object oLeader)
+{
+    NWNXPushObject(oLeader);
+    NWNXCall("NWNX_OpenWinter", "AstralProgress");
+    return NWNXPopInt();
+}
+
+int OW_AstralMemberCount(object oLeader)
+{
+    NWNXPushObject(oLeader);
+    NWNXCall("NWNX_OpenWinter", "AstralMemberCount");
+    return NWNXPopInt();
+}
+
+object OW_AstralMember(object oLeader, int nIndex)
+{
+    NWNXPushObject(oLeader);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "AstralMember");
+    return NWNXPopObject();
 }
 
 int OW_ApplyTemplate(object oCreature, string sLabel)
