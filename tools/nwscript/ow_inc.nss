@@ -8961,3 +8961,13 @@ int OW_TurnOne(object oTurner, object oTarget, int nBonus = 4)
     NWNXCall("NWNX_OpenWinter", "TurnOne");
     return NWNXPopInt();
 }
+
+// Request 720: oItem takes in oMaker's own spells cast at it as uses a day, nCapacity gold pieces' worth. The script takes the gold and XP.
+int OW_MakeSpellVessel(object oItem, object oMaker, int nCapacity)
+{
+    NWNXPushInt(nCapacity);
+    NWNXPushObject(oMaker);
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "MakeSpellVessel");
+    return NWNXPopInt();
+}
