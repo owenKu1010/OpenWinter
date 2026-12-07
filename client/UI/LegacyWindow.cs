@@ -86,10 +86,12 @@ public partial class LegacyWindow : UiTheme.Window
     void OnNotify(NotifyMessage m)
     {
         if (m.Kind == "identify-all") { Native = true; return; }
+        if (m.Kind == "legacy-swap-list") { using var list = JsonDocument.Parse(m.Json); SwapListed(list.RootElement); return; }
         if (m.Kind != "legacy-open") return;
         using var doc = JsonDocument.Parse(m.Json);
         Native = true;
         Last = Parse(doc.RootElement);
+        ReadAbilities(doc.RootElement);
         if (!_wanted && !Visible) return;
         Fill();
         if (_wanted) { _wanted = false; Visible = true; WindowStack.Activate(this); }
@@ -150,6 +152,7 @@ public partial class LegacyWindow : UiTheme.Window
             box.AddChild(row);
             _own.AddChild(box);
         }
+        FillAbilities();
         foreach (var c in _rows.GetChildren()) c.QueueFree();
         var shown = st.Weapons.Where(x => _search.Length == 0 || x.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Can).ThenBy(x => x.Name, StringComparer.CurrentCulture).ToList();
         if (_selected < 0 || !st.Weapons.Any(x => x.Row == _selected)) _selected = shown.FirstOrDefault()?.Row ?? -1;
