@@ -26,7 +26,7 @@
 | Spells: cast clips by name | 施法动画直接发 castout／castpoint／castup／castself／castarea，不再经 custom3–7 槽：模组 hak 自带同名自定义动作（骑马、攀爬）时不会盖掉施法姿势；脚本的 PlayAnimation 不变。服务器聊天行（伤害、击杀、存档、固定句）与法术书组合字串经翻译表显示，人名物名不改；非生物受 0 伤害也浮出 0 |
 | Modern UI: movable interface | 现代界面的视窗拖标题列时吸附到萤幕边缘、中线与其他视窗／HUD（按住 Shift 不吸附）并记住位置；游戏选单「调整界面位置」可拖动 HUD 六块（头像与队伍、目标与提示、右上区域、快捷列、功能按钮、聊天），「全部还原」回预设。存在 user://ui-layout.json。经典界面与模组的 NUI 视窗不在内 |
 | Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
-| Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发，也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
+| Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发（2026-12-07 起同样处理：法术书超魔版 `prc_*_ex/em/ma/qu/si/st_gen`、祈唤 `inv_war/dfa/drg_generic`、真言 `true_utr_generic`、暗影秘法 `shd_shd/smt_generic`；魔能之矛、魔能之刃、龙火达人的祈唤原本也播两次。灵能与武技本来就要求瞬发），也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
 | UI: swap the content of a NUI window's root group | `NuiSetGroupLayout` 找不到窗口最外层的元件，指向它时没有任何反应；PRC8 法术书换内容的群组正是最外层（无界面探针修改前后已确认；尚未实机看法术书） |
 | Effects: gravity particles follow the creature | 暗杀架势的黑烟（`psi_shadbody`）在角色移动或传送后被拉成横跨画面的长条：重力型点对点粒子留在出生处，又被角色身上的吸引点拉过去。现在标了 `inherit_local` 的这类粒子跟着发射器一起模拟（测试场景截图确认；原版画面未比对） |
 | Races: rows past 255 and source tags | 种族编号原本只存 1 个位元组（第 281 列会变成 25）；现在超过 255 时存 WORD。现代介面建角的种族卡片加来源标签与「原版／PRC8／ZH」筛选（`racialtypes.2da` 的 `ForkSource` 栏标 ZH；画面尚未实机确认） |
