@@ -67,7 +67,7 @@ public sealed class NwnxTweaks
     /// <summary>A created creature's equipment fires OnPlayerEquipItem, slot by slot, after the creating script.</summary>
     public static void EquippedAtCreation(World w, Objects.Creature c)
     {
-        for (int slot = 0; slot < 20; slot++)
+        for (int slot = 0; slot < 22; slot++)
         {
             if (!c.Equipment.TryGetValue(Objects.EquipSlot.Bit(slot), out var item)) continue;
             int s = slot;

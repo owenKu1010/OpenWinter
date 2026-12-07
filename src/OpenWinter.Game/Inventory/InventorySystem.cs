@@ -719,13 +719,15 @@ public sealed partial class InventorySystem : IWorldSystem
         EnsureLoaded();
         // DND3R：换武器（含盾牌）会改变双手/两用的判定，猛力攻击挡位一律清空重设
         if (slot is 4 or 5) ResetPowerAttack(c);
-        if (slot < 0 || slot > 19 || item.IsDestroyed) return false;
+        if (slot < 0 || slot > 21 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm != null) return false;
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
         if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
+        if (slot == 21 && TakesBothHands(c, item)) slot = 20;   // 553: the same for the second pair of hands
         int bit = EquipSlot.Bit(slot);
         if ((bit & EquipSlot.ExtraRings) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 474: the extra ring slots take only a ring, and only from one with the feat
+        if ((bit & EquipSlot.ExtraHands) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 553: the second pair of hands holds only weapons, and only a creature with four arms has it
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
         // Moving an equipped item to another slot only works into an empty one.
@@ -751,6 +753,10 @@ public sealed partial class InventorySystem : IWorldSystem
             && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var left)) Unequip(c, left, freed, force: true);
         if (bit == EquipSlot.LeftHand && c.Equipment.TryGetValue(EquipSlot.RightHand, out var right)
             && TakesBothHands(c, right)) Unequip(c, right, freed, force: true);
+        if (bit == EquipSlot.RightHand2 && TakesBothHands(c, item)
+            && c.Equipment.TryGetValue(EquipSlot.LeftHand2, out var left2)) Unequip(c, left2, freed, force: true);
+        if (bit == EquipSlot.LeftHand2 && c.Equipment.TryGetValue(EquipSlot.RightHand2, out var right2)
+            && TakesBothHands(c, right2)) Unequip(c, right2, freed, force: true);
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;
@@ -773,6 +779,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         int mask = Rules.EquipableSlots(item.BaseItem);
         if (c != null && (mask & (EquipSlot.LeftRing | EquipSlot.RightRing)) != 0 && Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, c)) mask |= EquipSlot.ExtraRings;
+        if (c != null && (mask & EquipSlot.RightHand) != 0 && Game.Rules.ForkArms.Four(_world, c)) mask |= EquipSlot.ExtraHands;   // 553: a weapon goes in the second pair of hands too
         return mask;
     }
 
@@ -786,6 +793,10 @@ public sealed partial class InventorySystem : IWorldSystem
         if ((mask & EquipSlot.ExtraRings) != 0)
             foreach (int bit in new[] { EquipSlot.LeftRing, EquipSlot.RightRing, EquipSlot.LeftRing2, EquipSlot.RightRing2 })
                 if ((mask & bit) != 0 && !c.Equipment.ContainsKey(bit)) return EquipSlot.Index(bit);
+        // 553: four arms: a weapon that finds both hands full (one that takes both hands: the right hand taken) goes to the second pair while it is free.
+        if ((mask & EquipSlot.ExtraHands) != 0 && c.Equipment.ContainsKey(EquipSlot.RightHand) && (c.Equipment.ContainsKey(EquipSlot.LeftHand) || TakesBothHands(c, item)))
+            foreach (int bit in new[] { EquipSlot.RightHand2, EquipSlot.LeftHand2 })
+                if (!c.Equipment.ContainsKey(bit) && !(bit == EquipSlot.LeftHand2 && c.Equipment.TryGetValue(EquipSlot.RightHand2, out var r2) && TakesBothHands(c, r2)) && !(bit == EquipSlot.LeftHand2 && TakesBothHands(c, item))) return EquipSlot.Index(bit);
         for (int i = 0; i < 20; i++) if ((mask & EquipSlot.Bit(i)) != 0) return i;
         return -1;
     }

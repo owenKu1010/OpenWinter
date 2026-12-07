@@ -157,6 +157,17 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>A held item that attacks: a ranged weapon or anything with a weapon type (shields and torches have type 0).</summary>
     public bool IsWeapon(Item? item) => item != null && (Stats(item).Ranged || BaseItems.GetInt(item.BaseItem, "WeaponType", 0) > 0);
 
+    /// <summary>Request 553: the weapons a four-armed creature holds in its second pair of hands that it can strike with (a shooter only when one hand holds it).</summary>
+    List<Item> ExtraHeld(Creature c) =>
+        ForkArms.Held(_w, c).Where(i => IsWeapon(i) && (!Stats(i).Ranged || ForkWeaponRange.OneHanded(_w, i.BaseItem))).ToList();
+
+    /// <summary>Request 553: the second pair's weapons besides the one the creature fights with in its main hand: each strikes once a round, as an off-hand attack.</summary>
+    public List<Item> Extras(Creature c)
+    {
+        var (main, off, _) = Weapons(c);
+        return ExtraHeld(c).Where(i => i != main && i != off).ToList();
+    }
+
     /// <summary>The creature's weapons: main hand (null = unarmed), off hand (a second weapon, a double weapon's other end, or a shield that bashes), creature weapons.</summary>
     public (Item? Main, Item? Off, List<Item> CreatureWeapons) Weapons(Creature c)
     {
@@ -174,6 +185,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
+        // Request 553: a four-armed creature with nothing in its first pair of hands fights with the second pair's first weapon.
+        if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
         var creature = new List<Item>();
         if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0)   // request 446: a form without its own claws and bite
@@ -290,6 +303,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
             for (int i = 0; i < offCount; i++)
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }
+        if (!dirty && !oneThrow)
+            foreach (var more in Extras(c))   // request 553: each weapon of the second pair of hands strikes once
+                list.Add(new PlannedAttack { Weapon = more, OffHand = true });
         if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
     }
