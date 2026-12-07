@@ -220,7 +220,7 @@ static class CheatWorldRequests
     static readonly (string Field, string Local, int Most)[] Marks =
     [
         ("cold", ForkWeatherSystem.ColdLocal, 5), ("heat", ForkWeatherSystem.HeatLocal, 5), ("dust", ForkWeatherSystem.DustLocal, 5),
-        ("altitude", ForkWeatherSystem.AltitudeLocal, 3), ("wind", ForkWind.WindLocal, 6), ("lava", Combat.ForkHazards.LavaLocal, 2),
+        ("altitude", ForkWeatherSystem.AltitudeLocal, 3), ("wind", ForkWind.WindLocal, 300), ("lava", Combat.ForkHazards.LavaLocal, 2),
     ];
 
     /// <summary>
@@ -238,6 +238,7 @@ static class CheatWorldRequests
         {
             if (value == 0) area.Locals.Ints.Remove(local); else area.Locals.Ints[local] = value;
             area.Locals.Touch(local);
+            KeepWeather(area, local, value != 0);
         }
         return sky ? Done(DMActions.SetWeather(r.World, Actor(r), area, r.Int("weather"))) : "";
     });
@@ -273,6 +274,149 @@ static class CheatWorldRequests
         }
         bool Has(string mark) => area.Locals.Ints.GetValueOrDefault(mark) != 0 || (area.Locals.Strings.GetValueOrDefault(mark) ?? "").Length > 0;
         r.World.Output?.Notify("cheat-areamark", r.Player, new { area = name, water = Has(ForkVehicles.WaterMark), rail = Has(ForkVehicles.RailMark) }, r.Player);
+    }
+
+    /// <summary>Area string: the names cheat-mark has put on the area itself, one a line, for its clear.</summary>
+    const string MarkedLocal = "OW_CHEAT_MARKS";
+    /// <summary>Area int 1: the console fixed the weather itself, so that taking its wind and dust off lets it change again.</summary>
+    const string FixedByCheat = "OW_CHEAT_FIXED";
+    const string CircleTag = "OW_CHEAT";
+    const float CircleSame = 2f, CircleRadius = 5f;
+
+    // A wind or dust mark of an outdoor area would be blown away by the random weather.
+    static void KeepWeather(Area area, string local, bool on)
+    {
+        if (local != ForkWind.WindLocal && local != ForkWeatherSystem.DustLocal) return;
+        if (on && area.Locals.Ints.GetValueOrDefault(ForkRandomWeather.FixedLocal) == 0)
+        {
+            area.Locals.Ints[ForkRandomWeather.FixedLocal] = 1;
+            area.Locals.Ints[FixedByCheat] = 1;
+        }
+        else if (!on && area.Locals.Ints.ContainsKey(FixedByCheat)
+            && !area.Locals.Ints.ContainsKey(ForkWind.WindLocal) && !area.Locals.Ints.ContainsKey(ForkWeatherSystem.DustLocal))
+        {
+            area.Locals.Ints.Remove(ForkRandomWeather.FixedLocal);
+            area.Locals.Ints.Remove(FixedByCheat);
+        }
+        else return;
+        area.Locals.Touch(ForkRandomWeather.FixedLocal);
+    }
+
+    static bool Markable(string name) =>
+        name.Length is > 0 and <= 64 && !name.Contains(':') && !name.Contains('\n') && name != MarkedLocal && name != FixedByCheat
+        && (name.StartsWith("OW_", StringComparison.Ordinal) || name.StartsWith("PRC_", StringComparison.Ordinal))
+        && name != WorldObjects.AreaZones.LocalZones && name != WorldObjects.AreaZones.LocalNext;
+
+    static void Unset(GameObject o, string name)
+    {
+        o.Locals.Ints.Remove(name);
+        o.Locals.Floats.Remove(name);
+        o.Locals.Strings.Remove(name);
+        o.Locals.Touch(name);
+    }
+
+    static IEnumerable<(string Name, object Value)> Values(GameObject o, string prefix) =>
+        o.Locals.Ints.Select(x => (x.Key, (object)x.Value))
+            .Concat(o.Locals.Floats.Select(x => (x.Key, (object)x.Value)))
+            .Concat(o.Locals.Strings.Select(x => (x.Key, (object)x.Value)))
+            .Where(x => x.Key.StartsWith(prefix, StringComparison.Ordinal) && Markable(x.Key[prefix.Length..]))
+            .Select(x => (x.Key[prefix.Length..], x.Item2)).ToList();
+
+    static string CirclePrefix(int id) => "ZONE" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":";
+
+    /// <summary>
+    /// 687: marks a place to test with (<c>cheat-mark {scope: "area"|"here"|"object"|"module", name, type: "int"|"float"|"string",
+    /// value?, radius?, target?}</c>; only OW_ and PRC_ names; without a value the mark goes). "here" is a circle around the player
+    /// (metres, 5 unless said; one within 2 m of an earlier one is that one). <c>{clear:true}</c> takes off all it put on this area.
+    /// Without a name: notification <c>cheat-mark</c> {area, pnp, marks:[{scope, name, value, id, radius, x, y}]}.
+    /// </summary>
+    [ClientRequest("cheat-mark")]
+    static void PlaceMark(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        if (r.Player.Area is not { } area) { Answer(r, "failed"); return; }
+        if (r.Bool("clear")) { ClearMarks(r.World, area); Answer(r, ""); return; }
+        if (r.Element("name") == null)
+        {
+            var marks = Values(area, "").Select(v => (object)new { scope = "area", name = v.Name, value = v.Value, id = 0, radius = 0f, x = 0f, y = 0f })
+                .Concat(WorldObjects.AreaZones.Zones(area).Where(z => z.Tag == CircleTag).SelectMany(z => Values(area, CirclePrefix(z.Id))
+                    .Select(v => (object)new { scope = "here", name = v.Name, value = v.Value, id = z.Id, radius = z.Radius, x = z.X, y = z.Y }))).ToList();
+            r.World.Output?.Notify("cheat-mark", r.Player, new { area = area.DisplayName(r.World.Resources.Talk), pnp = Combat.ForkClassRules.Pnp(r.World), marks }, r.Player);
+            return;
+        }
+        Answer(r, SetMark(r, area));
+    }
+
+    static string SetMark(Request r, Area area)
+    {
+        string name = r.Str("name") ?? "", type = r.Str("type") ?? "int", scope = r.Str("scope") ?? "area";
+        if (!Markable(name) || type is not ("int" or "float" or "string")) return "bad-value";
+        int number = 0;
+        float real = 0;
+        string text = "";
+        bool has = r.Element("value") is { ValueKind: not JsonValueKind.Null };
+        if (has)
+        {
+            var v = r.Element("value")!.Value;
+            if (type == "int" && !(v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out number))) return "bad-value";
+            if (type == "float" && !(v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out real) && float.IsFinite(real))) return "bad-value";
+            if (type == "string") { if (v.ValueKind != JsonValueKind.String) return "bad-value"; text = v.GetString()!; }
+        }
+        void Put(GameObject o, string key)
+        {
+            Unset(o, key);
+            if (!has) return;
+            if (type == "int") o.Locals.Ints[key] = number;
+            else if (type == "float") o.Locals.Floats[key] = real;
+            else o.Locals.Strings[key] = text;
+            o.Locals.Touch(key);
+        }
+        switch (scope)
+        {
+            case "area":
+                Put(area, name);
+                var names = (area.Locals.Strings.GetValueOrDefault(MarkedLocal) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(n => n != name).ToList();
+                if (has) names.Add(name);
+                area.Locals.Strings[MarkedLocal] = string.Join('\n', names);
+                area.Locals.Touch(MarkedLocal);
+                KeepWeather(area, name, has);
+                return "";
+            case "here":
+                var at = r.Player.Position;
+                var circle = WorldObjects.AreaZones.Zones(area).Where(z => z.Tag == CircleTag && Vector2.Distance(new Vector2(z.X, z.Y), new Vector2(at.X, at.Y)) <= CircleSame)
+                    .Select(z => z.Id).FirstOrDefault();
+                float radius = r.Element("radius") is { ValueKind: JsonValueKind.Number } m ? m.GetSingle() : 0;
+                if (circle == 0)
+                {
+                    if (!has) return "";
+                    circle = WorldObjects.AreaZones.Create(r.World, area, new Vector2(at.X, at.Y), radius > 0 ? radius : CircleRadius, CircleTag);
+                }
+                else if (radius > 0) WorldObjects.AreaZones.SetRadius(r.World, area, circle, radius);
+                if (circle == 0) return "failed";
+                Put(area, CirclePrefix(circle) + name);
+                return "";
+            case "object":
+                if (r.Obj<GameObject>("target") is not { } target) return "no-target";
+                Put(target, name);
+                return "";
+            case "module":
+                Put(r.World.Module, name);
+                return "";
+            default:
+                return "bad-value";
+        }
+    }
+
+    static void ClearMarks(World w, Area area)
+    {
+        foreach (var name in (area.Locals.Strings.GetValueOrDefault(MarkedLocal) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            Unset(area, name);
+            KeepWeather(area, name, false);
+        }
+        area.Locals.Strings.Remove(MarkedLocal);
+        area.Locals.Touch(MarkedLocal);
+        foreach (var z in WorldObjects.AreaZones.Zones(area).Where(z => z.Tag == CircleTag).ToList()) WorldObjects.AreaZones.Remove(w, area, z.Id);
     }
 
     /// <summary>cheat-effect's states: key, shown name, EFFECT_TYPE_* (empty: made another way), its integers, save (1 Fort, 2 Ref, 3 Will) and SAVING_THROW_TYPE_*.</summary>
