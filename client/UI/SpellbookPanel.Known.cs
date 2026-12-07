@@ -79,6 +79,14 @@ public partial class SpellbookPanel
     /// What is still owed (a new character's first level, or missed before): a line and a button opening the level-up's step to
     /// learn it (SpellRelearnWindow, in place of PRC8's level-up window); and a completed path's bonus feat.
     /// </summary>
+    string PathFeatName(int feat)
+    {
+        var res = Session.Content?.Resources;
+        if (res == null) return feat.ToString();
+        string strref = res.TwoDA("feat").Get(feat, "FEAT");
+        return uint.TryParse(strref, out uint n) && res.TlkString(n) is { Length: > 0 } name ? name : res.TwoDA("feat").Get(feat, "LABEL");
+    }
+
     void RenderKnownLearn(JsonElement cls, int classId)
     {
         var theme = ThemeOf(_knownKind);
@@ -98,8 +106,21 @@ public partial class SpellbookPanel
         {
             var row = Flow();
             row.AddChild(Ui.Text(UiLanguage.F("Completed paths owe {0} bonus feat(s)", path), Ui.TextStyle.Strong, theme.Ember, 14));
-            Small(row, UiLanguage.T("Choose the bonus feat"), () => Session.Request("prc-known", new { action = "path" }));
+            var choices = cls.TryGetProperty("pathFeatChoices", out var pc) && pc.ValueKind == JsonValueKind.Array
+                ? pc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetInt32()).ToList() : null;
+            if (choices == null) Small(row, UiLanguage.T("Choose the bonus feat"), () => Session.Request("prc-known", new { action = "path" }));
             box.AddChild(row);
+            if (choices != null)
+            {
+                // A16 179a2577: the engine's own path feats, chosen here (shadow-path-feat; a new spellbook comes back)
+                var picks = Flow();
+                foreach (int feat in choices)
+                {
+                    int f = feat;
+                    Small(picks, PathFeatName(f), () => Session.Request("shadow-path-feat", new { feat = f }));
+                }
+                box.AddChild(picks);
+            }
         }
         if (!owed) return;
 

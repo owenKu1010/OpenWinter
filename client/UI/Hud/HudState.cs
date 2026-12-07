@@ -32,6 +32,8 @@ public sealed class HudState
     /// <summary>The player pause is on (the classic portrait shows po_pause meanwhile).</summary>
     public bool Paused;
     public readonly List<Vitals> Party = new();
+    /// <summary>A16 179a2577: party members this player may call by truename (party notify members[].nameCall).</summary>
+    public readonly HashSet<uint> NameCall = new();
     /// <summary>The player's action queue as the server shows it: ACTION_* and the spell for casts (-1 none), current first.</summary>
     public readonly List<QueuedAction> Queue = new();
     public Vitals? Target;
@@ -103,6 +105,10 @@ public sealed class HudState
         {
             using var pd = JsonDocument.Parse(m.Json);
             Leader = pd.RootElement.TryGetProperty("leader", out var l) ? l.GetUInt32() : 0;
+            NameCall.Clear();
+            if (pd.RootElement.TryGetProperty("members", out var ms) && ms.ValueKind == JsonValueKind.Array)
+                foreach (var mm in ms.EnumerateArray())
+                    if (mm.TryGetProperty("nameCall", out var nc) && nc.ValueKind == JsonValueKind.True && mm.TryGetProperty("id", out var mid) && mid.TryGetUInt32(out var u)) NameCall.Add(u);
             Changed?.Invoke();
             return;
         }

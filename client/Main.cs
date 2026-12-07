@@ -451,6 +451,10 @@ public partial class Main : Node3D
             () => _session.Request("touchstone", new { }), _ => UI.CharacterPanel.Feats is { } f && TouchstoneFeat() is >= 0 and var t && f.Contains(t)));
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
             () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
+        // K2: relics (Magic Item Compendium): what they are and how a believer uses one; the button opens the crafting window's relic page
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("Magic", "Relics", "Items only a god's faithful can wake: what they give, and how to sanctify one.", "star",
+            () => UI.Kit.Dialogs.Confirm(hud, UI.Kit.UiLanguage.T("Relics"), UI.Kit.UiLanguage.T(RelicRules), UI.Kit.UiLanguage.T("Sanctify a relic"), () => _session.Request("relic-open"), cancel: "Close"),
+            info => info is not { Classic: true }));
         // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("Your character", "Graft Workshop", "Choose a grafter", "heal",
             () => Graft.OpenWorkshops(), info => info is { GraftShops: true }));
@@ -562,6 +566,7 @@ public partial class Main : Node3D
         hud.AddChild(incarnum);
         hud.AddChild(UI.WishWindow.Create(_session, _interaction));   // K: limited wish (wish-pick / wish-answer)
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
+        hud.AddChild(UI.CohortRecruitWindow.Create(_session));   // G6: recruiting cohorts (handbook cards 6, 7, 56: cohort-recruit)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
         hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
         hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)

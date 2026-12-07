@@ -16,11 +16,18 @@ public partial class CohortWindow : UiTheme.Window
 {
     public const string Kind = "cohort", GoneKind = "cohort-gone";
 
-    public sealed record State(uint Target, string Name, int Level, int Stealth, bool Defend, int Unidentified, List<string> Identified, string Error);
+    public sealed record Item(uint Id, string Resref, string Name, int Stack, bool Identified);
+    public sealed record State(uint Target, string Name, int Level, int Stealth, bool Defend, int Unidentified, List<string> Identified, string Error)
+    {
+        /// <summary>The master's unidentified items (G6: named by their base item until known); after cohort-identify, everything tried.</summary>
+        public List<Item> Items { get; init; } = [];
+    }
 
     ClientSession _session = null!;
     State? _state;
-    VBoxContainer _rows = null!;
+    VBoxContainer _rows = null!, _standBox = null!;
+    DM.DmBlueprintPreview? _stand;
+    uint _item;
     bool _confirmDismiss;
 
     public static CohortWindow Create(ClientSession session)
@@ -28,8 +35,17 @@ public partial class CohortWindow : UiTheme.Window
         var w = Create<CohortWindow>(UiLanguage.T("Cohort"), new Vector2(420, 360), "party");
         w._session = session;
         w.MinSize = new Vector2(360, 260);
+        var cols = Ui.HBox(Palette.Space4);
+        w.Body.AddChild(cols);
         w._rows = Ui.VBox(Palette.Space3);
-        w.Body.AddChild(w._rows);
+        w._rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cols.AddChild(w._rows);
+        // the item picked from the list, in 3D
+        w._standBox = Ui.VBox(0);
+        w._standBox.CustomMinimumSize = new Vector2(240, 240);
+        w._standBox.SizeFlagsVertical = SizeFlags.ShrinkBegin;   // a square stand, not stretched to the window's height
+        w._standBox.Visible = false;
+        cols.AddChild(w._standBox);
         session.NotifyReceived += w.OnNotify;
         w.TreeExiting += () => session.NotifyReceived -= w.OnNotify;
         w.Closed += () => { w._confirmDismiss = false; };
@@ -60,12 +76,33 @@ public partial class CohortWindow : UiTheme.Window
         var names = new List<string>();
         if (e.TryGetProperty("identified", out var a) && a.ValueKind == JsonValueKind.Array)
             foreach (var x in a.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) names.Add(x.GetString() ?? "");
+        var items = new List<Item>();
+        if (e.TryGetProperty("items", out var its) && its.ValueKind == JsonValueKind.Array)
+            foreach (var x in its.EnumerateArray())
+                items.Add(new Item(x.TryGetProperty("id", out var iv) && iv.TryGetUInt32(out var iid) ? iid : 0,
+                    x.TryGetProperty("resref", out var rv) ? rv.GetString() ?? "" : "", x.TryGetProperty("name", out var nv) ? nv.GetString() ?? "" : "",
+                    Math.Max(1, I(x, "stack")), x.TryGetProperty("identified", out var dv) && dv.ValueKind == JsonValueKind.True));
         return new State(target, e.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "", I(e, "level"), I(e, "stealth"),
             e.TryGetProperty("defend", out var d) && d.ValueKind == JsonValueKind.True, I(e, "unidentified"), names,
-            e.TryGetProperty("error", out var er) && er.ValueKind == JsonValueKind.String ? er.GetString() ?? "" : "");
+            e.TryGetProperty("error", out var er) && er.ValueKind == JsonValueKind.String ? er.GetString() ?? "" : "") { Items = items };
     }
 
     void Send(string request, object body) => _session.Request(request, body);
+
+    void ShowItem(Item it)
+    {
+        if (it.Resref.Length == 0) { _standBox.Visible = false; return; }
+        if (_stand == null && _session.Content is { } content)
+        {
+            _stand = DM.DmBlueprintPreview.Make(content);
+            _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+            _stand.CustomMinimumSize = new Vector2(240, 240);
+            _standBox.AddChild(_stand);
+        }
+        if (_stand == null) return;
+        _standBox.Visible = true;
+        _stand.ShowItem(it.Resref);
+    }
 
     void Fill()
     {
@@ -103,7 +140,28 @@ public partial class CohortWindow : UiTheme.Window
         identify.TooltipText = UiLanguage.T("Your cohort tries its Lore on each of them.");
         idRow.AddChild(identify);
         _rows.AddChild(idRow);
-        if (s.Identified.Count > 0)
+        if (s.Items.Count > 0)
+        {
+            var list = Ui.VBox(2);
+            foreach (var it in s.Items)
+            {
+                var pick = it;
+                string label = (it.Stack > 1 ? $"{it.Name} ×{it.Stack}" : it.Name) + (it.Identified ? "  ·  " + UiLanguage.T("identified") : "");
+                var b = Ui.Button(label, () => { _item = pick.Id; ShowItem(pick); Fill(); });
+                b.Name = "CohortItem" + it.Id;
+                b.ToggleMode = true;
+                b.Alignment = HorizontalAlignment.Left;
+                b.SetPressedNoSignal(it.Id == _item);
+                if (it.Identified) b.AddThemeColorOverride("font_color", Palette.Success);
+                list.AddChild(b);
+            }
+            _rows.AddChild(list);
+            var shown = s.Items.FirstOrDefault(x => x.Id == _item) ?? s.Items[0];
+            _item = shown.Id;
+            ShowItem(shown);
+        }
+        else _standBox.Visible = false;
+        if (s.Identified.Count > 0 && s.Items.Count == 0)
             _rows.AddChild(Ui.Text(UiLanguage.F("Identified: {0}", string.Join(UiLanguage.T(", "), s.Identified)), Ui.TextStyle.Caption, Palette.TextMuted));
 
         _rows.AddChild(Ui.Text(UiLanguage.T("Spells, feats and gear: right-click your cohort, or take control of it."), Ui.TextStyle.Caption, Palette.TextMuted));

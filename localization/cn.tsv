@@ -11280,3 +11280,56 @@ Take one helper of this slot out	移除一位这种法术位的协助者
 Each helper is a companion or another player close by who gives up an unused spell slot of that level when you cast.	协助者是施法时在你身旁的同伴或其他玩家，各出一个该环级未用的法术位。
 Contingent: goes off when you are badly hurt (+25)	应急：你受重伤时自动发动（+25）
 Costly material component: 10,000 gold a casting (−4)	昂贵材料成分：每次施法 10,000 金币（−4）
+Characters registered as cohorts that may follow you: their own build, gear and look.	登记为随从、可以追随你的角色：保留他们自己的配置、装备与外观。
+Choose a class: its alignments open up.	先选职业，才能选它允许的阵营。
+Choose a race, then a class and an alignment. The cohort is made at the level above, with gear and a look of its kind.	选种族，再选职业和阵营。随从按上方的等级生成，附带同类的装备与外观。
+Delete from the list	从名单删除
+Delete {0}?	删除 {0}？
+Following you: 	追随你的：
+It will be taken to level 40 for the record; its experience comes back when it is stored.	登记时会把角色升到 40 级；存好后经验会还回来。
+Leadership score {0}  ·  a cohort recruited now is level {1}  ·  {2}/{3} cohorts	领导值 {0}  ·  现在招募的随从为 {1} 级  ·  随从 {2}/{3}
+Make a cohort	自建随从
+Making a cohort is not open to you now.	你现在不能自建随从。
+No character has been registered as a cohort yet.	还没有角色登记为随从。
+Register this character?	登记这个角色？
+Saved characters	已登记的角色
+Register this character	登记本角色
+The character is taken to level 40 and stored once every level has been taken; then it gets its experience back. Others then recruit it with its own build, gear and look.	角色会升到 40 级，每一级都选完后存入名单，然后经验还回来。之后别人能以它自己的配置、装备与外观招募它。
+The saved cohort is removed for good: no one can recruit it any more.	这个已登记的随从会被永久删除，之后没人能再招募它。
+This one can't follow you.	这个角色不能追随你。
+Barbarian	野蛮人
+A Rashemi berserker who fights at your side.	在你身旁作战的拉什曼狂战士。
+Relics	圣物
+Items only a god's faithful can wake: what they give, and how to sanctify one.	只有神祇信徒才能唤醒的物品：它们的效果，以及如何致崇圣物。
+Your new cohort is on its way.	新随从正在赶来。
+The saved cohort is gone from the list.	已从名单删除这个随从。
+This character is registered as a cohort others can recruit.	这个角色已登记为别人可以招募的随从。
+Your choice is noted.	已记下你的选择。
+That can't be done.	现在不能这样做。
+A relic is a magic item of one god, made at caster level 20; it is never sold in shops.
+
+Its base effect works for a believer whose alignment is the god's or one step from it; anyone else holds a plain item of its kind.
+
+Its relic powers need a divine link: a divine caster gives up one spell slot of the level named until the next rest, or a character with True Believer and enough levels (twice the slot level, less one) has it for free.
+
+Lore DC 20 identifies a relic (+5 for your own god's). With Sanctify Relic and any item creation feat you can make one of your god's relics, or make one of your own items a relic.	圣物是属于某位神祇的魔法物品，施法者等级固定 20，商店不卖。
+
+基础效果：信仰该神、阵营与该神相同或只差一格的人才生效；其他人拿到的只是同款的普通物品。
+
+圣物能力要先建立神力连接：神术施法者牺牲一格指定环级的法术位（到下次休息）；有「真实信者」专长且等级够（环级×2−1）的角色则不用牺牲。
+
+知识 DC 20 能鉴定圣物（自己神的 +5）。有「致崇圣物」与任一制作专长，就能制作你神祇的圣物，或把自己的物品做成圣物。
+identified	已鉴定
+Call	呼唤
+Speak this truenamer's truename: they may come to your side (Say My Name and I Am There).	念出这位真名师的真名：对方可以选择来到你身边（我名即我在）。
+{0} (primary)	{0}（主要）
+{0} (secondary)	{0}（次要）
+Enhancement	增强
+Class feature	职业能力
+Effect	效果
+Precision damage	精准伤害
+Weapon dice	武器骰
+Rashemi	莱瑟曼
+Another of the people of Rashemen.	另一名拉什曼同族。
+The character is stored as it is now. Others then recruit it with its own build, gear and look.	角色以现在的样子存入名单，之后别人能以它自己的配置、装备与外观招募它。
+It is stored as it is now, with its gear and look.	会以现在的样子连同装备与外观存入名单。
