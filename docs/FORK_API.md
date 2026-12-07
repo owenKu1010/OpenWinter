@@ -3395,6 +3395,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEG_LENT` `OW_LEG_LENT_N` `OW_LEG_LENT_CL` `OW_LEG_LENT_DC` `OW_LEG_LENT_UNTIL` | 接受传古转移的物品上（引擎写）：能力行＋1、剩余次数、施法者等级、豁免 DC、到期时间 |
 | `OW_LEG_MASTER` `OW_LEG_MASTER_DAY` | 生物（引擎写）：传古大师持续到何时、今天用过 |
 | `OW_LEGACY_CHANNEL` | 传古引导加值效果的标签（引擎写） |
+| `OW_LEG_WIZ` `OW_LEGACY_DR` | 生物整数：传古巫术加倍的环级（位）；对远程减免效果的标签（引擎写） |
 | `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
 | `OW_ON_LEGACY` | 事件：启动一项 `Kind`＝SCRIPT 的传古能力（ROW 能力行、CODE 即 Param1、TARGET 目标对象） |
 | `OW_CHEAT_EFFECT` | 效果标签：作弊台（cheat-effect 请求）给生物挂的测试状态，清除时按这个标签找 |
@@ -4506,9 +4507,10 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 传古斗士（职业标签 LegacyChampion）：专长 27856／27857＝次级／高级仪式不收金币；27859＝2、5、10 级各可把一项能力永久换成同阶列表 A／D／G 里的一项；27507＝3、6、9 级各给一项每日能力多 1 次。高阶的名额可以用在低阶上。
 - 请求：`legacy-open` 回应多 `abilities[{ i,row,name,level,tier,unlocked,uses,max,list,kind,desc,swapped,extra,canSwap,canAdd }]`（max −1 常驻、0 随意）；`legacy-use { i, target?, pos? }`（要穿戴着）；`legacy-swap-list { i }` 回通知 `legacy-swap-list { i, rows[{row,name,kind,uses,desc}] }`；`legacy-swap { i, row }`；`legacy-extra { i }`。做成了回新的 `legacy-open`，做不成回一行讯息。
 - 传古专长（第二章），按 feat.2da 的 LABEL 认：`ZH_LegacyChannel`、`ZH_LegacyCurative`、`ZH_LegacyEmpower`、`ZH_LegacyFocus`、`ZH_LegacyMaster`、`ZH_LegacyQuicken`、`ZH_LegacyTransfer`；可重复选的另加带数字的行（`ZH_LegacyCurative2`…），每多一行多指定一项能力。引导：直觉动作用掉一项次数全满的能力，攻击、豁免、技能 +2／+4／+6 一轮（属性检定没有对应效果）。治愈：启动指定能力时回 5／10／25 生命。强效、瞬发：指定能力各每天 3 次。专注：传古能力 DC +1。大师：每天 1 次，1 小时内按高一级算解锁（仪式仍要做过），新解锁的能力次数用完就结束。转移：标准动作碰另一件魔法物品，24 小时内由它的穿戴者用剩下的次数；每天 1 次，做过次级、高级仪式各多 1 次，每次不同能力。专长的先决条件由专长表自己写。
-- 对应请求：`legacy-use` 另收 `empower`、`quicken`；`legacy-feat-pick { i, feat }`、`legacy-channel { i }`、`legacy-master {}`、`legacy-transfer { i, item }`；`legacy-open` 另回 `master`、`masterActive`、`canTransfer`，每项能力回 `lent`（转移来的，i 从 100 起）、`picks`（现在可指定给哪些专长）。
-- PRC8 自己启动的能力（Kind＝PRC）：可以引导，治愈、强效、瞬发、转移碰不到。
-- 还没做：`wizardry`、`dr_ranged` 两种 PROP 代号；换掉 PRC8 常驻属性只清传古物品和生物皮上的（弹药、项链格上的不清），PRC8 用复合加值叠出来的差额不补回。客户端传古页的能力栏在 `LegacyWindow.Abilities.cs`；传古转移还没有按钮（`legacy-transfer` 只有服务器端）。
+- 对应请求：`legacy-use` 另收 `empower`、`quicken`；`legacy-feat-pick { i, feat }`、`legacy-channel { i }`、`legacy-master {}`、`legacy-transfer { i, item }`；`legacy-open` 另回 `master`、`masterActive`、`canTransfer`，每项能力回 `lent`（转移来的，i 从 100 起）、`picks`（现在可指定给哪些专长）、`chosen`（已指定给哪些）。
+- PRC8 自己启动的能力（Kind＝PRC）：可以引导、治愈，强效、瞬发、转移碰不到。
+- `wizardry`（Param2＝环级）：穿戴时奥术职业该环每日法术位加上职业表给的数目（记在 `OW_LEG_WIZ`）。`dr_ranged`：穿戴时对远程攻击的 10／魔法伤害减免（效果标签 `OW_LEGACY_DR`）。`energy_resist` 的制作选择 0–4＝强酸、寒冷、电击、火焰、音波。
+- 换掉 PRC8 常驻属性：同一种属性（类型、子类型、数值表）在传古物品和生物皮上的整条与 PRC8 复合加值留下的差额都拿掉，再由引擎补上仍持有的最高那一项。弹药和项链格上的不动；别的来源和它叠成一条时认不出来。客户端传古页的能力栏在 `LegacyWindow.Abilities.cs`；传古转移还没有按钮（`legacy-transfer` 只有服务器端）。
 
 ## 传古个人代价（需求 697）
 

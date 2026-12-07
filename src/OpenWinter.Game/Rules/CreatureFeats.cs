@@ -172,6 +172,7 @@ public static partial class CreatureRules
         if (weekly) ForkClassCounts.WeekAdjust(w, c, rank, now - left, max);
         else c.FeatUses[rank] = now;
         ev?.Add("REMAINING_USES", now).After();
+        if (delta < 0 && now < left) LegacyAbilities.FeatUsed(w, c, feat);   // request 694: Curative Legacy on PRC8's own abilities
     }
 
     /// <summary>Restores every limited feat to its maximum uses.</summary>

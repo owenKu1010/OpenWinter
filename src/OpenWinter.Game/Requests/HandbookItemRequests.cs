@@ -100,6 +100,7 @@ public static class HandbookItemRequests
                 uses = e.Left, max = e.Max, list = e.Ability.List, kind = e.Ability.Kind.ToLowerInvariant(), desc = e.Ability.Desc,
                 swapped = e.Swapped, extra = e.Extra, canSwap = LegacyAbilities.CanSwap(w, pc, e), canAdd = LegacyAbilities.CanAddUse(w, pc, e),
                 lent = e.Index >= LegacyAbilities.LentIndex,
+                chosen = LegacyAbilities.Chosen(w, pc, e.Index),
                 picks = new[] { "channel", "curative", "empower", "quicken" }.Where(f => LegacyAbilities.CanPick(w, pc, e, f)).ToArray(),
             }).ToArray(),
         }, pc);
