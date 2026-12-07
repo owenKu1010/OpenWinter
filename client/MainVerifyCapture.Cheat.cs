@@ -27,35 +27,61 @@ public partial class Main
         if (w == null) { GD.Print("[verify] cheat: no window"); _session.NotifyReceived -= Log; return; }
         T? Find<T>(string name) where T : Node => All(w).OfType<T>().FirstOrDefault(x => x.Name.ToString() == name);
         void Press(string name) => Find<BaseButton>(name)?.EmitSignal(BaseButton.SignalName.Pressed);
+        // the class panel's first-time notice comes up late and covers the window
+        All(GetTree().Root).FirstOrDefault(n => n.Name.ToString() == "ClassPanelNotice")?.QueueFree();
+        await Wait(0.2);
         await Shot(dir, "98_cheat_character");
 
         if (Find<LineEdit>("CheatGold") is { } gold) { gold.Text = "12345"; Press("CheatGoldSet"); }
         await Wait(1.0);
         await Shot(dir, "99_cheat_gold_set");
 
-        w.Tab(1);
+        w.Tab((int)CheatWindow.Page.Items);
         await Wait(1.2);
         await Shot(dir, "100_cheat_items");
 
-        w.Tab(2);
+        w.Tab((int)CheatWindow.Page.Transform);
         await Wait(0.4);
         if (Find<SpinBox>("Transform_scale") is { } scale) scale.Value = 1.5;
         Press("TransformApply");
         await Wait(1.0);
         await Shot(dir, "101_cheat_transform");
 
-        w.Tab(3);
+        w.Tab((int)CheatWindow.Page.Stores);
         await Wait(1.2);
         await Shot(dir, "102_cheat_stores");
 
-        w.Tab(4);
+        w.Tab((int)CheatWindow.Page.Log);
         await Wait(1.2);
         await Shot(dir, "103_cheat_log");
         All(w).OfType<Button>().FirstOrDefault(b => b.Name.ToString().StartsWith("CheatUndo"))?.EmitSignal(BaseButton.SignalName.Pressed);
         await Wait(1.2);
-        w.Tab(4);
+        w.Tab((int)CheatWindow.Page.Log);
         await Wait(1.0);
         await Shot(dir, "104_cheat_undone");
+
+        w.Tab((int)CheatWindow.Page.Skills);
+        await Wait(1.2);
+        await Shot(dir, "105_cheat_skills");
+        w.Tab((int)CheatWindow.Page.Status);
+        await Wait(0.4);
+        await Shot(dir, "106_cheat_status");
+        w.Tab((int)CheatWindow.Page.Feats);
+        await Wait(3.0);
+        await Shot(dir, "107_cheat_feats");
+        var give = All(w).OfType<Button>().FirstOrDefault(b => b.Name.ToString().StartsWith("CheatFeatGive"));
+        GD.Print($"[verify] cheat: feat give button {give?.Name}");
+        give?.EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(1.5);
+        if (Find<CheckBox>("CheatFeatOwned") is { } owned) owned.ButtonPressed = true;
+        await Wait(0.8);
+        await Shot(dir, "108_cheat_feats_mine");
+        All(w).OfType<Button>().FirstOrDefault(b => b.TooltipText == OpenWinter.Client.UI.Kit.UiLanguage.T("Show the description"))?.EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(1.0);
+        await Shot(dir, "108b_cheat_feat_text");
+        w.Tab((int)CheatWindow.Page.Systems);
+        await Wait(0.6);
+        await Shot(dir, "109_cheat_systems");
         _session.NotifyReceived -= Log;
     }
 }

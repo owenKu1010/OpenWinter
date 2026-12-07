@@ -532,7 +532,34 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        AddChild(new IncarnumWindow { Session = _session, Casting = Casting });
+        var incarnum = new IncarnumWindow { Session = _session, Casting = Casting };
+        AddChild(incarnum);
+        // the cheat console's "System windows" page: every system's window in one place, by kind
+        UI.CheatWindow.Systems =
+        [
+            ("Powers and casting", "Class panel", "Resources and buttons of your classes (points, uses, stances, pacts)", () => _input.ToggleClassPanel?.Invoke()),
+            ("Powers and casting", "Spellbook", "Spells, and the other books your classes use", () => hud.OpenSpellbook?.Invoke()),
+            ("Powers and casting", "Psionics", "Power points and powers", Spellbook.ShowPsionics),
+            ("Powers and casting", "Quick cast", "Spells, powers and maneuvers ready to use", QuickCast.Toggle),
+            ("Powers and casting", "Incarnum", "Essentia, soulmelds and chakras", incarnum.Open),
+            ("Powers and casting", "Active effects", "Everything now on you", buffs.Toggle),
+            ("Making things", "Crafting", "Enchanting, scrolls, staves, rods and relics", () => hud.OpenCraft?.Invoke()),
+            ("Making things", "Mundane crafting", "Weapons, armour and gear; copying and repairing", () => MundaneCraftWindow.Show(hud, _session)),
+            ("Making things", "Trap making", "Traps from components", () => TrapCraftWindow.Show(hud, _session)),
+            ("Body and companions", "Grafts", "Your grafts", () => Graft.Open(0)),
+            ("Body and companions", "Graft Workshop", "Choose a grafter", () => Graft.OpenWorkshops()),
+            ("Body and companions", "Dragonblood rite", "Rebirth as a dragonborn", rite.Open),
+            ("Body and companions", "Kobold rite", "The kobold's draconic rite", () => KoboldRiteWindow.Show(hud, _session)),
+            ("Body and companions", "Companions", "How your companions behave", () => hud.OpenHench?.Invoke()),
+            ("Body and companions", "Mounts", "Ride and dismount", () => hud.OpenMount?.Invoke()),
+            ("Body and companions", "Appearance workshop", "Change how you and your things look", () => hud.OpenLook?.Invoke()),
+            ("Game and world", "Adventurer's handbook", "Rules options and the guide pages", () => _session.Request("prc-options")),
+            ("Game and world", "Curio Bazaar", "The shop of the new items", bazaar.Open),
+            ("Game and world", "Legendary locations", "The places and what each gives", () => UI.LegendBookWindow.Show(hud)),
+            ("Game and world", "Dungeon Master", "The AI dungeon master's panel", () => hud.OpenAiDm?.Invoke()),
+            ("Game and world", "Character", "Your character sheet", () => hud.OpenCharacter?.Invoke()),
+            ("Game and world", "Level up", "Take the levels your experience allows", () => hud.OpenLevelUp?.Invoke()),
+        ];
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its

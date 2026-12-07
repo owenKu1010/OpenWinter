@@ -1,0 +1,223 @@
+using System.Text.Json;
+using Godot;
+using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.Kit;
+
+namespace OpenWinter.Client.UI;
+
+/// <summary>
+/// 作弊台的技能、状态、专长、系统窗口页。专长清单与分类用服务端的 chargen-data（和升级界面同一套），说明用
+/// chargen-describe；自己现有的技能等级与专长读 character-sheet（伙伴的读不到，只能给或拿）。
+/// </summary>
+public partial class CheatWindow
+{
+    const int FeatsPerPage = 40;
+
+    /// <summary>The windows of the fork's systems, opened from the "System windows" page (the host sets them).</summary>
+    public static List<(string Group, string Name, string What, Action Open)> Systems = [];
+
+    CharGen.ChargenModel? _model;
+    readonly HashSet<int> _ownedFeats = [];
+    readonly Dictionary<int, int> _ranks = [];
+    string _featSearch = "", _skillSearch = "";
+    int _featKind, _featPage;
+    bool _ownedOnly;
+    VBoxContainer? _featList, _skillList;
+    RichTextLabel? _featText;
+
+    bool Self => _target == _session.ControlledId;
+
+    // "version" present but never current: the sheet comes back without counting as the player opening it.
+    void AskSheet() => _session.Request("character", new { version = "" });
+
+    void ReadSheet(string json)
+    {
+        using var d = JsonDocument.Parse(json);
+        var r = d.RootElement;
+        if (r.TryGetProperty("feats", out var feats) && feats.ValueKind == JsonValueKind.Array)
+        {
+            _ownedFeats.Clear();
+            foreach (var f in feats.EnumerateArray()) _ownedFeats.Add(f.GetProperty("id").GetInt32());
+        }
+        if (r.TryGetProperty("skills", out var skills) && skills.ValueKind == JsonValueKind.Array)
+        {
+            _ranks.Clear();
+            foreach (var s in skills.EnumerateArray()) _ranks[s.GetProperty("id").GetInt32()] = s.GetProperty("ranks").GetInt32();
+        }
+        // only the lists are redrawn, so a search box keeps its text and the cursor
+        if (!Visible || !Self) return;
+        if ((Page)_tab == Page.Feats) FillFeats();
+        if ((Page)_tab == Page.Skills) FillSkills();
+    }
+
+    void BuildSkills()
+    {
+        var search = new LineEdit { Name = "CheatSkillSearch", PlaceholderText = UiLanguage.T("Search skills…"), Text = _skillSearch, ClearButtonEnabled = true };
+        search.TextChanged += t => { _skillSearch = t; FillSkills(); };
+        _body.AddChild(search);
+        if (!Self) _body.AddChild(Note("A companion's ranks cannot be read here; what you set still applies.", Palette.Warning));
+        _skillList = Ui.VBox(3);
+        _body.AddChild(_skillList);
+        FillSkills();
+    }
+
+    void FillSkills()
+    {
+        if (_skillList == null || !IsInstanceValid(_skillList)) return;
+        Clear(_skillList);
+        var res = _session.Content?.Resources;
+        if (res == null) return;
+        var table = res.TwoDA("skills");
+        for (int i = 0; i < table.RowCount; i++)
+        {
+            if (Tlk("skills", i, "Name") is not { Length: > 0 } name || name.StartsWith('{') || table.Get(i, "REMOVED") == "1") continue;
+            if (_skillSearch.Trim().Length > 0 && !name.Contains(_skillSearch.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            int skill = i;
+            var row = Ui.HBox(Palette.Space2);
+            var l = Ui.Text(name, Ui.TextStyle.Body);
+            l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(l);
+            var ranks = new SpinBox { Name = $"CheatSkillRanks{i}", MinValue = 0, MaxValue = 127, Value = Self ? _ranks.GetValueOrDefault(i) : 0, CustomMinimumSize = new Vector2(90, 0) };
+            row.AddChild(ranks);
+            var set = Ui.Button("Set", () => Cheat($"skill:{skill}", ((int)ranks.Value).ToString()));
+            set.Name = $"CheatSkillSet{i}";
+            row.AddChild(set);
+            _skillList.AddChild(row);
+        }
+    }
+
+    void BuildStatus()
+    {
+        _body.AddChild(Ui.Section("Flags"));
+        Toggle("Plot", "flag:plot", "A plot creature cannot be harmed or killed.");
+        Toggle("Immortal", "flag:immortal", "Takes damage but never drops below 1 hit point.");
+        _body.AddChild(Ui.Section("Rest"));
+        _body.AddChild(Note("Rests by the usual rules (place and time still count): restores spells and daily uses.", Palette.TextSecondary));
+        var rest = Ui.Button("Rest now", () => _session.Request("rest"));
+        rest.Name = "CheatRest";
+        _body.AddChild(rest);
+    }
+
+    void BuildFeats()
+    {
+        _featList = null;
+        if (_model == null) { _body.AddChild(Note("Asking for the feat list…", Palette.TextSecondary)); return; }
+        var top = Ui.HBox(Palette.Space2);
+        _body.AddChild(top);
+        var search = new LineEdit { Name = "CheatFeatSearch", PlaceholderText = UiLanguage.T("Search feats…"), Text = _featSearch, ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        search.TextChanged += t => { _featSearch = t; _featPage = 0; FillFeats(); };
+        top.AddChild(search);
+        var kind = new OptionButton { Name = "CheatFeatKind", FocusMode = FocusModeEnum.None };
+        for (int i = 0; i < FeatPicking.Tabs.Length; i++) kind.AddItem(UiLanguage.T(FeatPicking.Tabs[i].Label), i);
+        kind.Select(_featKind);
+        kind.ItemSelected += i => { _featKind = (int)i; _featPage = 0; FillFeats(); };
+        top.AddChild(kind);
+        if (Self)
+        {
+            var owned = new CheckBox { Name = "CheatFeatOwned", Text = UiLanguage.T("Only mine"), ButtonPressed = _ownedOnly, FocusMode = FocusModeEnum.None };
+            owned.Toggled += on => { _ownedOnly = on; _featPage = 0; FillFeats(); };
+            top.AddChild(owned);
+        }
+        // a box of its own height that scrolls: some descriptions are a whole class table, which would push the list away
+        _featText = new RichTextLabel { Name = "CheatFeatText", BbcodeEnabled = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 130), Visible = false };
+        _body.AddChild(_featText);
+        _featList = Ui.VBox(3);
+        _body.AddChild(_featList);
+        FillFeats();
+    }
+
+    void FillFeats()
+    {
+        if (_model == null || _featList == null || !IsInstanceValid(_featList)) return;
+        Clear(_featList);
+        string text = _featSearch.Trim(), tab = FeatPicking.Tabs[_featKind].Key;
+        var found = _model.Feats.Values
+            .Where(f => FirstLine(f.Name).Length > 0 && (text.Length == 0 || f.Name.Contains(text, StringComparison.OrdinalIgnoreCase)))
+            .Where(f => tab == "all" || _model.FeatTab(f.Id) == tab)
+            .Where(f => !(Self && _ownedOnly) || _ownedFeats.Contains(f.Id))
+            .OrderBy(f => FirstLine(f.Name), StringComparer.CurrentCulture).ThenBy(f => f.Id)
+            .ToList();
+        int pages = Math.Max(1, (found.Count + FeatsPerPage - 1) / FeatsPerPage);
+        _featPage = Math.Clamp(_featPage, 0, pages - 1);
+        var nav = Ui.HBox(Palette.Space2);
+        var count = Ui.Text(UiLanguage.F("{0} feats, page {1} of {2}", found.Count, _featPage + 1, pages), Ui.TextStyle.Caption, Palette.TextSecondary);
+        count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        nav.AddChild(count);
+        var back = Ui.Ghost("Previous page", () => { _featPage--; FillFeats(); });
+        back.Disabled = _featPage == 0;
+        nav.AddChild(back);
+        var next = Ui.Ghost("Next page", () => { _featPage++; FillFeats(); });
+        next.Disabled = _featPage >= pages - 1;
+        nav.AddChild(next);
+        _featList.AddChild(nav);
+        foreach (var f in found.Skip(_featPage * FeatsPerPage).Take(FeatsPerPage))
+        {
+            int feat = f.Id;
+            bool has = Self && _ownedFeats.Contains(feat);
+            var row = Ui.HBox(Palette.Space2);
+            var name = Ui.Ghost(FirstLine(f.Name), () => _session.Request("chargen-describe", new { kind = "feat", id = feat }));
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.Alignment = HorizontalAlignment.Left;
+            name.ClipText = true;
+            name.TooltipText = UiLanguage.T("Show the description");
+            if (has) name.AddThemeColorOverride("font_color", Palette.Success);
+            row.AddChild(name);
+            if (!has)
+            {
+                var give = Ui.Button("Give", () => Cheat($"feat:{feat}", "1"));
+                give.Name = $"CheatFeatGive{feat}";
+                row.AddChild(give);
+            }
+            if (has || !Self) row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
+            _featList.AddChild(row);
+        }
+    }
+
+    void ShowDescription(string json)
+    {
+        if (_featText == null || !IsInstanceValid(_featText) || (Page)_tab != Page.Feats) return;
+        using var d = JsonDocument.Parse(json);
+        var r = d.RootElement;
+        if (!(r.TryGetProperty("kind", out var k) && k.GetString() == "feat")) return;
+        _featText.Text = r.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? NwnText.Strip(t.GetString() ?? "") : "";
+        _featText.Visible = _featText.Text.Length > 0;
+        _featText.ScrollToLine(0);
+    }
+
+    /// <summary>A few of the module's feats have a whole description in their name row: the list shows the first line.</summary>
+    static string FirstLine(string name) => name.Trim().Split((char)10)[0].Trim();
+
+    void BuildSystems()
+    {
+        _body.AddChild(Note("Open the windows of the game's systems to try what you have just given yourself.", Palette.TextSecondary));
+        string last = "";
+        for (int i = 0; i < Systems.Count; i++)
+        {
+            var (group, name, what, open) = Systems[i];
+            if (group != last) _body.AddChild(Ui.Section(last = group));
+            var row = Ui.HBox(Palette.Space2);
+            var b = Ui.Button(name, open);
+            b.Name = $"CheatSystem{i}";
+            b.CustomMinimumSize = new Vector2(170, 0);
+            row.AddChild(b);
+            var l = Note(what, Palette.TextSecondary);
+            l.CustomMinimumSize = new Vector2(300, 0);
+            l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(l);
+            _body.AddChild(row);
+        }
+    }
+
+    static Label Note(string text, Color color)
+    {
+        var l = Ui.Text(text, Ui.TextStyle.Caption, color);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        l.CustomMinimumSize = new Vector2(400, 0);
+        return l;
+    }
+
+    static void Clear(Node n)
+    {
+        foreach (var c in n.GetChildren()) { n.RemoveChild(c); c.QueueFree(); }
+    }
+}

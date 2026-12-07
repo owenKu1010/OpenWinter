@@ -145,6 +145,9 @@ public partial class IncarnumWindow : Control
 
     static VBoxContainer ListOf(VBoxContainer column) => (VBoxContainer)column.GetMeta("list").AsGodotObject();
 
+    /// <summary>Opens the panel (the cheat console's system windows page); the state it asks for fills it.</summary>
+    public void Open() { Visible = true; Session.Request("incarnum-state"); }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (Visible && e.IsActionPressed("ui_cancel")) { Visible = false; GetViewport().SetInputAsHandled(); }
