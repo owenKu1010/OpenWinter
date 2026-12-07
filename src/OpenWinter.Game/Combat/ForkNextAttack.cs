@@ -38,11 +38,23 @@ public static class ForkNextAttack
     /// Request 596 item 1 (psionic Hammer: "a successful melee touch attack"): a tag with the condition |TOUCH (OW_NEXT_ATTACK|TOUCH, OW_NEXT_ATTACK|TOUCH|NOT:Evil) makes
     /// the attack it is for a touch attack, which ignores armour, shield, natural armour and enhancement bonuses to AC. True when the attacker has such an effect that fits the target.
     /// </summary>
-    public static bool Touches(Creature attacker, GameObject? target)
+    public static bool Touches(Creature attacker, GameObject? target) => Says(attacker, target, "TOUCH");
+
+    /// <summary>
+    /// Request 606 (deadeye, decisive strike): one more damage multiplier for this attack, when the attacker has an effect tagged <see cref="DoubleTag"/>
+    /// (every attack while it lasts) or a next-attack effect with |DOUBLE (that attack only). It adds to a critical's multiplier as 3.5 adds doublings (PHB p.304);
+    /// precision and other extra dice are not multiplied.
+    /// </summary>
+    public static int DoubleDamage(Creature attacker, GameObject? target) =>
+        Says(attacker, target, "DOUBLE") || attacker.Effects.Any(e => e.Tag == DoubleTag) ? 1 : 0;
+
+    public const string DoubleTag = "OW_DOUBLE_DAMAGE";
+
+    static bool Says(Creature attacker, GameObject? target, string word)
     {
         foreach (var e in attacker.Effects)
             if (Is(e) && e.Tag.IndexOf('|', Tag.Length) is var bar and >= 0 && Fits(e, target)
-                && e.Tag[(bar + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(c => c.Equals("TOUCH", StringComparison.OrdinalIgnoreCase)))
+                && e.Tag[(bar + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(c => c.Equals(word, StringComparison.OrdinalIgnoreCase)))
                 return true;
         return false;
     }
