@@ -45,5 +45,6 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Not attacking anyone, so caught flat-footed (as combat has it: <see cref="CreatureCombatRules.Prepare"/>).</summary>
-    public bool IsFlatFooted(Creature c) => TargetOf(c) == GameObject.InvalidId && !ForkSharedWatch.Warned(_world, c);
+    public bool IsFlatFooted(Creature c) => (TargetOf(c) == GameObject.InvalidId || OpenWinter.Game.Rules.ForkRaceFeats.FlatFooted(_world, c))
+        && !OpenWinter.Game.Rules.LegacyAbilities.NeverFlatFooted(c) && !ForkSharedWatch.Warned(_world, c);   // request 734 item 6
 }

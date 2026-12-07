@@ -111,6 +111,7 @@ public static class HitPoints
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         if (amount <= 0 || IsDead(target)) return 0;
         if (target is Creature blocked && ForkTemplateCond.CureBlocked(blocked)) return 0;   // request 589: a template's cureblock
+        if (target is Creature unhealing && ForkConstruct.NoHeal(unhealing)) return 0;   // request 734: a simulacrum
         int cur = Current(target), max = Maximum(target);
         if (cur >= max) return 0;
         int now = Math.Min(max, cur + amount);

@@ -34,7 +34,7 @@ public static class ForkSound
     }
 
     /// <summary>Silenced itself, or standing in a zone of silence whatever it did to resist the spell.</summary>
-    static bool Silenced(World w, Creature c) =>
+    internal static bool Silenced(World w, Creature c) =>
         PerceptionSystem.Has(c, PerceptionSystem.EffectSilence) || Zones(w, c.Area).Any(z => z.Contains(c.Position));
 
     static IEnumerable<AreaOfEffect> Zones(World w, Area? area) => w.System<EffectSystem>().AreasOfEffect.Where(z =>

@@ -649,6 +649,12 @@ public static partial class CreatureRules
     }
 
     /// <summary>Item and effect save adjustments (bonus, penalty) for a save; a save type adds the bonuses specific to it.</summary>
+    /// <summary>Request 734 item 6: a saving throw effect with this tag counts only against whoever made it (or an area of effect of theirs).</summary>
+    public const string SaveVersusCreatorTag = "OW_SAVE_VS_CREATOR";
+
+    static bool FromCreator(Effect e, GameObject? versus) =>
+        versus != null && e.Creator != GameObject.InvalidId && (versus.Id == e.Creator || versus is AreaOfEffect area && area.Creator == e.Creator);
+
     internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus) =>
         SaveAdjustments(w, c, save, saveType, versus, out _);
 
@@ -667,6 +673,7 @@ public static partial class CreatureRules
             if (ForkSaveVersus.Kinds(e) != null) continue;   // request 596 item 2: only against some kinds of spell (SpellSaveBonus)
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
+            if (e.Tag == SaveVersusCreatorTag && !FromCreator(e, versus)) continue;   // request 734 item 6
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSavingThrowDecrease && Applies(e.Ints[0], e.Ints[2])) penalties.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectNegativeLevel) dec += e.Ints[0];
