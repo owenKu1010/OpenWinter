@@ -6933,3 +6933,14 @@ int OW_BindElemental(object oItem, string sLabel, int nCasterLevel)
     NWNXCall("NWNX_OpenWinter", "BindElemental");
     return NWNXPopInt();
 }
+
+// Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
+// PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
+int OW_CanTeleport(object oCreature, location lTo)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTo);
+    NWNXCall("NWNX_OpenWinter", "CanTeleport");
+    if (NWNXPopInt() != OW_YES) return TRUE;
+    return NWNXPopInt();
+}

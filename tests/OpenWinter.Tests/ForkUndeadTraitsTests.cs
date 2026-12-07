@@ -106,4 +106,24 @@ public class ForkUndeadTraitsTests
         fx.Apply(mind, k.Permanent, pc, 0);
         Assert.Equal(6, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));
     }
+
+    [DataFact]
+    public void CanTeleportReadsTheAnchorAndTheAreasBars()
+    {
+        var (w, pc) = Make();
+        var here = pc.Area!;
+        var elsewhere = new OpenWinter.Game.Areas.Area { Width = 1, Height = 1 };
+        w.Register(elsewhere); w.Areas.Add(elsewhere);
+        var there = new Location(elsewhere.Id, default, 0);
+        Assert.True(ForkPlanes.CanTeleport(w, pc, there));
+        pc.Locals.Ints[ForkPlanes.AnchorSpellLocal] = 1;
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+        pc.Locals.Ints.Remove(ForkPlanes.AnchorSpellLocal);
+        elsewhere.Locals.Ints[ForkPlanes.AreaBarLocal] = 2;                       // bit 2: nobody in
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+        elsewhere.Locals.Ints[ForkPlanes.AreaBarLocal] = 1;                       // bit 1 bars leaving it, not entering
+        Assert.True(ForkPlanes.CanTeleport(w, pc, there));
+        here.Locals.Ints[ForkPlanes.AreaBarLocal] = 1;
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+    }
 }
