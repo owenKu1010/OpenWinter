@@ -165,7 +165,9 @@ public class ForkIncarnumTests
 16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0
 17 TestGauntlets ALWAYS Feat:Alertness untyped 1 0
 18 TestGauntlets ALWAYS Conceal untyped 20 0
-19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10");
+19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10
+20 TestHelm ALWAYS Spec:Claw:2:1d6:EAcid4 untyped 1 1
+21 TestHelm ALWAYS Local:OW_DEATH_LOWER untyped 0 3");
         Table("fork_meld_act", @"2DA V2.0
 
   Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds
@@ -173,7 +175,8 @@ public class ForkIncarnumTests
 1 TestGaze Gaze TestGauntlets ALWAYS TARGET 0 0 0 **** Will 30 0 Free DAY **** Shaken 1
 2 TestTurn Turn TestGauntlets ALWAYS TOUCH 6 1 0 Positive **** 5 0 Free **** Undead **** ****
 3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****
-4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****");
+4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****
+5 TestGhost Ghost TestHelm ALWAYS SELF 0 1 1 **** **** 0 0 Free LEVEL **** Incorporeal ****");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -1026,6 +1029,32 @@ public class ForkIncarnumTests
         Assert.Empty(OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc));
         Assert.Equal(0, ForkSenses.Named(pc, "OW_DARKVISION"));
         Assert.Equal(0, ForkIncarnum.MeldHitPoints(w, pc));
+    }
+
+    [DataFact]
+    public void ASoulmeldGivesAClawWithAcidTurnsIncorporealForTheRoundsOfADayAndLowersTheDeathThreshold()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown)]).Ok);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        var claw = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.NaturalsOf(pc)).Spec!;
+        Assert.Equal((69, 2, 1, 6, 0), (claw.BaseItem, claw.Count, claw.NumDice, claw.Die, claw.EnergyDice));
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        claw = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.NaturalsOf(pc)).Spec!;
+        Assert.Equal((2, 4, 6), (claw.EnergyDice, claw.EnergyDie, claw.EnergyType));             // 2d4 acid for 2 essentia
+        // Incorporeal for 1 + essentia rounds, no more rounds a day than the meldshaper level.
+        int level = ForkIncarnum.MeldshaperLevel(w, pc, Incarnate);
+        int uses = 0;
+        while (ForkIncarnum.UseAct(w, pc, "TestGhost", pc) == ForkIncarnum.ActError.None) { uses++; Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local)); if (uses > 20) break; }
+        Assert.Equal((level + 2) / 3, uses);
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestGhost", pc));
+        // The death threshold 3 lower for each essentia; taking the essentia back kills one already below the usual -10.
+        Assert.Equal(6, pc.Locals.Ints.GetValueOrDefault("OW_DEATH_LOWER"));
+        pc.CurrentHitPoints = -14;
+        Assert.False(HitPoints.IsDead(pc));
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [0]));
+        Assert.True(HitPoints.IsDead(pc));
     }
 
     [DataFact]

@@ -44,7 +44,7 @@ public static partial class ForkIncarnum
             bool condition = held != null && part.Split(',').All(p => BlowWords.Contains(p, StringComparer.OrdinalIgnoreCase)
                 || p.StartsWith("Race:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("Subtype:", StringComparison.OrdinalIgnoreCase)
                 || p.StartsWith("Align:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("As:", StringComparison.OrdinalIgnoreCase)
-                || p.StartsWith("Type:", StringComparison.OrdinalIgnoreCase));
+                || p.StartsWith("Type:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("Dice:", StringComparison.OrdinalIgnoreCase));
             if (condition) { held += "|" + part; continue; }
             if (held != null) yield return held;
             held = part;
@@ -105,8 +105,9 @@ public static partial class ForkIncarnum
 
     public const string LocalLocals = "OW_INC_LOCALS", GivenMark = "_INCGIVEN";
 
-    static void ApplyLocals(Creature c, List<Given> locals)
+    static void ApplyLocals(World world, Creature c, List<Given> locals)
     {
+        bool recheck = false;
         var want = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var g in locals)
         {
@@ -127,7 +128,10 @@ public static partial class ForkIncarnum
             }
             if (w > 0 && ints.GetValueOrDefault(name) == w) ints[name + GivenMark] = w; else ints.Remove(name + GivenMark);
             c.Locals.Touch(name + GivenMark);
+            // Rageclaws (626): the death threshold rose again, a creature already below it dies now.
+            if (name == HitPoints.DeathLowerLocal && ints.GetValueOrDefault(name) < now) recheck = true;
         }
+        if (recheck) HitPoints.Recheck(world, c);
         string sign = string.Join(';', want.Keys.OrderBy(k => k, StringComparer.Ordinal));
         if (sign.Length == 0) c.Locals.Strings.Remove(LocalLocals); else c.Locals.Strings[LocalLocals] = sign;
     }
@@ -168,7 +172,7 @@ public static partial class ForkIncarnum
         return hp;
     }
 
-    static bool IsGrant(string item) => item.StartsWith("Natural:", StringComparison.OrdinalIgnoreCase) ||
+    static bool IsGrant(string item) => item.StartsWith("Natural:", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Spec:", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Retaliate:", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase);
 
     public const string GrantSource = "OW_INCARNUM_CG/", LocalSenses = "OW_INC_SENSES";
@@ -194,7 +198,9 @@ public static partial class ForkIncarnum
         {
             if (same && !g.Item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase)) continue;
             var p = g.Item.Split(':');
-            if (p[0].Equals("Natural", StringComparison.OrdinalIgnoreCase) && int.TryParse(p[1], out int row))
+            if (p[0].Equals("Spec", StringComparison.OrdinalIgnoreCase) && NaturalSpecOf(p, g.Value - 1) is { } spec)
+                Combat.ForkCombatGrants.GrantNaturalSpec(w, c, GrantSource + g.Source, spec);
+            else if (p[0].Equals("Natural", StringComparison.OrdinalIgnoreCase) && int.TryParse(p[1], out int row))
                 Combat.ForkCombatGrants.GrantNatural(w, c, GrantSource + g.Source, row, Math.Max(0, g.Value - 1));
             else if (p[0].Equals("Retaliate", StringComparison.OrdinalIgnoreCase) && p.Length == 3 && int.TryParse(p[1], out int faces) && DamageOf(p[2]) is > 0 and var type)
                 Combat.ForkCombatGrants.GrantRetaliation(c, GrantSource + g.Source, g.Value, faces, type);
@@ -216,6 +222,38 @@ public static partial class ForkIncarnum
             system.Apply(e, k.Permanent, c, 0);
         }
         if (sign.Length == 0) c.Locals.Strings.Remove(LocalSenses); else c.Locals.Strings[LocalSenses] = sign;
+    }
+
+    /// <summary>
+    /// A626 "Spec:&lt;Claw|Bite|Gore|Sting|Slam|Tentacle|Tail&gt;:&lt;count&gt;:&lt;N&gt;d&lt;D&gt;[:options joined by +]", a natural attack with no fork_natural row
+    /// (ForkCombatGrants.GrantNaturalSpec). The value less 1 (Flat 1 Per 1: the essentia) is an enhancement bonus on attack and damage, or with the
+    /// option Atk on attack only, Dmg on damage only, or E&lt;Acid|Cold|Electrical|Fire|Sonic&gt;&lt;faces&gt; that many dice of that energy instead;
+    /// Sec makes it a secondary attack.
+    /// </summary>
+    static Combat.ForkCombatGrants.NaturalSpec? NaturalSpecOf(string[] p, int bonus)
+    {
+        if (p.Length < 4 || !int.TryParse(p[2], out int count)) return null;
+        int baseItem = p[1].ToLowerInvariant() switch { "claw" => 69, "gore" or "sting" or "horn" => 70, "slam" or "tentacle" or "tail" => 71, "bite" => 72, _ => -1 };
+        int d = p[3].IndexOf('d');
+        if (baseItem < 0 || d <= 0 || !int.TryParse(p[3][..d], out int n) || !int.TryParse(p[3][(d + 1)..], out int die)) return null;
+        bonus = Math.Max(0, bonus);
+        bool sec = false, atkOnly = false, dmgOnly = false;
+        int eDice = 0, eDie = 0, eType = -1;
+        foreach (var o in (p.Length > 4 ? p[4] : "").Split('+', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (o.Equals("Sec", StringComparison.OrdinalIgnoreCase)) sec = true;
+            else if (o.Equals("Atk", StringComparison.OrdinalIgnoreCase)) atkOnly = true;
+            else if (o.Equals("Dmg", StringComparison.OrdinalIgnoreCase)) dmgOnly = true;
+            else if (o.Length > 1 && (o[0] == 'E' || o[0] == 'e'))
+            {
+                string rest = o[1..], name = new(rest.TakeWhile(char.IsLetter).ToArray());
+                eType = name.ToLowerInvariant() switch { "acid" => 6, "cold" => 7, "electrical" => 9, "fire" => 10, "sonic" => 13, _ => -1 };
+                if (eType < 0 || !int.TryParse(rest[name.Length..], out eDie)) return null;
+                eDice = bonus;
+            }
+        }
+        if (eType >= 0) return eDice > 0 ? new(baseItem, count, n, die, sec, 0, 0, eDice, eDie, eType) : new(baseItem, count, n, die, sec);
+        return new(baseItem, count, n, die, sec, dmgOnly ? 0 : Math.Min(bonus, 20), atkOnly ? 0 : Math.Min(bonus, 10));
     }
 
     static int AcKind(string type) => type.ToLowerInvariant() switch
@@ -267,7 +305,7 @@ public static partial class ForkIncarnum
         }
         ApplyEffects(w, c, fx);
         ApplyGrants(w, c, grants);
-        ApplyLocals(c, locals);
+        ApplyLocals(w, c, locals);
     }
 
     // The effects are real ones (the engine works out what counts); redone only if they are not as wanted.
