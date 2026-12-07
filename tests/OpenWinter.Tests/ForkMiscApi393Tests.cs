@@ -455,6 +455,20 @@ public class ForkMiscApi393Tests
         Assert.True(Ask("cheat-despawn", new { }));
         Assert.Equal(before, Count());
         Assert.False(foe.IsDestroyed);                              // only what the console spawned
+        long day = s.W.Clock.DayNumber;
+        Ask("cheat-wait", new { days = 2 });
+        Assert.Equal(day + 2, s.W.Clock.DayNumber);
+        Ask("cheat-time", new { moon = 4 });
+        Assert.Equal(4, ForkMoon.Phase(s.W));
+        Ask("cheat-weather", new { heat = 3, lava = 1 });
+        Assert.Equal((3, 1), (area.Locals.Ints["OW_HEAT"], area.Locals.Ints["OW_LAVA"]));
+        Ask("cheat-weather", new { heat = 0 });
+        Assert.False(area.Locals.Ints.ContainsKey("OW_HEAT"));
+        Ask("cheat-freecraft", new { on = true });
+        var quote = ItemCrafting.ForMaker(s.W, s.Pc, new ItemCrafting.Quote(1000, 500, 40, 2));
+        Assert.Equal((0, 0, 2), (quote.Gold, quote.Xp, quote.Days));
+        Assert.True(Ask("cheat-craft-finish", new { }));
+        Assert.True(Ask("cheat-planes", new { }));
         Ask("cheat-creature", new { target = foe.Id, action = "destroy" });
         Assert.True(foe.IsDestroyed);
     }

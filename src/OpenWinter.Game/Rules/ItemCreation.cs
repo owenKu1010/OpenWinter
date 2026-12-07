@@ -125,7 +125,8 @@ public static class ItemCreation
         }
         if (plan.Quote.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Quote.Gold);
         if (plan.Quote.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Quote.Xp);
-        if (blank.StackSize > 1) blank.StackSize--; else w.Inventory.DestroyItem(blank);
+        if (!ItemCrafting.Free(maker))   // request 687 M
+            if (blank.StackSize > 1) blank.StackSize--; else w.Inventory.DestroyItem(blank);
         Report(w, maker, spellId, plan, true);
         w.Output?.SendMessage(maker, plan.Quote.Days > 0
             ? $"Item work begun: {plan.Quote.Gold} gold, {plan.Quote.Xp} experience; it takes {plan.Quote.Days} days."

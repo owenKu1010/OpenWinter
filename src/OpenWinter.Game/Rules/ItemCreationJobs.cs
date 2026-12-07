@@ -48,6 +48,22 @@ public sealed class ItemCreationJobs : IWorldSystem
 
     public void Add(Job j) { Sync(); _jobs.Add(j); Save(); }
 
+    /// <summary>Request 687 M (the cheat console): every work under way ends now, with no more days or casts; how many there were.</summary>
+    public int FinishNow()
+    {
+        Sync();
+        int done = 0;
+        foreach (var j in _jobs.ToList())
+        {
+            if (_world.Get(j.Maker) is not Creature maker) continue;
+            Finish(maker, j);
+            _jobs.Remove(j);
+            done++;
+        }
+        if (done > 0) Save();
+        return done;
+    }
+
     // A saved game carries jobs in the module local; read it when it changed from underneath us.
     void Sync()
     {
