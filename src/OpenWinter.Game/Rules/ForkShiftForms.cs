@@ -34,7 +34,20 @@ public static class ForkShiftForms
         classes.Count == 0 ? c.TotalLevel : c.Classes.Where(k => classes.Contains(k.Class)).Sum(k => k.Level);
 
     /// <summary>The level the profile counts: the levels in its Classes, or the character's Hit Dice.</summary>
-    public static int Level(World w, Creature c, ShiftProfile p) => LevelsIn(c, Numbers(Setting(w, p, "Classes")));
+    public static int Level(World w, Creature c, ShiftProfile p) =>
+        p.Label.Equals(c.Locals.Strings.GetValueOrDefault(Requests.ForkShiftRequests.GrantLocal), StringComparison.OrdinalIgnoreCase)
+            ? c.Locals.Ints.GetValueOrDefault(Requests.ForkShiftRequests.GrantLevelLocal, c.TotalLevel)
+            : LevelsIn(c, Numbers(Setting(w, p, "Classes")));
+
+    /// <summary>The profile whose Spells, QuickSpells or BackSpells name the spell, or null.</summary>
+    public static string? BySpell(World w, int spell)
+    {
+        var t = w.Resources.TwoDA(ForkShift.Table);
+        for (int r = 0; r < t.RowCount; r++)
+            foreach (var column in new[] { "Spells", "QuickSpells", "BackSpells" })
+                if (Numbers(Cell(t, r, column)).Contains(spell)) return Cell(t, r, "Label").ToLowerInvariant();
+        return null;
+    }
 
     // ------------------------------------------------------------------ the list
 
@@ -196,6 +209,8 @@ public static class ForkShiftForms
     public static (int Left, int Most) Uses(World w, Creature c, ShiftProfile p)
     {
         if (Setting(w, p, "Uses") == "0") return (-1, -1);
+        if (p.Label.Equals(c.Locals.Strings.GetValueOrDefault(Requests.ForkShiftRequests.GrantLocal), StringComparison.OrdinalIgnoreCase)
+            && Setting(w, p, "UseFeats").Length == 0) return (-1, -1);
         if (Number(w, p, "FreeLevel") is > 0 and var free && Level(w, c, p) >= free) return (-1, -1);
         var feats = Numbers(Setting(w, p, "UseFeats"));
         if (feats.Count == 0) return (-1, -1);
