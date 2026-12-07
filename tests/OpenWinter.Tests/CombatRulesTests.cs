@@ -516,6 +516,7 @@ public class CombatRulesTests
     public void CriticalHitsMultiplyDamageAndUndeadAreImmune()
     {
         var f = Make();
+        f.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;      // the original's numbers: one hand's Strength (680 is PnP only)
         var a = Make(f, Fighter, 10, new Vector3(10, 10, 0), str: 14);
         Equip(f, a, Longsword, EquipSlot.RightHand);
         var t = Target(f, new Vector3(11, 10, 0));
@@ -1070,6 +1071,7 @@ public class CombatRulesTests
     public void ScriptFunctionsTouchWhirlwindAndLastAttack()
     {
         var f = Make(scripts: true);
+        f.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;      // the original's numbers: one hand's Strength (680 is PnP only)
         var a = Make(f, Fighter, 8, new Vector3(10, 10, 0), str: 14, feats: new[] { CombatK.FeatPowerAttack });
         var sword = Equip(f, a, Longsword, EquipSlot.RightHand);
         var t = Target(f, new Vector3(11, 10, 0));
