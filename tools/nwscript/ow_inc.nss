@@ -9270,3 +9270,18 @@ int OW_WorkSkip(object oWorker, int bForce = FALSE)
     NWNXCall("NWNX_OpenWinter", "WorkSkip");
     return NWNXPopInt();
 }
+
+// Request 766: the wind wall (OW_WIND_ZONE_BLOCKS) between two spots of one area, OBJECT_INVALID when none: a cloud or gas
+// script asks before it drifts or affects someone on the far side.
+object OW_WindWallBetween(location lFrom, location lTo)
+{
+    vector a = GetPositionFromLocation(lFrom);
+    vector b = GetPositionFromLocation(lTo);
+    NWNXPushObject(GetAreaFromLocation(lFrom));
+    NWNXPushFloat(a.x);
+    NWNXPushFloat(a.y);
+    NWNXPushFloat(b.x);
+    NWNXPushFloat(b.y);
+    NWNXCall("NWNX_OpenWinter", "WindWallBetween");
+    return NWNXPopObject();
+}

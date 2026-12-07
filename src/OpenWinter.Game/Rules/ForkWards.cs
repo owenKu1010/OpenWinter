@@ -103,6 +103,7 @@ public static class ForkWards
     {
         public readonly List<GameObject> Owners = new();
         public readonly Dictionary<(uint Owner, string Tag), HashSet<uint>> Inside = new();
+        public readonly Dictionary<uint, Vector3> At = new();   // request 766: where each owner was at the last look
         public bool Scanned;
     }
 
@@ -120,6 +121,7 @@ public static class ForkWards
         owner.Locals.Strings[LocalPrefix + ward.Tag] = ward.Text();
         var s = Of(w);
         if (!s.Owners.Contains(owner)) s.Owners.Add(owner);
+        s.At[owner.Id] = owner.Position;
         // Who stands inside already isn't "newly inside".
         if (owner.Area != null)
             s.Inside[(owner.Id, ward.Tag)] = owner.Area.Objects.OfType<Creature>().Where(c => ward.Holds(owner, c.Position)).Select(c => c.Id).ToHashSet();
@@ -166,6 +168,7 @@ public static class ForkWards
     public static GameObject? Barring(World w, Creature c, Vector3 to)
     {
         if (c.Area == null || !Combat.ForkClassRules.Pnp(w)) return null;
+        if (Combat.ForkRangedWind.BarsMove(c, to) is { } gust) return gust;   // request 766: a wind wall
         var owners = Owners(w);
         if (owners.Count == 0) return null;
         foreach (var owner in owners)
@@ -217,6 +220,8 @@ public static class ForkWards
         foreach (var owner in owners.ToList())
         {
             if (owner.Area == null || owner is Creature { IsDead: true }) continue;
+            var was = s.At.GetValueOrDefault(owner.Id, owner.Position);
+            s.At[owner.Id] = owner.Position;
             foreach (string tag in Tags(owner))
             {
                 if (Get(owner, tag) is not { } ward) continue;
@@ -225,7 +230,9 @@ public static class ForkWards
                 s.Inside[(owner.Id, tag)] = now.Select(c => c.Id).ToHashSet();
                 if (before == null) continue;
                 foreach (var c in now)
-                    if (!before.Contains(c.Id) && ward.Bars(w, owner, c)) Inside(w, owner, ward, c);
+                    if (!before.Contains(c.Id) && ward.Bars(w, owner, c))
+                        // Request 766: the owner brought the ward over it (it would still be outside where the owner stood).
+                        Inside(w, owner, ward, c, was != owner.Position && Vector2.Distance(new(was.X, was.Y), new(c.Position.X, c.Position.Y)) > ward.Feet * Foot);
             }
         }
     }
@@ -233,14 +240,18 @@ public static class ForkWards
     /// <summary>A barred creature was found newly inside a ward (the owner, the creature, the ward's tag).</summary>
     public static event Action<World, GameObject, Creature, string>? Entered;
 
-    static void Inside(World w, GameObject owner, Ward ward, Creature c)
+    /// <summary>Request 766: int on the barred creature while the ward's script runs (and event data OWNER_MOVED): 1 the owner's own movement made the overlap.</summary>
+    public const string MovedLocal = "OW_WARD_OWNER_MOVED";
+
+    static void Inside(World w, GameObject owner, Ward ward, Creature c, bool moved)
     {
         Entered?.Invoke(w, owner, c, ward.Tag);
-        NwnxEvent.Begin(w, Event, c)?.Add("TAG", ward.Tag).Add("OWNER", owner).Fire();
+        NwnxEvent.Begin(w, Event, c)?.Add("TAG", ward.Tag).Add("OWNER", owner).Add("OWNER_MOVED", moved ? 1 : 0).Fire();
         if (ward.Script.Length == 0) return;
         c.Locals.Strings[TagLocal] = ward.Tag;
         c.Locals.Objects[OwnerLocal] = owner.Id;
+        c.Locals.Ints[MovedLocal] = moved ? 1 : 0;
         try { w.Scripts.Run(ward.Script, c.Id); }
-        finally { c.Locals.Strings.Remove(TagLocal); c.Locals.Objects.Remove(OwnerLocal); }
+        finally { c.Locals.Strings.Remove(TagLocal); c.Locals.Objects.Remove(OwnerLocal); c.Locals.Ints.Remove(MovedLocal); }
     }
 }
