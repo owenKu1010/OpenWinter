@@ -19,6 +19,8 @@ public sealed class CreatureClass
     /// the level history when first asked; null until then. See <c>CreatureRules.CastAdvances</c>.
     /// </summary>
     public Dictionary<int, int>? CastAdvance;
+    /// <summary>Class-feature levels other classes gave this one, read from the level history when first asked (ForkClassAdvance).</summary>
+    public int? FeatureLevels;
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>

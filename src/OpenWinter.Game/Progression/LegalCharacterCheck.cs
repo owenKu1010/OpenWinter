@@ -89,6 +89,7 @@ public static class LegalCharacterCheck
             ch.CastAdvance = e.Has(CreatureRules.CastAdvanceField) ? (int)e.GetInt(CreatureRules.CastAdvanceField)
                 : e.Has(CreatureRules.CastAdvanceDivineField) ? -1 : LevelChoice.CastAdvanceOldWay;
             ch.CastAdvanceDivine = e.Has(CreatureRules.CastAdvanceDivineField) ? (int)e.GetInt(CreatureRules.CastAdvanceDivineField) : -1;
+            ch.ClassAdvance = e.Has(Rules.ForkClassAdvance.Field) ? (int)e.GetInt(Rules.ForkClassAdvance.Field) : LevelChoice.CastAdvanceOldWay;
             if (e.Has("OwSpSwapForget")) { ch.SpellSwapForget = (int)e.GetInt("OwSpSwapForget"); ch.SpellSwapLearn = (int)e.GetInt("OwSpSwapLearn", -1); }
             if (e.Has("OwMantleSwapPrimary")) { ch.MantleSwapPrimary = (int)e.GetInt("OwMantleSwapPrimary"); ch.MantleSwapSecondary = (int)e.GetInt("OwMantleSwapSecondary", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);

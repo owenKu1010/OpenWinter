@@ -344,6 +344,9 @@ public sealed class LevelPlanView
     public int CastAdvanceChosen = -1, CastAdvanceDivineChosen = -1;
     /// <summary>Asked only when there is more than one class to raise; with one, the engine takes it.</summary>
     public bool PickCastAdvance => CastAdvanceChoices.Count > 1 || CastAdvanceDivineChoices.Count > 1;
+    /// <summary>Request 693: the classes whose features this level could raise and the one it raises now.</summary>
+    public List<int> ClassAdvanceChoices = new();
+    public int ClassAdvanceChosen = -1;
 
     public sealed class SpellPickView
     {
@@ -384,7 +387,7 @@ public sealed class LevelPlanView
             : SubLevel && b.SubLevel ? b.Name : null;
     }
     public List<VariantView> Variants = new();
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance || Variants.Count > 0;
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance || ClassAdvanceChoices.Count > 1 || Variants.Count > 0;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
 
     /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
@@ -444,6 +447,7 @@ public sealed class LevelPlanView
             }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
+        v.ClassAdvanceChosen = CastAdvance(p, "classAdvance", v.ClassAdvanceChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
         var sp = p.GetProperty("skillPoints");
         v.SkillAvailable = sp.GetProperty("available").GetInt32();

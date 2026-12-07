@@ -17,7 +17,8 @@ public static class ForkCraftTalk
     public static bool Take(World w, GameObject caster, SpellCastInfo info, string script)
     {
         if (!script.Equals(Script, StringComparison.OrdinalIgnoreCase) || caster is not Creature { HasPlayer: true } pc || !ForkSystems.On(w, System)) return false;
-        if (w.Get(info.Target) is Item item)
+        if (ForkCraftSwitches.Refusal(w, pc) is { } refused) w.Output?.SendMessage(pc, refused);
+        else if (w.Get(info.Target) is Item item)
         {
             if (w.Inventory.Owner(item) == pc) EnchantRequests.ShowItem(w, pc, item);
             else w.Output?.SendMessage(pc, "You can only work on an item you carry.");

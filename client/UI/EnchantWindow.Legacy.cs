@@ -1,0 +1,133 @@
+using System.Text.Json;
+using Godot;
+using OpenWinter.Client.UI.Kit;
+
+namespace OpenWinter.Client.UI;
+
+/// <summary>The crafting window's page for one's own legacy item (Weapons of Legacy ch.4): left the item and the table of personal costs,
+/// middle the abilities of lists A to I, right the plan with the level each pick comes at. The server checks and prices (LegacyDiscovery).</summary>
+public partial class EnchantWindow
+{
+    sealed record LegacyAbility(int Row, string Name, string List, int CasterLevel, string Text, bool Known);
+    sealed record LegacyTable(string Code, string Name, int Least, int Lesser, int Greater, int[][] Levels);
+
+    List<LegacyAbility> _legacyAbilities = new();
+    List<LegacyTable> _legacyTables = new();
+    List<(uint Id, string Name, string ResRef)> _legacyItems = new();
+    readonly List<int> _legacyPicks = new();
+    uint _legacyItem;
+    string _legacyTable = "", _legacyList = "A";
+    VBoxContainer? _legacyLeft, _legacyMiddle;
+    JsonElement? _legacyQuote;
+
+    static readonly string[] LegacyCostNames = ["Attack", "All saves", "One save", "Skill checks", "Caster level", "Manifester level", "Hit points", "Skill points", "Power points", "Spell slot (circle)"];
+
+    void ShowLegacyForge(JsonElement d)
+    {
+        _mode = "legacy"; _item = 0; _quote = null; _legacyQuote = null; _legacyItem = 0; _legacyTable = ""; _legacyList = "A"; _legacyPicks.Clear();
+        _legacyItems = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), Str(x, "name"), Str(x, "resref"))).ToList();
+        _legacyTables = d.GetProperty("tables").EnumerateArray().Select(x => new LegacyTable(Str(x, "code"), Str(x, "name"), x.GetProperty("least").GetInt32(), x.GetProperty("lesser").GetInt32(),
+            x.GetProperty("greater").GetInt32(), x.GetProperty("levels").EnumerateArray().Select(l => l.EnumerateArray().Select(v => v.GetInt32()).ToArray()).ToArray())).ToList();
+        _legacyAbilities = d.GetProperty("abilities").EnumerateArray().Select(x => new LegacyAbility(x.GetProperty("row").GetInt32(), Str(x, "name"), Str(x, "list"),
+            x.GetProperty("cl").GetInt32(), Str(x, "text"), x.GetProperty("known").GetBoolean())).ToList();
+        Frame(UiLanguage.T("Unearth a legacy"), "magic");
+        _left.AddChild(BackButton());
+        _legacyLeft = Ui.VBox(Palette.Space1);
+        _left.AddChild(_legacyLeft);
+        _legacyMiddle = Ui.VBox(Palette.Space1);
+        _middle.AddChild(_legacyMiddle);
+        FillLegacyLeft();
+        FillLegacyMiddle();
+        FillLegacySlip();
+    }
+
+    void FillLegacyLeft()
+    {
+        if (_legacyLeft == null) return;
+        foreach (var c in _legacyLeft.GetChildren()) c.QueueFree();
+        _legacyLeft.AddChild(CraftArt.Heading(UiLanguage.T("Table of personal costs")));
+        if (_legacyTables.Count == 0) _legacyLeft.AddChild(Wrapped(UiLanguage.T("The legacy tables aren't in the game's data yet.")));
+        foreach (var table in _legacyTables)
+        {
+            var t = table;
+            _legacyLeft.AddChild(CraftArt.Line(t.Name, () => { _legacyTable = t.Code; FillLegacyLeft(); AskLegacy(); }, chosen: t.Code == _legacyTable));
+            if (t.Code != _legacyTable) continue;
+            _legacyLeft.AddChild(Wrapped(UiLanguage.F("Rituals: {0} / {1} / {2} gp", t.Least, t.Lesser, t.Greater)));
+            foreach (var level in t.Levels)
+            {
+                var parts = Enumerable.Range(0, LegacyCostNames.Length).Where(i => level[i + 1] != 0)
+                    .Select(i => $"{UiLanguage.T(LegacyCostNames[i])} {(i == LegacyCostNames.Length - 1 ? "" : "−")}{level[i + 1]}").ToList();
+                if (parts.Count > 0) _legacyLeft.AddChild(Wrapped(UiLanguage.F("Level {0}: {1}", level[0], string.Join("、", parts))));
+            }
+        }
+        _legacyLeft.AddChild(CraftArt.Heading(UiLanguage.T("Your item")));
+        foreach (var (id, name, resref) in _legacyItems)
+        {
+            uint item = id; string look = resref;
+            _legacyLeft.AddChild(CraftArt.Line(name, () => { _legacyItem = item; ShowModel("item", look); FillLegacyLeft(); AskLegacy(); }, chosen: item == _legacyItem));
+        }
+    }
+
+    void FillLegacyMiddle()
+    {
+        if (_legacyMiddle == null) return;
+        foreach (var c in _legacyMiddle.GetChildren()) c.QueueFree();
+        _legacyMiddle.AddChild(CraftArt.Heading(UiLanguage.T("Legacy abilities")));
+        _legacyMiddle.AddChild(Wrapped(UiLanguage.T("Lists A–C are least, D–F lesser, G–I greater. In its own tier, B, E and H take two slots and C, F and I three.")));
+        var tabs = new HFlowContainer();
+        foreach (char letter in "ABCDEFGHI")
+        {
+            string l = letter.ToString();
+            var b = Ui.Ghost(l, () => { _legacyList = l; FillLegacyMiddle(); });
+            b.Disabled = l == _legacyList;
+            tabs.AddChild(b);
+        }
+        _legacyMiddle.AddChild(tabs);
+        foreach (var ability in _legacyAbilities.Where(a => a.List == _legacyList))
+        {
+            var a = ability;
+            var line = CraftArt.Line(a.Name, () => { _legacyPicks.Add(a.Row); AskLegacy(); }, badge: a.Known ? null : UiLanguage.T("Not in the game"));
+            if (line is TipButton tip) tip.Tooltip = () => Tip.Card(a.Name, UiLanguage.F("List {0} · caster level {1}", a.List, a.CasterLevel), a.Text, width: 380);
+            _legacyMiddle.AddChild(line);
+        }
+    }
+
+    void AskLegacy()
+    {
+        _legacyQuote = null;
+        Session.Request("legacyforge-quote", new { item = _legacyItem, table = _legacyTable, picks = string.Join(',', _legacyPicks) });
+        FillLegacySlip();
+    }
+
+    void LegacyQuoted(JsonElement d)
+    {
+        if (_mode != "legacy") return;
+        _legacyQuote = d.Clone();
+        FillLegacySlip();
+    }
+
+    void FillLegacySlip()
+    {
+        ClearSlip();
+        SlipHead(UiLanguage.T("Legacy item"));
+        var levels = _legacyQuote is { } q ? q.GetProperty("levels").EnumerateArray().Select(x => x.GetInt32()).ToArray() : [];
+        if (_legacyPicks.Count == 0) _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick abilities in the middle; each takes the next free level."), CraftArt.InkMuted, 14));
+        for (int i = 0; i < _legacyPicks.Count; i++)
+        {
+            int at = i;
+            if (_legacyAbilities.FirstOrDefault(a => a.Row == _legacyPicks[at]) is not { } ability) continue;
+            var row = Ui.HBox(Palette.Space2);
+            string when = at < levels.Length && levels[at] > 0 ? UiLanguage.F("Level {0}: {1}", levels[at], ability.Name) : "— " + ability.Name;
+            var text = CraftArt.InkText(when, CraftArt.Ink, 14);
+            text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(text);
+            row.AddChild(Ui.Ghost("×", () => { _legacyPicks.RemoveAt(at); AskLegacy(); }));
+            _right.AddChild(row);
+        }
+        if (_legacyQuote is not { } quote) return;
+        _right.AddChild(CraftArt.Rule());
+        _right.AddChild(CraftArt.InkText(UiLanguage.F("Rituals: {0} / {1} / {2} gp", quote.GetProperty("least").GetInt32(), quote.GetProperty("lesser").GetInt32(), quote.GetProperty("greater").GetInt32())));
+        foreach (var p in quote.GetProperty("problems").EnumerateArray())
+            _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p.GetString() ?? ""), CraftArt.InkRed, 14));
+    }
+}

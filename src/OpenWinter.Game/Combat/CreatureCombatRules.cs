@@ -204,7 +204,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     public bool MonkProgression(Creature c, Item? main)
     {
-        if (CreatureRules.ClassLevel(c, NwRules.ClassMonk) <= 0) return false;
+        if (CreatureRules.EffectiveClassLevel(c, NwRules.ClassMonk) <= 0) return false;
         if (main != null && !Stats(main).Monk && !Overrides.MonkWeapons.Contains(main.BaseItem)) return false;
         return CreatureRules.ArmourBaseAC(_w, c) == 0 && CreatureRules.ShieldBaseAC(_w, c) == 0;
     }
@@ -477,8 +477,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         {
             // Tabletop rules: the levels of every class that gave Uncanny Dodge count; the original counts rogue and barbarian.
             int theirs = ForkClassRules.Pnp(_w) && ForkClassRules.UncannyDodgeSources(_w, t).Levels is > 0 and var stacked
-                ? stacked : CreatureRules.ClassLevel(t, NwRules.ClassRogue) + CreatureRules.ClassLevel(t, NwRules.ClassBarbarian);
-            if (CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
+                ? stacked : CreatureRules.EffectiveClassLevel(t, NwRules.ClassRogue) + CreatureRules.EffectiveClassLevel(t, NwRules.ClassBarbarian);
+            if (CreatureRules.EffectiveClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
         }
         return true;
     }
