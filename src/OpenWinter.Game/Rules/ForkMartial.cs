@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// Tome of Battle (2006) — Sudden Recovery (p.33), Psychic Renewal (p.31), the warblade's Weapon Aptitude (p.24), the
 /// eternal blade's Eternal Training (p.69) and the jade phoenix mage's spell-fuelled abilities (Arcane Wrath, the
 /// augmented Mystic Phoenix and Firebird stances, p.75–76). The system is chosen by itself (<see cref="ForkSystems"/> code
-/// <see cref="System"/>, tabletop rules only, PRC8's conversations by default); while PRC8's is played nothing here is used.
+/// <see cref="System"/>, tabletop rules only, the native version by default since C's panel, zh-modern db03d0ed); while PRC8's is played nothing here is used.
 /// Readying, learning, the warblade's and swordsage's recovery and Adaptive Style were native before (PrcManeuvers,
 /// ManeuverRecovery, ManeuverPlanner) and stay as they are.
 /// </summary>
