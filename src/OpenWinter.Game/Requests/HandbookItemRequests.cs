@@ -38,7 +38,7 @@ public static class HandbookItemRequests
         var weapons = all.Select(x =>
         {
             var why = LegacyWeapons.Problems(w, pc, x);
-            return new { row = x.Row, name = x.Name, text = x.Text, cost = x.Cost, can = why.Count == 0, why };
+            return new { row = x.Row, name = x.Name, resref = x.ResRef, text = x.Text, cost = x.Cost, can = why.Count == 0, why };
         }).ToArray();
         var next = LegacyWeapons.Next(w, pc);
         w.Output?.Notify("legacy-open", pc, new
