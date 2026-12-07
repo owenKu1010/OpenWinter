@@ -35,6 +35,12 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     public const int WhenAttack = 1, WhenCharge = 2, WhenFlyOver = 4, WhenHit = 8, WhenAll = 7;
     /// <summary>Request 685, a defender's row: struck in melee by a natural weapon or an unarmed strike. The target is the attacker, friend or foe; no cooldown unless the row gives one; the WhenHit ints are set.</summary>
     public const int WhenStruck = 16;
+    /// <summary>
+    /// Request 685, a defender's row: a confirmed critical hit landed on it, with any attack, also one it is immune to. As WhenStruck (any attacker, no cooldown of its own);
+    /// <see cref="CritLocal"/> is 1 for a critical that counted, 2 for one its immunity turned into a plain hit; <see cref="DamageTypeLocal"/> is the physical damage type of the blow (1 bludgeoning, 2 piercing, 4 slashing).
+    /// </summary>
+    public const int WhenCritStruck = 32;
+    public const string DamageTypeLocal = "OW_ONATTACK_DTYPE";
     const float FlyOverScanSeconds = 0.5f, FlyOverMinHeight = 1f;
 
     readonly World _world;
@@ -67,10 +73,10 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// <paramref name="c"/> attacks, charges or flies over <paramref name="foe"/> (<paramref name="when"/> one of the
     /// When bits): each of its rows for that goes off unless it went off within its cooldown. How many ran.
     /// </summary>
-    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0)
+    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0, int damageType = 0, bool negated = false)
     {
         if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
-        if (foe != null && (foe == c || when != WhenStruck && !_world.Factions.IsEnemyOf(c, foe))) return 0;
+        if (foe != null && (foe == c || when is not (WhenStruck or WhenCritStruck) && !_world.Factions.IsEnemyOf(c, foe))) return 0;
         int ran = 0;
         if (when != WhenFlyOver && c.Equipment.Count > 0)
         {
@@ -93,17 +99,18 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             var key = (c.Id, row);
             if (script.Length > 0 && _world.Scripts == null) continue;
             if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
-            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : when == WhenStruck ? 0 : CombatSystem.RoundSeconds);
+            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : when is WhenStruck or WhenCritStruck ? 0 : CombatSystem.RoundSeconds);
             if (script.Length == 0) { FrightfulPresence(c, row); ran++; continue; }
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
-            if (when is WhenHit or WhenStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : 0; c.Locals.Ints[SlotLocal] = slot; }
+            if (when is WhenHit or WhenStruck or WhenCritStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : negated ? 2 : 0; c.Locals.Ints[SlotLocal] = slot; c.Locals.Ints[DamageTypeLocal] = damageType; }
             _world.Scripts.Run(script, c.Id);
             c.Locals.Objects.Remove(TargetLocal);
             c.Locals.Ints.Remove(EventLocal);
             c.Locals.Ints.Remove(DamageLocal);
             c.Locals.Ints.Remove(CritLocal);
             c.Locals.Ints.Remove(SlotLocal);
+            c.Locals.Ints.Remove(DamageTypeLocal);
             ran++;
         }
         return ran;

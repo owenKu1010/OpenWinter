@@ -20,10 +20,11 @@ public class ForkRequest685Tests
         var source = new MemorySource("r685");
         void Table(string name, string text) => source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(("2DA V2.0\n\n" + text).Replace("\n", "\r\n")));
         Table(ForkTemplates.Table,
-            "    Label SizeAdd SizeFrom SizeSpeed Str NatAC AlsoRace Vision Untrained Immune\n" +
-            "0   ogre  1       3        10        4   2     Giant    ****   ****      ****\n" +
-            "1   blood ****    ****     ****      **** ****  ****     lowlight Spellcraft ****\n" +
-            "2   chosen ****   ****     ****      **** ****  ****     ****   ****      choice:Ward\n");
+            "    Label SizeAdd SizeFrom SizeSpeed Str NatAC AlsoRace Vision Untrained Immune UndeadTraits\n" +
+            "0   ogre  1       3        10        4   2     Giant    ****   ****      ****   ****\n" +
+            "1   blood ****    ****     ****      **** ****  ****     lowlight Spellcraft ****   ****\n" +
+            "2   chosen ****   ****     ****      **** ****  ****     ****   ****      choice:Ward   ****\n" +
+            "3   husk  ****    ****     ****      **** ****  ****     ****   ****      ****   all\n");
         if (choice.Length > 0) Table(ForkChoice.Table, choice);
         if (spelllike.Length > 0) Table(ForkSpellLikeTable.Table, spelllike);
         w.Resources.AddFirst(source);
@@ -130,5 +131,19 @@ public class ForkRequest685Tests
         Assert.Equal(1, system.Trigger(c, other, ForkOnAttackSystem.WhenStruck, 5, false, 3));
         Assert.Equal(1, system.Trigger(c, other, ForkOnAttackSystem.WhenStruck, 5, false, 3));
         Assert.Equal(0, system.Trigger(c, other, ForkOnAttackSystem.WhenAttack));
+    }
+
+    [DataFact]
+    public void ATemplateGivesUndeadTraits()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        Assert.False(ForkUndeadTraits.Has(c, ForkUndeadTraits.NoBreath));
+        ForkTemplates.ApplyStage(w, c, "husk");
+        Assert.True(ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution));
+        Assert.True(ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility));
+        ForkTemplates.Refresh(w, c);
+        Assert.Single(c.Effects, e => e.Strings.Length >= 4 && e.Strings[3]?.StartsWith(ForkUndeadTraits.Mark) == true);
+        ForkTemplates.Remove(w, c, "husk");
+        Assert.False(ForkUndeadTraits.Has(c, ForkUndeadTraits.NoBreath));
     }
 }

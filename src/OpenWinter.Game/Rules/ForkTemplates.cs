@@ -871,6 +871,14 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
         if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
 
+        // request 685: UndeadTraits "all" (or ForkUndeadTraits' part bits); the other undead immunities are the Immune column's
+        if (Cell(w, row, "UndeadTraits") is { Length: > 0 } undead)
+        {
+            var e = ForkUndeadTraits.Make(w, int.TryParse(undead, out int parts) ? parts : ForkUndeadTraits.All | ForkUndeadTraits.PhysicalAbility);
+            e.SubType = k.Supernatural; e.Creator = c.Id; e.SpellId = -1; e.Tag = tag;
+            want.Add(e);
+        }
+
         // Keep what is there and still wanted; put back what is missing; take away what is no longer wanted.
         var have = c.Effects.Where(e => e.Tag == tag).ToList();
         foreach (var e in want)
