@@ -187,6 +187,7 @@ public sealed partial class InventorySystem
         long value = Rules.GoldValue(item);
         long price = value * Math.Max(0, s.MarkUp + Bonus(s, pc).Up - AppraiseFor(pc, item)) / 100;
         price = price * (100 - OpenWinter.Game.Rules.ForkLanguageExtras.Kinship(_world, pc, s)) / 100;   // request 349 X3
+        price -= OpenWinter.Game.Rules.ForkLegendLoc.Discount(_world, pc, price);   // request 730
         return (int)Math.Clamp(price, value > 0 ? 1 : 0, int.MaxValue);
     }
 

@@ -23,6 +23,15 @@ public static partial class ForkIncarnum
         public bool Ok => Error == InvestError.None;
     }
 
+    /// <summary>Request 719 (MoI dread-soul zombie): 1 gives a creature its own essentia (1, and 1 per 6 Hit Dice) and the receptacle <see cref="SoulSpeed"/>.</summary>
+    public const string SoulSpeedLocal = "OW_SOUL_SPEED", SoulSpeed = "SoulSpeed";
+
+    public static int SoulSpeedMost(Creature c) => c.Locals.Ints.GetValueOrDefault(SoulSpeedLocal) > 0 ? 1 + c.TotalLevel / 6 : 0;
+
+    /// <summary>The essentia in the creature's soul speed: each point is 10 feet on every speed and 2 on initiative (insight).</summary>
+    public static int SoulSpeedPoints(Creature c) =>
+        c.Locals.Ints.Count == 0 ? 0 : Math.Min(SoulSpeedMost(c), c.Locals.Ints.GetValueOrDefault(OtherPrefix + SoulSpeed));
+
     public static int Damage(Creature c) => c.Locals.Ints.GetValueOrDefault(LocalDamage);
 
     /// <summary>The essentia the creature has to invest: the pool less damage and 2 for each negative level.</summary>
@@ -82,7 +91,7 @@ public static partial class ForkIncarnum
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
         {
             if (name.Length == 0) return new(InvestError.NoName, -1);
-            if (v < 0 || v > OtherCapacity(w, c)) return new(InvestError.Capacity, have.Count);
+            if (v < 0 || v > (name == SoulSpeed ? SoulSpeedMost(c) : OtherCapacity(w, c))) return new(InvestError.Capacity, have.Count);
             total += v;
         }
         return total > Pool(w, c) ? new(InvestError.Pool, -1) : new(InvestError.None, -1);

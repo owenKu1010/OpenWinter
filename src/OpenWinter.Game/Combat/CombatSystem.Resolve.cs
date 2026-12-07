@@ -120,6 +120,8 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // Request 719: only its singular enemy's blows reach it.
+        if (hit && tc != null && ForkSoleFoe.Blocks(_world, tc, att.Id)) { hit = false; o.Feedback.Add("无法伤及"); }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
@@ -290,7 +292,7 @@ public sealed partial class CombatSystem
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
-                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits);
+                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits, alreadyNonlethal: soft != null);
                 if (soft != null)
                 {
                     int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
@@ -340,7 +342,8 @@ public sealed partial class CombatSystem
         if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
-            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
+            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t,
+                o.Context.Weapon == null || o.Context.CreatureWeapon || NaturalWeapons.CountsAs(o.Context.Weapon));   // 735-3
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
 

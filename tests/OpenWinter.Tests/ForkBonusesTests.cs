@@ -465,4 +465,20 @@ public class ForkBonusesTests
         Assert.Equal(0, Ask(c, 9));
         Assert.Equal(0, Ask(null, NwRules.AbilityStr));
     }
+
+    [DataFact]
+    public void AnArmorClassItemWithConditionsCountsOnlyAgainstSuchAnAttacker()
+    {
+        var (w, c) = Make();
+        var (_, foe) = Make();
+        int Ac(Creature? from) => CreatureRules.ArmorClass(w, c, from).Total;
+        int plain = Ac(null);
+        Give(w, c, "seal", "AC|Align:Evil", "sacred", 2);
+        Assert.Equal(plain, Ac(null));
+        foe.GoodEvil = 50;
+        Assert.Equal(plain, Ac(foe));
+        foe.GoodEvil = 0;
+        Assert.Equal(plain + 2, Ac(foe));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(w, c, "x", "AC|Melee", "sacred", 1, Session));
+    }
 }

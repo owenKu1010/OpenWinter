@@ -73,6 +73,8 @@ public sealed class Talent
 
 public sealed class ItemProperty
 {
+    /// <summary>A script variable's starting value, never set: two of them are equal (<see cref="ScriptHost.EngineEquals"/>).</summary>
+    internal bool Unset;
     public int Type = -1;
     public int SubType;
     public int CostTable;

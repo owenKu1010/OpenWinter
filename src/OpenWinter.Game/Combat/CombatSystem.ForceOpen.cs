@@ -44,6 +44,13 @@ public sealed partial class CombatSystem
             die = again;
             gives = die == 20 || die != 1 && total >= dc;
         }
+        if (!gives && OpenWinter.Game.Rules.ForkLuckFeats.Take(_world, c, "strengthbreak"))   // request 736-4
+        {
+            int again = ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
+            total += again - die;
+            die = again;
+            gives = die == 20 || die != 1 && total >= dc;
+        }
         if (c.HasPlayer) _world.Output?.SendMessage(c, $"破门：{total} 对 DC {dc}，" + (gives ? "撞开了。" : "纹丝不动。"));
         if (!gives) return ForceHeld;
         lockable.IsLocked = false;

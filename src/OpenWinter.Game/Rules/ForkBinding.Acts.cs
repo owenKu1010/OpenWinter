@@ -180,7 +180,7 @@ public static partial class ForkBinding
         else
         {
             var spot = new Vector2(c.Position.X, c.Position.Y);
-            double angle = c.Facing * Math.PI / 180;
+            double angle = c.Facing;   // radians, counter-clockwise from east (GameObject.Facing)
             var way = target != null && target != c ? new Vector2(target.Position.X, target.Position.Y) - spot : Vector2.Zero;
             var dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
             foreach (var o in c.Area!.Objects.ToArray())
@@ -202,6 +202,7 @@ public static partial class ForkBinding
         int type = DamageTypeOf(Col(w, row, "Damage"));
         foreach (var foe in victims)
         {
+            Show(w, c, foe, type, shape is "LINE" or "RAY");
             int result = save >= 0 ? combat.SavingThrow(foe, save, dc, NwRules.SaveTypeAll, c) : 0;
             if (count > 0 && result != 2 && !(result == 1 && onSave == "negates"))
             {
@@ -214,6 +215,32 @@ public static partial class ForkBinding
                     Afflict(w, combat, c, foe, s, RoundsOf(w, c, combat, Col(w, row, "Rounds")));
         }
         return ActError.None;
+    }
+
+    /// <summary>What a power looks like on <paramref name="foe"/>: an impact of its energy, and for a line or ray a beam from the binder.</summary>
+    static void Show(World w, Creature c, Creature foe, int type, bool beam)
+    {
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        var hit = new Effect { Type = k.VisualEffect, SubType = k.Supernatural, Creator = c.Id };
+        hit.Ints[0] = k[type switch
+        {
+            CombatK.DamageFire => "VFX_IMP_FLAME_M", CombatK.DamageCold => "VFX_IMP_FROST_S", CombatK.DamageAcid => "VFX_IMP_ACID_S",
+            CombatK.DamageElectrical => "VFX_IMP_LIGHTNING_S", CombatK.DamageSonic => "VFX_IMP_SONIC", CombatK.DamageNegative => "VFX_IMP_NEGATIVE_ENERGY",
+            CombatK.DamagePositive or CombatK.DamageDivine => "VFX_IMP_SUNSTRIKE", _ => "VFX_IMP_MAGBLUE",
+        }];
+        hit.Floats[0] = 1;
+        fx.Apply(hit, k.Instant, foe, 0);
+        if (!beam) return;
+        var ray = new Effect { Type = k.Beam, SubType = k.Supernatural, Creator = c.Id };
+        ray.Ints[0] = k[type switch
+        {
+            CombatK.DamageFire => "VFX_BEAM_FIRE", CombatK.DamageCold => "VFX_BEAM_COLD", CombatK.DamageElectrical => "VFX_BEAM_LIGHTNING",
+            CombatK.DamageNegative => "VFX_BEAM_BLACK", CombatK.DamagePositive or CombatK.DamageDivine => "VFX_BEAM_HOLY", _ => "VFX_BEAM_ODD",
+        }];
+        ray.Ints[1] = k["BODY_NODE_CHEST"];
+        ray.Objects[0] = c.Id;
+        fx.Apply(ray, k.Temporary, foe, 1f);
     }
 
     /// <summary>The tag of a NEXT power's effects: OW_NEXT_ATTACK, its condition, and the power's label (so a second use replaces the first).</summary>

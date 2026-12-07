@@ -124,7 +124,7 @@ FEAT_GRANT = [
 wr('fork_spellpick', ['Class', 'Level', 'Feat', 'Count', 'Lists', 'LevelAdd'], [(10, '', 28496, 1, 'OWN', ''), (62, 3, 29027, 1, 'Wiz_Sorc', 1)])
 
 # 复仇者德鲁伊的狂暴次数（Feat Class Level MinLevel Uses；德鲁伊＝职业行 3）
-wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1)])
+wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1), (29026, 59, 0, 8, 1), (29026, 59, 0, 12, 1), (29026, 59, 0, 16, 1), (29026, 59, 0, 20, 1), (29057, 0, 0, 10, 1), (29057, 0, 0, 13, 1), (29057, 0, 0, 16, 1), (29057, 0, 0, 19, 1), (29108, 6, 0, 11, 1), (29108, 6, 0, 18, 1)])
 
 # ---- UA 偏好自然环境（巡林客）：每种环境一个标记专长，站在该地形时 躲藏5 聆听6 潜行8 侦察17 生存39 与知识自然51（地下用知识地城52）+2 ----
 # 引擎地形没有森林／沙漠的亚种之分：寒带沙漠（冻原）用 Frozen，温带与热带沙漠用 Desert，森林合成一个。Terrain 条件要 zh-api-combat。
@@ -143,3 +143,12 @@ for f, t, zh in ENV:
     if not any(l.split(chr(9))[0] == str(f) for l in _ft):
         _ft.append(chr(9).join([str(f), 'Favored Environment ' + t, '偏好环境：' + zh, '偏好自然环境巡林客：身处%s时躲藏、聆听、潜行、侦察、生存与知识(%s)检定+2' % (zh, '地城' if t == 'Underground' else '自然'), 'MARKER', '', '']))
 open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))
+
+# ---- 617 fork_spelllike（J6 ApiLevel 474）：诅咒破除者（CM 完美巫师）移除诅咒每周 1 次，6 级起每三级多 1 次；一级一行，次数相加 ----
+wr('fork_spelllike', ['Spell', 'Uses', 'CL', 'Variant', 'Req', 'Per'],
+   [(146, 1, 'Paladin', 'CurseBreaker', 'Paladin:%d' % n, 'week') for n in (6, 9, 12, 15, 18)])
+
+# ---- 变体主动能力（spells/，法术行 21753 起）：动作种类 ----
+wr('fork_spellaction', ['Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'], [('', 21753, '', 'Standard', '', ''), ('', 21754, '', 'Free', '', ''), ('', 21755, '', 'Free', '', ''), ('', 21756, '', 'FullRound', '', ''), ('', 21757, '', 'FullRound', '', ''), ('', 21758, '', 'FullRound', '', ''), ('', 21759, '', 'Standard', '', ''), ('', 21760, '', 'Standard', '', ''), ('', 21761, '', 'Free', '', ''), ('', 21762, '', 'Free', '', ''), ('', 21763, '', 'Standard', '', ''), ('', 21764, '', 'Immediate', '', ''), ('', 21765, '', 'Immediate', '', ''), ('', 21766, '', 'Standard', '', ''), ('', 21767, '', 'Swift', '', ''), ('', 21768, '', 'Standard', '', ''), ('', 21769, '', 'Immediate', '', ''), ('', 21770, '', 'Immediate', '', ''), ('', 21771, '', 'Immediate', '', ''), ('', 21772, '', 'Immediate', '', '')])
+# 直觉动作的能力：让引擎在别人的回合也问得到
+wr('fork_reaction', ['Event', 'Kind', 'Id', 'Cost'], [('Any', 'Feat', 29063, 'Immediate'), ('Any', 'Feat', 29064, 'Immediate'), ('Any', 'Feat', 29108, 'Immediate')])   # Kind Feat：专长发动的能力不在法术位里，填 Spell 引擎列不出来

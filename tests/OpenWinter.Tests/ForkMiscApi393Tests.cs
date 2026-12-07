@@ -449,6 +449,16 @@ public class ForkMiscApi393Tests
         Assert.DoesNotContain(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
         Assert.True(Ask("cheat-effect", new { }));
         Assert.True(Ask("cheat-unlock", new { }));
+        Ask("cheat-mark", new { scope = "here", name = "OW_RUNNING_WATER", type = "int", value = 1 });
+        Assert.True(ForkTemplateVampire.InRunningWater(s.Pc));
+        Ask("cheat-mark", new { scope = "area", name = "OW_WIND", type = "int", value = 40 });
+        Assert.Equal(1, s.Pc.Area!.Locals.Ints["OW_WEATHER_FIXED"]);
+        Assert.True(Ask("cheat-mark", new { }));
+        Ask("cheat-mark", new { scope = "object", target = s.Pc.Id, name = "ZH_CHAIN", type = "int", value = 1 });
+        Assert.Equal(1, s.Pc.Locals.Ints["ZH_CHAIN"]);
+        Ask("cheat-mark", new { clear = true });
+        Assert.False(ForkTemplateVampire.InRunningWater(s.Pc));
+        Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey("OW_WIND") || s.Pc.Area!.Locals.Ints.ContainsKey("OW_WEATHER_FIXED"));
         s.W.Destroy(stunned);
         Ask("cheat-areamark", new { mark = "water", on = true });
         Assert.Equal(1, s.Pc.Area!.Locals.Ints[ForkVehicles.WaterMark]);
@@ -651,6 +661,25 @@ public class ForkMiscApi393Tests
         for (int i = 0; i < 10; i++) s.F.Server.Tick(.1f);
         Assert.True(copy.IsDestroyed);
         Assert.False(foe.IsDestroyed);
+    }
+
+    /// <summary>714: a fire with a difficulty takes a full-round action and a save; one nobody plays tries by itself.</summary>
+    [Fact]
+    public void AlchemicalFireIsPutOutByASave()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        foe.CurrentHitPoints = foe.MaxHitPoints = 100;
+        var fire = s.W.System<ForkBurning>();
+        Assert.True(fire.Ignite(s.Pc, 1, foe, 1, 4, 255));
+        Assert.Contains(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.Contains(fire.Douse(s.Pc), new[] { ForkBurning.Failed, ForkBurning.Done });   // only a natural 20 passes
+        fire.Extinguish(s.Pc);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == ForkBurning.EffectTag);
+        Assert.True(fire.Ignite(foe, 3, s.Pc));
+        for (int i = 0; i < 80 && fire.IsBurning(foe); i++) s.F.Server.Tick(.1f);
+        Assert.False(fire.IsBurning(foe));   // its move action put it out before the first round burned
+        Assert.Equal(100, foe.CurrentHitPoints);
     }
 
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>

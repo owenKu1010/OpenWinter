@@ -15,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// "alternate form"; equipment and spells add to it, hit points stay),
 /// Speed (request 446: percent of its normal walking speed, 100 or **** unchanged; a dragon in a man's shape walks slower or faster),
 /// NatAC (natural armour), DR and DRBypass (as fork_template: banded by Hit Dice, "5/silver"), Resist ("Fire:5;Cold:5"),
-/// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
+/// SkillMod (optional, request 719: "skill:bonus;", added while in the form), Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
 /// between: natural attacks the form adds), Specials (free text a script reads, kept in OW_FORM_SPECIALS), Cast (text for
 /// the casting rules, kept in OW_FORM_CAST: a list such as no verbal;no somatic), Gear (kept in OW_FORM_GEAR), Control (kept in
 /// OW_FORM_CONTROL: who steers the form), Variant, Req (request 612, see <see cref="Qualifies"/>), Type ("swarm": no critical hits or sneak attacks, creature int OW_SWARM),
@@ -127,6 +127,11 @@ public static class ForkForms
 
     /// <summary>The label of the form the creature is in, "" when in none.</summary>
     public static string Current(Creature c) => c.Locals.Strings.GetValueOrDefault(FormLocal) ?? "";
+
+    /// <summary>fork_form TrackBonus (request 731, 10): added to Survival checks to follow tracks while in the form.</summary>
+    public static int TrackBonus(World w, Creature c) =>
+        Current(c) is { Length: > 0 } label && w.Resources.TwoDA(Table).ColumnIndex("TrackBonus") >= 0 && Row(w, label) is >= 0 and var row
+            ? Int(w, row, "TrackBonus") : 0;
 
     /// <summary>
     /// Takes the form named <paramref name="label"/> ("" or "none" for the creature's normal shape; the form it is in
@@ -340,6 +345,14 @@ public static class ForkForms
             try { type = k[key]; } catch (KeyNotFoundException) { continue; }
             if (amount > 0) want.Add(New("DAMAGE_RESISTANCE", type, amount, 0));
         }
+        // request 719, 9: SkillMod, "skill:bonus" (a skills.2da row or Label): the racial skill bonuses of the shape taken
+        if (w.Resources.TwoDA(Table).ColumnIndex("SkillMod") >= 0)
+            foreach (var pair in List(Cell(w, row, "SkillMod")))
+            {
+                var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+                if (parts.Length == 2 && int.TryParse(parts[1], out int amount) && amount != 0 && ForkTemplates.SkillRow(w, parts[0]) is >= 0 and var skill)
+                    want.Add(New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount)));
+            }
         foreach (var e in want) sys.Apply(e, k.Permanent, c, 0);
 
         var given = new List<int>();

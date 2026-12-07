@@ -62,6 +62,30 @@ public static class NaturalWeapons
             list.Add(new() { Weapon = primary, Penalty = SecondaryPenalty });
     }
 
+    /// <summary>
+    /// Creature local int (request 719 item 7, the arachnoid creature's extra limbs): how many more attacks it makes with a
+    /// natural weapon of a limb, at that one's bonus. A weapon item local <see cref="LimbLocal"/> says it is a limb (1) or isn't (-1);
+    /// else any is that isn't in the bite slot and isn't a piercing creature weapon. Tabletop rules.
+    /// </summary>
+    public const string ExtraLimbsLocal = "OW_EXTRA_LIMBS", LimbLocal = "OW_LIMB";
+    const int PiercingCreatureWeapon = 70;
+
+    static bool IsLimb(Creature c, Item i) => i.Locals.Ints.GetValueOrDefault(LimbLocal) is not 0 and var said
+        ? said > 0
+        : i.BaseItem != PiercingCreatureWeapon && c.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) != i;
+
+    /// <summary>Adds the extra limbs' attacks, after the first limb's, to a round of natural attacks.</summary>
+    public static void Limbs(World w, Creature c, List<PlannedAttack> list)
+    {
+        int more = Math.Min(c.Locals.Ints.GetValueOrDefault(ExtraLimbsLocal), 8);
+        if (more <= 0 || !ForkClassRules.Pnp(w)) return;
+        int at = list.FindIndex(p => p.Weapon != null && IsLimb(c, p.Weapon));
+        if (at < 0) return;
+        var limb = list[at];
+        int after = list.FindLastIndex(p => p.Weapon == limb.Weapon) + 1;
+        list.InsertRange(after, Enumerable.Range(0, more).Select(_ => new PlannedAttack { Weapon = limb.Weapon, Penalty = limb.Penalty }));
+    }
+
     /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
     public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
 
@@ -129,7 +153,12 @@ public static class NaturalWeapons
                 list.Add(new() { Weapon = item, Penalty = IsSecondary(item) ? secondary : 0 });
         if (list.Count == 0) return null;
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+            BesideSlots(w, c, list);                    // 735-4
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }
@@ -139,6 +168,39 @@ public static class NaturalWeapons
     public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0, int Steps = 0, int Fixed = 0, int StrHalves = 0, ForkCombatGrants.NaturalSpec? Spec = null);
 
     static readonly ConditionalWeakTable<World, Dictionary<(int, int, int, int, int), Item>> Made = new();
+
+    /// <summary>
+    /// Request 735-4 (claws of darkness): natural attacks that hold no slot, written on the creature as "BaseItem,Count,NdM[,secondary]"
+    /// with ';' between them. They strike even when all three creature weapon slots are taken. Tabletop rules only.
+    /// </summary>
+    public const string ExtraLocal = "OW_EXTRA_NATURAL";
+
+    public static List<ForkCombatGrants.NaturalSpec> ExtraSpecs(Creature c)
+    {
+        var list = new List<ForkCombatGrants.NaturalSpec>();
+        if (!c.Locals.Strings.TryGetValue(ExtraLocal, out var text)) return list;
+        foreach (var part in text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var p = part.Split(',', StringSplitOptions.TrimEntries);
+            if (p.Length < 3 || !int.TryParse(p[0], out int item) || !int.TryParse(p[1], out int count) || count is < 1 or > 8) continue;
+            var dice = p[2].Split('d', 'D');
+            if (dice.Length != 2 || !int.TryParse(dice[0], out int number) || !int.TryParse(dice[1], out int die) || number < 1 || die < 1) continue;
+            list.Add(new(item, count, number, die, Secondary: p.Length > 3 && p[3].Equals("secondary", StringComparison.OrdinalIgnoreCase)));
+        }
+        return list;
+    }
+
+    /// <summary>Adds the slotless attacks to a round made of the creature weapons in the slots.</summary>
+    public static void BesideSlots(World w, Creature c, List<PlannedAttack> list)
+    {
+        if (!ForkClassRules.Pnp(w)) return;
+        foreach (var spec in ExtraSpecs(c))
+        {
+            var k = new Kind(-1, spec.Count, spec.Secondary, 0, Spec: spec);
+            for (int i = 0; i < spec.Count; i++)
+                list.Add(new() { Weapon = MakeOf(w, k, spec.Secondary ? HalfStrength : FullStrength), Penalty = spec.Secondary ? SecondaryOf(c) : 0 });
+        }
+    }
 
     /// <summary>What the creature's race has, primary attacks first.</summary>
     public static List<Kind> Of(World w, Creature c)
@@ -162,6 +224,8 @@ public static class NaturalWeapons
             for (int r = 0; r < t.RowCount; r++)
                 if (t.Get(r, "Relic") is { Length: > 0 } code && code != "****" && Rules.ForkRelicEffects.Has(w, c, code))
                     kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
+        foreach (var spec in ExtraSpecs(c))   // request 735-4
+            kinds.Add(new(-1, spec.Count, spec.Secondary, 0, false, 0, 0, 0, 0, spec));
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Spec is { } spec)
@@ -210,7 +274,11 @@ public static class NaturalWeapons
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
-        else Again(w, c, list, list[0].Weapon);
+        else
+        {
+            Again(w, c, list, list[0].Weapon);
+            Limbs(w, c, list);
+        }
         for (int i = 0; i < extra; i++) list.Add(new() { Weapon = list[0].Weapon, Extra = true });
         return list;
     }

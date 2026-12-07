@@ -43,6 +43,7 @@ public sealed partial class CombatSystem
         if (target == null || target == c || target.Area == null || target.Area != c.Area || target.IsDestroyed || HitPoints.IsDead(target)
             || Creature is not { } r) return BadTarget;
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
+        if (ForkCannotTarget.Barred(target, c)) return ForkCannotTarget.Refusal;
         var main = r.Weapons(c).Main;
         if (kind is ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam)
         {
@@ -106,6 +107,14 @@ public sealed partial class CombatSystem
         // The one attacked defends with what is struck at; behind a shield, with the weapon in hand.
         int theirRoll = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, shield ? theirWeapon : item, false, Dice))
             + SunderModifier(target, shield ? theirWeapon : item, c, false);
+        // Request 736-4: a creature within 30 feet, no enemy of the one struck, spends luck so the sunder is rolled again.
+        if (myRoll > theirRoll && c.Area?.Objects.OfType<Creature>().Any(o => o != c && !o.IsDead && !_world.Factions.IsEnemyOf(o, target)
+            && _world.Factions.IsEnemyOf(o, c) && System.Numerics.Vector3.Distance(o.Position, c.Position) <= 9.2f
+            && OpenWinter.Game.Rules.ForkLuckFeats.Take(_world, o, "sunder")) == true)
+        {
+            die = Dice.Roll(20);
+            myRoll = die + bonus;
+        }
         ShowStrike(a, myRoll > theirRoll, die, bonus, theirRoll, swing);
         if (myRoll <= theirRoll)
         {

@@ -21,6 +21,26 @@ public static class ForkOnceBonus
         CheckBonus = "OW_CHECK_ONCE", CheckList = "OW_CHECK_ONCE_ABILITIES", CheckText = "OW_CHECK_ONCE_TEXT",
         Used = "OW_ONCE_USED", UsedScript = "OW_ONCE_SCRIPT";
     public const int Attack = 1, Save = 2, Initiative = 4, Skill = 8, Check = 16;
+    /// <summary>1: the bonuses armed are one and the same, for whatever roll comes first (moment of prescience).</summary>
+    public const string OneOfAny = "OW_ONCE_ANY";
+
+    public static void ArmAny(Creature c, int bonus)
+    {
+        foreach (var (name, value) in new[] { (AfterBonus, bonus), (AfterKinds, Attack | Save | Initiative), (SkillBonus, bonus), (CheckBonus, bonus), (OneOfAny, 1) })
+        {
+            c.Locals.Ints[name] = value;
+            c.Locals.Touch(name);
+        }
+        foreach (var name in new[] { SkillList, CheckList })
+            if (c.Locals.Strings.Remove(name)) c.Locals.Touch(name);
+    }
+
+    public static void ClearAny(Creature c)
+    {
+        if (!c.Locals.Ints.ContainsKey(OneOfAny)) return;
+        foreach (var name in new[] { AfterBonus, AfterKinds, SkillBonus, CheckBonus, OneOfAny })
+            if (c.Locals.Ints.Remove(name)) c.Locals.Touch(name);
+    }
 
     static bool Tabletop(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0;
 
@@ -108,6 +128,7 @@ public static class ForkOnceBonus
         if (c.Locals.Ints.Remove(other)) c.Locals.Touch(other);
         if (c.Locals.Strings.Remove(other)) c.Locals.Touch(other);
         if (c.Locals.Strings.Remove(text)) c.Locals.Touch(text);
+        ClearAny(c);
         c.Locals.Ints[Used] = kind; c.Locals.Touch(Used);
         if (c.HasPlayer) w.Output?.SendMessage(c, line.Length > 0 ? line : $"Insight: +{n} on this roll.");
         if (c.Locals.Strings.GetValueOrDefault(UsedScript) is { Length: > 0 } script) w.Scripts?.Run(script, c.Id);

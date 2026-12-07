@@ -158,15 +158,15 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29020	Distracting Attack (Ranger)	扰乱攻击（游侠）	游侠变体：扰乱攻击（PHB2），4 级	MARKER		
 29021	Spontaneous Rejuvenation	自发回春	德鲁伊变体：自发回春（PHB2）	MARKER		
 29022	Shapeshift	自然化身	德鲁伊变体：自然化身（PHB2），五种形态	MARKER		
-29023	Elusive Attack	躲闪攻击	战士变体：躲闪攻击（PHB2），6 级	MARKER		
+29023	Elusive Attack	躲闪攻击	整轮动作：以最高攻击加值攻击一次，到下一轮前闪避AC+2（11级+4，16级+6）。	MARKER		
 29024	Counterattack	反击（战士）	战士变体：反击（PHB2），12 级	MARKER		
-29025	Overpowering Attack	会心一击	战士变体：会心一击（PHB2），16 级	MARKER		
-29026	Adrenaline Boost	底力爆发	元戎变体：底力爆发（PHB2），4 级	MARKER		
+29025	Overpowering Attack	会心一击	整轮动作：以最高攻击加值攻击一次；这一击与下一轮前的其他攻击伤害加倍。	MARKER		
+29026	Adrenaline Boost	底力爆发	标准动作：30尺内智力3以上的盟友获得等于元戎等级的临时生命值（生命不到一半者加倍），持续每级1分钟。	MARKER		
 29027	Eclectic Learning	学无定式	战法师变体：学无定式（PHB2），3/6/11/16 级	MARKER		
-29028	Decisive Strike	乾坤一击	武僧变体：乾坤一击（PHB2），1 级	MARKER		
+29028	Decisive Strike	乾坤一击	整轮动作：徒手或用武僧武器攻击一次，攻击-2（5级-1，9级无减值）；命中则伤害加倍，下一轮前的其他伤害也加倍。震慑拳DC+2与11级的两次攻击尚未实作。	MARKER		
 29029	Shield of Blades	剑刃之盾	游荡剑客变体：剑刃之盾（PHB2），5 级	MARKER		
 29030	Spontaneous Domain Casting	自发领域法术	牧师变体：自发领域法术（PHB2）	MARKER		
-29031	Fiendish Flamewreath	炼狱火环	邪术师变体：炼狱火环（PHB2），8 级	MARKER		
+29031	Fiendish Flamewreath	炼狱火环	超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长武器同样会受伤（尚未区分）。	MARKER		
 29032	Dark Companion	黑暗伙伴	魔剑客变体：黑暗伙伴（PHB2），4 级	MARKER		
 29033	Deity's Favor	神之惠	天佑者变体：神之惠（PHB2），3 级	MARKER		
 29034	Trap Killer	陷阱杀手	野蛮人变体：陷阱杀手（DScape），3 级	MARKER		
@@ -179,7 +179,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29041	Spirits of the Paladin	圣魂	圣武士变体：圣魂（DScape），5 级	MARKER		
 29042	Nimble Fingers	巧指	游荡者变体：巧指（DScape），3 级	MARKER		
 29043	Spell Shield	法术护盾	术士变体：法术护盾（DScape）	MARKER		
-29044	Sun and Moon Slots	日月法术位	法师变体：日月法师（DScape）	MARKER		
+29044	Sun and Moon Slots	日月法术位	设置日月法术位里的两个法术。	MARKER		
 29045	Hazard Trap Sense	灾害陷阱感知	野蛮人变体：陷阱感知用于自然灾害（Sand、Frost），3 级	MARKER		
 29046	Wasteland Damage Reduction	废土伤害减免	野蛮人变体：废土伤害减免（Sand），8 级	MARKER		
 29047	Wild Shape (Wasteland Vermin)	自然变身（废土害虫）	德鲁伊变体：废土害虫形态（Sand），10 级	MARKER		
@@ -192,18 +192,18 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29054	Totem Manifestation: Bear (Su)	图腾显现：熊(Su)	CC 完美斗士野蛮人 7 级：每野蛮人等级 +1 生命	HP		
 29055	Totem Manifestation: Eagle (Su)	图腾显现：鹰(Su)	CC 完美斗士野蛮人 7 级：搜索与侦察加值增长	MARKER		
 29056	Totem Manifestation: Fox (Su)	图腾显现：狐(Su)	CC 完美斗士野蛮人 7 级：闪避加值 AC +1，10/13/16/19 级各再 +1	GRANT		
-29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	CC 完美斗士野蛮人 7 级：咆哮使 30 尺内生物颤栗	MARKER		
+29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	超自然能力：30尺内生物意志豁免（DC 10+野蛮人等级一半+力量调整值），失败则战栗，持续野蛮人等级轮。	MARKER		
 29058	Totem Manifestation: Wolf (Su)	图腾显现：狼(Su)	CC 完美斗士野蛮人 7 级：追踪专长与生存 +2 神圣加值	MARKER		
-29059	View the Spirit World (Su)	看见灵魂世界(Su)	CC 完美斗士野蛮人 5 级：每日 1 次窥视灵魂世界（等于野蛮人等级一半轮）	MARKER		
+29059	View the Spirit World (Su)	看见灵魂世界(Su)	超自然能力，每日1次，迅捷动作：持续野蛮人等级一半的轮数，获得黑暗视觉、看见隐形生物、搜索与侦察+2。	MARKER		
 29060	Healing Hymn (Sp)	治愈赞歌(Sp)	CC 完美斗士吟游诗人 1 级：表演 3 级；盟友医疗法术治疗量加值	MARKER		
 29061	Hymn of Fortification (Sp)	壁垒赞歌(Sp)	CC 完美斗士吟游诗人 3 级：表演（歌唱或演讲）6 级；防护邪恶式保护	MARKER		
-29062	Pool of Healing (Sp)	医疗之池(Sp)	CC 完美斗士牧师 7 级：每日 5x(1+神术施法等级) 点治疗池，用法同圣疗	MARKER		
-29063	Armor of God (Su)	神之铠甲(Su)	CC 完美斗士战士 8 级起偶数级：基础意志豁免换 AC	MARKER		
-29064	Resolute (Su)	坚定(Su)	CC 完美斗士战士偶数级：基础攻击减半换意志豁免	MARKER		
+29062	Pool of Healing (Sp)	医疗之池(Sp)	类法术能力：接触治疗，从医疗之池扣点（活物只扣缺的生命值；对不死生物是正能量伤害）。	MARKER		
+29063	Armor of God (Su)	神之铠甲(Su)	超自然能力，直觉动作：基础意志豁免降为+0，其数值改加到防护等级，到下一轮开始前。	MARKER		
+29064	Resolute (Su)	坚定(Su)	超自然能力，直觉动作：基本攻击加值减半，减去的数值加到意志豁免，到下一轮开始前。	MARKER		
 29065	Holy Warrior	神圣战士	CC 完美斗士圣武士 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
 29066	Underdark Knight	地底骑士	CC 完美斗士圣武士 5 级：速度 +10 尺；7 级刺石术；12 级土行；15 级任意门	SPEED		
 29067	Champion of the Wild	荒野好手	CC 完美斗士游侠 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
-29068	Spiritual Connection (Sp)	智灵连结(Sp)	CC 完美斗士游侠 1 级：每日 3 次动物交谈与植物交谈	MARKER		
+29068	Spiritual Connection (Sp)	智灵连结(Sp)	每日3次：与动物和植物交谈，持续每游侠等级1分钟；对着动物或植物使用会立刻问到它知道的事。	MARKER		
 29069	Spirit Guide	智灵引导	CC 完美斗士游侠 4 级：精魂向导；自然环境中相关检定神圣加值，每日 1 次问道自然	MARKER		
 29070	Death's Ruin (Su)	死亡崩坏(Su)	完美斗士游荡者 3 级：可对不死生物偷袭，但偷袭骰数减半（向下取整，至少 1 骰）。超自然能力。	MARKER		
 29071	Friend's Evasion	友伴之反射闪避	CC 完美斗士游荡者 10/13/16/19 级：邻近同伴获得反射闪避	MARKER		
@@ -226,7 +226,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29088	Poison Use	用毒	幽域卓尔诗人或游荡者 1 级：受过用毒训练，淬毒不会毒到自己	MARKER		
 29089	Master of Spiders	蜘蛛大师	幽域卓尔牧师 1 级：斥喝或命令虫类	TURN		
 29090	Spider Shape	蜘蛛形态	幽域卓尔德鲁伊 5 级：野性变身为变种蜘蛛	MARKER		
-29091	Sense Prey (Su)	感知之祷(Su)	幽域天佑者 5 级：每日 3 次颤动感知	MARKER		
+29091	Sense Prey (Su)	感知之祷(Su)	超自然能力，每日3次：颤动感知5尺（10级20尺，15级30尺），持续每职业等级1轮。	MARKER		
 29092	Hit-and-Run Tactics	麻雀战术	幽域卓尔战士 1 级：先攻 +2，对措手不及的目标伤害加敏捷	GRANT		
 29093	Drow Specialization	卓尔专精	幽域卓尔法师 1 级：专精混乱、胁迫、黑暗、邪恶、恐惧	MARKER		
 29094	Aspect of the Dragon	龙之仪态	龙之魔力德鲁伊 5 级：分部位变为龙的样子	MARKER		
@@ -243,7 +243,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29105	Riposte	反击（斥候）	斥候变体：反击（City），1 级	MARKER		
 29106	Rival Organization	敌对组织	游侠变体：敌对组织（City），1 级	MARKER		
 29107	Roof-Dweller	顶上居民	野蛮人变体：顶上居民（City），1 级	MARKER		
-29108	Stand Fast	坚守	圣武士变体：坚守（City），5 级	MARKER		
+29108	Stand Fast	坚守	直觉动作：20尺内盟友的一种豁免加上你的魅力调整值（神恩），持续1轮。选强韧、反射或意志。	MARKER		
 29109	Street Fighter	街头战士	野蛮人变体：街头战士（City），7 级	MARKER		
 29110	Voice of the City	城市之声	德鲁伊／游侠变体：城市之声（City），1 级	MARKER		
 29111	Aquatic Speed III	水生速度 III	水生快速移动：游泳速度再 +10 尺	SPEED		
@@ -257,7 +257,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29119	Arcane Stunt (Sp)	奥术特技(Sp)	CM 完美巫师游荡剑客 1 级：迅捷动作类法术特技	MARKER		
 29120	Swift and Deadly	致命迅捷	DotU 幽域卓尔游荡剑客 7 级：双武器各命中一次后迅捷动作五尺快步	MARKER		
 29121	Venomous Blood (Su)	虫族之血(Su)	DotU 幽域邪术师 8 级：毒豁免 +5、血毒、手心淬毒	MARKER		
-29122	Breathstealer (Ex)	喷吐小偷(Ex)	DrM 龙之魔力游荡者 10 级：偷袭龙时牺牲偷袭骰推迟其喷吐	MARKER		
+29122	Breathstealer (Ex)	喷吐小偷(Ex)	自由动作：设定偷袭龙时牺牲几个偷袭骰来推迟它的喷吐（每用一次多2个，最多10个，再用关闭）。	MARKER		
 28526	Penetrating Attack	穿透攻击	偷袭对免疫偷袭的生物（不死、构装、软泥）仍然有效，但偷袭骰数减半（向下取整，至少 1 骰）。取代陷阱感知。	SCRIPT		
 28605	Ranged Sneak Attack	远程偷袭	远程偷袭多 1d6，近战偷袭少 1d6（至少还剩 1 骰）。取代 1 级偷袭的近战部分。	supernatural		
 28626	Channel Soulmeld Energy (Su)	引导魂能(Su)	自由动作，每轮一次：得到魅力调整值与牧师等级一半中较小者（至少 1）点临时魂能素，持续 1 轮，算入魂能池。每天 3＋魅力调整值次。取代驱散不死（仍算驱散不死的前提）。需开启魂能。	supernatural		
@@ -294,7 +294,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28517	Boar Totem Rage	野猪图腾狂暴	图腾野蛮人替换等级	REDUCTION		
 28518	Durable Monk	耐打武僧	武僧替换等级	REDUCTION		
 28519	Berserker Strength	狂战士之力	野蛮人替换等级	REDUCTION		
-28520	Aligned Strike	阵营之击	战士替换等级	REDUCTION		
+28520	Aligned Strike	阵营之击	超自然能力，自由动作：武器在穿透伤害减免时视为你的一种阵营。每用一次换到下一种，最后一次关闭。	REDUCTION		
 28521	Holy Strike	神圣打击	武僧替换等级	REDUCTION		
 28522	Arcane Earthbond	奥术大地连结	矮人术士替换等级	REDUCTION		
 28523	Rock Skin	岩石皮肤	歌利亚野蛮人替换等级	REDUCTION		
@@ -314,7 +314,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28537	Evoker Energy Substitution	塑能专精：能量转化	塑能专精法师替换等级	DAILY	cl/5	NEED
 28538	Evoker Overcome Resistance	塑能专精：克服抗力	塑能专精法师替换等级	DAILY	cl/2	NEED
 28539	Transmuter Augment Attribute	变化专精：提升属性	变化专精法师替换等级	DAILY	cl/5+1	NEED
-28540	Transmuter Spell Swap	变化专精：转换记忆	变化专精法师替换等级	DAILY	1	NEED
+28540	Transmuter Spell Swap	变化专精：转换记忆	每日1次：放弃一部分已准备的法术，换成总环级不超过它们的其他法术。	DAILY	1	NEED
 28541	Lore Song	学识之歌	诗人替换等级	DAILY	cl/2	NEED
 28542	Metamagic Specialist	超魔专家	术士替换等级	DAILY	3+int	NEED
 28543	Intuitive Magic	直觉魔法	法师替换等级	DAILY	int	NEED

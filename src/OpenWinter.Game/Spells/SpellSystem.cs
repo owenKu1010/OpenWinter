@@ -74,6 +74,7 @@ public sealed partial class SpellSystem : IWorldSystem
     {
         // A stored spell that waits on a spell being aimed at its bearer goes off first.
         Rules.ForkContingency.Aimed(_world, caster, info);
+        if (Rules.ForkEpicShields.Countered(_world, caster, info.CasterLevel)) return;   // a readied Epic Counterspell
         if (Rules.ForkRods.Absorb(_world, caster, info)) return;   // request 397: a Rod of Absorption draws it in
         // Spell turning: the spell may come back on its caster, land on both or be lost.
         foreach (var landing in Rules.ForkSpellTurning.Divert(_world, caster, info, _world.System<Combat.CombatSystem>().Dice))
@@ -119,6 +120,9 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
+        if (Rules.LegacyAbilities.Stores(_world, caster, info, item)) return;   // request 718
+        if (Rules.ForkLivingSpell.Takes(_world, caster, info, item)) return;    // request 719
+        Rules.ForkTemplateWards.Targeted(_world, caster, info);                  // request 719: a guarded mind
         // Request 661: Alter Self and the like under the new change of shape.
         if (caster is Creature changing && impactScript == null
             && Requests.ForkShiftRequests.Spell(_world, changing, info.SpellId, Math.Max(1, info.CasterLevel))) return;

@@ -272,6 +272,10 @@ public static class ArchvSpellbook
         return 15 + Math.Max(0, level);
     }
 
+    /// <summary>The skill that copies a prayer: Spellcraft by the book (PH p.179, request 738), PRC's Lore under the classic rules.</summary>
+    static (int Skill, string Name) ScribeSkill(World w) =>
+        Combat.ForkClassRules.Pnp(w) ? (SkillIds.Spellcraft, "Spellcraft") : (SkillIds.Lore, "Lore");
+
     static string FailVar(int spell) => $"PRC_Archivist_Fail_{spell}";
 
     /// <summary>抄录检查的结论；<see cref="Reason"/> 是给玩家看的失败原因（成功时为 null）。</summary>
@@ -317,9 +321,9 @@ public static class ArchvSpellbook
 
         // 之前失败过、之后 Lore 没提升：不许再试（PRC 的行为）
         int failedAt = c.Locals.Ints.GetValueOrDefault(FailVar(spell));
-        int lore = CreatureRules.SkillRank(w, c, SkillIds.Lore);
-        if (failedAt > 0 && lore <= failedAt)
-            return new(false, "You must improve your Lore skill before you can try again.", spell, entry.Level, false);
+        var (skill, skillName) = ScribeSkill(w);
+        if (failedAt > 0 && CreatureRules.SkillRank(w, c, skill) <= failedAt)
+            return new(false, $"You must improve your {skillName} skill before you can try again.", spell, entry.Level, false);
 
         return new(true, null, spell, entry.Level, true);
     }
@@ -334,12 +338,13 @@ public static class ArchvSpellbook
         if (!check.Ok) return (false, check.Reason ?? "");
 
         int spell = check.Spell;
-        int lore = CreatureRules.SkillRank(w, c, SkillIds.Lore);
+        var (skill, skillName) = ScribeSkill(w);
+        int rank = CreatureRules.SkillRank(w, c, skill);
         int dc = LoreDc(w, spell);
-        if (!CreatureRules.SkillCheck(w, c, SkillIds.Lore, dc))
+        if (!CreatureRules.SkillCheck(w, c, skill, dc))
         {
-            c.Locals.Ints[FailVar(spell)] = lore;   // 记住失败时的 Lore 等级
-            return (false, $"Lore check failed (DC {dc}); you cannot learn this spell yet.");
+            c.Locals.Ints[FailVar(spell)] = rank;   // 记住失败时的技能等级
+            return (false, $"{skillName} check failed (DC {dc}); you cannot learn this spell yet.");
         }
 
         ConsumeOne(w, item);

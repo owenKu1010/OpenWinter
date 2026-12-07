@@ -171,7 +171,26 @@ static class ItemPropertyFunctions
         // A property with uses per day starts with all of them.
         if (item.Properties.LastOrDefault(p => p.Id == c.IP(1).Id) is { } added && InventorySystem.MaxUsesPerDay(added) is var max and > 0)
             added.UsesPerDay = max;
+        // request 738: a listed script's Lore bonus is each of the Knowledge skills'
+        if (Rules.ForkLoreAlias.IsLoreBonus(c.World, c.IP(1)) && Rules.ForkLoreAlias.Of(c.World, c, Rules.ForkLoreAlias.Lore, bonus: true) is { Count: > 0 } alias)
+        {
+            DropLoreCopies(c.World, item);
+            foreach (int skill in alias)
+            {
+                var copy = c.IP(1).Clone();
+                copy.Id = new ItemProperty().Id;
+                copy.SubType = skill;
+                copy.Tag = Rules.ForkLoreAlias.CopyTag;
+                c.World.System<EffectSystem>().AddItemProperty(item, copy, c.I(0), c.F(3));
+            }
+            item.Reprice();
+        }
         return null;
+    }
+
+    static void DropLoreCopies(World w, Item item)
+    {
+        foreach (var copy in item.Properties.Where(p => p.Tag == Rules.ForkLoreAlias.CopyTag).ToList()) w.System<EffectSystem>().RemoveItemProperty(item, copy);
     }
 
     [NwFunc("RemoveItemProperty")]
@@ -182,6 +201,7 @@ static class ItemPropertyFunctions
         if (c.Obj<Item>(0) is not { } item || item.Properties.FirstOrDefault(p => p.Id == want.Id) is not { } ip) return null;
         int before = c.World.Inventory.Rules.GoldValue(item);
         if (!c.World.System<EffectSystem>().RemoveItemProperty(item, ip)) return null;
+        if (Rules.ForkLoreAlias.IsLoreBonus(c.World, ip)) DropLoreCopies(c.World, item);
         bool sameTick = item.HeldAt == c.World.Time;
         int? held = item.HeldValue is { } h && sameTick ? h : before;
         var removed = sameTick && item.RemovedProperties != null ? item.RemovedProperties : new List<ItemProperty>();

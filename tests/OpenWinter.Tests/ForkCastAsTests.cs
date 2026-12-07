@@ -3,6 +3,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Spells;
@@ -94,5 +95,22 @@ public class ForkCastAsTests
             "ApplyEffectToObject(DURATION_TYPE_TEMPORARY, EffectAbilityIncrease(ABILITY_STRENGTH, 2), GetSpellTargetObject(), 600.0);");
         Assert.True(ForkCastAs.Cast(w2, c2, Spell, foe2, Location.Invalid, 5));
         Assert.Contains(foe2.Effects, x => x.Type == NwRules.EffectAbilityIncrease && x.Duration == 600f);   // without a cap: 600 s
+    }
+
+    [DataFact]
+    public void ACopiedPowerRunsTheScriptForkPowersGivesIt()
+    {
+        var (w, c, foe) = Make();
+        var table = new MemorySource("castas722");
+        table.Set(ResKey.Of("fork_powers", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\n\n  Spell Script Augment\n0 {Spell} zz_power722 0\n"));
+        w.Resources.AddFirst(table);
+        w.Resources.ClearCaches();
+        Script(w, "zz_power722", "object m = GetModule(); SetLocalInt(m, \"ml\", GetLocalInt(OBJECT_SELF, \"OW_PSI_ML\")); SetLocalInt(m, \"aug\", GetLocalInt(OBJECT_SELF, \"OW_PSI_AUGMENT_USED\")); SetLocalInt(m, \"cl\", GetCasterLevel(OBJECT_SELF));");
+        var m = w.Module.Locals.Ints;
+        c.Society.Seen.Add(foe.Id);
+        c.Locals.Ints["OW_PSI_AUGMENT_USED"] = 6;                      // left by an earlier manifestation
+        Assert.True(ForkCastAs.Cast(w, c, Spell, foe, Location.Invalid, 11));
+        Assert.Equal((11, 0, 11), (m["ml"], m.GetValueOrDefault("aug"), m["cl"]));
+        Assert.False(m.ContainsKey("n"));                              // not the spell's ImpactScript
     }
 }

@@ -15,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkEpicCasting
 {
-    public enum Error { None, Off, NotCaster, NoDesign, NoSlot, Experience, Target, Range, Busy }
+    public enum Error { None, Off, NotCaster, NoDesign, NoSlot, Experience, Target, Range, Busy, StandIn }
 
     public static string Text(Error e) => e switch
     {
@@ -27,6 +27,7 @@ public static class ForkEpicCasting
         Error.Target => "That is no target for this spell.",
         Error.Range => "The target is too far away.",
         Error.Busy => "You are already casting.",
+        Error.StandIn => "The game can only act that spell out in part, and the rules page has that switched off.",
         _ => "",
     };
 
@@ -36,6 +37,7 @@ public static class ForkEpicCasting
     /// <summary>Casting time in seconds. The first seed is the base seed and decides it.</summary>
     public static float CastingSeconds(Design d)
     {
+        if (ForkEpicBookSpells.Get(d.Book) is { } book) return book.Seconds;
         var f = d.Factors ?? new Factors();
         if (f.Quickened) return 0.5f;
         if (f.OneAction) return 3f;
@@ -44,30 +46,41 @@ public static class ForkEpicCasting
     }
 
     /// <summary>The seed's reach in feet; 0 is touch.</summary>
-    static int Reach(int seed) => seed switch { Destroy => 12000, Afflict or Energy or Dispel or Slay => 300, _ => 0 };
+    static int Reach(int seed) => seed switch
+    {
+        Destroy or Transport => 12000, Afflict or Energy or Dispel or Slay or Animate or Transform => 300,
+        Banish or Compel or Summon or Foresee => 75, _ => 0,
+    };
 
     public static float Range(Design d) =>
-        Math.Max(3f, Reach(d.Parts[0].Seed) * Feet * (1 + (d.Factors?.Range ?? 0)));
+        Math.Max(3f, (ForkEpicBookSpells.Get(d.Book)?.Feet ?? Reach(d.Parts[0].Seed) * (1 + (d.Factors?.Range ?? 0))) * Feet);
+
+    /// <summary>Cast on the caster alone, so no target is asked for.</summary>
+    static bool Personal(Design d) => d.Factors?.Personal == true || ForkEpicBookSpells.Get(d.Book)?.Personal == true;
+
+    static int Burnt(Design d) => ForkEpicBookSpells.Get(d.Book)?.Xp ?? (d.Factors?.BurnXp ?? 0) * BurnStep;
 
     public static Error Check(World w, Creature c, int slot, GameObject? target)
     {
         if (!ForkEpicSpells.Enabled(w)) return Error.Off;
         if (!ForkEpicSpells.Caster(w, c) || c.IsDead) return Error.NotCaster;
         if (Get(c, slot) is not { } d || Dc(d, c.Classes.Sum(k => k.Level)) < 0) return Error.NoDesign;
+        if (Compromise(d) && !w.Pnp(PnpRule.EpicCompromise)) return Error.StandIn;
         if (ClassResources.EpicSlotsLeft(w, c) < 1) return Error.NoSlot;
-        int burn = (d.Factors?.BurnXp ?? 0) * BurnStep;
+        int burn = Burnt(d);
         if (burn > 0 && c.Experience - burn < ItemCrafting.XpFloor(w, c)) return Error.Experience;
         if (c.Actions.Any(a => a is EpicCastAction)) return Error.Busy;
-        if (d.Factors?.Personal == true) return Error.None;
+        if (Personal(d)) return Error.None;
         if (target == null || target.Area != c.Area) return Error.Target;
-        if (target is Creature t && t.IsDead != d.Parts.Any(p => p.Seed == Life)) return Error.Target;
+        // The life seed wants a dead creature; the animate dead seed takes either.
+        if (target is Creature t && !d.Parts.Any(p => p.Seed == AnimateDead) && t.IsDead != d.Parts.Any(p => p.Seed == Life)) return Error.Target;
         return target != c && Vector3.Distance(c.Position, target.Position) > Range(d) ? Error.Range : Error.None;
     }
 
     /// <summary>Starts the casting (queued as the creature's action).</summary>
     public static Error Cast(World w, Creature c, int slot, GameObject? target)
     {
-        if (Get(c, slot) is { Factors.Personal: true }) target = c;
+        if (Get(c, slot) is { } own && Personal(own)) target = c;
         var error = Check(w, c, slot, target);
         if (error != Error.None) return error;
         c.Actions.Add(new EpicCastAction(slot, target!.Id));
@@ -85,6 +98,9 @@ public static class ForkEpicCasting
             if (owner is not Creature c || c.IsDead || _broken || Get(c, slot) is not { } d) return ActionStatus.Failed;
             if (_left < 0) { _left = CastingSeconds(d); _at = c.Position; world.Output?.SendMessage(c, $"Casting {d.Name}..."); }
             if (Vector3.Distance(_at, c.Position) > 1f) return ActionStatus.Failed;
+            // Words can't be spoken in silence, unless the spell was made without them.
+            if (ForkEpicBookSpells.Get(d.Book) == null && d.Factors?.NoVerbal != true
+                && c.Effects.Any(e => e.Type == EffectConstants.Of(world)["EFFECT_TYPE_SILENCE"])) return ActionStatus.Failed;
             if ((_left -= dt) > 0) return ActionStatus.InProgress;
             var aim = world.Get(target);
             if (aim == null || aim.Area != c.Area) return ActionStatus.Failed;
@@ -109,22 +125,38 @@ public static class ForkEpicCasting
         int left = ClassResources.EpicSlotsLeft(w, c);
         if (left < 1) return false;
         c.Locals.Ints[ClassResources.EpicSlotsLocal] = left - 1;
-        if (f.BurnXp > 0) CreatureRules.SetXP(w, c, c.Experience - f.BurnXp * BurnStep);
+        var book = ForkEpicBookSpells.Get(d.Book);
+        if (Burnt(d) > 0) CreatureRules.SetXP(w, c, c.Experience - Burnt(d));
         var dice = w.System<Combat.CombatSystem>().Dice;
         int dc = Dc(d, c.Classes.Sum(k => k.Level));
         int bonus = Math.Max(0, CreatureRules.SkillRank(w, c, SkillSpellcraft));
         int roll = !w.System<SkillSystem>().InCombat(c) && bonus + 10 >= dc ? 10 : dice.Roll(20);
         // Backlash cannot be avoided or resisted.
-        if (f.Backlash > 0) HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, f.Backlash).Sum(_ => dice.Roll(6)), 8);
+        int backlash = book?.Backlash ?? f.Backlash;
+        if (backlash > 0) HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, backlash).Sum(_ => dice.Roll(6)), 8);
         if (c.IsDead) return false;
+        // Days of casting pass where one player plays.
+        int days = book?.Days ?? f.Days;
+        if (days > 0 && w.AllObjects.OfType<Creature>().Count(p => p is { IsPC: true, HasPlayer: true }) <= 1) w.Clock.AddHours(24 * days);
         if (bonus + roll < dc)
         {
             w.Output?.SendMessage(c, $"The epic spell fizzles: Spellcraft {bonus + roll} against {dc}.");
             return false;
         }
         w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {dc}.");
-        new Casting(w, c, d, aim).Run();
+        if (book != null) ForkEpicBookSpells.Run(w, c, book, aim, aim.Location);
+        else new Casting(w, c, d, aim).Run();
         return true;
+    }
+
+    /// <summary>The book's save DC of an epic spell: 20 + the modifier of the casting ability.</summary>
+    public static int BookSaveDc(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var casting = c.Classes.Where(k => k.Level > 0 && classes.GetInt(k.Class, "SpellCaster", 0) != 0).MaxBy(k => k.Level);
+        int mod = casting != null ? CreatureRules.AbilityModifier(w, c, PrcCastingAbility.DC(w, c, casting.Class))
+            : Math.Max(CreatureRules.AbilityModifier(w, c, 3), Math.Max(CreatureRules.AbilityModifier(w, c, 4), CreatureRules.AbilityModifier(w, c, 5)));
+        return 20 + mod;
     }
 
     sealed class Casting
@@ -142,11 +174,7 @@ public static class ForkEpicCasting
         {
             _w = w; _c = c; _d = d; _aim = aim; _f = d.Factors ?? new Factors();
             _k = EffectConstants.Of(w);
-            var classes = w.Resources.TwoDA("classes");
-            var casting = c.Classes.Where(k => k.Level > 0 && classes.GetInt(k.Class, "SpellCaster", 0) != 0).MaxBy(k => k.Level);
-            int mod = casting != null ? CreatureRules.AbilityModifier(w, c, PrcCastingAbility.DC(w, c, casting.Class))
-                : Math.Max(CreatureRules.AbilityModifier(w, c, 3), Math.Max(CreatureRules.AbilityModifier(w, c, 4), CreatureRules.AbilityModifier(w, c, 5)));
-            _saveDc = 20 + mod + _f.SaveDc;                                      // the book: 20 + ability modifier
+            _saveDc = BookSaveDc(w, c) + _f.SaveDc;
             _level = c.Classes.Sum(k => k.Level);
             _info = new SpellCastInfo
             {
@@ -155,11 +183,18 @@ public static class ForkEpicCasting
             };
         }
 
+        readonly HashSet<Part> _done = [];
+        int _banish = -1;
+
         public void Run()
         {
-            foreach (var target in Targets())
+            foreach (var aimed in Targets())
+            {
+                // An epic spell counts as 10th level for the reflect seed.
+                var target = aimed != _c && aimed is Creature t && ForkEpicShields.TurnsSpell(_w, t, ForkEpicSpells.BookLevel) ? _c : aimed;
                 foreach (var part in _d.Parts)
                     if (!target.IsDestroyed) Apply(part, target);
+            }
         }
 
         IEnumerable<GameObject> Targets()
@@ -202,7 +237,9 @@ public static class ForkEpicCasting
         {
             float shortest = _d.Parts.Where(p => !Instant(p.Seed)).Select(p => p.Seed switch
             {
-                Afflict => 20 * 60f, Conceal => 200 * 60f, Fortify => 20 * 3600f, _ => 24 * 3600f,
+                Afflict or Reveal => 20 * 60f, Conceal => 200 * 60f, Fortify or Compel => 20 * 3600f, Reflect => 12 * 3600f,
+                Animate or Summon => 120f,                                       // 20 rounds
+                _ => 24 * 3600f,
             }).DefaultIfEmpty(0).Min();
             return shortest * (1 + _f.Duration);
         }
@@ -214,7 +251,7 @@ public static class ForkEpicCasting
             var e = new Effect { Type = _k["EFFECT_TYPE_" + type], SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level };
             for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
             if (condition != null) e.Strings[0] = condition;
-            e.Tag = EffectTag;
+            e.Tag = _f.Dismissible ? DismissTag : EffectTag;
             float seconds = Seconds();
             _w.System<EffectSystem>().Apply(e, _f.Permanent ? _k.Permanent : _k.Temporary, target, seconds);
         }
@@ -298,18 +335,196 @@ public static class ForkEpicCasting
                         CreatureRules.SetXP(_w, creature, (CreatureRules.XPForLevel(_w, level - 1) + CreatureRules.XPForLevel(_w, level)) / 2);
                     return;
                 }
-                case Ward:
-                    if (IsEnergy(p.Choice)) Put(target, "DAMAGE_RESISTANCE", EnergyOf(p.Choice).Damage, 5 + n, 0, 0);
-                    else
-                        foreach (int type in p.Has("all") ? new[] { 1, 2, 4 } : [2, 4])
-                            Put(target, "DAMAGE_RESISTANCE", type, 5 + n, 0, 0);
+                case Ward: Warded(p, target); return;
+                case Conjure:
+                    if (_done.Add(p)) Create(Conjured[p.Choice]);
                     return;
+                case Contact:
+                    if (creature != null && creature != _c)
+                    {
+                        _w.Output?.SendMessage(_c, $"Your mind touches {creature.DisplayName(_w.Resources.Talk)}.");
+                        _w.Output?.SendMessage(creature, $"{_c.DisplayName(_w.Resources.Talk)} speaks within your mind.");
+                    }
+                    return;
+                case Delude: if (_done.Add(p)) Figments(1 + n); return;
                 case Dispel: Once(target, "DISPELMAGICALL", 10 + n); return;
                 case Conceal:
                     if (p.Has("displacement")) Put(target, "CONCEALMENT", 50, 0);
                     else Put(target, "INVISIBILITY", p.Has("lasting") ? 4 : 1);
                     return;
+                case AnimateDead: if (_done.Add(p)) Raise(p); return;
+                // Animated matter: the game's animated suit of armour stands for the object.
+                case Animate: if (_done.Add(p)) Call("nw_helmhorr"); return;
+                case Summon: if (_done.Add(p)) Call(Outsider(2 + n)); return;
+                case Banish: Banished(p, creature); return;
+                case Compel:
+                {
+                    if (creature == null || creature == _c || !Living(creature) || Resisted(creature) || Saves(creature, NwRules.SaveWill, 1)) return;
+                    Put(creature, p.Choice == "dominate" ? "DOMINATED" : "CHARMED", p.Choice == "dominate" ? 7 : 1);
+                    return;
+                }
+                case Foresee: if (creature != null) Foretell(creature, 1 + n); return;
+                case Reflect:
+                {
+                    // One spell of up to the level goes back on its caster; or the next five (+1 a step) melee or ranged blows.
+                    string tag = p.Choice == "melee" ? ForkEpicShields.ReflectMelee : p.Choice == "ranged" ? ForkEpicShields.ReflectRanged : ForkEpicShields.ReflectSpell;
+                    ForkEpicShields.Hold(_w, _c, tag, _f.Permanent ? 0 : Seconds(), _c.Id, tag == ForkEpicShields.ReflectSpell ? 1 + n : ForkEpicShields.Reflections + n);
+                    return;
+                }
+                case Reveal: Put(_c, "TRUESEEING"); return;
+                case Transform:
+                {
+                    if (creature == null || creature == _c || creature.Plot || Resisted(creature) || Saves(creature, NwRules.SaveFort)) return;
+                    var e = Of("POLYMORPH", Form(p.Choice));
+                    e.Tag = EffectTag;
+                    _w.System<EffectSystem>().Apply(e, _k.Permanent, creature, 0);
+                    return;
+                }
+                case Transport: if (_done.Add(p)) Travel(p); return;
             }
+        }
+
+        void Warded(Part p, GameObject target)
+        {
+            // Magic: spells up to the level can't touch the creature. Creature: its kind can't strike the warded one in melee.
+            if (p.Choice == "magic") { Put(target, "SPELLLEVELABSORPTION", 1 + p.Extra, 0, 0); return; }
+            float seconds = _f.Permanent ? 0 : Seconds();
+            if (p.Choice == "creature")
+            {
+                if (target is Creature kind) ForkEpicShields.Hold(_w, _c, ForkEpicShields.Hedge, seconds, _c.Id, 0, CreatureRules.CreatureType(_w, kind));
+                return;
+            }
+            if (target is not Creature on) return;
+            // A weapon's own damage (4096) counts with the physical kinds.
+            int[] types = IsEnergy(p.Choice) ? [EnergyOf(p.Choice).Damage] : p.Has("all") ? [1, 2, 4, 4096] : [2, 4, 4096];
+            ForkEpicShields.RaiseWard(_w, on, seconds, _c.Id, 5 + p.Extra, types);
+        }
+
+        /// <summary>An object of the conjure seed, in the caster's pack for as long as the spell lasts.</summary>
+        void Create(string resref)
+        {
+            if (_w.Inventory.CreateOn(resref, _c, 1, "") is not { } item) return;
+            item.Droppable = false;
+            if (!_f.Permanent) _w.After(Seconds(), () => { if (!item.IsDestroyed) _w.Destroy(item); });
+        }
+
+        /// <summary>Figments of the creature aimed at (or of the caster): they only stand there, and vanish when struck.</summary>
+        void Figments(int count)
+        {
+            var like = _aim as Creature ?? _c;
+            for (int i = 0; i < count; i++)
+            {
+                var at = new Location(_aim.Location.Area, _aim.Position + new Vector3(1.2f * (i + 1), 0, 0), _aim.Location.FacingDegrees);
+                if (_w.Inventory.CopyObject(like, at, null, ForkEpicShields.Figment, false) is not Creature image) return;
+                ForkEpicShields.Unreal(_w, image);
+                if (!_f.Permanent) _w.After(Seconds(), () => { if (!image.IsDestroyed) _w.Destroy(image); });
+            }
+        }
+
+        bool Living(Creature c) => CreatureRules.CreatureType(_w, c) is not ("Undead" or "Construct");
+
+        /// <summary>Undead of the chosen kind under the caster's command: as many as the Hit Dice buy (four at most), taking
+        /// the place of those this seed raised before.</summary>
+        void Raise(Part p)
+        {
+            if (_c.Area is not { } area) return;
+            var minions = Society.AssociateService.AllAssociates(_w, _c).Where(a => a.Tag == UndeadTag).ToList();
+            foreach (var old in minions) Society.AssociateService.Remove(_w, _c, old);
+            string resref = Undead[p.Choice == "" ? "skeleton" : p.Choice].ResRef;
+            int budget = 20 + 2 * p.Extra, count = 1;      // as many as the Hit Dice buy, twenty at most
+            for (int i = 0; i < count; i++)
+            {
+                var at = _aim.Position + new Vector3(1.2f * i, 0, 0);
+                if (ObjectFunctions.Spawn(_w, 1, resref, area, at, 0) is not Creature minion) return;
+                if (i == 0) count = Math.Clamp(budget / Math.Max(1, minion.Classes.Sum(k => k.Level)), 1, 20);
+                minion.Tag = UndeadTag;
+                Society.AssociateService.Add(_w, _c, minion, Society.AssociateService.Henchman);
+            }
+        }
+
+        /// <summary>A summoned creature at the target, for the spell's duration.</summary>
+        void Call(string resref)
+        {
+            var e = new Effect { Type = _k.SummonCreature, SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level, Tag = EffectTag };
+            e.Strings[0] = resref;
+            e.Ints[0] = -1;
+            e.Ints[1] = 1;
+            e.Ints[2] = -1;
+            _w.System<EffectSystem>().ApplyAtLocation(e, _f.Permanent ? _k.Permanent : _k.Temporary, _aim.Location, Seconds());
+        }
+
+        static readonly string[] Outsiders =
+            ["nw_s_imp", "nw_imp", "nw_dmquasit", "nw_s_slaadred", "nw_slaadred", "nw_s_succubus", "nw_s_slaadgrn", "nw_s_vrock", "nw_demon"];
+
+        /// <summary>The strongest of the game's outsiders within the Challenge Rating, else the weakest there is.</summary>
+        string Outsider(int rating)
+        {
+            var found = Outsiders.Select(r => (ResRef: r, Cr: _w.Resources.ReadGff(r, OpenWinter.Aurora.Resources.ResType.Utc)?.GetFloat("ChallengeRating")))
+                .Where(o => o.Cr != null).OrderBy(o => o.Cr).ToList();
+            if (found.Count == 0) return Outsiders[0];
+            var fits = found.Where(o => o.Cr <= rating).ToList();
+            return fits.Count > 0 ? fits[^1].ResRef : found[0].ResRef;
+        }
+
+        /// <summary>Up to 14 Hit Dice (+2 a step) of outsiders are gone: the target and, without an area, others of its kind
+        /// within 30 feet. Each has spell resistance and a Will save; the sent-away die so a module's death scripts run.</summary>
+        void Banished(Part p, Creature? target)
+        {
+            if (_banish < 0) _banish = 14 + 2 * p.Extra;
+            if (target == null) return;
+            List<Creature> found = [target];
+            if (_f.Area == "" && target == _aim)
+                found.AddRange(_w.AllObjects.OfType<Creature>().Where(o => o != target && o != _c && o.Area == target.Area && !o.IsDead
+                    && _w.Factions.IsEnemy(_c, o) && Vector3.Distance(o.Position, target.Position) <= 30 * Feet));
+            foreach (var one in found)
+            {
+                int dice = one.Classes.Sum(k => k.Level);
+                if (one == _c || one.IsPC || one.Plot || one.IsDead || dice > _banish) continue;
+                if (p.Choice != "other" && CreatureRules.CreatureType(_w, one) != "Outsider") continue;
+                if (Resisted(one) || Saves(one, NwRules.SaveWill)) continue;
+                _banish -= dice;
+                Once(one, "DEATH", 0, 1);
+            }
+        }
+
+        /// <summary>Facts about the target, in the book's order: level, class, alignment, then what else it is.</summary>
+        void Foretell(Creature target, int count)
+        {
+            string law = target.LawfulChaotic >= 70 ? "Lawful" : target.LawfulChaotic <= 30 ? "Chaotic" : "Neutral";
+            string good = target.GoodEvil >= 70 ? "Good" : target.GoodEvil <= 30 ? "Evil" : "Neutral";
+            string[] facts =
+            [
+                $"Level: {target.Classes.Sum(k => k.Level)}",
+                $"Class: {string.Join(", ", target.Classes.Where(k => k.Level > 0).Select(k => $"{Progression.ProgressionRules.ClassName(_w, k.Class)} {k.Level}"))}",
+                $"Alignment: {(law == good ? "Neutral" : law + " " + good)}",
+                $"Hit points: {HitPoints.Current(target)}",
+                $"Creature type: {CreatureRules.CreatureType(_w, target)}",
+                $"Armor class: {CreatureRules.ArmorClass(_w, target).Total}",
+            ];
+            foreach (string fact in facts.Take(count)) _w.Output?.SendMessage(_c, fact);
+        }
+
+        /// <summary>To the target at once, with the companions within reach; or into a faster time stream for 5 rounds.</summary>
+        void Travel(Part p)
+        {
+            if (p.Choice == "timestop")
+            {
+                var stop = Of("TIMESTOP");
+                _w.System<EffectSystem>().Apply(stop, _k.Temporary, _c, 30f);
+                return;
+            }
+            var along = Society.AssociateService.AllAssociates(_w, _c)
+                .Where(a => a.Area == _c.Area && !a.IsDead && Vector3.Distance(a.Position, _c.Position) <= 3f).ToList();
+            var to = _aim.Location;
+            _w.Jump(_c, to);
+            foreach (var a in along) _w.Jump(a, to);
+        }
+
+        Effect Of(string type, params int[] ints)
+        {
+            var e = new Effect { Type = _k["EFFECT_TYPE_" + type], SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            return e;
         }
 
         void Fortified(Part p, GameObject target)
@@ -343,5 +558,18 @@ public static class ForkEpicCasting
         }
     }
 
-    public const string EffectTag = "OW_EPIC_OWN";
+    public const string EffectTag = "OW_EPIC_OWN", DismissTag = "OW_EPIC_DISMISS", UndeadTag = "OW_EPIC_UNDEAD";
+
+    /// <summary>Ends the caster's own dismissible epic effects, wherever they are. Returns how many went.</summary>
+    public static int Dismiss(World w, Creature c)
+    {
+        int gone = 0;
+        foreach (var o in w.AllObjects.Where(o => o.Effects.Count > 0).ToList())
+            foreach (var e in o.Effects.Where(e => e.Tag == DismissTag && e.Creator == c.Id).ToList())
+            {
+                w.System<EffectSystem>().Remove(o, e);
+                gone++;
+            }
+        return gone;
+    }
 }

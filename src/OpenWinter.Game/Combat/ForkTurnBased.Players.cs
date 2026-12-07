@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// Turn-based combat and the players (a fork addition): whose turn waits for one, and the button that ends it, a row of
-/// the status strip (<see cref="ForkStatus"/>). Under party control the turns of a player's companions are hers too
+/// the group "turn" of the status channel (<see cref="ForkStatus"/>), which the initiative bar shows as a button. Under party control the turns of a player's companions are hers too
 /// (<see cref="ForkPartyControl.Commander"/>).
 /// </summary>
 public sealed partial class ForkTurnBased
@@ -33,7 +33,7 @@ public sealed partial class ForkTurnBased
     IEnumerable<StatusRow> TurnRows(World w, Creature pc)
     {
         if (Mine(pc) is not { } c) yield break;
-        yield return new StatusRow { Id = TurnRow, Title = "End turn", Value = c.DisplayName(w.Resources.Talk), Kind = StatusKind.Action, Act = EndTurnAct };
+        yield return new StatusRow { Id = TurnRow, Group = Group, Title = "End turn", Value = c.DisplayName(w.Resources.Talk), Kind = StatusKind.Action, Act = EndTurnAct };
     }
 
     void OfferEndTurn()

@@ -53,7 +53,7 @@ public partial class CheatWindow
         }
         // only the lists are redrawn, so a search box keeps its text and the cursor
         if (!Visible || !Self) return;
-        if ((Page)_tab == Page.Spells && classes) Rebuild();
+        if ((Page)_tab is Page.Spells or Page.Character && classes) Rebuild();
         if ((Page)_tab == Page.Feats) Fill(CatalogueOf("feat"));
         if ((Page)_tab == Page.Skills) FillSkills();
     }
@@ -137,7 +137,7 @@ public partial class CheatWindow
     {
         _body.AddChild(Ui.Section("Nothing used up"));
         _noCost = new CheckBox { Name = "CheatNoCost", Text = UiLanguage.T("Spells, power points and daily uses are not used up"), FocusMode = FocusModeEnum.None, Disabled = true };
-        _noCost.Toggled += on => Do("cheat-nocost", new { target = _target, on });
+        _noCost.Toggled += on => Change("cheat-nocost", new { target = _target, on });
         _body.AddChild(_noCost);
         _session.Request("cheat-nocost", new { target = _target });
 

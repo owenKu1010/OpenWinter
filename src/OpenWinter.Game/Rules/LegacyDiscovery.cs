@@ -94,6 +94,12 @@ public static class LegacyDiscovery
 
     static string Plain(string label) => new(label.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
+    /// <summary>
+    /// Whether something carries the ability out. A SCRIPT row only fires <see cref="LegacyAbilities.Event"/>, which nothing answers yet,
+    /// except the codes the engine does itself (<see cref="LegacyAbilities.Handles"/>): the rest stay listed and can't be chosen.
+    /// </summary>
+    public static bool Works(string kind, string param) => kind != "SCRIPT" || param == "speed" || LegacyAbilities.Handles(param);
+
     public static List<Ability> Abilities(World w)
     {
         var list = new List<Ability>();
@@ -108,7 +114,7 @@ public static class LegacyDiscovery
                 if (label.Length == 0 || letter.Length != 1) continue;
                 string param = Cell(t, r, "Param1");
                 list.Add(new Ability(r, label, Cell(t, r, "Name") is { Length: > 0 } n ? n : label, char.ToUpperInvariant(letter[0]), kind, param,
-                    t.GetInt(r, "CL", 0), Cell(t, r, "Desc"), kind != "SPELL" || labels.Contains(Plain(param))));
+                    t.GetInt(r, "CL", 0), Cell(t, r, "Desc"), kind == "SPELL" ? labels.Contains(Plain(param)) : Works(kind, param)));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -299,6 +305,7 @@ public static class LegacyDiscovery
         if (item != null) Strip(w, c, item);
         ForkLegacyCost.Abandon(w, c);
         DropRituals(c);
+        LegacyAbilities.Apply(w, c);                     // with no legacy item left, takes off what it hung on the character
         double seconds = AbandonHours * (double)w.Clock.HourMs / 1000.0;
         w.SkipTime(seconds);
         w.Clock.Advance(seconds);
@@ -313,7 +320,17 @@ public static class LegacyDiscovery
             .Where(a => a is { Kind: "SPELL", PerDay: -1 }).Select(a => LegacyAbilities.SpellOf(w, a!.Param1)).Where(s => s >= 0).ToHashSet();
         foreach (var e in c.Effects.Where(x => x.Creator == c.Id && lasting.Contains(x.SpellId)).ToList()) effects.RemoveOnly(c, e);
         foreach (var p in item.Properties.Where(p => p.Tag == LegacyAbilities.PropertyTag).ToList()) effects.RemoveItemProperty(item, p);
-        bool Ours(string name) => name.StartsWith("OW_LEG_", StringComparison.Ordinal);
+        // what its abilities brought into the world goes with them
+        if (LegacyAbilities.IsMounted(item)) ForkOwnedMounts.Dismiss(w, c, item.Locals.Ints[LegacyAbilities.MountedLocal]);
+        foreach (var companion in w.AllObjects.OfType<Creature>().Where(x => x.Master == c.Id && !x.IsDestroyed && x.Locals.Ints.GetValueOrDefault(LegacyAbilities.CompanionLocal) > 0).ToList())
+            w.Destroy(companion);
+        bool mind = LegacyAbilities.Slots(w, item).Any(s => LegacyAbilities.Read(w, s.Row) is { Kind: "SCRIPT", Param1: "sentient" });
+        string[] minds =
+        [
+            LegacyAbilities.ItemIntLocal, LegacyAbilities.ItemWisLocal, LegacyAbilities.ItemChaLocal, LegacyAbilities.ItemLawLocal, LegacyAbilities.ItemGoodLocal,
+            LegacyAbilities.ItemEgoLocal, LegacyAbilities.ItemMasterLocal, LegacyAbilities.ItemTriedLocal, LegacyAbilities.ItemWarnedLocal,
+        ];
+        bool Ours(string name) => name.StartsWith("OW_LEG_", StringComparison.Ordinal) || mind && minds.Contains(name);
         foreach (var name in item.Locals.Ints.Keys.Where(Ours).ToList()) { item.Locals.Ints.Remove(name); item.Locals.Touch(name); }
         foreach (var name in item.Locals.Floats.Keys.Where(Ours).ToList()) { item.Locals.Floats.Remove(name); item.Locals.Touch(name); }
         foreach (var name in item.Locals.Strings.Keys.Where(Ours).ToList()) { item.Locals.Strings.Remove(name); item.Locals.Touch(name); }

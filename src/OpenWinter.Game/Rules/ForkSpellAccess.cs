@@ -49,6 +49,8 @@ public static partial class CreatureRules
                 if (old >= 0 && SpellLevelForClass(w, cls, old) is >= 0 and var at) return at;
             }
         }
+        if (Spells.ForkElementCaster.SectLevel(w, c, cls, spell) is >= 0 and var sect) return sect;   // request 716
+        if (ForkSpellLists.KnownDomainLevel(w, c, cls, spell) is >= 0 and var known) return known;   // request 717
         int own = SpellLevelForClass(w, cls, spell);
         if (own >= 0) return own;
         // A spell the tabletop list no longer has stays usable where the character already holds it.

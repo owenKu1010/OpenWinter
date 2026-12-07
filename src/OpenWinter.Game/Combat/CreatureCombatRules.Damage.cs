@@ -79,6 +79,9 @@ public sealed partial class CreatureCombatRules
         for (int m = 0; m < mult; m++)
         {
             int rolled = DifficultyDice(a, s);
+            // Request 736-4: luck on a low weapon damage roll.
+            if (m == 0 && WeaponDiceOf(a, s) is var (dice, faces) && rolled * 2 < dice * (faces + 1) && ForkLuckFeats.Take(_w, c, "damage"))
+                rolled = DifficultyDice(a, s);
             d.WeaponRoll += rolled;
             d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"

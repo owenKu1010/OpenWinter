@@ -60,13 +60,24 @@ static class CreatureAbilityFunctions
 
     // A skill the creature can't use (untrained-only with no ranks) reads 0 in the original, not -1.
     [NwFunc("GetSkillRank")]
-    static object? SkillRank(Call c) => Cr(c, 1) is { } cr
-        ? CreatureRules.HasSkill(c.World, cr, c.I(0)) || c.I(2) != 0 ? CreatureRules.SkillRank(c.World, cr, c.I(0), c.I(2) != 0) : 0
-        : -1;
+    static object? SkillRank(Call c)
+    {
+        if (Cr(c, 1) is not { } cr) return -1;
+        int Rank(int skill) => CreatureRules.HasSkill(c.World, cr, skill) || c.I(2) != 0 ? CreatureRules.SkillRank(c.World, cr, skill, c.I(2) != 0) : 0;
+        // request 738: a script listed in fork_lore_alias asks for Knowledge when it says Lore
+        var alias = ForkLoreAlias.Of(c.World, c, c.I(0), bonus: false);
+        return alias.Count > 0 ? alias.Max(Rank) : Rank(c.I(0));
+    }
 
     [NwFunc("GetIsSkillSuccessful")]
-    static object? SkillCheck(Call c) =>
-        Cr(c, 0) is { } cr && CreatureRules.SkillCheck(c.World, cr, c.I(1), c.I(2), versus: c.Self) ? 1 : 0;
+    static object? SkillCheck(Call c)
+    {
+        if (Cr(c, 0) is not { } cr) return 0;
+        int skill = c.I(1);
+        if (ForkLoreAlias.Of(c.World, c, skill, bonus: false) is { Count: > 0 } alias)
+            skill = alias.MaxBy(s => CreatureRules.HasSkill(c.World, cr, s) ? CreatureRules.SkillRank(c.World, cr, s) : int.MinValue);
+        return CreatureRules.SkillCheck(c.World, cr, skill, c.I(2), versus: c.Self) ? 1 : 0;
+    }
 
     // ---------------------------------------------------------------- spells
 

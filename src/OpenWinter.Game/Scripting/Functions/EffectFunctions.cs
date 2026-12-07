@@ -125,8 +125,18 @@ static class EffectFunctions
     [NwFunc("EffectDamageImmunityIncrease")] static object? DmgImmInc(Call c) => New(c, "DAMAGE_IMMUNITY_INCREASE", c.I(0), c.I(1));
     [NwFunc("EffectDamageImmunityDecrease")] static object? DmgImmDec(Call c) => New(c, "DAMAGE_IMMUNITY_DECREASE", c.I(0), c.I(1));
     [NwFunc("EffectTemporaryHitpoints")] static object? TempHp(Call c) => c.I(0) < 0 ? Invalid(c) : New(c, "TEMPORARY_HITPOINTS", c.I(0));
-    [NwFunc("EffectSkillIncrease")] static object? SkillInc(Call c) => ValidSkill(c, c.I(0)) ? New(c, "SKILL_INCREASE", c.I(0), c.I(1)) : Invalid(c);
-    [NwFunc("EffectSkillDecrease")] static object? SkillDec(Call c) => ValidSkill(c, c.I(0)) ? New(c, "SKILL_DECREASE", c.I(0), c.I(1)) : Invalid(c);
+    [NwFunc("EffectSkillIncrease")] static object? SkillInc(Call c) => ValidSkill(c, c.I(0)) ? SkillChange(c, "SKILL_INCREASE") : Invalid(c);
+    [NwFunc("EffectSkillDecrease")] static object? SkillDec(Call c) => ValidSkill(c, c.I(0)) ? SkillChange(c, "SKILL_DECREASE") : Invalid(c);
+
+    /// <summary>One skill's change, or (request 738, a script of fork_lore_alias changing Lore) a link of one for each Knowledge skill.</summary>
+    static Effect SkillChange(Call c, string type)
+    {
+        var alias = Rules.ForkLoreAlias.Of(c.World, c, c.I(0), bonus: true);
+        if (alias.Count == 0) return New(c, type, c.I(0), c.I(1));
+        var made = New(c, type, alias[0], c.I(1));
+        foreach (int skill in alias.Skip(1)) made = Linked(c, New(c, type, skill, c.I(1)), made);
+        return made;
+    }
     [NwFunc("EffectTurned")] static object? Turned(Call c) => State(c, "TURNED", 4);
     [NwFunc("EffectHitPointChangeWhenDying")] static object? HpChangeDying(Call c) => c.F(0) == 0 ? Blank() : Sub(WithFloats(New(c, "HITPOINTCHANGEWHENDYING"), c.F(0)), 0);
     [NwFunc("EffectInvisibility")]
@@ -260,6 +270,11 @@ static class EffectFunctions
         var child = c.E(0);
         var parent = c.E(1);
         if (!parent.IsValid) return child.IsValid ? child.Copy() : parent;
+        return Linked(c, child, parent);
+    }
+
+    static Effect Linked(Call c, Effect child, Effect parent)
+    {
         var link = parent.Copy(false);
         link.Linked.Clear();
         // The child's effects go on before the parent's.

@@ -332,6 +332,7 @@ public sealed partial class CastSpellAction : GameAction
         if (target is Creature below && below != owner && Rules.CreatureRules.IsBurrowing(below)) return Feedback(world, owner, "You can't reach it under the ground.");
 
         if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
+        if (Combat.ForkCannotTarget.Barred(target, owner)) return Feedback(world, owner, Combat.ForkCannotTarget.Refusal);   // request 721
 
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
         if (FormAbility && !Rules.ForkFormAbility.Allow(world, (Creature)owner, Spell)) return Feedback(world, owner, "You can't use that ability now.");
@@ -706,6 +707,7 @@ public sealed partial class CastSpellAction : GameAction
 
         // Item creation that can't be made: told before anything is spent (the slot stays)
         if (!Fake && !IsItem && !IsPower && owner is Creature previewer && previewer.IsPC && target is Item blankTarget && Rules.ItemCreation.Preview(world, previewer, _info, blankTarget)) return false;
+        if (!Fake && !IsItem && !IsPower && owner is Creature filler && target is Item vessel && Rules.ForkSpellVessel.Preview(world, filler, _info, vessel)) return false;   // request 720
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
@@ -763,6 +765,7 @@ public sealed partial class CastSpellAction : GameAction
                 && ((UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && FeatId < 0 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
                     || Combat.ForkClassRules.Pnp(world) && (IsPower || FeatId < 0 && _slot?.Kind == SlotKind.Ability && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
                         && !Rules.NullField.IsSupernatural(world, Spell)))
+                && !(_slot is { Kind: SlotKind.Ability } && Combat.ForkClassRules.Pnp(world) && caster.SpellAbilities.Any(a => a.Spell == Spell && a.Supernatural))   // request 731
                 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))
@@ -999,7 +1002,15 @@ public sealed partial class CastSpellAction : GameAction
             if (IsPower) caster = Rules.ForkRemoteView.OntoBody(world, caster, info);   // 接口 328: a power at the sensor itself is the body's
             // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
             if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
+            if (!IsPower && !Fake && caster is Creature infuser && world.Get<Item>(Target) is { } instrument && Rules.ForkSpellVessel.TryInfuse(world, infuser, info, instrument)) return;   // request 720
             string? script = IsPower ? _slot!.Script : null;
+            // request 722: a copied power runs the script fork_powers gives it, as a power
+            string? copied = Copy && !IsPower ? Rules.ForkCastAs.PowerScript(world, Spell) : null;
+            if (copied != null)
+            {
+                script = copied;
+                if (caster is Creature copier) Rules.ForkPsionics.PublishCopy(world, copier, info.CasterLevel, info.SpellLevel >= 0 ? info.SpellLevel : SpellTable.Innate(world, Spell), Spell);
+            }
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
             {
                 info.Emitter = emitter.Id;
@@ -1016,13 +1027,19 @@ public sealed partial class CastSpellAction : GameAction
                     return;
                 }
             }
+            // Request 735-3: a touch spell the caster holds, for its next unarmed or natural blow.
+            if (!Fake && world.Get(_emitter) == null && caster is Creature keeps && Rules.ForkSpellEmitter.Keeps(world, keeps, Spell, Target))
+            {
+                Rules.ForkSpellEmitter.Hold(world, keeps, keeps, info, script, Rules.ForkSpellEmitter.SelfTag, IsPower);
+                return;
+            }
             // Share Spells' other half: a spell on "you" put on the partner instead
             using var onto = caster is Creature giver ? Combat.ForkCompanion.Onto(world, giver, info, FeatId, IsPower) : null;
             var cast = onto?.Info ?? info;
             var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
             // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
             if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast, FullRoundSpontaneous(world, joined))) return;
-            world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
+            world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower || copied != null);
             if (Themed(caster) is { } marked) Rules.ForkSpellThematics.Hit(world, marked, world.Get(Target), cast.TargetLocation);   // request 688
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);

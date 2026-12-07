@@ -4956,6 +4956,25 @@ effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace)
     return NWNXPopEffect();
 }
 
+// Request 721: for fSeconds oWho can't attack, cast at or use anything on oWhom (0 or less lifts it). 1 when done.
+int OW_CannotTarget(object oWho, object oWhom, float fSeconds)
+{
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oWhom);
+    NWNXPushObject(oWho);
+    NWNXCall("NWNX_OpenWinter", "CannotTarget");
+    return NWNXPopInt();
+}
+
+// Request 731: a living spell engulfs oTarget, or all it can (OBJECT_INVALID). How many failed the save, or -1.
+int OW_Engulf(object oLivingSpell, object oTarget = OBJECT_INVALID)
+{
+    NWNXPushObject(oLivingSpell);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "Engulf");
+    return NWNXPopInt();
+}
+
 int OW_QuickRecovery(object oCreature)
 {
     NWNXPushObject(oCreature);
@@ -7100,11 +7119,17 @@ int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
 
 // 接口 424. Sets oCreature on fire for nRounds rounds (1d6 fire damage a round; water puts it out), lit by oSource (may be OBJECT_INVALID).
 // Returns 1 burning, 0 cannot burn (dead, swimming, 0 rounds), -5 classic rules.
-int OW_Ignite(object oCreature, int nRounds, object oSource = OBJECT_INVALID)
+int OW_Ignite(object oCreature, int nRounds, object oSource = OBJECT_INVALID, int nDice = 1, int nSides = 6, int nDouseDC = 0)
 {
     NWNXPushObject(oCreature);
     NWNXPushInt(nRounds);
     NWNXPushObject(oSource);
+    if (nDice != 1 || nSides != 6 || nDouseDC != 0)
+    {
+        NWNXPushInt(nDice);
+        NWNXPushInt(nSides);
+        NWNXPushInt(nDouseDC);
+    }
     NWNXCall("NWNX_OpenWinter", "Ignite");
     return NWNXPopInt();
 }
@@ -8913,5 +8938,45 @@ int OW_SimulacrumHD(object oOriginal)
 {
     NWNXPushObject(oOriginal);
     NWNXCall("NWNX_OpenWinter", "SimulacrumHD");
+    return NWNXPopInt();
+}
+
+// Request 719 (mist creature): the next area or effect spell oCaster casts comes alive as a living spell that obeys
+// it (ECS). The ability's daily use is the feat's. OW_YES, or OW_NO when it can't be (classic rules, old engine).
+int OW_LivingSpellReady(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "LivingSpellReady");
+    return NWNXPopInt() == OW_YES ? OW_YES : OW_NO;
+}
+
+// Request 719 (dream-born): the ability modifier oCreature's special ability DCs use for nAbility (ABILITY_*):
+// Intelligence's instead of Wisdom's or Charisma's when its template allows and it is better.
+int OW_AbilityDcModifier(object oCreature, int nAbility)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXCall("NWNX_OpenWinter", "AbilityDcModifier");
+    return NWNXPopInt();
+}
+
+// A Chosen of Deneir's advanced turning (request 719): one turn undead use against oTarget alone, nBonus on the check and damage.
+// 1 done, 0 no use left, -1 cannot be turned, -2 has yet to choose turn or rebuke, -5 classic rules.
+int OW_TurnOne(object oTurner, object oTarget, int nBonus = 4)
+{
+    NWNXPushInt(nBonus);
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oTurner);
+    NWNXCall("NWNX_OpenWinter", "TurnOne");
+    return NWNXPopInt();
+}
+
+// Request 720: oItem takes in oMaker's own spells cast at it as uses a day, nCapacity gold pieces' worth. The script takes the gold and XP.
+int OW_MakeSpellVessel(object oItem, object oMaker, int nCapacity)
+{
+    NWNXPushInt(nCapacity);
+    NWNXPushObject(oMaker);
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "MakeSpellVessel");
     return NWNXPopInt();
 }

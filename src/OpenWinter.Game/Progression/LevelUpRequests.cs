@@ -165,7 +165,7 @@ public static class LevelUpRequests
     {
         var history = c.Template.GetList("LvlStatList");
         if (history.Count > 0 && history[^1].Has("LvlStatClass")) return (int)history[^1].GetInt("LvlStatClass");
-        return c.Classes.Count > 0 ? c.Classes[^1].Class : -1;
+        return Rules.ForkRaceCast.LastLevelled(c)?.Class ?? -1;
     }
 
     /// <summary>

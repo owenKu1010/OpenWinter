@@ -549,14 +549,9 @@ public partial class CheatWindow
         var phase = Number(moon, "CheatMoon", 0, 7, 4);
         moon.AddChild(Ui.Button("Set", () => Do("cheat-time", new { moon = (int)phase.Value })));
         moon.AddChild(Ui.Text("0 new, 4 full", Ui.TextStyle.Caption, Palette.TextSecondary));
-        foreach (var (key, label, max) in new[] { ("cold", "Cold", 5), ("heat", "Heat", 5), ("dust", "Dust", 5), ("altitude", "Altitude", 3), ("wind", "Wind", 6), ("lava", "Lava", 2) })
-        {
-            var mark = Line(label);
-            var value = Number(mark, $"CheatMark_{key}", 0, max, 0);
-            var k = key;
-            mark.AddChild(Ui.Button("Set", () => Do("cheat-weather", new Dictionary<string, int> { [k] = (int)value.Value })));
-        }
-        _body.AddChild(Note("Cold to lava mark the area you are in; 0 takes the mark off.", Palette.TextSecondary));
+        var marks = Ui.Ghost("Mark terrain, climate and hazards…", () => { _markGroup = "Weather and hazards"; Tab((int)Page.Marks); });
+        marks.Name = "CheatToMarks";
+        _body.AddChild(marks);
 
         _body.AddChild(Ui.Section("Waiting and crafting"));
         var days = Line("Wait days");

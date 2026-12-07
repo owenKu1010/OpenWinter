@@ -25,6 +25,9 @@ public static class TurnFeed
     /// <summary>The move row of the player's own creature, or null.</summary>
     public static StatusEntry? Move => _rows.FirstOrDefault(r => r.Id == "turn:move");
 
+    /// <summary>The row that ends the turn under way, while this player may (the server's ForkTurnBased.TurnRow), or null.</summary>
+    public static StatusEntry? EndTurn => _rows.FirstOrDefault(r => r.Id == "ow_turn");
+
     public static void Set(IReadOnlyList<StatusEntry> rows)
     {
         // The same rows again (the time of the message moves on every send): nothing to tell.

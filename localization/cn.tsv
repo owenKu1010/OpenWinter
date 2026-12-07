@@ -7545,6 +7545,9 @@ ClassReason: requires character level {0}.	需要角色等级 {0}
 ClassReason: requires {0} level {1}.	需要{0} {1} 级
 ClassReason: only available up to level {0}.	只有 {0} 级以下才能选
 ClassReason: requires a base Fortitude save of {0}.	需要基础强韧豁免 {0}
+ClassReason: requires a base Reflex save of {0}.	需要基础反射豁免 {0}
+ClassReason: requires a base Will save of {0}.	需要基础意志豁免 {0}
+ClassReason: requires {0} of these feats: {1}.	需要以下专长中的 {0} 个：{1}
 ClassReason: requires an epic level.	需要史诗等级
 ClassReason: only under the PnP rules.	只有 PnP 规则能选
 ClassReason: only under the classic rules.	只有经典规则能选
@@ -10633,6 +10636,7 @@ Your item has that ability already.	你的物品已经有那项能力了。
 You can't give that ability another use.	这项能力现在不能增加次数。
 You must be wearing your legacy item.	必须把传古物品穿戴在身上。
 That ability has not woken yet.	这项能力还没有苏醒。
+Your legacy item refuses you.	你的传古物品不听使唤。
 That ability is not activated.	这项能力不需要启动。
 You have no such target.	没有这个目标。
 You can't choose that ability for this feat.	这项能力不能指定给这个专长。
@@ -10916,8 +10920,290 @@ It knows as many tricks as it can learn.	它能学的指令已经学满了。
 That doesn't suit this mount.	这匹坐骑不适用。
 A young animal wears no gear.	幼兽不能装备鞍具。
 That can't be done now.	现在做不到。
+This spell can't be made into an item.	这个法术不能做成物品。
+You can't build a boat while fighting.	战斗中不能造船。
+You already have that boat.	这种船你已经有一艘了。
+Not enough gold for the materials: a rowboat takes 16 gold, a launch 166.	材料费不够：划艇要16金币，小艇要166金币。
+The work failed and half the materials are ruined.	做坏了，损失一半材料。
+The work makes no headway; try again.	这次没有进展，再试一次。
+You have built a rowboat.	你造好了一艘划艇。
+You have built a launch.	你造好了一艘小艇。
+You put the boat away.	你把船收起来了。
+You have no boat. Build one first.	你还没有船，先造一艘。
+Your boat is launched: you can cross deep water in it.	船放好了：可以乘着它过深水。
+You can't put the boat away over deep water.	船还在深水上，靠岸才能收。
+Move to an item	转移到物品
+Move {0} to {1} for a day?	把{0}转移到{1}，持续一天？
+# 陨坑裂隙爬落失败、手册影主仪式与遭遇区（B 线 2026-12-07）
+Your attempt to clamber down to the cave has gone poorly. Sliding, losing traction, and eventually tumbling, you splash into the thick dust of basin. Moments later, hands drag you deep into the dust.	你没能顺利爬到洞口。你一路打滑、失足翻滚，一头栽进盆地厚厚的尘土里。片刻之后，一双双手把你拖进了尘土深处。
+The rite of the shadow-walker costs 10000 gold pieces.	影行者仪式需要 10000 金币。
+The rite of the shadow-walker costs 10000 gold pieces. Pay it?	影行者仪式需要 10000 金币，确定支付吗？
+Pay 10000 gold pieces	支付 10000 金币
+Travel there (EL 4)	前往该区域（EL 4）
+# 着火（需求 714）
+Put out the fire	扑灭火焰
 Players rise again sooner	玩家复生缩短等待
 On: a player raised by a soul jar, a coffin and the like waits one game day (the coffin one hour). Off: the days the book gives.	开启：魂匣、棺木等复生只等 1 个游戏日（棺木 1 小时）。关闭：照原书天数。
+Turn all off	全部关掉
+Switched on: {0}	已开启：{0}
+Recording: {0} steps	记录中：{0} 步
+Level up, a million gold, all restored	升级、给一百万金币、全部恢复
+The levels are taken in the class chosen, with automatic choices, and cannot be undone.	按所选职业升级，选项自动决定，无法还原。
+Test kits	测试组合
+Record what you do in this console (levels, feats, spells, items given, creatures spawned), save it, and apply it again with one press. Changes to one particular item or creature are not recorded. Levels are kept as how many were added.	记录你在作弊台做的操作（升级、专长、法术、给物品、生成生物），存下来后一键重做。针对某一件物品或某一只生物的改动不记录。等级记的是“加了几级”。
+Start recording	开始记录
+Name of the kit	组合名称
+Stop and save	停止并保存
+Nothing has been recorded yet.	还没记录到任何操作。
+Kit {0}	组合 {0}
+{0} ({1} steps)	{0}（{1} 步）
+Sent {0} steps.	已发出 {0} 步。
+Ground marks	场地标记
+Mark terrain, climate and hazards…	标记地形、气候与危害…
+The new rules that only work where something is marked. Most need the tabletop rules to be on.	有些新规则只在标记过的地方生效。大多数需要开着桌面规则。
+Terrain	地形
+Weather and hazards	气候与危害
+Light and magic	光与魔法
+Places	地点
+Objects	物件
+Which object	哪个物件
+Mark	标记
+The whole area	整个区域
+A circle around you	脚下一圈
+Radius (m)	半径（米）
+Only as a circle	只能标一圈
+Only the whole area	只能标整个区域
+Another mark	其他标记
+Marked here now	这里现在的标记
+Remove everything marked here	清掉这里标的全部
+The tabletop rules are off here: most marks do nothing.	这里没开桌面规则：大多数标记不起作用。
+Nothing is marked here.	这里什么都没标。
+Kind of terrain	地形种类
+Forest	森林
+Marsh	沼泽
+Hills	丘陵
+Mountain	山地
+Desert	沙漠
+Frozen	冰原
+Plains	平原
+Beach	海滩
+Rock	岩地
+Aquatic	水域
+City	城市
+Cliff	悬崖
+River	河流
+Lake	湖泊
+Difficult	困难
+Very difficult	极困难
+Undergrowth	灌木丛
+Quicksand	流沙
+Narrow footing (DC)	狭窄立足处（DC）
+Climbable face (DC)	可攀爬面（DC）
+Running water	流水
+Waves	浪况
+Calm	平静
+Rough	起浪
+Stormy	风暴
+No air	没有空气
+Wind (mph)	风速（英里/时）
+Dust storm	沙尘暴
+Smoke	浓烟
+High pass	高山隘口
+High peak	高峰
+Sunburn	曝晒
+Glare	强光反射
+White sand	白沙
+No water to be had	取不到水
+No food to be had	找不到食物
+Contact	接触
+Immersion	浸没
+Shelter	避难处
+Keep the weather as set	固定天气，不随机变化
+Dark	黑暗
+Dim	昏暗
+Bright	明亮
+Dead zone	无效力场
+Magic of the plane	位面魔法特性
+Concentration to cast (DC)	施法须专注（DC）
+Holy or unholy ground	圣地／亵渎地
+Hallowed	圣化
+Desecrated	亵渎
+Plane	位面
+Gravity	重力
+Heavy	重
+Light gravity	轻
+No gravity	无重力
+Objective	客体定向
+Subjective	主观定向
+Stable spot (Limbo)	稳定点（混沌海）
+Shelter from the plane	抵御位面环境
+Graft laboratory	移植实验室
+No crafting here	此处禁止制作
+No teleporting here	此处禁止传送
+No mounting here	此处禁止骑乘
+No turn-based mode here	此处禁用回合制
+Bed to rest in	可休息的床
+Door or container	门或容器状态
+Stuck	卡住
+Barred	上闩
+Secret	暗门
+Hidden (search DC)	隐藏（搜索 DC）
+Bars to squeeze through	可钻过的栅栏
+Airtight	气密
+Plane: Material	主物质界
+Plane: Ethereal	以太界
+Plane: Shadow	阴影界
+Plane: Astral	星界
+Plane: Air	气元素界
+Plane: Earth	土元素界
+Plane: Fire	火元素界
+Plane: Water	水元素界
+Plane: Positive	正能量界
+Plane: Negative	负能量界
+Plane: Ysgard	约瑟园
+Plane: Limbo	虚空区
+Plane: Pandemonium	喧癫空隧
+Plane: Abyss	无底深渊
+Plane: Carceri	卡瑟利
+Plane: Hades	哈迪斯
+Plane: Gehenna	焦炎地狱
+Plane: Baator	巴托九狱
+Plane: Acheron	修罗场
+Plane: Mechanus	机械境
+Plane: Arcadia	世外桃源
+Plane: Celestia	天堂山
+Plane: Bytopia	双生天堂
+Plane: Elysium	极乐境
+Plane: Beastlands	万兽园
+Plane: Arborea	奔放之野
+Plane: Outlands	外域
+Wild magic	狂野魔法
+Dead magic	死魔法
+Limited magic	受限魔法
+Normal magic	正常魔法
+Water	水
+Touchstones need the tabletop rules.	触石地只在桌面规则下使用。
+You don't have the Touchstone feat.	你没有触石地专长。
+You don't have the gold for the journey.	路费不够。
+Forging the link would cost you a level.	建立连接会让你掉级。
+You could not meet the site's demand; no link is forged.	你没能达成该地的条件，没有建立连接。
+You are not linked to a touchstone.	你没有与任何触石地连接。
+That ability is not ready again yet.	这个能力还不能再用。
+No uses are left; return to the site.	次数用完了，要重访该地充能。
+You lose your concentration.	你没能集中精神。
+That is no target for this ability.	这个能力不能以它为目标。
+Shrine at Kahar	卡哈神社
+Sunken City of Pazar	沉没城市柏沙
+Healing Waters of Abu-Ima	阿布-依马的治疗池群
+Pyramid of Amun-Re	阿蒙-拉的金字塔
+Crypt of Badr al-Mosak	巴德尔-莫沙克地穴
+City of the Dead	亡者之都
+Touchstone	触石地
+Travel to a touchstone	前往触石地
+Base ability	基础能力
+Higher ability	高阶能力
+Base ability: Aid	基础能力：援助术
+Base ability: Cure Moderate Wounds	基础能力：治疗中伤
+Base ability: Lesser Restoration	基础能力：次级复原术
+Base ability: Remove Paralysis	基础能力：移除麻痹
+Base ability: Cure Critical Wounds	基础能力：治疗致命伤
+Base ability: Remove Disease	基础能力：移除疾病
+Food and clean water appear.	食物与清水出现了。
+Which touchstone? The journey takes three days and 100 gold.	要去哪个触石地？旅程花三天和 100 金币。
+The link is forged.	连接建立了。
+Chain (a chain devil can use it)	锁链（链魔可用）
+Or click it	或直接点选
+Choose in the world	在场景中点选
+Click the object; right click cancels.	点那个物件；右键取消。
+Nothing chosen.	没有选到。
+Use the list instead	改用清单
+
+# ---- 传古脚本类能力（需求 718）----
+Your next blow carries a charge of lightning.	你的下一击带上了电荷。
+That ability needs the tabletop rules.	这项能力需要使用桌面规则。
+You foresee a moment: your next roll gets the bonus.	你预见了关键一刻：下一次掷骰获得加值。
+Extend Spell	法术延时
+Silent Spell	默声施法
+Still Spell	定身施法
+Extend Power	异能延时
+Enlarge Power	异能扩距
+Your next spell takes its metamagic.	你的下一个法术会套上超魔。
+A metamagic is waiting already.	已经有一项超魔在待命。
+A metapsionic feat is waiting already.	已经有一项超灵专长在待命。
+Your next power takes its metapsionic feat.	你的下一个异能会套上超灵专长。
+Cast: {0}	施放：{0}
+Store the next spell you cast	存入下一个施展的法术
+The next spell you cast goes into your legacy item.	你下一个施展的法术会存进传古物品。
+That spell is too much for your legacy item.	传古物品装不下这个法术。
+The spell is stored in your legacy item.	法术存进了传古物品。
+You sense none of that kind nearby.	附近没有察觉到这类生物。
+You sense creatures of that kind nearby: {0}.	附近察觉到这类生物：{0} 个。
+Level: {0}	等级：{0}
+Class: {0}	职业：{0}
+Alignment: {0}	阵营：{0}
+Hit points: {0}	生命值：{0}
+Creature type: {0}	生物类型：{0}
+Armor class: {0}	防御等级：{0}
+Water route	水路停靠点
+Rail station	铁路车站
+
+# ---- 模版的戒备与活化咒语（需求 719）----
+The mind you touched wounds your own.	你触及的心灵反过来伤了你。
+The mind you touched taints you: {0}.	你触及的心灵污染了你：{0} 点污化。
+Someone sought you with a divination: {0}, in {1}.	有人用预言术寻找你：{0}，位于{1}。
+The next area spell you cast will come alive.	你下一个范围法术会活过来。
+Only an area or effect spell can come alive.	只有范围或效果法术能活化。
+Soul Speed	魂能速度
+Crown of Vermin	虫群之冠
+Damnation	永堕地狱
+Demise Unseen	无声之死
+Dragon Strike	群龙突袭
+Let Go of Me	放开我
+Living Lightning	活化闪电
+Soul Dominion	灵魂支配
+Vengeful Gaze of God	神罚凝视
+Verdigris	苍翠蔓生
+Verdigris Tsunami	苍翠海啸
+Chains: you now use your own.	链条来源：直接使用你自带的链条。
+Chains: by the book, only marked chains nearby.	链条来源：照原书，只能用附近标记为链条的东西。
+There is no chain nearby to control.	附近没有可以控制的链条。
+You take to the chains: you can climb.	你缠上链条：可以攀爬了。
+You let go of the chains.	你收起链条，不再攀爬。
+You turn to face north.	你知道北方在哪，转身面向北方。
+Choose another creature within 5 feet.	要选 5 尺内的另一个生物。
+Your breath is shared.	你把呼吸分给了对方。
+The weather is too rough: you can't get the boat out.	风浪太大，这次没能把船放下去。
+
+# ---- 传古透视与长效伙伴（需求 718）----
+Your eyes see through things.	你的目光能看穿物体了。
+You stop seeing through things.	你不再透视。
+Seeing through things wears you down.	长时间透视在消耗你的身体。
+Your companion leaves.	你的伙伴离开了。
+Your companion fell: a day must pass before it can come back.	你的伙伴倒下了：要过一天才能再召回。
+Safe Time	避险时流
+Peripety	矢返
+Kinetic Control	动能掌控
+# A4 2026-12-07 传奇法术折衷开关与补上的法术
+Epic spells with stand-ins	替身版传奇法术
+On: epic spells of your own, and the book's added ones, that the game can only act out in part (a stand-in creature, a lesser effect) can be developed and cast. Off: only those it plays as the book says.	开：游戏只能演出一部分的传奇法术（用别的生物代替、效果打折）也能研发和施放，限自创法术与补上的原书法术。关：只有能照原书做到的才能用。
+The game can only act that spell out in part, and the rules page has that switched off.	这个法术游戏只能演出一部分，而规则页把这类法术关掉了。
+Epic Counterspell	传奇反制术
+Summon Behemoth	召唤贝西摩斯
+Lord of Nightmares	梦魇之主
+Eidolon	幻魂分身
+Time Duplicate	时间复制
+Eclipse	日蚀
+Soul Scry	灵魂探视
+Origin of Species: Achaierai	物种起源：四足鸟
+Your counterspell holds: {0} against {1}.	反制成功：{0} 对难度 {1}。
+Your counterspell fails: {0} against {1}.	反制失败：{0} 对难度 {1}。
+Your mind touches {0}.	你的心灵接上了{0}。
+{0} speaks within your mind.	{0}在你心中说话。
+Through {0}'s senses: {1}, {2} hit points.	透过{0}的感官：{1}，生命值 {2}。
+No one is near.	附近没有人。
+Near: {0}	附近：{0}
+There is no creature whose kind to ward against.	没有可以设防的生物种类。
+Warded against: {0}.	已设防，对象种类：{0}。
 Touchstone sites	触石地
 Travel to a touchstone, or draw on the one you are linked to.	前往触石地，或使用你已连接的触石地。
 Skeleton	骷髅

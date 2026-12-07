@@ -167,7 +167,8 @@ public static partial class ProgressionRules
         // A player's own multiclass limit (NWNX_Creature_SetMulticlassLimit) lowers the server's for classes not yet taken.
         int maxClasses = MaxClasses(w);
         if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
-        Rule("CLASSCOUNT", maxClasses, c.Classes.Count, !(current == 0 && c.Classes.Count >= maxClasses), $"A character can have at most {maxClasses} classes.", waived: current > 0);
+        int taken = Rules.ForkRaceCast.Count(c);
+        Rule("CLASSCOUNT", maxClasses, taken, !(current == 0 && taken >= maxClasses), $"A character can have at most {maxClasses} classes.", waived: current > 0);
         int max = Classes(w).GetInt(cls, "MaxLevel");
         // A class open to the original's highest character level has no limit of its own.
         bool capped = max is > 0 and < CreatureRules.StandardMaxLevel;

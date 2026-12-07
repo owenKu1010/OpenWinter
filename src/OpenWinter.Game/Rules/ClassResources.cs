@@ -58,7 +58,8 @@ public static class ClassResources
     {
         int left = c.Locals.Ints.GetValueOrDefault(EpicSlotsLocal);
         bool held = ForkEpicSpells.Enabled(w) && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") == 0;
-        return held ? Math.Min(left, Math.Max(0, EpicSlotLimit(w, c))) : left;
+        // A Safe Time still waiting keeps the slot it was cast with.
+        return held ? Math.Min(left, Math.Max(0, EpicSlotLimit(w, c) - (ForkEpicShields.HoldsSlot(w, c) ? 1 : 0))) : left;
     }
 
     /// <summary>

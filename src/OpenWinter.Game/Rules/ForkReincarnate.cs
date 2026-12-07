@@ -52,6 +52,7 @@ public static class ForkReincarnate
     {
         if (!Exists(w, race)) return NoSuchRow;
         if (!Playable(w, race) || c.PolymorphForm != null) return NotApplicable;
+        if (c.IsDead && ForkSoulBind.IsBound(w, c)) return NotApplicable;   // request 731 item 4: no new body for a destroyed or held soul
         Disguise.Remove(w, c);
         if (!Reincarnated(c))
         {

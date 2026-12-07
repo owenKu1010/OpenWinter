@@ -362,7 +362,9 @@ public static class ForkTerrain
     {
         foreach (var t in Triggers(area))
             if (t.Locals.Ints.GetValueOrDefault(ForkClimb.DcLocal) > 0 && t.Contains(at)) return true;
-        return false;
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(area, at, ForkClimb.DcLocal, ref high, ref low);
+        return high > 0;
     }
 
     /// <summary>What a local string marks a place with: that of the first trigger there that says, else the area's; "" when neither does.</summary>
@@ -370,7 +372,7 @@ public static class ForkTerrain
     {
         foreach (var t in Triggers(area))
             if (t.Locals.Strings.GetValueOrDefault(local) is { Length: > 0 } here && t.Contains(at)) return here;
-        return area.Locals.Strings.GetValueOrDefault(local) ?? "";
+        return WorldObjects.AreaZones.Text(area, at, local) ?? area.Locals.Strings.GetValueOrDefault(local) ?? "";
     }
 
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();

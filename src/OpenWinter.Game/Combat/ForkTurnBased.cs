@@ -48,7 +48,10 @@ public sealed partial class ForkTurnBased : IWorldSystem
         if (fighters.Count < 2 || fighters.Any(x => x.Creature.Area != fighters[0].Creature.Area) || Barred(fighters[0].Creature.Area)) return false;
         var combat = _world.System<CombatSystem>();
         _area = fighters[0].Creature.Area!.Id;
-        _order = new ForkTurnOrder();
+        _order = new ForkTurnOrder
+        {
+            Reroll = (id, die) => _world.Get(id) is Creature c ? OpenWinter.Game.Rules.ForkLuckFeats.Die(_world, c, "init", die, () => combat.Dice.Roll(20)) : die,
+        };
         _order.Start(fighters.Select(x => (x.Creature.Id, combat.InitiativeModifier(x.Creature), x.Aware)), combat.Dice);
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
         _ruleStart = _world.RuleTime;

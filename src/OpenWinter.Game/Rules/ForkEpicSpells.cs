@@ -9,7 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// Developing epic spells in the engine (Epic Level Handbook p. 71) in place of the epic spell page of PRC8's handbook.
 /// <para>
 /// A character with Epic Spellcasting who has access to all a spell's seeds pays its gold, experience and time and
-/// then knows it: no die is rolled and no spell book is needed. The effects stay PRC8's (its ss_ep_* scripts), so what is
+/// then knows it: no die is rolled and no spell book is needed. The effects are PRC8's (its ss_ep_* scripts) except those in
+/// <see cref="ForkEpicReadyMade"/>, so what is
 /// known, which spells sit on the radial menu and the slots are kept where PRC8 keeps them.
 /// </para>
 /// <para>
@@ -69,7 +70,7 @@ public static class ForkEpicSpells
     {
         ["DIREWIN"] = (319, 10000, 0), ["PESTIL"] = (104, 10000, 0), ["ET_FREE"] = (150, null, 0), ["RAINFIR"] = (50, 0, 0),
         ["GR_SP_RE"] = (45, null, 0), ["ANBLAST"] = (50, null, 0), ["ANBLIZZ"] = (78, null, 0), ["ENSLAVE"] = (80, 2000, 2),
-        ["HELBALL"] = (90, null, 0), ["NAILSKY"] = (62, null, 0), ["SP_WORM"] = (45, null, 0), ["MASSPEN"] = (55, null, 0),
+        ["HELBALL"] = (90, 200, 0), ["NAILSKY"] = (62, null, 0), ["SP_WORM"] = (45, null, 0), ["MASSPEN"] = (55, null, 0),
         ["EP_RPLS"] = (52, null, 0), ["EP_SP_R"] = (68, 9500, 20), ["DRG_KNI"] = (38, null, 0), ["MORI"] = (86, null, 0),
         ["RUIN"] = (27, 2000, 0), ["GR_RUIN"] = (null, 2000, 0), ["MUMDUST"] = (null, 2000, 0),
     };
@@ -222,7 +223,7 @@ public static class ForkEpicSpells
     /// to run; where its own die could still fail a cast that passed here, Spellcraft is raised for that moment.
     /// Without a slot or the experience nothing is rolled: the script refuses with its own words.
     /// </summary>
-    public static bool Judge(World w, Creature c, Spell s, int school)
+    public static bool Judge(World w, Creature c, Spell s, int school, bool native = false)
     {
         if (!Knows(w, c, s)) return false;
         int left = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal), max = Math.Max(0, ClassResources.EpicSlotLimit(w, c));
@@ -240,6 +241,7 @@ public static class ForkEpicSpells
             return true;
         }
         w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {s.Dc}.");
+        if (native) return false;   // the engine acts the spell out and takes its cost itself (PayAndRun)
         // The script takes the table's experience and no backlash: make up the difference with the book here.
         if (s.CastingXp != s.ScriptXp && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0)
             CreatureRules.SetXP(w, c, c.Experience - (s.CastingXp - s.ScriptXp));
@@ -276,8 +278,39 @@ public static class ForkEpicSpells
         if (!script.StartsWith("ss_ep_", StringComparison.OrdinalIgnoreCase) || script.Equals(NoCheckScript, StringComparison.OrdinalIgnoreCase)) return false;
         var feats = w.Resources.TwoDA("feat");
         if (Spells(w).FirstOrDefault(s => feats.GetInt(s.Feat, "SPELLID", -1) == n.SpellId) is not { } spell) return false;
-        return Judge(w, c, spell, SpellTable.School(w, n.SpellId, c));
+        int school = SpellTable.School(w, n.SpellId, c);
+        string label = w.Resources.TwoDA(Table).Get(spell.Row, "LABEL");
+        if (!ForkEpicReadyMade.Has(label)) return Judge(w, c, spell, school);
+        if (Judge(w, c, spell, school, native: true)) return true;
+        PayAndRun(w, c, spell, label, n.Target, n.TargetLocation);
+        return true;
     }
+
+    /// <summary>For a spell the engine acts out: the slot, the book's experience and backlash, then the effect.</summary>
+    internal static void PayAndRun(World w, Creature c, Spell s, string label, GameObject? target, Location at)
+    {
+        if (!ForkCheat.NoCost(c)) Slots(c, c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal) - 1);
+        if (s.CastingXp > 0 && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0 && !ForkCheat.NoCost(c))
+            CreatureRules.SetXP(w, c, c.Experience - s.CastingXp);
+        int backlash = s.Backlash + ForkEpicReadyMade.OwnBacklash(label);
+        if (backlash > 0 && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_BACKLASH_DAMAGE") != 0)
+            HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, backlash).Sum(_ => w.System<Combat.CombatSystem>().Dice.Roll(6)), 8);
+        if (!c.IsDead) ForkEpicReadyMade.Run(w, c, label, target, at);
+    }
+
+    /// <summary>
+    /// The book's casting time of the ready-made spells that take longer than a round, by spells.2da row (a minute: Animus
+    /// Blizzard, Contingent Resurrection, Dire Winter, Dreamscape, Epic Mage Armor, Eternal Freedom, Greater Spell
+    /// Resistance, Rain of Fire; ten minutes: Epic Repulsion, Pestilence; Ruin a full round). The time may be passed at once
+    /// where that is safe. Spell Reflection's 41 days are not asked for.
+    /// </summary>
+    public static (float Seconds, bool Skip) BookCastTime(World w, int spell) => !Enabled(w) ? default : spell switch
+    {
+        4005 or 4011 or 4015 or 4017 or 4021 or 4025 or 4031 or 4054 => (60f, true),
+        4022 or 4050 => (600f, true),
+        4056 => (6f, false),
+        _ => default,
+    };
 
     public static bool HasContingentRez(Creature c) => c.Locals.Ints.GetValueOrDefault(ContingentRezLocal) != 0;
 

@@ -167,6 +167,7 @@ public static class WorldObjectFields
 {
     public static void Load(GameObject o, GffStruct s)
     {
+        WorldObjects.ForkVisualGit.Load(o, s);   // the area file's visual transforms (placeables, doors and creatures alike)
         switch (o)
         {
             case Door d:
@@ -200,7 +201,6 @@ public static class WorldObjectFields
                 long anim = s.GetInt("AnimationState");
                 p.IsOpen = anim == 1;
                 p.Illuminated = anim != 5;
-                WorldObjects.ForkVisualGit.Load(p, s);   // the area file's visual transforms (request 394)
                 break;
             case Trigger t:
                 t.KeyName = s.GetString("KeyName");

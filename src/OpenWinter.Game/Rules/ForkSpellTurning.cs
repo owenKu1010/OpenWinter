@@ -84,6 +84,11 @@ public static class ForkSpellTurning
         var plain = new List<Landing> { new(info, 1f, GameObject.InvalidId, 0f) };
         if (!Turnable(w, caster, info) || w.Get(info.Target) is not Creature target || Off(w, target)) return plain;
         if (Reflects(w, target, caster, info, dice) is { } reflected) return reflected;
+        if (ForkEpicShields.TurnsSpell(w, target, Math.Max(0, info.SpellLevel >= 0 ? info.SpellLevel : SpellTable.Innate(w, info.SpellId))))
+        {
+            Say(w, target, caster, "The spell is turned back on its caster.");
+            return new() { new(Back(w, caster, info), 1f, GameObject.InvalidId, 0f) };
+        }
         int left = Left(w, target);
         if (left <= 0) return plain;
         int level = Math.Max(0, info.SpellLevel >= 0 ? info.SpellLevel : SpellTable.Innate(w, info.SpellId));

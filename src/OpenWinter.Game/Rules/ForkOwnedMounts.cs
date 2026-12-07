@@ -45,6 +45,8 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         public long TrainEndMs { get; set; }
         public bool Rolled { get; set; }
         public bool NoRaise { get; set; }
+        /// <summary>A legacy item become a mount (request 718): not stabled, trained or outfitted.</summary>
+        public bool Legacy { get; set; }
         public int Saddle { get; set; } = -1;
         public int Bags { get; set; } = -1;
         public int Bridle { get; set; } = -1;
@@ -117,6 +119,41 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
     static void Raise(World w, Creature owner, string kind, int id, int row) =>
         Nwnx.NwnxEvent.Begin(w, EventName, owner)?.Add("KIND", kind).Add("ID", id).Add("ROW", row).After();
 
+    // ------------------------------------------------------------------ one that is not bought (request 718: a legacy item become a mount)
+
+    /// <summary>A mount of that shop row out of nothing, following at once beside any other; its id, or 0.</summary>
+    public static int Conjure(World w, Creature owner, int row)
+    {
+        var shop = Shop(w);
+        if (!On(w) || owner.Area == null || row < 0 || row >= shop.RowCount
+            || w.Creatures.FromBlueprint(Cell(shop, row, "Resref").ToLowerInvariant()) is not { } body) return 0;
+        var mounts = Of(owner);
+        var record = new Mount { Id = mounts.Count == 0 ? 1 : mounts.Max(m => m.Id) + 1, Row = row, Task = Number(shop, row, "Task", -1), Legacy = true };
+        record.Tricks.AddRange(TaskTricks(w, record.Task));
+        mounts.Add(record);
+        Prepare(w, owner, body, record);
+        Place(w, owner, body, record);
+        Save(w, owner, mounts);
+        return record.Id;
+    }
+
+    /// <summary>The conjured mount is gone again, its rider on foot.</summary>
+    public static void Dismiss(World w, Creature owner, int id)
+    {
+        var mounts = Of(owner);
+        if (!mounts.Any(m => m.Id == id && m.Legacy)) return;
+        if (Live(w, owner, id) is { } body)
+        {
+            if (w.System<ForkMountSystem>().RiderOf(body) is { } rider) w.System<ForkMountSystem>().Dismount(rider);
+            if (body.Area != null)
+                foreach (var item in body.Inventory.ToList()) w.Inventory.Drop(item, new Location(body.Area.Id, body.Position, 0));
+            AssociateService.Remove(w, owner, body);
+            w.Destroy(body);
+        }
+        mounts.RemoveAll(m => m.Id == id);
+        Save(w, owner, mounts);
+    }
+
     // ------------------------------------------------------------------ buying, stabling, fetching
 
     /// <summary>Buys a row of the shop for <paramref name="price"/> gold (-1: the table's). The new mount's id, or why not (0 or less).</summary>
@@ -137,6 +174,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         if (w.Creatures.FromBlueprint(Cell(shop, row, "Resref").ToLowerInvariant()) is not { } body) return NoSuchRow;
         var record = new Mount { Id = mounts.Count == 0 ? 1 : mounts.Max(m => m.Id) + 1, Row = row, Task = Number(shop, row, "Task", -1) };
         record.Tricks.AddRange(TaskTricks(w, record.Task));
+        record.Tricks.AddRange(Bred(w, row).Tricks.Where(t => !record.Tricks.Contains(t)).ToList());   // request 719, 12
         if (price > 0) w.Inventory.AddGold(owner, -price);
         bool follows = !mounts.Any(m => !m.Stabled);
         mounts.Add(record);
@@ -168,6 +206,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         var mounts = Of(owner);
         if (mounts.FirstOrDefault(m => m.Id == id) is not { } record) return NoSuchMount;
         if (record.Stabled) return NotNow;
+        if (record.Legacy) return NotSuited;
         if (Live(w, owner, id) is { } body)
         {
             if (w.System<ForkMountSystem>().RiderOf(body) is { } rider) w.System<ForkMountSystem>().Dismount(rider);
@@ -219,7 +258,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         return body;
     }
 
-    static readonly (string Event, string Script)[] AssociateScripts =
+    internal static readonly (string Event, string Script)[] AssociateScripts =
     [
         ("ScriptHeartbeat", "nw_ch_ac1"), ("ScriptOnNotice", "nw_ch_ac2"), ("ScriptEndRound", "nw_ch_ac3"), ("ScriptDialogue", "nw_ch_ac4"),
         ("ScriptAttacked", "nw_ch_ac5"), ("ScriptDamaged", "nw_ch_ac6"), ("ScriptDisturbed", "nw_ch_ac8"), ("ScriptSpawn", "nw_ch_ac9"),
@@ -233,6 +272,8 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         body.Locals.Touch(IdLocal); body.Locals.Touch(OwnerLocal);
         foreach (var (name, script) in AssociateScripts) body.Scripts[name] = script;
         CreatureRules.EnsureInit(w, body);
+        foreach (var label in Cell(Shop(w), record.Row, "Template").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            ForkTemplates.ApplyStage(w, body, label);   // request 719, 12; one it has already stays
         record.Int = CreatureRules.AbilityScore(w, body, NwRules.AbilityInt, baseOnly: true);
         record.Animal = body.Race == Skills.SkillIds.RaceAnimal;
         record.Scent = ForkClassRules.HasScent(w, body);
@@ -261,6 +302,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         var mounts = Of(owner);
         mounts.RemoveAll(m => m.Id == record.Id);
         Save(w, owner, mounts);
+        if (record.Legacy) LegacyAbilities.MountGone(w, owner, record.Id);   // request 718
         Tell(w, owner, $"你的{RowName(w, record.Row)}死了。");
         Raise(w, owner, "died", record.Id, record.Row);
     }
