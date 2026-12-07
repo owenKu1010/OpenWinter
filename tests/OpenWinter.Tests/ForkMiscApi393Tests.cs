@@ -424,4 +424,38 @@ public class ForkMiscApi393Tests
         Assert.True(ForkHandbook.Use(s.W, s.Pc, 42));
         Assert.False(ForkHandbook.Use(s.W, s.Pc, 8));
     }
+
+    /// <summary>687 G, I: the console's creatures and time, for whoever may cheat.</summary>
+    [Fact]
+    public void CheatConsoleActsOnCreaturesAndTheClock()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        bool Ask(string kind, object data) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, kind, System.Text.Json.JsonSerializer.Serialize(data));
+        Assert.True(Ask("cheat-creature", new { target = foe.Id, action = "kill" }));
+        Assert.False(foe.IsDead);                                   // not allowed to cheat
+        s.Pc.Player!.IsDM = true;
+        Ask("cheat-creature", new { target = foe.Id, action = "kill" });
+        Assert.True(foe.IsDead);
+        Ask("cheat-creature", new { target = foe.Id, action = "heal" });
+        Assert.False(foe.IsDead);
+        Ask("cheat-time", new { hour = 13 });
+        Assert.Equal(13, s.W.Clock.Hour);
+        Assert.True(Ask("cheat-nearby", new { }));
+        Assert.True(Ask("cheat-jump", new { area = "no_such_area" }));
+        var area = s.Pc.Area!;
+        int Count() => area.Objects.OfType<Creature>().Count(c => !c.IsDestroyed);
+        int before = Count();
+        Ask("cheat-spawn", new { resref = "nw_fm_bat01", hostile = true, count = 3 });
+        Assert.Equal(before + 3, Count());
+        var made = area.Objects.OfType<Creature>().Last(c => c != foe && c != s.Pc);
+        int level = made.TotalLevel;
+        Ask("cheat-class", new { target = made.Id, @class = 4, levels = 2 });
+        Assert.Equal(level + 2, made.TotalLevel);
+        Assert.True(Ask("cheat-despawn", new { }));
+        Assert.Equal(before, Count());
+        Assert.False(foe.IsDestroyed);                              // only what the console spawned
+        Ask("cheat-creature", new { target = foe.Id, action = "destroy" });
+        Assert.True(foe.IsDestroyed);
+    }
 }

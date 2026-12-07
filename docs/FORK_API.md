@@ -1314,6 +1314,15 @@
 | `cheat-swap` | `{target,a,b,flags?}`（两件都在目标手上，装备栏位种类相同） | 两件的物品属性互换，玩家付互换后两件总价比原来多出的差额（金币不够 reason=gold，种类不同 reason=kind）；flags:true 连诅咒／剧情／偷来的旗标也换。金币、两件的属性、旗标各记一条日志，可一条条还原。回 `cheat-result` |
 | `cheat-store` | `{store?}`（只有玩家本人，佣兵不行） | 没给 store：回通知 `cheat-stores {stores:[{id,name,area}]}`（模块里放好的商店；调色盘蓝图的商店不列）；给了 store：为玩家打开那家商店。appraise 没读（引擎没有鉴定检定可开关）。只给单人主机或 DM |
 | `transform` | `{target,scale?,scaleX/Y/Z?,rotX/Y/Z?,transX/Y/Z?,reset?}`（生物、物品、放置物） | 走 cheat 的 `visual:N`，所以同样记录、可还原；reset 把各通道改回默认 |
+| `cheat-spawn` | `{resref,hostile?,count?}`（1–20） | 需求 687 G：在玩家身旁生生物（单人主机或 DM），hostile 设敌对阵营否则平民阵营；生出来的带局部整数 `OW_CHEAT_SPAWN`；回 `cheat-result`（reason：disabled／bad-value／failed） |
+| `cheat-despawn` | 无 | 清掉全部 `cheat-spawn` 生的生物 |
+| `cheat-creature` | `{target,action}`（heal／kill／destroy／ai） | 走 DM 动作；destroy 不能用在玩家；reason：no-target／bad-value／failed |
+| `cheat-template` | `{target,label}` | `ForkTemplates.Apply`；不给时 reason＝`template:代码`。不进记录、不能还原 |
+| `cheat-class` | `{target,class,levels?}` | 直接加该职业等级（自动升级的选法），玩家角色先补到该级经验。不能还原 |
+| `cheat-jump` | `{waypoint}`（标签或对象 id）或 `{area}`（resref、标签或 id） | 玩家跳过去（区域：它的路径点或门，没有就中央） |
+| `cheat-time` | `{hour}`（0–23） | 改时间（时间往前走） |
+| `cheat-weather` | `{weather}`（0 晴 1 雨 2 雪，-1 还原） | 玩家所在区域；室内回 failed |
+| `cheat-nearby` | 无 | 回通知 `cheat-nearby {objects:[{id,name,kind}]}`：20 米内的生物和放置物（kind＝creature／placeable），近的在前，最多 60 |
 | `home-furniture-select` | `object`（家具 id） | 选一件，回它现在的状态（客户端开调整面板用） |
 | `home-furniture-adjust` | `object`；选填：`rotateX`、`rotateY`（度，绝对值，倾斜）、`rotateZ`（度，绝对值，朝向，同脚本的 GetFacing）；`scale`（整体）、`scaleX`、`scaleY`、`scaleZ`（分轴，绝对值，和整体相乘）；`moveX`、`moveY`、`moveZ`（米，**相对**现在的位置：X、Y 是区域坐标；Z 是抬高）；`reset`（true＝先把倾斜、缩放、抬高全部归零，位置和朝向不动） | 没写的字段不动；回调整后的状态。每次调整后立刻存家（不用等 confirm）。径向选单对家具有「调整」子环（东西南北各挪 0.25 米、抬高／降低 0.1 米、尺寸小／大／特大、复原），发的就是这个请求。属「立刻生效」的请求（`ClientRequests.ActsAtOnce`） |
 | `home-furniture-confirm` | 无 | 立刻存家（离开家时本来也会存） |
@@ -3406,6 +3415,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）、可选的第五个数（接口 291：1 可穿过、2 可看穿、3 两样）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
 | `OW_WALL_BREAK` `OW_WALL_WEAK` | 墙（放置物）局部字符串（需求 417 第 7 项）：`OW_WALL_BREAK`＝一串法术号（逗号隔开），带这些法术号的伤害打到墙上它当场倒；`OW_WALL_WEAK`＝「DAMAGE_TYPE_* 位 百分比」（分号隔开几组），那些类型的伤害按百分比算。用 `OpenWinter.WallBreakers`、`OpenWinter.WallWeakness` 改，随墙存档。 |
 | `OW_KILL_SPELL` | 死者（生物或放置物、门）局部整数（需求 677 G）：杀死它的法术／祈唤在 spells.2da 的行号＋1；不是法术杀的没有。引擎在死亡时写，OnDeath 和 `CreatureDied` 时已经在。C#：`HitPoints.KillingSpell(o)`（没有为 -1） |
+| `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
 | `OW_SECRET` `OW_SECRET_FOUND` | 门或放置物整数（需求 417 第 11 项）：`OW_SECRET`＝搜索难度，大于 0 就是暗物件，没人找到前不告知玩家客户端；`OW_SECRET_FOUND`＝1 找到了，所有玩家看得到。用 `OpenWinter.SecretMark`、`OpenWinter.SecretFound` 改，随物件存档。 |
 | `OW_SUMMON_KEEP` | 召唤者整数（接口 246）：套用 `EffectSummonCreature` 那一刻是 1，新召唤物就不赶走原来的，可以同时有好几个（元素侍者多一个、异界同伴第二名、活化植物每 3 级一株）；每个各照自己的效果到期、离开。召唤时读，召唤完就可以清掉；上限由脚本自己算；之后没设的召唤照旧把全部赶走。ow_inc：OW_SummonExtra（召唤者、蓝图、地点、秒数、视觉效果：由召唤者自己套用，用完清掉） |
