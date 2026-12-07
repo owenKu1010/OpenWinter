@@ -38,6 +38,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
         if (name.Trim().Length == 0) return false;
         string key = FedPrefix + name.Trim().ToUpperInvariant();
         c.Locals.Floats[key] = (float)w.GameTime + 0.001f; c.Locals.Touch(key);
+        Sated(w, c, name.Trim());
         return true;
     }
 
@@ -192,6 +193,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
         string key = FedPrefix + name.ToUpperInvariant();
         if (!c.Locals.Floats.TryGetValue(key, out float fed) || fed == 0) { Fed(world, c, name); return; }
         string penalty = t.Get(row, "Penalty").Trim();
+        if (penalty.StartsWith("SAVE:", StringComparison.OrdinalIgnoreCase)) { Craving(c, penalty, period, template, name, fed); return; }
         int missed = (int)((world.GameTime - fed) / period);
         if (missed <= 0) return;
         c.Locals.Floats[key] = (float)(fed + missed * period); c.Locals.Touch(key);          // the periods that passed are paid
@@ -205,6 +207,69 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = DamagePrefix + template.ToUpperInvariant() };
             e.Ints[0] = a; e.Ints[1] = amount;
             world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+        }
+    }
+
+    const string StagePrefix = "OW_NEED_STAGE_", TriesPrefix = "OW_NEED_TRIES_";
+
+    /// <summary>
+    /// Request 707: Penalty "SAVE:fort:15:1:fatigue&gt;SAVE:fort:20:1:exhaust:168": each period without being fed a save (fort, ref or
+    /// will) against the DC, raised by the step each time; a failure does the effect (fatigue, exhaust, or "Wis=1d6" ability damage)
+    /// and goes on to the next stage, the last one repeating. A stage's own period in hours may follow its effect.
+    /// </summary>
+    void Craving(Creature c, string penalty, double period, string template, string name, float fed)
+    {
+        var stages = penalty.Split('>', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string stageKey = StagePrefix + name.ToUpperInvariant(), triesKey = TriesPrefix + name.ToUpperInvariant(), key = FedPrefix + name.ToUpperInvariant();
+        for (int guard = 0; guard < 60; guard++)
+        {
+            int stage = Math.Min(c.Locals.Ints.GetValueOrDefault(stageKey), stages.Length - 1);
+            var p = stages[stage].Split(':', StringSplitOptions.TrimEntries);
+            if (p.Length < 5 || !int.TryParse(p[2], out int dc) || !int.TryParse(p[3], out int step)) return;
+            double every = p.Length > 5 && int.TryParse(p[5], out int hours) && hours > 0 ? hours * HourSeconds : period;
+            if (world.GameTime - fed < every) return;
+            fed = (float)(fed + every);
+            c.Locals.Floats[key] = fed; c.Locals.Touch(key);
+            int save = p[1].ToLowerInvariant() switch { "ref" => NwRules.SaveReflex, "will" => NwRules.SaveWill, _ => NwRules.SaveFort };
+            int tries = c.Locals.Ints.GetValueOrDefault(triesKey);
+            c.Locals.Ints[triesKey] = tries + 1; c.Locals.Touch(triesKey);
+            if (world.System<Combat.CombatSystem>().SavingThrow(c, save, dc + step * tries, NwRules.SaveTypeAll, null) != 0) continue;
+            string effect = p[4];
+            if (effect.Equals("fatigue", StringComparison.OrdinalIgnoreCase)) ForkFatigue.SetCause(world, c, ForkFatigue.Craving, true);
+            else if (effect.Equals("exhaust", StringComparison.OrdinalIgnoreCase)) { ForkFatigue.SetCause(world, c, ForkFatigue.Craving, true); ForkFatigue.SetCause(world, c, ForkFatigue.Craving2, true); }
+            else if (effect.Split('=') is [var ability, var dice] && Array.FindIndex(Abilities, n => n.Equals(ability, StringComparison.OrdinalIgnoreCase)) is >= 0 and var a)
+            {
+                var k = EffectConstants.Of(world);
+                var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = CravingTag(template) };
+                e.Ints[0] = a; e.Ints[1] = Math.Max(1, Roll(dice));
+                world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+            }
+            if (stage < stages.Length - 1)
+            {
+                c.Locals.Ints[stageKey] = stage + 1; c.Locals.Touch(stageKey);
+                c.Locals.Ints.Remove(triesKey); c.Locals.Touch(triesKey);
+            }
+        }
+    }
+
+    static string CravingTag(string template) => DamagePrefix + "SAVE_" + template.ToUpperInvariant();
+
+    /// <summary>A need with saves is met: its ability damage goes, exhaustion falls to fatigue and fatigue goes (request 707).</summary>
+    static void Sated(World w, Creature c, string name)
+    {
+        var t = w.Resources.TwoDA(Table);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string template = t.Get(r, "Template").Trim();
+            if (!t.Get(r, "Cond").Trim().Equals("need:" + name, StringComparison.OrdinalIgnoreCase) || !ForkTemplates.Has(c, template)
+                || !t.Get(r, "Penalty").Trim().StartsWith("SAVE:", StringComparison.OrdinalIgnoreCase)) continue;
+            string stageKey = StagePrefix + name.ToUpperInvariant(), triesKey = TriesPrefix + name.ToUpperInvariant();
+            foreach (var e in c.Effects.Where(e => e.Tag == CravingTag(template)).ToList()) w.System<EffectSystem>().RemoveOnly(c, e);
+            bool exhausted = (c.Locals.Ints.GetValueOrDefault(ForkFatigue.CauseLocal) & ForkFatigue.Craving2) != 0;
+            ForkFatigue.SetCause(w, c, exhausted ? ForkFatigue.Craving2 : ForkFatigue.Craving, false);
+            if (exhausted) c.Locals.Ints[stageKey] = 1; else c.Locals.Ints.Remove(stageKey);
+            c.Locals.Ints.Remove(triesKey);
+            c.Locals.Touch(stageKey); c.Locals.Touch(triesKey);
         }
     }
 

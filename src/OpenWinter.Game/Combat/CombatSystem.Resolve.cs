@@ -356,6 +356,7 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
+        if (o.Hit) att.Locals.Ints[ForkOnAttackSystem.LastCritLocal] = o.Critical ? 1 : 0;   // request 707: OW_GetLastHitWasCritical
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
         if (o.Hit && !a.Ranged && (a.CreatureWeapon || a.Weapon == null) && tc is { IsDead: false, IsDestroyed: false })

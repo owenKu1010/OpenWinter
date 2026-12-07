@@ -289,7 +289,9 @@ public sealed partial class EffectSystem : IWorldSystem
             int room = CreatureRules.AbilityScore(_world, c, e.Ints[0]) - 3;
             if (room <= 0) return false;
             e.Ints[1] = Math.Min(e.Ints[1], room);
+            ForkTemplates.DrainWatch(_world, c, e);   // request 707
         }
+        if (e.Type == NwRules.EffectNegativeLevel) ForkTemplates.DrainWatch(_world, target, e);
         return true;
     }
 

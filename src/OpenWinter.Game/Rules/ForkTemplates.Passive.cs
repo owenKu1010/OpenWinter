@@ -81,6 +81,9 @@ public sealed partial class ForkTemplates
         return -1;
     }
 
+    /// <summary>The OnHit scripts of the creature's templates (request 707).</summary>
+    public static IEnumerable<string> HitScripts(World w, Creature c) => Rows(w, c).Select(row => Cell(w, row, "OnHit")).Where(s => s.Length > 0).ToList();
+
     static int SaveNumber(string name) => name.ToLowerInvariant() switch { "fort" => NwRules.SaveFort, "ref" => NwRules.SaveReflex, "will" => NwRules.SaveWill, _ => 0 };
 
     /// <summary>SaveMod's "fort", "ref" and "will" (request 696): a bonus to that save whatever it is against.</summary>
@@ -111,6 +114,7 @@ public sealed partial class ForkTemplates
             int sum = 0;
             foreach (var term in parts[0].Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 sum += term.Equals("HD", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, c.TotalLevel) : int.TryParse(term, out int n) ? n : 0;
+            if (Int(w, row, "SRMax") is > 0 and var most) sum = Math.Min(sum, most);   // request 707
             best = Math.Max(best, sum);
         }
         return best;
@@ -202,6 +206,9 @@ public sealed partial class ForkTemplates
             foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
                 if (Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && s.Letter.Equals(letter, StringComparison.OrdinalIgnoreCase))
                     && int.TryParse(value, out int amount)) sum += amount;
+            foreach (var one in List(Cell(w, row, "SaveMod")))   // request 707: "spell:row:value", against that spell only
+                if (one.Split(':', StringSplitOptions.TrimEntries) is [var word, var id, var by] && word.Equals("spell", StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(id, out int only) && only == spell && int.TryParse(by, out int more)) sum += more;
         }
         return sum;
     }

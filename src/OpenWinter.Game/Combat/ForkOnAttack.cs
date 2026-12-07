@@ -41,6 +41,16 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// </summary>
     public const int WhenCritStruck = 32;
     public const string DamageTypeLocal = "OW_ONATTACK_DTYPE";
+    /// <summary>Creature local int: whether its last blow that hit was a critical one (request 707), kept until its next hit.</summary>
+    public const string LastCritLocal = "OW_LAST_HIT_CRIT";
+
+    /// <summary>OW_GetLastHitWasCritical (push the attacker; pops 1 when its last hit was a critical hit).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "LastHitWasCritical")]
+    static void LastCritCall(Nwnx.NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(c?.Locals.Ints.GetValueOrDefault(LastCritLocal) ?? 0);
+    }
     const float FlyOverScanSeconds = 0.5f, FlyOverMinHeight = 1f;
 
     readonly World _world;

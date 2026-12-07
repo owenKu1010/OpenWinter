@@ -65,7 +65,7 @@ public static class ForkSpellLikeTable
                 int uses = atWill ? 1 : Math.Max(1, usesText.Length > 0 && usesText != "****" && ForkReq.Amount(w, c, usesText) is { } counted ? counted : 1);
                 want[r] = (spell, atWill, uses, cl, dc is >= 0 and <= 5 ? dc : -1);
                 if (t.GetInt(r, "Swift", 0) != 0) swift.Add(r);
-                if (t.Get(r, "Per").Trim().Equals("week", StringComparison.OrdinalIgnoreCase)) weekly.Add(r);
+                if (t.Get(r, "Per").Trim().Equals("week", StringComparison.OrdinalIgnoreCase) || t.GetInt(r, "EveryDays", 0) > 0) weekly.Add(r);
                 if (t.Get(r, "Pool").Trim() is { Length: > 0 } pool && pool != "****") pools[r] = pool;
             }
         bool changed = false;
@@ -149,7 +149,8 @@ public static class ForkSpellLikeTable
     /// </summary>
     public static void Spent(World w, Creature c, SpellAbility used)
     {
-        if (used.Weekly) used.NextReadyMs = w.Clock.TotalMs + 7 * 24 * w.Clock.HourMs;
+        if (used.Weekly)   // back after a week, or after EveryDays game days (request 707)
+            used.NextReadyMs = w.Clock.TotalMs + (w.Resources.TwoDA(Table).GetInt(used.TableRow, "EveryDays", 0) is > 0 and var days ? days : 7) * 24 * w.Clock.HourMs;
         if (used.Pool.Length == 0) return;
         var rows = new HashSet<int> { used.TableRow };
         foreach (var other in c.SpellAbilities)
