@@ -36,7 +36,7 @@ public sealed partial class CreatureCombatRules
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
-            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a));
+            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a)) + HookDamage(a, critical);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -78,7 +78,9 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
-        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
+        bool precise = d.Sneak > 0;
+        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) { d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces)); precise = true; }   // request 393 (E23)
+        if (precise && ForkBonuses.Extra(_w, c, "PrecisionDamage") is > 0 and var keen) d.Add(baseType, keen);   // request 630: once a blow
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
@@ -317,6 +319,17 @@ public sealed partial class CreatureCombatRules
         if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return -RI("IMPROVED_POWER_ATTACK_TO_HIT_MODIFIER", -10);
         if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack)) return -RI("POWER_ATTACK_TO_HIT_MODIFIER", -5);
         return 0;
+    }
+
+    /// <summary>Request 630: granted damage that depends on how the blow is struck.</summary>
+    int HookDamage(AttackContext a, bool critical)
+    {
+        var c = a.Attacker;
+        int n = critical ? ForkBonuses.ToBlow(_w, ForkBonuses.CritDamageItem, a) : 0;
+        if (a.SpecialFeat == CombatK.FeatStunningFist) n += ForkBonuses.Extra(_w, c, "StunDamage");
+        if (SmiteDamage(a) > 0 || HunterOfTheDeadRules.SmiteDamage(a) > 0) n += ForkBonuses.Extra(_w, c, "SmiteDamage");
+        if (PowerAttackPenalty(a) is > 0 and var taken) n += Math.Min(taken, ForkBonuses.Extra(_w, c, "PowerAttackDamage"));
+        return n;
     }
 
     int ModeDamage(AttackContext a)

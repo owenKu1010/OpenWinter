@@ -20,7 +20,7 @@ public static partial class ForkIncarnum
     /// <summary>Source prefix of the bonuses given here, and the creature local string that records what was given.</summary>
     public const string BonusSource = "OW_INCARNUM_FX/", LocalBonuses = "OW_INC_FX";
 
-    readonly record struct Given(string Source, string Item, string Type, int Value);
+    readonly record struct Given(string Source, string Item, string Type, int Value, string Cond = "");
 
     static string? SkillItem(World w, string name)
     {
@@ -30,7 +30,7 @@ public static partial class ForkIncarnum
         return name.Contains(':') || NwRulesNames.Contains(name.Split('|')[0], StringComparer.OrdinalIgnoreCase) ? name : null;
     }
 
-    static readonly string[] BlowWords = ["Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Charge", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Focus"];
+    static readonly string[] BlowWords = ["Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Charge", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Focus", "Favored", "Within30"];
 
     /// <summary>
     /// The items of an Items cell, split at '|'; a part that is only conditions on a blow ("Melee", "Ranged,Weapon", "Race:24",
@@ -53,7 +53,8 @@ public static partial class ForkIncarnum
     }
 
     static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills",
-        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration"];
+        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration",
+        "CritConfirm", "CritDamage", .. ForkBonuses.FeatHookItems];
 
     static List<Given> Bonuses(World w, Creature c)
     {
@@ -101,7 +102,8 @@ public static partial class ForkIncarnum
     static bool IsEffect(string item) =>
         item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase) ||
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) || item.Equals("DR", StringComparison.OrdinalIgnoreCase) ||
-        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || // "Immune:Exhaustion" (request 633) is no effect of the game: it stays a bonus
+        item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) && !item.Equals("Immune:Exhaustion", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
         (item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase) && DamageOf(item[7..]) != 0);
@@ -306,11 +308,11 @@ public static partial class ForkIncarnum
         var grants = want.Where(g => IsGrant(g.Item)).ToList();
         var locals = want.Where(g => IsLocal(g.Item)).ToList();
         var typed = want.Where(g => !IsEffect(g.Item) && !IsGrant(g.Item) && !IsHitPoints(g.Item) && !IsLocal(g.Item)).ToList();
-        string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}"));
+        string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}={g.Cond}"));
         if (sign != c.Locals.Strings.GetValueOrDefault(LocalBonuses, ""))
         {
             ForkBonuses.Revoke(w, c, BonusSource);
-            foreach (var g in typed) ForkBonuses.Grant(w, c, g.Source, g.Item, g.Type, g.Value, "Session");
+            foreach (var g in typed) ForkBonuses.Grant(w, c, g.Source, g.Item, g.Type, g.Value, g.Cond.Length == 0 ? "Session" : "Session;" + g.Cond);
             if (sign.Length == 0) c.Locals.Strings.Remove(LocalBonuses); else c.Locals.Strings[LocalBonuses] = sign;
         }
         ApplyEffects(w, c, fx);

@@ -45,14 +45,14 @@ public static partial class ForkIncarnum
     public static int CapacityOf(World w, Creature c, Shaped m)
     {
         int n = Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
-        return n + ExpandedAt(w, c, ShapedMelds(c).FindIndex(s => s.Meld == m.Meld), n);
+        return n + ExpandedAt(w, c, ShapedMelds(c).FindIndex(s => s.Meld == m.Meld), n) + SoulBoost(w, c);
     }
 
     /// <summary>What the other receptacles take: the character level's capacity and what a feat or item adds.</summary>
     public static int OtherCapacity(World w, Creature c)
     {
         int n = BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity);
-        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0);
+        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0) + SoulBoost(w, c);
     }
 
     /// <summary>How many soulmelds the creature can have all in all: what its classes allow, less a negative level each.</summary>

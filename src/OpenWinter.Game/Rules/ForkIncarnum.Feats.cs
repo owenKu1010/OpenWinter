@@ -65,13 +65,29 @@ public static partial class ForkIncarnum
 
     public const string TempHpTag = "OW_INC_TEMPHP";
 
+    /// <summary>What the Arg cell says after "NAME:": its parts are split by ';' (request 630).</summary>
+    static string? ArgValue(string arg, string name) =>
+        arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(p => p.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) is { } part ? part[(name.Length + 1)..] : null;
+
+    /// <summary>Request 630: the feats an incarnum feat counts as for prerequisites (Arg "AS:row": Azure Toughness as Toughness).</summary>
+    public static IEnumerable<int> CountsAsFeats(World w, Creature c)
+    {
+        foreach (var f in OwnedFeats(w, c))
+            if (ArgValue(f.Arg, "AS") is { } row && int.TryParse(row, out int feat)) yield return feat;
+    }
+
+    /// <summary>The chakra can be linked by some class of the creature, or a feat opened it.</summary>
+    static bool CanLink(World w, Creature c, Chakra k) =>
+        (FeatChakras(w, c, "OPEN") & k) != 0 || ClassesOf(w, c).Any(cls => (LinkableChakras(w, c, cls) & k) != 0);
+
     /// <summary>An incarnum feat took its essentia: what that does at once (Azure Toughness's temporary hit points).</summary>
     static void FeatInvested(World w, Creature c, string container, int essentia)
     {
         var t = w.Resources.TwoDA(FeatTable);
         foreach (var f in OwnedFeats(w, c))
         {
-            if (ContainerOf(f.Feat) != container || !f.Arg.StartsWith("TEMPHP:", StringComparison.OrdinalIgnoreCase) || !int.TryParse(f.Arg[7..], out int per)) continue;
+            if (ContainerOf(f.Feat) != container || ArgValue(f.Arg, "TEMPHP") is not { } amount || !int.TryParse(amount, out int per)) continue;
             string tag = TempHpTag + f.Feat;
             var system = w.System<EffectSystem>();
             system.RemoveWhere(c, e => e.Tag == tag, includeHidden: true);
@@ -124,16 +140,22 @@ public static partial class ForkIncarnum
     static IEnumerable<Given> FeatBonuses(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        var others = Others(c);
         foreach (var f in OwnedFeats(w, c))
         {
             if (f.Kind is not ("OPEN" or "CONTAINER" or "RECEPTACLE" or "PERMELD")) continue;
-            int per = f.Kind is "CONTAINER" or "RECEPTACLE" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : f.Kind == "PERMELD" ? ShapedMelds(c).Count : 0;
-            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * per;
+            int invested = f.Kind is "CONTAINER" or "RECEPTACLE" ? Held(w, c, ContainerOf(f.Feat)) : 0;
+            // Request 630: "IF:chakra:item:flat" — a plain item more while essentia is in it, for one who could link that chakra.
+            if (invested > 0)
+                foreach (var part in f.Arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (part.Split(':') is { Length: 4 } p && p[0].Equals("IF", StringComparison.OrdinalIgnoreCase) && Enum.TryParse<Chakra>(p[1], true, out var k)
+                        && int.TryParse(p[3], out int flat) && flat != 0 && CanLink(w, c, k) && SkillItem(w, p[2]) is { } also)
+                        yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/IF{p[1]}/{p[2]}", also, "untyped", flat);
+            string cond = t.Get(f.Row, "Cond") is { Length: > 0 } text and not "****" ? text : "";
+            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * (f.Kind == "PERMELD" ? ShapedMelds(c).Count : invested);
             if (value == 0) continue;
             int n = 0;
             foreach (var name in Items(t.Get(f.Row, "Items")))
-                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/{n++}", item, t.Get(f.Row, "Type"), value);
+                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}r{f.Row}/{n++}", item, t.Get(f.Row, "Type"), value, cond);
         }
     }
 }
