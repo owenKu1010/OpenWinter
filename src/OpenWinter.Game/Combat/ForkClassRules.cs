@@ -521,6 +521,7 @@ public static class ForkClassRules
     /// </summary>
     public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
         AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability) + Rules.ForkRelicEffects.Check(w, c, ability)   // request 651
+        + Rules.ForkTemplateCond.CheckBonus(c)   // request 780
         + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) + Rules.ForkLuck.TakeLuck(w, c, Rules.ForkLuck.Check) : 0);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>

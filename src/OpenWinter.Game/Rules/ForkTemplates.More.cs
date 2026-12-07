@@ -46,8 +46,33 @@ public sealed partial class ForkTemplates
     }
 
     /// <summary>The fly speed with the templates' multiplier (FlySpeedMul).</summary>
-    public static int FlySpeedMul(Creature c, int feet) =>
-        c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(FlyMulLocal) is > 0 and var percent ? feet * percent / 100 : feet;
+    public static int FlySpeedMul(Creature c, int feet)
+    {
+        if (c.Locals.Ints.Count == 0 || c.Locals.Ints.GetValueOrDefault(FlyMulLocal) is not (> 0 and var percent)) return feet;
+        int made = feet * percent / 100;
+        // request 780, 4: FlyMax stops the multiplier there (a faster speed of its own stays)
+        return c.Locals.Ints.GetValueOrDefault(FlyMaxLocal) is > 0 and var top ? Math.Max(feet, Math.Min(made, top)) : made;
+    }
+
+    public const string FlyMaxLocal = "OW_TEMPLATE_FLYMAX", GrabBonusLocal = "OW_TEMPLATE_GRABBONUS";
+
+    static bool AbilityNeedMet(World w, Creature c, int row, int ability)
+    {
+        // request 780, 4: AbilityNeed "Int:3", that ability's modifier only for a creature whose own score is that much
+        foreach (var (a, least) in AbilityPairs(Cell(w, row, "AbilityNeed")))
+            if (a == ability && c.Abilities[a] < least) return false;
+        return true;
+    }
+
+    static IEnumerable<(int Ability, int Value)> AbilityPairs(string cell)
+    {
+        foreach (var pair in List(cell))
+        {
+            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+            int a = parts.Length == 2 ? Array.FindIndex(AbilityNames, n => string.Equals(n, parts[0], StringComparison.OrdinalIgnoreCase)) : -1;
+            if (a >= 0 && int.TryParse(parts[1], out int value)) yield return (a, value);
+        }
+    }
 
     /// <summary>Take10: the skills (OW_TAKE10) the templates let the creature take 10 in; what the creature had is put back when none does.</summary>
     static void SyncTake10(Creature c, List<string>? skills)
@@ -88,7 +113,7 @@ public sealed partial class ForkTemplates
         bool noFly = false;
         var speeds = new Dictionary<string, int>();
         var take10 = new List<string>();
-        int grapple = 0, tremor = 0, flyStep = 0;
+        int grapple = 0, tremor = 0, flyStep = 0, flyMax = 0, grabBonus = 0;
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
@@ -106,6 +131,8 @@ public sealed partial class ForkTemplates
             Traits685(w, row, locals);                               // request 685: AlsoRace, Vision, Untrained
             grapple += Int(w, row, "Grapple");                       // request 649
             flyStep += Int(w, row, "FlyManeuverStep");               // request 663
+            grabBonus += Int(w, row, "GrabBonus");                   // request 780, 4
+            if (Int(w, row, "FlyMax") is > 0 and var cap) flyMax = flyMax == 0 ? cap : Math.Min(flyMax, cap);
             tremor = Math.Max(tremor, Int(w, row, "Tremor"));
             hp += Int(w, row, "HPBonus") + Int(w, row, "HPPerHD") * hd + BySize(Cell(w, row, "HPBySize"), c.Size);
             if (Int(w, row, "HPPerHDCha") != 0)
@@ -138,6 +165,8 @@ public sealed partial class ForkTemplates
         if (take10.Count > 0) SyncTake10(c, take10); else SyncTake10(c, null);
         bool changed = Put(c, HitPointsLocal, hp);
         changed |= Put(c, FlyMulLocal, flyMul);
+        Put(c, FlyMaxLocal, flyMax);
+        Put(c, GrabBonusLocal, grabBonus);
         for (int a = 0; a < 6; a++) changed |= Put(c, AbilityMinPrefix + a, floor[a]) | Put(c, AbilityMaxPrefix + a, ceiling[a]);
         SyncLocals(c, locals);
         SyncMasters(w, c);
@@ -256,16 +285,20 @@ public sealed partial class ForkTemplates
     }
 
     /// <summary>
-    /// A creature of a template with CommandLimit (words) is told something of that many words: it understands it (true) up to the limit; each word over costs 10 in 100 (at most 90)
+    /// A creature of a template with CommandLimit (words) is told something of that many words: it understands it (true) up to the limit; each word over costs CommandStep (10) in 100 (at most 90)
     /// of being confused for a round. The engine's own orders carry no words, so scripts and dialogues ask.
     /// </summary>
     public static bool Understands(World w, Creature c, int words)
     {
-        int limit = 0;
+        int limit = 0, step = 10;
         foreach (var label in Of(c))
-            if (Row(w, label) is >= 0 and var row && Int(w, row, "CommandLimit") is > 0 and var l) limit = limit == 0 ? l : Math.Min(limit, l);
+            if (Row(w, label) is >= 0 and var row && Int(w, row, "CommandLimit") is > 0 and var l && (limit == 0 || l < limit))
+            {
+                limit = l;
+                step = Int(w, row, "CommandStep") is > 0 and var s ? s : 10;   // request 780, 4
+            }
         if (limit == 0 || words <= limit) return true;
-        if (CommandDice(100) > Math.Min(90, (words - limit) * 10)) return true;
+        if (CommandDice(100) > Math.Min(90, (words - limit) * step)) return true;
         var k = EffectConstants.Of(w);
         w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_CONFUSED"], SubType = k.Extraordinary, Creator = c.Id, SpellId = -1 }, k.Temporary, c, 6f);
         return false;

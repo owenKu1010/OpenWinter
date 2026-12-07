@@ -169,12 +169,14 @@ public sealed partial class ForkTemplates
     /// <summary>SpeedAdd, Rend and the polymorph and petrification immunities, from the creature's templates.</summary>
     static void SyncRequest536(World w, Creature c)
     {
-        int speed = 0, keep = 0, rendStr = 0;
+        int speed = 0, keep = 0, rendStr = 0, one = 0;
         string? rend = null;
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
-            speed += Int(w, row, "SpeedAdd") + SizeSpeed(w, c, label, row);
+            if (Int(w, row, "SpeedAddOne") == 1) one += Int(w, row, "SpeedAdd");   // request 780, 4: to one way of moving only
+            else speed += Int(w, row, "SpeedAdd");
+            speed += SizeSpeed(w, c, label, row);
             if (Cell(w, row, "Rend") is { Length: > 0 } dice) { rend = BySizeText(dice, c.Size); rendStr = Int(w, row, "RendStr"); }
             foreach (var name in List(Cell(w, row, "Immune")))
                 if (string.Equals(name, "petrify", StringComparison.OrdinalIgnoreCase)) keep = 2;
@@ -182,6 +184,10 @@ public sealed partial class ForkTemplates
         }
         Put(c, SpeedLocal, speed);
         SyncFlight(w, c);
+        Put(c, SpeedOneLocal, one);
+        // the one way: its flight when that is faster than it walks, or as OW_SPEEDADD_MODE says (1 land, 2 flight)
+        Put(c, SpeedOneFlyLocal, one != 0 && c.Locals.Ints.GetValueOrDefault(SpeedModeLocal) is var mode
+            && (mode == 2 || mode == 0 && ForkFlight.WingSpeed(w, c) > CreatureRules.RaceSpeedFeet(w, c)) ? 1 : 0);
         // The creature's own OW_REND and OW_KEEPS_FORM are left alone while no template says; a template's are taken back when it goes.
         if (rend != null && rend.Length > 0)
         {
@@ -212,7 +218,9 @@ public sealed partial class ForkTemplates
             if (Row(w, label) is not (>= 0 and var row)) continue;
             if (!WingsGrow(w, c, row)) continue;   // request 672: WingsMinSize
             string fly = Cell(w, row, "FlySpeed");
-            speed = Math.Max(speed, string.Equals(fly, "land", StringComparison.OrdinalIgnoreCase) ? CreatureRules.LandSpeedFeet(w, c) : int.TryParse(fly, out int f) ? f : 0);
+            int given = string.Equals(fly, "land", StringComparison.OrdinalIgnoreCase) ? CreatureRules.LandSpeedFeet(w, c) : int.TryParse(fly, out int f) ? f : 0;
+            if (Int(w, row, "FlyMax") is > 0 and var top) given = Math.Min(given, top);   // request 780, 4
+            speed = Math.Max(speed, given);
             string m = Cell(w, row, "FlyManeuver");
             int at = Array.FindIndex(ManeuverNames, n => string.Equals(n, m, StringComparison.OrdinalIgnoreCase)) + 1;
             man = Math.Max(man, at > 0 ? at : int.TryParse(m, out int n2) ? Math.Clamp(n2, 1, 5) : 0);
@@ -240,7 +248,9 @@ public sealed partial class ForkTemplates
     }
 
     /// <summary>The land speed (and fly speed) feet the creature's templates add (SpeedAdd).</summary>
-    public static int SpeedAdd(Creature c) => c.Locals.Ints.Count > 0 ? c.Locals.Ints.GetValueOrDefault(SpeedLocal) : 0;
+    public static int SpeedAdd(Creature c, bool flying = false) => c.Locals.Ints.Count > 0 ? c.Locals.Ints.GetValueOrDefault(SpeedLocal)
+        + (c.Locals.Ints.GetValueOrDefault(SpeedOneFlyLocal) == (flying ? 1 : 0) ? c.Locals.Ints.GetValueOrDefault(SpeedOneLocal) : 0) : 0;
+    public const string SpeedOneLocal = "OW_TEMPLATE_SPEED_ONE", SpeedOneFlyLocal = "OW_TEMPLATE_SPEED_ONEFLY", SpeedModeLocal = "OW_SPEEDADD_MODE";
 
     /// <summary>The text a size map ("3=2d6;4=2d8") gives for a size: the entry of the biggest size up to it; a bare text is for all sizes; "" when none is.</summary>
     public static string BySizeText(string cell, int size)
