@@ -848,6 +848,7 @@ public sealed partial class InventorySystem : IWorldSystem
         int slot = SlotOf(c, item);
         if (slot < 0 || c.PolymorphForm != null) return false; // nor unequipped
         if (slot is 4 or 5) ResetPowerAttack(c);
+        if (EquipSlot.Bit(slot) == EquipSlot.Chest && !force && Game.Rules.ForkDonning.BeginRemoval(_world, this, c, item)) return true;   // 579: taking body armour off takes time
         (int X, int Y)? place = cell is { } at && FitsAt(c, item, at.X, at.Y) ? at : FirstFit(c, item);
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));

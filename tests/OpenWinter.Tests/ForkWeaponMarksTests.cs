@@ -73,4 +73,24 @@ public class ForkDonningTests
         Assert.True(ForkDonning.Hasty(armour));
         Assert.Equal(1, ForkDonning.CheckAdd(w, armour));
     }
+
+    [Fact]
+    public void RemovalAndHelpFollowTheBooksTable()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var armour = new Item { BaseItem = 16 };
+        Assert.True(ForkDonning.NeedsHelp(w, armour));                     // no table: not light, so it needs help
+        Assert.Equal(10, ForkDonning.RemoveRounds(w, armour, () => 1));   // not said heavy: a minute
+        Assert.Equal(PnpRule.ArmourDonning, (PnpRule)66);
+    }
+
+    [Fact]
+    public void ACreatureWithoutAPlayerPutsArmourOnAtOnce()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var c = new Creature();
+        var armour = new Item { BaseItem = 16 };
+        Assert.False(ForkDonning.Begin(w, null!, c, armour, 1));
+        Assert.False(ForkDonning.BeginRemoval(w, null!, c, armour));
+    }
 }
