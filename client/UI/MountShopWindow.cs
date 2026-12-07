@@ -22,9 +22,9 @@ namespace OpenWinter.Client.UI;
 public partial class MountShopWindow : UiTheme.Window
 {
     public sealed record ShopRow(int Row, string Name, int Price, string Size, string Trained, string ResRef, bool Young = false, int Weeks = 0);
-    public sealed record Training(string Kind, int Row, int DaysLeft);
+    public sealed record Training(string Kind, int Row, int DaysLeft, string Name = "");
     public sealed record Owned(int Id, string Name, int Row, string ResRef, int Hp, int Max, List<int> Tricks, int Task, bool Stabled, bool Following, Training? Training,
-        int Fee = 0, bool Young = false, bool Bags = false);
+        int Fee = 0, bool Young = false, bool Bags = false, List<string>? TrickNames = null, string? TaskName = null);
     public sealed record Lesson(string Kind, int Row, string Name, int Dc, int Weeks, bool Can, string Why);
     public sealed record GearOption(string Kind, int Row, string Name, int Price, bool CanBuy, string Reason);
     public sealed record Gear(int Id, Dictionary<string, int> Worn, List<GearOption> Options);
@@ -139,11 +139,14 @@ public partial class MountShopWindow : UiTheme.Window
 
     static Owned ReadOwned(JsonElement o)
     {
-        Training? t = o.TryGetProperty("training", out var tr) && tr.ValueKind == JsonValueKind.Object ? new Training(S(tr, "kind"), I(tr, "row", -1), I(tr, "daysLeft")) : null;
+        Training? t = o.TryGetProperty("training", out var tr) && tr.ValueKind == JsonValueKind.Object ? new Training(S(tr, "kind"), I(tr, "row", -1), I(tr, "daysLeft"), S(tr, "name")) : null;
         var tricks = o.TryGetProperty("tricks", out var ts) && ts.ValueKind == JsonValueKind.Array
             ? ts.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetInt32()).ToList() : [];
         return new Owned(I(o, "id"), S(o, "name"), I(o, "row", -1), S(o, "resref"), I(o, "hp", -1), I(o, "max", -1), tricks, I(o, "task", -1),
-            B(o, "stabled"), B(o, "following"), t, I(o, "fee"), B(o, "young"), B(o, "bags"));
+            B(o, "stabled"), B(o, "following"), t, I(o, "fee"), B(o, "young"), B(o, "bags"),
+            // ApiLevel 572 (zh-api-race ad5cbcc8): the names come along, in the order of tricks
+            o.TryGetProperty("trickNames", out var tn) && tn.ValueKind == JsonValueKind.Array ? tn.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : null,
+            o.TryGetProperty("taskName", out var tk) && tk.ValueKind == JsonValueKind.String ? tk.GetString() : null);
     }
 
     /// <summary>ForkOwnedMounts' result codes (接口需求 705, J2's status line).</summary>
@@ -225,16 +228,16 @@ public partial class MountShopWindow : UiTheme.Window
         var m = _owned.FirstOrDefault(o => o.Id == _lookedOwned) ?? _owned[0];
         _lookedOwned = m.Id;
         // the names of what it knows come with its training list (the trick tables needn't be on the client): ask once per mount
-        if (_lessons?.Id != m.Id && _askedLessons != m.Id) { _askedLessons = m.Id; _session.Request("mount-train", new { id = m.Id }); }
+        if (m.TrickNames == null && _lessons?.Id != m.Id && _askedLessons != m.Id) { _askedLessons = m.Id; _session.Request("mount-train", new { id = m.Id }); }
         Stand(m.ResRef.Length > 0 ? m.ResRef : _shop.FirstOrDefault(r => r.Row == m.Row)?.ResRef ?? "");
         Clear(_detail);
         _detail.AddChild(Ui.Text(m.Name, Ui.TextStyle.Strong, Palette.Accent));
         if (m.Max > 0) _detail.AddChild(Fact("Hit points", $"{m.Hp} / {m.Max}"));
-        _detail.AddChild(Fact("Tricks", m.Tricks.Count == 0 ? UiLanguage.T("None") : string.Join("、", m.Tricks.Select(r => TrainName("trick", r)))));
-        _detail.AddChild(Fact("General purpose", m.Task < 0 ? UiLanguage.T("None") : TrainName("task", m.Task)));
+        _detail.AddChild(Fact("Tricks", m.Tricks.Count == 0 ? UiLanguage.T("None") : string.Join("、", m.Tricks.Select((r, i) => m.TrickNames is { } names && i < names.Count && names[i].Length > 0 ? names[i] : TrainName("trick", r)))));
+        _detail.AddChild(Fact("General purpose", m.Task < 0 ? UiLanguage.T("None") : m.TaskName is { Length: > 0 } tn ? tn : TrainName("task", m.Task)));
         if (m.Training is { } t)
         {
-            string what = t.Kind == "raise" ? UiLanguage.T("Raising it") : TrainName(t.Kind, t.Row);
+            string what = t.Kind == "raise" ? UiLanguage.T("Raising it") : t.Name.Length > 0 ? t.Name : TrainName(t.Kind, t.Row);
             _detail.AddChild(Fact("In training", (what.Length > 0 ? what + " · " : "") + UiLanguage.F("{0} days left", t.DaysLeft)));
         }
 
