@@ -447,6 +447,7 @@ public partial class Main : Node3D
         // The class panel (the dragonkith's dragon, metamagic waiting on the next spell, ...): the server describes it, the
         // window draws it; the action bar's button appears once there is something to show.
         ClassPanel = ClassPanelWindow.Create();
+        ClassPanel.HeaderExtras.AddChild(UI.PrcNativeWindows.ClassWindowButtons(_session));
         ClassPanel.HeaderExtras.AddChild(UI.PrcNativeWindows.ResourcesButton(_session));   // PRC8 character resources, no /res to type
         (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
         ClassPanel.SelectObject = id => _hudState?.Select(id);
@@ -570,7 +571,9 @@ public partial class Main : Node3D
         Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };
         Nui.ReplacedWith[UI.PrcNativeWindows.SpellDescription] = w => UI.PrcNativeWindows.ShowSpell(hud, _session, w);
         Nui.ReplacedWith[UI.PrcNativeWindows.CharacterSheet] = w => UI.PrcNativeWindows.ShowSheet(_session, w, () => { if (!Character.Visible) Character.Toggle(); });
-        Nui.Skinned[UI.PrcNativeWindows.Resources] = UI.PrcNativeWindows.ShowResources;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        Nui.Skinned[UI.PrcNativeWindows.Resources] = UI.PrcNativeWindows.ShowResources;
+        Nui.Skinned[UI.Nui.Model.RunescarScribeLayout.WindowId] = UI.PrcRunescarWindow.Show;   // PRC8 runescar scribing, drawn as ours
+               AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
@@ -641,6 +644,7 @@ public partial class Main : Node3D
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
+        UI.ChatPrompt.Watch(_session, hud);   // PRC8 questions answered in chat (request 595)
         UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found

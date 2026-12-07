@@ -603,6 +603,7 @@ public static class AbilityRequests
             hasExpertise = CreatureRules.HasFeat(w, c, 389, ignoreUses: true),
             // What the resources button beside the spellbook and class panel shows (null: no button).
             resources = ClassResources.Summary(w, c),
+            prcWindows = ClassResources.Windows(w, c),
             expertiseStep = Combat.RulesToggles.PnpExpertise ? Combat.RulesToggles.ExpertiseStep(c) : 0,
             expertiseMax = Combat.RulesToggles.PnpExpertise ? 5 : 0,
             // 借机攻击：本「轮」已用 / 上限（上限 = NUM_ATTACKS_OF_OPPORTUNITY + 战斗反射的敏捷加值）

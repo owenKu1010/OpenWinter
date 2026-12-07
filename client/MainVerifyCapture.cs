@@ -317,6 +317,8 @@ public partial class Main
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
+        if (_args.ContainsKey("verify-runescar")) await VerifyRunescar(dir);
+        if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
         GD.Print("[verify] done");
         return 0;
     }

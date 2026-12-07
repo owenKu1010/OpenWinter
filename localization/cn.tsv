@@ -6033,6 +6033,54 @@ Weapon Augmentation	强化武器
 Choose the option to cast	选择要施放的分项
 Arcane magic	奥术
 Choose one	择一
+Vestige pacts	契灵契约
+Cut a new runescar: choose the place, the tier and the spell.	刻一道新符痕：选部位、等级和法术。
+Contact and bind vestiges, or expel one.	联系并缔结契灵，或解除契约。
+Never mind	放弃
+Dimension Door	任意门
+How far, in metres, in the direction you face?	朝你面向的方向传送多远（米）？
+Name the item	为物品命名
+Type the item's new name.	输入物品的新名字。
+Mark this place	标记此地
+Type a name for this place, to teleport back to it later.	给这里取个名字，以后可以传送回来。
+Type here	在此输入
+Scribe a runescar	刻写符痕
+Where to cut it	刻在哪里
+Rune tier (cuts left today)	符痕等级（今日剩余次数）
+Tier {0} ×{1}	{0} 级 ×{1}
+Spells of this tier	这一级的法术
+The rune	这道符痕
+Pick a place, a tier and a spell.	先选部位、等级和法术。
+Scribe the runescar	刻下符痕
+Pick a tier to see its spells.	选一个等级，查看能刻的法术。
+Left-click to choose; right-click for the spell's description.	左键选择；右键查看法术说明。
+{0} is empty. Left-click to place the new runescar here.	{0}还空着。左键把新符痕刻在这里。
+{0} already holds {1} (caster level {2}).	{0}已刻有{1}（施法者等级 {2}）。
+Level {0} runescars: {1} left to scribe today.	{0} 级符痕：今天还能刻 {1} 道。
+This runescar tier has not been unlocked.	这一级符痕还没解锁。
+No level {0} runescars remain to be scribed today.	今天不能再刻 {0} 级符痕了。
+Wisdom {0} is required for this runescar tier.	这一级符痕需要感知 {0}。
+This runescar tier is unavailable.	这一级符痕现在不能刻。
+Location: {0}	部位：{0}
+Rune tier: {0}	符痕等级：{0}
+Cost: {0} gp and {1} XP	花费：{0} 金币与 {1} 点经验
+Scribing damage: {0}d6	刻写伤害：{0}d6
+Ready to scribe. This change is immediate.	可以刻了。刻下立即生效。
+Select a valid runescar spell.	请选一个能刻成符痕的法术。
+You have not unlocked that runescar tier.	你还没解锁这一级符痕。
+You have no level {0} runescars left to scribe today.	你今天不能再刻 {0} 级符痕了。
+Your Wisdom is too low to scribe that runescar tier.	你的感知不够刻这一级符痕。
+Select a caster level from {0} to {1}.	施法者等级请选 {0} 到 {1}。
+You need {0} gp to scribe this runescar.	刻这道符痕需要 {0} 金币。
+You cannot spend {0} XP without losing your current level.	花掉 {0} 点经验会让你掉级，不能刻。
+Runescar scribing is no longer available.	现在不能刻写符痕了。
+The minimum caster level for this tier is {0}.	这一级符痕的施法者等级最低是 {0}。
+Your Runescarred Berserker level is {0}.	你的符痕狂战士等级是 {0}。
+Immediately spend the listed gold and XP, take the listed damage, and place this scar.	立即付出所列金币与经验、承受所列伤害，刻下这道符痕。
+That body location is no longer empty.	那个部位已经刻过了。
+That runescar tier is no longer available.	这一级符痕已经不能刻了。
+All seven runescar locations are occupied.	七个部位都已刻满符痕。
+No runescar tier is currently available. Check your remaining scribing uses and Wisdom.	现在没有能刻的符痕等级。请检查今日剩余次数与感知。
 Power points: {0} / {1}	灵能点：{0} / {1}
 {0}: spell slots left	{0}：剩余施法位
  · level {0}: {1} / {2}	 · {0} 环：{1} / {2}
