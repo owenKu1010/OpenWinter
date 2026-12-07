@@ -276,4 +276,42 @@ public class ForkMiscApi393Tests
         Assert.Equal(0, ForkArmor.UnfamiliarPenalty(s.W, s.Pc));
         Assert.Equal(without + penalty, Attack());
     }
+
+    [DataFact]
+    public void OneThatSqueezesGoesThroughCracksButNotWhatIsAirtight()
+    {
+        using var s = new Scene();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkSqueeze.Mark] = 1;
+        Assert.True(ForkSqueeze.Is(s.W, s.Pc));
+        Assert.Same(s.Pc.Area!.Walkmesh.Squeezing, CreatureRules.GroundFor(s.W, s.Pc));
+        var door = new Door();
+        Assert.True(ForkSqueeze.Leaves(door));
+        door.Locals.Ints[ForkSqueeze.AirtightLocal] = 1;
+        Assert.False(ForkSqueeze.Leaves(door));
+        var thing = new Placeable();
+        Assert.False(ForkSqueeze.Leaves(thing));
+        thing.Locals.Ints[ForkSqueeze.BarsLocal] = 1;
+        Assert.True(ForkSqueeze.Leaves(thing));
+        s.Classic();
+        Assert.False(ForkSqueeze.Is(s.W, s.Pc));
+    }
+
+    [DataFact]
+    public void AnEffectGivesMovementModesAndTakesThemBackWhenItEnds()
+    {
+        using var s = new Scene();
+        var k = EffectConstants.Of(s.W);
+        var effects = s.W.System<EffectSystem>();
+        var wings = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFeatGifts.MoveTag + "fly=60,man=4" };
+        effects.Apply(wings, k.Permanent, s.Pc, 0);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(60, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+        Assert.Equal(4, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.ManeuverLocal));
+        effects.Apply(new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = s.Pc.Id, Tag = ForkFlight.NoFlyTag }, k.Permanent, s.Pc, 0);
+        Assert.NotNull(ForkFlight.Hindrance(s.W, s.Pc));
+        effects.RemoveWhere(s.Pc, e => e.Tag.StartsWith(ForkFeatGifts.MoveTag, StringComparison.Ordinal));
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
+    }
 }

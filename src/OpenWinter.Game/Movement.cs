@@ -168,12 +168,14 @@ public static class Movement
     {
         if (!c.MovePassClosedDoors || step.LengthSquared() < 1e-12f) return null;
         if (Rules.ForkPlaneLayer.CrossesWalls(world, c)) return null;   // 接口 330: through doors
+        bool squeezes = Rules.ForkSqueeze.Is(world, c);
         var wm = c.Area!.Walkmesh;
         // The authored slab already supplies the native stopping boundary. Test the
         // attempted center step, like other physical walkmesh collisions.
         var probe = c.Position + new Vector3(step, 0);
         int owner = wm.ClosedDoorBetween(c.Position, probe, MaxStep);
         if (owner == 0 || world.Get<Door>((uint)owner) is not { IsOpen: false } door) return null;
+        if (squeezes && Rules.ForkSqueeze.Leaves(door)) return null;   // 564-10
         return wm.Trace(c.Position, probe, MaxStep, ignoreClosedDoors: true) >= 0.999f ? door : null;
     }
 
