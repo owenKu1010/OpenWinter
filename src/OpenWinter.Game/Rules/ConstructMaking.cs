@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// the days (1 per 1000 gp), the maker pays the cost the book lists (gold, and XP of the price less the body's materials) and
 /// needs the caster level and the spells the golem lists (each cast on each day, like the other items). The body is put
 /// together with a skill check (take 10 counts). The made golem takes the maker's orders as a henchman. The book's table is
-/// <see cref="Table"/>; a spell the game doesn't have is left out of the prerequisites and said so in the plan.
+/// <see cref="Table"/>; a spell the game doesn't have keeps the work listed but refused, and the plan names it.
 /// </summary>
 public static class ConstructMaking
 {
