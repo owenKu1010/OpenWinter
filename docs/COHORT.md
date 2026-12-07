@@ -1,7 +1,7 @@
 # Cohort window (fork)
 
 System `COHORT` (ForkSystems; tabletop rules only, on by default; the client window is zh-modern's). With it on, a player who
-talks to its own cohort (a henchman whose OnConversation is `prc_ai_coh_conv`) gets the notify `cohort` and PRC8's
+talks to its own cohort (a henchman tagged `prc_cohort`, as PRC8 tags them) gets the notify `cohort` and PRC8's
 conversation `prc_cohort_convo` does not open. Voice commands and shouts still run the script.
 
 ## Notify
