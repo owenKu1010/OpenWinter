@@ -349,6 +349,51 @@ public class ForkInvocationsTests
         Assert.Equal(dc + 1, ForkInvocationsCast.PlanFor(w, pc, 0, ForkInvocationsCast.BlastSpell)!.Dc);
     }
 
+    static Creature Listener(World w, Creature pc, float metres, int level = 1)
+    {
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 50;
+        foe.Classes.Add(new CreatureClass { Class = 0, Level = level });
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(metres, 0, 0), 0, exact: true);
+        return foe;
+    }
+
+    [DataFact]
+    public void Drain_incarnum_takes_wisdom_from_a_creature_without_essentia()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = Listener(w, pc, 3);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);   // the Fortitude save fails
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.DrainIncarnum, CasterLevel = 11, Target = foe.Id, TargetLocation = foe.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.Contains(foe.Effects, e => e.SpellId == ForkInvocationsSpells.DrainIncarnum && e.Ints[0] == NwRules.AbilityWis && e.Ints[1] == 1);
+        Assert.Equal(10 + 2 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), ForkInvocationsSpells.Dc(w, pc, ForkInvocationsSpells.DrainIncarnum, 2));
+    }
+
+    [DataFact]
+    public void Enthralling_voice_fascinates_low_hd_listeners_under_concentration_and_warms_them()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var near = Listener(w, pc, 3);
+        var strong = Listener(w, pc, 4, level: 12);                    // more HD than the invoker level
+        var far = Listener(w, pc, 15);                                 // beyond 40 ft.
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1, 1, 1);
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.EnthrallingVoice, CasterLevel = 11, TargetLocation = pc.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.True(ForkConditions.Has(near, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(strong, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(far, ForkConditions.Fascinated));
+        Assert.Equal(ForkInvocationsSpells.VoiceTag, ForkConcentration.Current(pc)?.Tag);
+        Assert.True(w.Factions.Reputation(near, pc) >= 50);
+        Assert.Equal((int)pc.Id, near.Locals.Ints[ForkInvocationsSpells.VoiceWarmLocal]);
+
+        w.Module.Locals.Ints[Game.Skills.SkillSystem.ClassicRulesVariable] = 1;   // classic rules: nothing happens
+        var other = Listener(w, pc, 2);
+        ForkNativeSpells.Handle(w, pc, info, 0);
+        Assert.False(ForkConditions.Has(other, ForkConditions.Fascinated));
+    }
+
     [DataFact]
     public void Native_invocations_take_over_prc8_learning_and_imbue_conversations()
     {

@@ -179,7 +179,7 @@ public static class ForkInvocationsCast
     }
 
     /// <summary>PRC8 splits Ability Focus by invocation: FEAT_ABFOC_ and the invocation's label. One is enough (the blast is one ability).</summary>
-    static bool AbilityFocus(World w, Creature c, int realSpell)
+    internal static bool AbilityFocus(World w, Creature c, int realSpell)
     {
         string label = realSpell == BlastSpell ? "ELDRITCH_BLAST" : LabelOf(w, realSpell).ToUpperInvariant();
         if (label.Length == 0) return false;
@@ -193,7 +193,7 @@ public static class ForkInvocationsCast
     /// Arcane spell failure of an invocation (CAr p.6; PRC8 InvocationASFCheck): a warlock ignores light armour's chance, and
     /// medium armour's with Battle Caster; a shield and the rest count. Failing shows the game's own line (52946).
     /// </summary>
-    static bool SpellFailed(World w, Creature c)
+    internal static bool SpellFailed(World w, Creature c)
     {
         int ac = c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? CreatureRules.ArmourItemAC(w, armour) : 0;
         bool free = ac <= 3 || ac <= 5 && c.Feats.Contains(BattleCaster);
