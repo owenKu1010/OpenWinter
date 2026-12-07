@@ -16,7 +16,7 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
     public sealed record Tmpl(string Label, string Name, int La);
     /// <summary>One of every template (F8-81): Kind 1 inherited, 2 acquired, 3 by events; From, the templates whose blow (Hit) passes
     /// it on; Can, the server's ForkTemplates.CanTake answer for this character (1 yes, -2 has it, -3 conflicts, -4 race, -7 alignment).</summary>
-    public sealed record Cat(string Label, string Name, int Kind, int La, IReadOnlyList<string> From, string Hit, int Can);
+    public sealed record Cat(string Label, string Name, int Kind, int La, IReadOnlyList<string> From, string Hit, int Can, string Category = "", bool Partial = false);
 
     /// <summary>Every template and how it is gained, while the tabletop templates are played (else empty).</summary>
     public IReadOnlyList<Cat> Catalog { get; init; } = [];
@@ -75,7 +75,7 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
                 foreach (var t in cl.EnumerateArray())
                     catalog.Add(new Cat(S(t, "label"), S(t, "name"), I(t, "kind"), I(t, "la"),
                         t.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [],
-                        S(t, "hit"), I(t, "can")));
+                        S(t, "hit"), I(t, "can"), S(t, "category"), B(t, "partial")));
             int la = 0; bool pnpLa = false;
             Buyoff? buyoff = null;
             if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object)

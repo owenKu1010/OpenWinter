@@ -492,6 +492,21 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>The creature's whole level adjustment: its race's and its templates', less what it bought off.</summary>
     public static int TotalLA(World w, Creature c) => Math.Max(0, ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c) - ForkLaBuyoff.Bought(w, c));
 
+    /// <summary>Request 782: the heading the creation and handbook lists file a template under (fork_template Category); empty without one.</summary>
+    public static string Category(World w, int row)
+    {
+        var t = w.Resources.TwoDA(Table);
+        string v = Array.IndexOf(t.Columns, "Category") >= 0 ? t.Get(row, "Category").Trim() : "";
+        return v == "****" ? "" : v;
+    }
+
+    /// <summary>Request 782: fork_template Partial 1, some of what the template gives isn't in the game yet (its description says which).</summary>
+    public static bool Partial(World w, int row)
+    {
+        var t = w.Resources.TwoDA(Table);
+        return Array.IndexOf(t.Columns, "Partial") >= 0 && t.GetInt(row, "Partial", 0) != 0;
+    }
+
     /// <summary>
     /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
     /// gained in play — Kind 1 at creation only; a Kind 2 one from the blows of the templates whose Spread names it (with that hit:
@@ -518,7 +533,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             var sources = from.GetValueOrDefault(label) ?? [];
             all.Add(new
             {
-                label, name = Name(w, r), kind = Kind(w, r), la = LA(w, r),
+                label, name = Name(w, r), kind = Kind(w, r), la = LA(w, r), category = Category(w, r), partial = Partial(w, r),
                 from = sources.Select(s => s.Name).ToArray(), hit = sources.Select(s => s.Hit).FirstOrDefault(h => h.Length > 0) ?? "",
                 can = CanTake(w, c, label),
             });

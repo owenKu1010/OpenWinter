@@ -89,6 +89,7 @@
 | 572 | 需求 705：`mount-owned`／`mount-state` 每匹多 `trickNames`、`taskName`，`training` 多 `name` |
 | 571 | 需求 707 补遗：fork_template `SpreadTypes`（生物类型名或种族行号，被害者须属其一；命中传染与吸取致死起身都看） |
 | 570 | 需求 705（只 PnP）：购买坐骑（隨从类型 6，不占伙伴／魔宠／雇佣兵名额），寄放（每日 5 银、领回结清）、四格装备与行李负重、指令与工作训练、幼兽饲养、下命令与骑乘战斗检定；表 `fork_mountshop`、`fork_animaltrick`、`fork_animaltask`、`fork_saddle`；客户端请求 `mount-shop/-buy/-owned/-stable/-retrieve/-follow/-train/-train-cancel/-command/-gear/-gear-buy/-bag`，通知 `mount-state`；`OW_MountBuy` 等七个函数；事件 `OW_ON_MOUNT_EVENT`；驯养动物（skills 0）经典规则下仍视为不是人人可学，PnP 下对生物主动使用只给野性共感 |
+| 542 | 需求 782：`fork_template` 选填 `Category`（分类名）、`Partial`（1＝有能力未实装）；建角与手册的模版清单按分类筛选并标「未实装」 |
 | 541 | 需求 780 第 7 组与第 8 组后半（只 PnP）：`fork_auraeffect` 选填 `SaveImmune`、`Suppress`、`SuppressCost`、`Name`，Target 词 `notkind`、`notimmune`；请求 `aura-suppress`、通知 `aura-state`；冷却改按游戏小时；条件词 `fog`；`BloodDrain` 词 `cap`；标签 `OW_KEEP_REST`；`OW_WATCHED`；`OW_SOUL_DEFENSE` |
 | 540 | 需求 772 第 3、6、7 项：`character-sheet` 加 `languages`、`languagePicks`、`levels`、`favoredClass`、`xpPenalty`、`levelAdjustment`、`ecl`、`resources`；请求 `learn-languages` |
 | 539 | 需求 771（只 PnP）：凝视攻击（MM 名词解释）：`OW_SetGaze`、范围内对手各自回合开始跑脚本；移开视线／闭眼（`OW_GAZE_GUARD`，请求 `gaze-guard`、通知 `gaze-state`）；`OW_GazeReaches` |
