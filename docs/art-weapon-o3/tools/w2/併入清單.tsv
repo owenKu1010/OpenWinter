@@ -1,0 +1,40 @@
+目標表／檔	動作	來源路徑	列號或範圍	說明	交付日期	狀態
+hak: 模型檔（新檔）	新檔	遷移/暫存/O3/w2/out2/（84 個 .mdl；貼圖沿用已在 hak 的 wzo3_tex）	—	借用列 ItemClass＋新部件號；baseitems.2da 不用改任何列。與遊戲 key、Documents 全部 hak、override 查過無重名。使用者 2026-12-07：槍械要正式開放	2026-12-07	待A
+hak: 圖示（新檔）	新檔	遷移/暫存/O3/w2/out2/（84 個 i*.tga）	—	經典規則用的部件圖示，複製借用類別現有的 i*_011；PnP 走 fork_weapons Icon 欄。renum.py 重跑會覆寫本清單，重跑後要補回本列	2026-12-07	待A
+集市藍圖（R）：fork_weapons 第 3 列 pistol 手枪	改欄	—	ModelPart1／2／3	借 baseitems 217（zh_handcrossbow，ItemClass wbwxl）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 4 列 musket 毛瑟枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 7 列 automatic_pistol 自动手枪	改欄	—	ModelPart1／2／3	借 baseitems 217（zh_handcrossbow，ItemClass wbwxl）；部件號改為 241	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 8 列 revolver 左轮手枪	改欄	—	ModelPart1／2／3	借 baseitems 217（zh_handcrossbow，ItemClass wbwxl）；部件號改為 231	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 9 列 hunting_rifle 猎用来复枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 241	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 10 列 automatic_rifle 自动来复枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 231	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 11 列 shotgun 霰弹枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 221	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 12 列 grenade_launcher 榴弹发射器	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 211	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 16 列 laser_pistol 雷射手枪	改欄	—	ModelPart1／2／3	借 baseitems 217（zh_handcrossbow，ItemClass wbwxl）；部件號改為 221	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 17 列 antimatter_rifle 反物质来复枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 201	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 18 列 flamer 火焰枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 191	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 19 列 laser_rifle 雷射来复枪	改欄	—	ModelPart1／2／3	借 baseitems 6（heavycrossbow，ItemClass wbwxh）；部件號改為 181	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 32 列 mancatcher 拘禁器	改欄	—	ModelPart1／2／3	借 baseitems 50（quarterstaff，ItemClass wdbqs）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 35 列 barbed_bolas 捕兽刺索	改欄	—	ModelPart1	借 baseitems 216（zh_net，ItemClass wzhnt）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 36 列 boomerang 回旋镖	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 49 列 entangling_pole 叉棍	改欄	—	ModelPart1／2／3	借 baseitems 10（halberd，ItemClass wplhb）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 50 列 grasping_pole 捕棍	改欄	—	ModelPart1／2／3	借 baseitems 50（quarterstaff，ItemClass wdbqs）；部件號改為 241	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 51 列 lasso 套索	改欄	—	ModelPart1	借 baseitems 216（zh_net，ItemClass wzhnt）；部件號改為 241	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 59 列 glot 弹力球	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 241	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 63 列 atlatl 梭镖抛射器	改欄	—	ModelPart1／2／3	借 baseitems 58（shortspear，ItemClass wplss）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 72 列 battlehorn 战角	改欄	—	ModelPart1／2／3	借 baseitems 12（twobladedsword，ItemClass wdbsw）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 76 列 sand_boomerang 回旋镖（沙暴书）	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 78 列 kylie 飞棍	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 231	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 87 列 ricochet_stone 飞石	改欄	—	ModelPart1	借 baseitems 59（shuriken，ItemClass wthsh）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 93 列 gnome_swordcatcher 侏儒卸剑刀	改欄	—	ModelPart1／2／3	借 baseitems 0（shortsword，ItemClass wswss）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 107 列 steel_fins 铁鳍	改欄	—	ModelPart1／2／3	借 baseitems 126（eagleclaw，ItemClass wswec）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 109 列 pincer_staff 钳杖	改欄	—	ModelPart1／2／3	借 baseitems 50（quarterstaff，ItemClass wdbqs）；部件號改為 231	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 128 列 vajra 金刚杵	改欄	—	ModelPart1／2／3	借 baseitems 37（lighthammer，ItemClass wblhl）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 130 列 sasumata 刺股	改欄	—	ModelPart1／2／3	借 baseitems 50（quarterstaff，ItemClass wdbqs）；部件號改為 221	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 131 列 sodegarami 袖搦	改欄	—	ModelPart1／2／3	借 baseitems 50（quarterstaff，ItemClass wdbqs）；部件號改為 211	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 136 列 talenta_boomerang 塔兰塔回力镖	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 221	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 137 列 xendrik_boomerang 希恩德瑞克回力镖	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 211	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 144 列 sand_tube 砂管	改欄	—	ModelPart1	借 baseitems 31（dart，ItemClass wthdt）；部件號改為 201	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 145 列 steel_flute 铁笛	改欄	—	ModelPart1／2／3	借 baseitems 28（club，ItemClass wblcl）；部件號改為 251	2026-12-07	待R（A 併入後）
+集市藍圖（R）：fork_weapons 第 150 列 monks_spade 金钟铲	改欄	—	ModelPart1／2／3	借 baseitems 33（doubleaxe，ItemClass wdbax）；部件號改為 251	2026-12-07	待R（A 併入後）
+不做	—	—	fork_weapons 103 razored_armor	護甲配件，非手持武器	2026-12-07	略過
+hak: fork_gunfx.2da（新表）	新檔	遷移/暫存/O3/w2/fork_gunfx.2da	12 列（Weapon＝fork_weapons 列）	槍的火光／開火聲／彈體，全用遊戲本體資源。要引擎 zh-api-beholder 05abe385（ApiLevel 508）；J6/ 的起步表不要收。renum.py 重跑會覆寫本清單	2026-12-07	待A
