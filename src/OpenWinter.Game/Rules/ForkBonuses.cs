@@ -281,7 +281,7 @@ public static class ForkBonuses
         }
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, HardnessCutItem, HardnessIgnoreItem, HardnessIgnoreItem + "|Melee", WeaponShatterItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item, HitPointsItem, SlipperyMindItem }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, HardnessCutItem, HardnessIgnoreItem, HardnessIgnoreItem + "|Melee", WeaponShatterItem, "NoHigherGround", FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item, HitPointsItem, SlipperyMindItem }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
             return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
@@ -389,7 +389,7 @@ public static class ForkBonuses
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Favored" => t != null && w.System<Combat.CombatSystem>().FavoredAgainst(attacker, t) > 0,   // request 630
                 "Within30" => a != null && a.Distance <= 9.15f,
-                "Higher" => a != null && Combat.ForkMountSystem.HigherGround(w, a) > 0,   // request 777 item 6
+                "Higher" => a != null && Combat.ForkMountSystem.IsHigher(w, a),   // request 777 item 6
                 "LowerHD" => t != null && ForkMonsterClass.HitDice(w, t) < ForkMonsterClass.HitDice(w, attacker),   // request 675
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),

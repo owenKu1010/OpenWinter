@@ -362,6 +362,7 @@ public sealed partial class CombatSystem
             WorldObjects.VoiceService.Play(_world, tc, 13 + VoiceDice.Roll(3), caption: false);
 
         o.Landed = true;
+        if (o.Hit) ForkAdhesive.Struck(_world, a);   // request 780
         if (o.Hit && o.Dealt > 0 && tc != null) OpenWinter.Game.Rules.ForkRelicEffects.Hurt(_world, tc, att.Id, o.Critical);   // request 598
         OpenWinter.Game.Rules.ForkRelicEffects.Landed(_world, o);
         _world.System<Rules.ForkRollLog>().Attacked(o);   // 689
@@ -369,11 +370,11 @@ public sealed partial class CombatSystem
         AttackResolved?.Invoke(o);
         if (o.Hit) att.Locals.Ints[ForkOnAttackSystem.LastCritLocal] = o.Critical ? 1 : 0;   // request 707: OW_GetLastHitWasCritical
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
-            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
+            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a), kind: HitKind(att, a));   // request 533b: a touch that hit
         if (o.Hit && !a.Ranged && (a.CreatureWeapon || a.Weapon == null) && tc is { IsDead: false, IsDestroyed: false })
-            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenStruck, o.Dealt, o.Critical, HitSlot(att, a));   // request 685
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenStruck, o.Dealt, o.Critical, HitSlot(att, a), kind: HitKind(att, a));   // request 685
         if (o.Hit && (o.Critical || o.CriticalImmune) && tc is { IsDead: false, IsDestroyed: false } && Creature is { } blows)
-            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenCritStruck, o.Dealt, o.Critical, HitSlot(att, a), blows.PhysicalType(a, blows.Stats(a.Weapon)), o.CriticalImmune);   // request 685
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenCritStruck, o.Dealt, o.Critical, HitSlot(att, a), blows.PhysicalType(a, blows.Stats(a.Weapon)), o.CriticalImmune, HitKind(att, a));   // request 685
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
@@ -945,6 +946,15 @@ public sealed partial class CombatSystem
             monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
             gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row,   // request 631
                 c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held ? OpenWinter.Game.Rules.ForkWeaponKind.Row(_world, held) : -1));
+    }
+
+    /// <summary>Request 780: what struck, as <see cref="ForkOnAttackSystem.KindLocal"/> says: the natural weapon's kind word, bite, claw, natural, unarmed or weapon.</summary>
+    static string HitKind(Creature c, AttackContext a)
+    {
+        if (a.Weapon?.Locals.Strings.GetValueOrDefault(ForkTemplates.HitKindLocal) is { Length: > 0 } own) return own.ToLowerInvariant();
+        if (!a.CreatureWeapon && !NaturalWeapons.CountsAs(a.Weapon)) return a.Unarmed ? "unarmed" : "weapon";
+        bool bite = ForkTemplates.SpreadHitMatches("bite", a.Weapon, true, c), claw = ForkTemplates.SpreadHitMatches("claw", a.Weapon, true, c);
+        return bite == claw ? "natural" : bite ? "bite" : "claw";
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

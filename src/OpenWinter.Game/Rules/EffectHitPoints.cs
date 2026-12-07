@@ -592,6 +592,7 @@ public static class HitPoints
             ForkSimulacrum.Died(world, c);   // request 708: snow
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
+            Combat.ForkAdhesive.Died(world, c);   // request 780
             Died?.Invoke(c, killer);
             world.Events.Died(c, killer);   // 接口 489
             ForkFinalUtterance.Begin(world, c);

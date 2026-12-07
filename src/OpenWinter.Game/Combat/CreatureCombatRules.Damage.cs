@@ -69,6 +69,7 @@ public sealed partial class CreatureCombatRules
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
             + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a)) + HookDamage(a, critical);
+        perRoll += a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.FlatDamageLocal) ?? 0;   // request 780
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -86,7 +87,7 @@ public sealed partial class CreatureCombatRules
             d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             if (m == 0)
-                foreach (var (type, amount) in ForkNaturalEnergy.Hit(_w, c, a.Weapon, a.CreatureWeapon, a.Dice)) d.Add(type, amount);   // request 643
+                foreach (var (type, amount) in ForkNaturalEnergy.Hit(_w, c, a.Weapon, a.CreatureWeapon, a.Dice, a.Target as Creature)) d.Add(type, amount);   // request 643
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.
             bool flatOnly = pnp && m > 0;

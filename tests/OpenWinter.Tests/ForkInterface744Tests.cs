@@ -175,4 +175,38 @@ public class ForkInterface744Tests
         var natural = Assert.Single(ForkCombatGrants.NaturalsOf(s.Pc));
         Assert.Equal((3, 2), (natural.Row, natural.ExtraDice));
     }
+
+    [Fact]
+    public void AStuckWeaponIsPulledFreeAndATouchTakesNoStrength()   // request 780
+    {
+        using var s = new Scene();
+        var mummy = s.Foe(1, 0);
+        mummy.Locals.Ints[ForkAdhesive.Local] = 2;
+        var sword = s.Make(1);
+        sword.Locals.Objects[ForkAdhesive.StuckLocal] = s.Pc.Id;
+        Assert.NotNull(s.W.Inventory.MoveTo(sword, mummy, merge: false, force: true));
+        Assert.Equal(1, ForkAdhesive.Pull(s.W, s.Pc));   // DC 2: any roll
+        Assert.Same(sword, s.Pc.Equipment[OpenWinter.Game.Objects.EquipSlot.RightHand]);
+        Assert.Equal(-1, ForkAdhesive.Pull(s.W, s.Pc));
+        var touch = s.Make(1);
+        touch.Locals.Ints[NaturalWeapons.NoStrengthLocal] = 1;
+        Assert.Equal(0, NaturalWeapons.Strength(touch, 5));
+    }
+
+    [Fact]
+    public void AnIceBeastHoldsOnePinnedAtATime()   // request 780 item g
+    {
+        using var s = new Scene();
+        var beast = s.Foe(1, 0);
+        beast.Locals.Ints[CombatSystem.SwallowLocal] = 1;
+        beast.Locals.Ints[CombatSystem.SwallowEngulfLocal] = CombatSystem.EngulfPinning;
+        beast.Size = s.Pc.Size + 1;
+        var combat = s.W.System<CombatSystem>();
+        var other = s.Foe(2, 0);
+        Assert.True(combat.Swallow(beast, s.Pc));
+        Assert.Equal(1, s.Pc.Locals.Ints[CombatSystem.EngulfPinLocal]);
+        Assert.NotNull(combat.SwallowRefusal(beast, other));
+        combat.Expel(s.Pc);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(CombatSystem.EngulfPinLocal));
+    }
 }

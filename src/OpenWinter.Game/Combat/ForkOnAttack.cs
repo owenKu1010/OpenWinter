@@ -30,7 +30,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// <summary>The creature's local int while a WhenHit script runs: the damage the blow dealt (request 533b).</summary>
     public const string DamageLocal = "OW_ONATTACK_DAMAGE";
     /// <summary>The creature's local ints while a WhenHit script runs (request 557-1): 1 when the blow was a critical hit, and which weapon struck: 1 main hand, 2 off hand, 3 and up its natural weapons in order (3 the first).</summary>
-    public const string CritLocal = "OW_ONATTACK_CRIT", SlotLocal = "OW_ONATTACK_SLOT";
+    public const string CritLocal = "OW_ONATTACK_CRIT", SlotLocal = "OW_ONATTACK_SLOT", KindLocal = "OW_ONATTACK_KIND";
     /// <summary>WhenHit (8, request 533b): a blow that hit and dealt damage; a row's empty When doesn't include it (WhenAll stays 7).</summary>
     public const int WhenAttack = 1, WhenCharge = 2, WhenFlyOver = 4, WhenHit = 8, WhenAll = 7;
     /// <summary>Request 685, a defender's row: struck in melee by a natural weapon or an unarmed strike. The target is the attacker, friend or foe; no cooldown unless the row gives one; the WhenHit ints are set.</summary>
@@ -83,7 +83,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// <paramref name="c"/> attacks, charges or flies over <paramref name="foe"/> (<paramref name="when"/> one of the
     /// When bits): each of its rows for that goes off unless it went off within its cooldown. How many ran.
     /// </summary>
-    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0, int damageType = 0, bool negated = false)
+    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0, int damageType = 0, bool negated = false, string kind = "")
     {
         if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
         if (foe != null && (foe == c || when is not (WhenStruck or WhenCritStruck) && !_world.Factions.IsEnemyOf(c, foe))) return 0;
@@ -113,7 +113,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             if (script.Length == 0) { if (c.Locals.Ints.GetValueOrDefault(ForkRebirth.ProtoLocal) == 0) { FrightfulPresence(c, row); ran++; } continue; }   // request 731 (3)
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
-            if (when is WhenHit or WhenStruck or WhenCritStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : negated ? 2 : 0; c.Locals.Ints[SlotLocal] = slot; c.Locals.Ints[DamageTypeLocal] = damageType; }
+            if (when is WhenHit or WhenStruck or WhenCritStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : negated ? 2 : 0; c.Locals.Ints[SlotLocal] = slot; c.Locals.Ints[DamageTypeLocal] = damageType; c.Locals.Strings[KindLocal] = kind; }
             _world.Scripts.Run(script, c.Id);
             c.Locals.Objects.Remove(TargetLocal);
             c.Locals.Ints.Remove(EventLocal);
@@ -121,6 +121,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             c.Locals.Ints.Remove(CritLocal);
             c.Locals.Ints.Remove(SlotLocal);
             c.Locals.Ints.Remove(DamageTypeLocal);
+            c.Locals.Strings.Remove(KindLocal);
             ran++;
         }
         return ran;

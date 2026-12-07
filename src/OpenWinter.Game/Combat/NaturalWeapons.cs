@@ -334,10 +334,31 @@ public static class NaturalWeapons
     /// </summary>
     public const string CreatureEnergyLocal = "OW_NATURAL_ENERGY", ItemEnergyLocal = "OW_DAMAGE_AS";
 
+    /// <summary>Item ints a fork_natural row sets (request 780): Dexterity on the attack roll, no Strength on damage, a flat damage bonus.</summary>
+    public const string DexAttackLocal = "OW_NATURAL_DEXATK", NoStrengthLocal = "OW_NATURAL_NOSTR", FlatDamageLocal = "OW_NATURAL_FLAT";
+
+    /// <summary>Item int a fork_natural row's ReachBonus sets (request 780, a voidmind's tentacles): this weapon alone reaches that many feet farther.</summary>
+    public const string ReachBonusLocal = "OW_NATURAL_REACH";
+
+    /// <summary>The metres this weapon reaches beyond the creature's own reach.</summary>
+    public static float ReachOf(Item? weapon) => (weapon?.Locals.Ints.GetValueOrDefault(ReachBonusLocal) ?? 0) * 0.3048f;
+
+    /// <summary>The most any of the creature's natural weapons reaches beyond its own reach, in metres.</summary>
+    public static float LongestReach(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (t.ColumnIndex("ReachBonus") < 0) return 0;
+        int most = 0;
+        foreach (var k in Of(w, c))
+            if (k.Count > 0 && k.Row >= 0) most = Math.Max(most, t.GetInt(k.Row, "ReachBonus", 0));
+        return most * 0.3048f;
+    }
+
     /// <summary>A natural weapon's Strength part of its damage, from the creature's modifier; null for other weapons.</summary>
     public static int? Strength(Item? weapon, int modifier)
     {
         if (weapon == null) return null;
+        if (weapon.Locals.Ints.GetValueOrDefault(NoStrengthLocal) == 1) return 0;
         if (!weapon.Locals.Ints.TryGetValue(StrengthLocal, out int part))
         {
             if (!IsSecondary(weapon)) return null;
@@ -452,6 +473,11 @@ public static class NaturalWeapons
             item.Locals.Ints[ItemEnergyLocal] = energy;   // request 706-4
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
+        // Request 780: an incorporeal touch (Dexterity to hit, no Strength to damage), a flat bonus to the damage (a lich's 1d8+5).
+        if (t.ColumnIndex("ReachBonus") >= 0 && t.GetInt(row, "ReachBonus", 0) is > 0 and var longer) item.Locals.Ints[ReachBonusLocal] = longer;
+        if (t.ColumnIndex("DexAttack") >= 0 && t.GetInt(row, "DexAttack", 0) != 0) item.Locals.Ints[DexAttackLocal] = 1;
+        if (t.ColumnIndex("NoStr") >= 0 && t.GetInt(row, "NoStr", 0) != 0) item.Locals.Ints[NoStrengthLocal] = 1;
+        if (t.ColumnIndex("FlatDamage") >= 0 && t.GetInt(row, "FlatDamage", 0) is > 0 and var flatDamage) item.Locals.Ints[FlatDamageLocal] = flatDamage;
         if (Array.IndexOf(t.Columns, "Relic") >= 0 && t.Get(row, "Relic") is { Length: > 0 } relic && relic != "****") item.Locals.Ints[Rules.ForkRelicEffects.ClawLocal] = 1;
         if (t.ColumnIndex("SaveHalf") >= 0 && t.Get(row, "SaveHalf").Trim().Equals("Will", StringComparison.OrdinalIgnoreCase)) item.Locals.Ints[SaveHalfLocal] = 1;   // request 672: the lich's damaging touch
         // Request 470 item 4: Poison, a poison.2da row the bite carries (a viper's); each hit poisons as an on hit poison property does.

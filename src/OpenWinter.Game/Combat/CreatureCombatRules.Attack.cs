@@ -47,6 +47,7 @@ public sealed partial class CreatureCombatRules
             int dex = Mod(c, NwRules.AbilityDex);
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
+        if (a.Weapon?.Locals.Ints.GetValueOrDefault(NaturalWeapons.DexAttackLocal) == 1) return Mod(c, NwRules.AbilityDex);   // request 780
         int str = StrMod(a);
         if ((Has(c, CombatK.FeatWeaponFinesse) || OpenWinter.Game.Rules.ForkElemBound.Finesse(_w, WeaponItem(a))) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;

@@ -496,6 +496,8 @@ int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
 int OW_WindAt(object oWhere);
 // 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
 int OW_RelicArm(object oCreature);
+// 接口 780：对粘住它的武器或肢体做一次力量检定：1 脱开、0 没脱开、-1 没有。
+int OW_PullStuck(object oCreature);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -9293,5 +9295,12 @@ int OW_RelicArm(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "RelicArm");
+    return NWNXPopInt();
+}
+
+int OW_PullStuck(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PullStuck");
     return NWNXPopInt();
 }
