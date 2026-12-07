@@ -22,6 +22,7 @@
 | 472 | 需求 609 第一批（躲藏、感知、视觉，G11，只 PnP）：①新表 `fork_feat_conceal`（Feat Percent Light，选填 MinHD）：有专长在 Light 处有 Percent% 隐蔽（Dim＝昏暗或全黑处，Dark＝全黑处，Any＝到处；光亮等级是 `OW_LIGHT_LEVEL` 那套），和效果的隐蔽取最大；②新表 `fork_hide_rule`（Feat Place，选填 MinHD）：有专长在 Place 处可以在众目下进入潜行，像有「视线躲藏」专长一样（Any＝到处、Natural＝户外地上的自然区域、Urban＝不是自然的区域、Dim＝昏暗处）；③`fork_feat_gift` 加 GrantTremor（震颤感知尺数，写 `OW_TREMOR`）、GrantTelepathy（心灵感应尺数，写 `OW_TELEPATHY`），同其他 Grant 栏；④`OW_TREMOR` 现在也认效果标签 `OW_TREMOR_5`，所以「每日 3 次、每级 1 轮的 5 尺震颤感知」由脚本套一个带标签、有时限的效果即可。昏暗视觉、黑暗视觉、盲感本来就能用 `fork_visionhd`／`fork_darkvision`；解除装置时间短、用生存找陷阱用 `fork_variant` 的 DisarmSeconds、TrapFind。没做：移动中躲藏免 -5、对方刚移开注意力免 -10、借 5 尺内人当掩蔽、远程躲藏 -10、低调立场（城里除魔法外找不出）。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 321 | 需求 621（原生法术效果）：C# 登记 `ForkNativeSpells.Register(系统代码, 处理器, 法术号…)`；对应的系统新版开着时，`RunImpactScript` 先把这次施放交给处理器，处理器返回 false 才跑原脚本。处理器拿到 `NativeSpell`（施法者、施法信息、超魔、豁免难度、抗性、豁免、接触攻击、伤害、锥／线／爆／连锁选目标）。没有新脚本函数；见「原生法术处理器能用的函数」一节。 |
 | 320 | 需求 619（做手艺的工具，PHB 第 70 页）：新 PnP 子规则 `PnpRule.CraftTools`（第 67 位，预设开，经典规则不影响；选项在客户端「Item creation」组）。U 线的 `MundaneCraft.ToolMod` 用 `w.Pnp(PnpRule.CraftTools)` 判断。没有新脚本函数。需求 619 |
 | 315 | 需求 613（专长给的移动，只 PnP）：新表 `fork_feat_move`（Feat Kind Feet Cond）：有这个专长的生物，Kind＝Swim／Climb／Burrow 把对应速度（`OW_SWIM`、攀爬、掘地变量）加上 Feet 尺，Kind＝Land 加陆地速度；Feet 写数字、`land`（陆地速度）、`half`；Cond（`;` 全要符合）：`armor:light`／`armor:medium`（胸甲不超过）、`load:light`（负重在 encumbrance 的 Normal 以内）、`swimmer`（本来就有该速度才加，如水生快速移动）、`terrain:Frozen`（站在那种地面）。不符合就收回。每约 3 秒看一次。飞檐走壁、水上行走、立定跳远、屋顶跳跃是新动作，没做。需求 613 |
 | 314 | 需求 610（光环并进 588）：`fork_auraeffect` 加选填列 `Variant`（拿了这个职业变体才有，任何职业）；Effect 的 `save:类型`（对心灵、恐惧、毒……的豁免加值，类型名同 SaveType 栏）与 `skill:技能名` 加值（吟游诗人歌曲等）。歌曲的持续表演、驱散疲劳等没做，走 `script:`。需求 610 |
@@ -3627,6 +3628,27 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 建角「模版」步骤（W007）：`PackIcons.Template(代号, 像素)`＝`tm_<代号>`，代号 celestial、fiendish、halfcelestial、halffiend、halfdragon、lycan、vampire。
 - 试新图不用重建：放在 `<OpenWinter.exe 所在资料夹>/ui/template/<名>.png` 的优先于内建的（启动后第一次读到的会留着，换图要重开）。
 - 现有用法：模版天生武器专长 ICON 填 `tm_claws`、`tm_bite`、`tm_slam`。
+
+## 原生法术处理器能用的函数（需求 621）
+
+不是脚本函数，是 C# 里登记法术用的。登记：`ForkNativeSpells.Register("系统代码", n => { …; return true; }, 法术号1, 法术号2)`（`Unregister` 取消，`Has(法术号)` 查）。该系统的新版开着（`ForkSystems.On`）而且只在 PnP 规则下，`SpellSystem.RunImpactScript` 在跑脚本前把施放交给处理器：返回 true 表示处理完，不再跑脚本；返回 false 就照旧跑原脚本（所以没做完的法术可以退回 PRC）。处理器造出的效果、伤害都走正常的效果系统，所以持续（Persist）、延长（Extend）、扩大（Widen）、斩击（Smite）、ForkTraces 都照常生效。
+
+`NativeSpell`（处理器的参数）：
+
+| 成员 | 说明 |
+|---|---|
+| `World`、`Caster`、`Info`、`Meta` | 世界、施法者、`SpellCastInfo`、超魔位（`ForkMetaMagic`） |
+| `SpellId`、`CasterLevel`、`Dc` | 法术号、施法者等级、豁免难度（同脚本里的 `GetSpellSaveDC`，含 PRC 难度调整） |
+| `Target`、`TargetLocation`、`Targets()` | 第一目标／目标位置／第一目标加施法者另选的额外目标 |
+| `Hostile(o)` | o 是施法者的敌人 |
+| `Resisted(o)` | 法术抗力、免疫、护罩、法术斗篷：true 表示对 o 无效（会发提示，同 `ResistSpell`） |
+| `Save(o, 豁免, 类型, dc)` | 豁免检定：0 失败、1 成功、2 免疫。豁免用 `NativeSpell.Fortitude`／`Reflex`／`Will`；类型为 `SAVING_THROW_TYPE_*` |
+| `Touch(o, 远程)` | 接触攻击：0 未中、1 命中、2 重击 |
+| `Damage(o, 点数, 伤害类型, 威力)` | 走完整伤害流程（抗性、免疫、减免）；返回实际伤害 |
+| `Burst(半径)` | 以目标位置为中心的爆（球形），扩大（Widen）加倍 |
+| `Cone(长度)`、`Line(长度)` | 从施法者朝目标位置的锥形、线形（法术圆柱）；塑形（Sculpt）、扩大、平面层、钻地掩体都照脚本里 `GetFirstObjectInShape` 同样处理 |
+| `Creatures(形状, 大小, 位置, 起点)` | 以上的通用版 |
+| `Chain(再几个, 距离)` | 第一目标加最多「再几个」个离第一目标不超过「距离」米的生物，由近到远，不重复 |
 
 ## 引擎代码接口（C#）
 
