@@ -543,7 +543,9 @@ public partial class Main : Node3D
         Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };
         Nui.ReplacedWith[UI.PrcNativeWindows.SpellDescription] = w => UI.PrcNativeWindows.ShowSpell(hud, _session, w);
         Nui.ReplacedWith[UI.PrcNativeWindows.CharacterSheet] = w => UI.PrcNativeWindows.ShowSheet(_session, w, () => { if (!Character.Visible) Character.Toggle(); });
-        Nui.Skinned[UI.PrcNativeWindows.Resources] = UI.PrcNativeWindows.ShowResources;
+        // PRC8's class resources window (/res): shut as it opens, ours (the server's own count) instead.
+        UI.PrcNativeWindows.Host = hud;
+        Nui.Replaced[UI.PrcNativeWindows.Resources] = () => UI.PrcNativeWindows.ShowResources(_session, hud);
         // PRC8's spellbook: ours instead (its spells, and the runescar and soulmeld buttons in its header), unless the character
         // still needs PRC8's (it plays PRC8's incarnum, or the server has not said yet).
         var prcBook = new UI.PrcNativeWindows.PrcSpellbookGate(_session);

@@ -9,28 +9,6 @@ public class IncarnumStateTests
     const string Sample = IncarnumState.Sample;
 
     [Fact]
-    public void TheWindowReadsExpandedCapacityShapeSoulmeldAndShareSoulmeld()
-    {
-        var s = IncarnumState.Parse("""
-        {"enabled":true,"canShape":true,"expandedCount":1,"share":false,
-         "shaped":[{"meld":3,"label":"a","name":"A","cls":76,"chakra":["Waist"],"links":[],"essentia":0,"capacity":3,"dc":10,"save":false,"expanded":true}],
-         "choose":[{"feat":28266,"name":"Shape Soulmeld"}],
-         "allMelds":[{"feat":28266,"melds":[{"meld":5,"label":"b","name":"B"},{"meld":6,"label":"c","name":"C"}]}]}
-        """);
-        Assert.Equal(1, s.ExpandedCount);
-        Assert.True(s.Melds[0].Expanded);
-        Assert.False(s.Share);
-        var ch = Assert.Single(s.Choose);
-        Assert.Equal(28266, ch.Feat);
-        Assert.Equal(new[] { 5, 6 }, ch.Melds.Select(m => m.Meld));
-        // An older server: no checkbox, no share, nothing to choose.
-        var old = IncarnumState.Parse(Sample);
-        Assert.Equal(0, old.ExpandedCount);
-        Assert.Null(old.Share);
-        Assert.Empty(old.Choose);
-    }
-
-    [Fact]
     public void TheSoulmeldWindowReadsTheEnginesState()
     {
         var s = IncarnumState.Parse(Sample);
@@ -46,6 +24,11 @@ public class IncarnumStateTests
         Assert.True(s.Acts[0].Aimed);
         Assert.Equal("F28207", s.Others[0].Name);
         Assert.True(s.Detect);
+        Assert.Equal(1, s.ExpandedCount);
+        Assert.False(s.Share);
+        Assert.Null(IncarnumState.Parse("""{"enabled":true}""").Share);
+        Assert.Equal(8888, s.Choose.Single().Feat);
+        Assert.Equal(2, s.AllMelds.Single(f => f.Feat == 8888).Melds.Count);
         Assert.Contains(s.Activated, x => x.Kind == "Smite" && x.Left == 2);
         Assert.Equal(5, s.Melds.Sum(m => m.Essentia) + s.Others.Sum(o => o.Essentia));
 

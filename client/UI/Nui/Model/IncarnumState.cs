@@ -12,20 +12,26 @@ public sealed record IncarnumState(
     IReadOnlyList<IncarnumState.ClassInfo> Classes, IReadOnlyList<IncarnumState.Shaped> Melds, IReadOnlyList<IncarnumState.Available> Choices,
     IReadOnlyList<IncarnumState.Ability> Activated, IReadOnlyList<IncarnumState.Act> Acts, IReadOnlyList<IncarnumState.Receptacle> Others)
 {
-    /// <summary>A12: how many soulmelds Expanded Soulmeld Capacity can go on (0: no checkbox).</summary>
+    /// <summary>Expanded Soulmeld Capacity: how many soulmelds may take it (0: no such feat).</summary>
     public int ExpandedCount { get; init; }
-    /// <summary>A12: Share Soulmeld — null without the feat, else whether the soulmelds are shared with the companion.</summary>
+    /// <summary>Share Soulmeld: null without the feat, else whether it is on.</summary>
     public bool? Share { get; init; }
-    /// <summary>A12: Shape Soulmeld feats still waiting for their soulmeld, each with the soulmelds it may take.</summary>
-    public IReadOnlyList<ShapeChoice> Choose { get; init; } = [];
+    /// <summary>Shape Soulmeld feats whose soulmeld is not chosen yet.</summary>
+    public IReadOnlyList<Pending> Choose { get; init; } = [];
+    /// <summary>For each Shape Soulmeld feat, the soulmelds it may take.</summary>
+    public IReadOnlyList<FeatMelds> AllMelds { get; init; } = [];
 
-    public sealed record ShapeChoice(int Feat, string Name, IReadOnlyList<Pick> Melds);
-    public sealed record Pick(int Meld, string Label, string Name);
+    public sealed record Pending(int Feat, string Name);
+    public sealed record MeldName(int Meld, string Label, string Name);
+    public sealed record FeatMelds(int Feat, IReadOnlyList<MeldName> Melds);
+
+    /// <summary>Shape Soulmeld's stand-in class number (1000000 + the feat), as the server lists it in classes and available.</summary>
+    public const int FeatClassBase = 1000000;
 
     public sealed record ClassInfo(int Cls, int Level, int Meldshaper, int MaxMelds, int Links, string[] Chakras, int Capacity, int TotemCapacity);
     public sealed record Shaped(int Meld, string Label, string Name, int Cls, string[] Chakra, string[] Links, int Essentia, int Capacity, int Dc, bool Save)
     {
-        /// <summary>A12: Expanded Soulmeld Capacity is on it.</summary>
+        /// <summary>Expanded Soulmeld Capacity is on this soulmeld.</summary>
         public bool Expanded { get; init; }
     }
     public sealed record Available(int Meld, string Label, string Name, int Cls, string[] Chakras, string[] Align, bool Fits, bool Totem);
@@ -38,7 +44,9 @@ public sealed record IncarnumState(
 
     /// <summary>A 6th-level incarnate with two melds shaped, one bound, a feat receptacle and an act (the tests' and the verify run's sample).</summary>
     public const string Sample = """
-    {"enabled":true,"canShape":true,"pool":7,"free":2,"damage":1,"invested":5,"totalMelds":3,"deadMagic":false,"rapidLeft":0,"rebindLeft":0,"detect":true,
+    {"enabled":true,"canShape":true,"pool":7,"free":2,"damage":1,"invested":5,"totalMelds":3,"deadMagic":false,"rapidLeft":0,"rebindLeft":0,"detect":true,"expandedCount":1,"share":false,
+     "choose":[{"feat":8888,"name":"Shape Soulmeld"}],
+     "allMelds":[{"feat":8888,"melds":[{"meld":12,"label":"crystal_helm","name":"Crystal Helm"},{"meld":9,"label":"sailing_robe","name":"Sailing Robe"}]}],
      "classes":[{"cls":76,"level":6,"meldshaper":6,"maxMelds":3,"links":1,"chakras":["Crown","Feet","Palm"],"capacity":2,"totemCapacity":3}],
      "shaped":[{"meld":3,"label":"lamia_belt","name":"Lamia Belt","cls":76,"chakra":["Waist"],"links":[],"essentia":2,"capacity":2,"dc":14,"save":false},
                {"meld":7,"label":"planar_ward","name":"Planar Ward","cls":76,"chakra":["Crown"],"links":["Crown"],"essentia":1,"capacity":2,"dc":14,"save":true}],
@@ -63,9 +71,6 @@ public sealed record IncarnumState(
     public static IncarnumState Parse(JsonElement s)
     {
         if (s.ValueKind != JsonValueKind.Object || !Bool(s, "enabled")) return Off;
-        var picks = new Dictionary<int, List<Pick>>();
-        foreach (var x in Many(s, "allMelds", x => x))
-            picks[Int(x, "feat")] = Many(x, "melds", y => new Pick(Int(y, "meld"), Str(y, "label"), Str(y, "name")));
         return new IncarnumState(
             true, Bool(s, "canShape"), Int(s, "pool"), Int(s, "free"), Int(s, "damage"), Int(s, "invested"), Int(s, "totalMelds"),
             Bool(s, "deadMagic"), Int(s, "rapidLeft"), Int(s, "rebindLeft"), Bool(s, "detect"),
@@ -80,8 +85,9 @@ public sealed record IncarnumState(
             Many(s, "others", o => new Receptacle(Str(o, "name"), Str(o, "label"), Int(o, "essentia"), Int(o, "capacity"))))
         {
             ExpandedCount = Int(s, "expandedCount"),
-            Share = s.TryGetProperty("share", out var sh) && sh.ValueKind is JsonValueKind.True or JsonValueKind.False ? sh.GetBoolean() : null,
-            Choose = Many(s, "choose", x => new ShapeChoice(Int(x, "feat"), Str(x, "name"), picks.GetValueOrDefault(Int(x, "feat")) ?? [])),
+            Share = s.TryGetProperty("share", out var sh) && sh.ValueKind is JsonValueKind.True or JsonValueKind.False ? sh.ValueKind == JsonValueKind.True : null,
+            Choose = Many(s, "choose", x => new Pending(Int(x, "feat"), Str(x, "name"))),
+            AllMelds = Many(s, "allMelds", x => new FeatMelds(Int(x, "feat"), Many(x, "melds", m => new MeldName(Int(m, "meld"), Str(m, "label"), Str(m, "name"))))),
         };
     }
 

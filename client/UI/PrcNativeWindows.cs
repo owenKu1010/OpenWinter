@@ -188,7 +188,7 @@ public static partial class PrcNativeWindows
             FocusMode = FocusModeEnum.All;
             MouseDefaultCursorShape = CursorShape.PointingHand;
             Visible = false;
-            Pressed += () => Session.Send(new OpenWinter.Net.ChatSendMessage { Text = "/res" }.Write());
+            Pressed += () => { if (Host != null) ShowResources(Session, Host); };
             MouseEntered += QueueRedraw; MouseExited += QueueRedraw; FocusEntered += QueueRedraw; FocusExited += QueueRedraw;
             ButtonDown += QueueRedraw; ButtonUp += QueueRedraw;
             Session.NotifyReceived += OnNotify;
@@ -317,81 +317,112 @@ public static partial class PrcNativeWindows
         }
     }
 
-    /// <summary>Our resources window over PRC8's (kept open, unseen). Closing ours closes PRC8's.</summary>
-    public static Control ShowResources(NuiManager nui, NuiWindowView prc)
+    /// <summary>
+    /// The class resources window, ours through and through: what the server counts (ClassResources, abilities.turn.resources),
+    /// kept up to date by the abilities notify. PRC8's window (prcResourceNui, /res) is shut as it opens and this one comes
+    /// up instead (NuiManager.Replaced); the resources button opens it directly.
+    /// </summary>
+    /// <summary>Where the resources window opens (the HUD; set by Main).</summary>
+    public static Node? Host;
+
+    public static void ShowResources(ClientSession session, Node host)
     {
-        foreach (var old in nui.GetChildren().OfType<ResourceWindow>()) old.QueueFree();
+        if (host.GetChildren().OfType<ResourceWindow>().FirstOrDefault() is { } open) { WindowStack.Activate(open); return; }
         var w = UiTheme.Window.Create<ResourceWindow>(UiLanguage.T("Class resources"), new Vector2(400, 170), "spells");
-        w.Init(nui, prc);
-        nui.AddChild(w);
+        w.Init(session);
+        host.AddChild(w);
         w.Position = new Vector2(w.GetViewportRect().Size.X - w.Size.X - 260, 120).Floor();
         w.Visible = true;
         WindowStack.Activate(w);
-        return w;
+        session.Request("abilities");
     }
 
     public partial class ResourceWindow : UiTheme.Window
     {
-        NuiManager _nui = null!;
-        NuiWindowView _prc = null!;
-        List<(string Name, string Bind)> _classes = [];
+        ClientSession _session = null!;
+        ResourceSummary? _sum;
         VBoxContainer _rows = null!;
-        bool _closing;
+        string _focusNote = "";
 
-        public void Init(NuiManager nui, NuiWindowView prc)
+        public void Init(ClientSession session)
         {
-            _nui = nui; _prc = prc;
-            _classes = PrcResourceText.SlotClasses(prc.Json);
+            _session = session;
             MinSize = new Vector2(360, 160);
             AddResizeHandle();
             _rows = new VBoxContainer { Name = "ResourceRows" };
             _rows.AddThemeConstantOverride("separation", 10);
             Body.AddChild(_rows);
-            prc.Binds.Changed += _ => Callable.From(Fill).CallDeferred();
-            prc.TreeExiting += () => { if (IsInstanceValid(this) && !_closing) { _closing = true; QueueFree(); } };
-            Closed += () => { if (_closing) return; _closing = true; if (IsInstanceValid(_prc)) _nui.CloseByUser(_prc); };
+            session.NotifyReceived += OnNotify;
+            TreeExiting += () => session.NotifyReceived -= OnNotify;
+            Closed += QueueFree;
             Fill();
         }
 
-        string Text(string bind) => _prc.Binds.Get(bind) is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+        void OnNotify(NotifyMessage m)
+        {
+            if (m.Kind == "psi-focus")
+            {
+                using var r = System.Text.Json.JsonDocument.Parse(m.Json);
+                string result = r.RootElement.TryGetProperty("result", out var v) ? v.GetString() ?? "" : "";
+                _focusNote = FocusText(result);
+                Fill();
+                if (result == "ok") _session.Request("abilities");
+                return;
+            }
+            if (m.Kind != "abilities" || m.Subject != _session.ControlledId) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(m.Json);
+            if (!doc.RootElement.TryGetProperty("turn", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            _sum = ResourceSummary.Parse(t);
+            Fill();
+        }
 
         void Fill()
         {
-            if (!IsInstanceValid(this) || !IsInstanceValid(_prc)) return;
+            if (!IsInstanceValid(this)) return;
             foreach (var c in _rows.GetChildren()) c.QueueFree();
-            if (PrcResourceText.Pair(Text("resourcePowerPoints")) is { } pp)
+            if (_sum?.Psi is { } pp)
             {
                 var row = Line(UiLanguage.T("Power points"), $"{pp.Left} / {pp.Most}", pp.Left, pp.Most);
-                bool focused = Text("resourceFocusStatus") == "Focused";
-                bool can = _prc.Binds.Get("resourceFocusEnabled") is JsonValue e && e.TryGetValue<bool>(out var b) && b;
-                var focus = Ui.Button(focused ? UiLanguage.T("Psionically focused") : UiLanguage.T("Gain psionic focus"),
-                    () => _nui.SendEvent(_prc.Token, "mouseup", "resourceFocusButton", -1, null));
-                focus.Disabled = focused || !can;
-                focus.TooltipText = focused ? UiLanguage.T("You are psionically focused.") : can ? UiLanguage.T("Attempt to gain Psionic Focus") : UiLanguage.T("You have no power points to gain focus with.");
+                // Gaining the focus (XPH: a full-round Concentration check, DC 20): the psi-focus request (接口需求 652).
+                var focus = Ui.Button(pp.Focused ? UiLanguage.T("Psionically focused") : UiLanguage.T("Gain psionic focus"));
+                focus.Disabled = pp.Focused;
+                focus.TooltipText = pp.Focused ? UiLanguage.T("You are psionically focused.") : UiLanguage.T("A full-round action: a Concentration check against DC 20.");
                 focus.Name = "FocusButton";
+                focus.Pressed += () => { _focusNote = ""; _session.Request("psi-focus"); };
                 row.AddChild(focus);
                 _rows.AddChild(row);
+                if (_focusNote != "")
+                    _rows.AddChild(new Label { Text = _focusNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 0.9f, 0.7f) });
             }
-            foreach (var (name, bind) in _classes)
+            foreach (var cl in _sum?.Classes ?? [])
             {
-                var slots = PrcResourceText.Slots(Text(bind));
-                if (slots.Count == 0) continue;
+                if (cl.Levels.Count == 0) continue;
                 var box = new VBoxContainer();
-                box.AddChild(new Label { Text = name, ThemeTypeVariation = "HeaderSmall" });
+                box.AddChild(new Label { Text = cl.Name, ThemeTypeVariation = "HeaderSmall" });
                 var flow = new HFlowContainer();
                 flow.AddThemeConstantOverride("h_separation", 6);
                 flow.AddThemeConstantOverride("v_separation", 6);
-                foreach (var (level, left, most) in slots) flow.AddChild(Chip(string.Format(UiLanguage.T("Circle {0}"), level), $"{left}/{most}", left == 0));
+                foreach (var l in cl.Levels) flow.AddChild(Chip(string.Format(UiLanguage.T("Circle {0}"), l.Number), $"{l.Left}/{l.Most}", l.Left == 0));
                 box.AddChild(flow);
                 _rows.AddChild(box);
             }
-            if (PrcResourceText.Pair(Text("resourceEpicSpells")) is { } epic)
-                _rows.AddChild(Line(UiLanguage.T("Epic spells"), $"{epic.Left} / {epic.Most}", epic.Left, epic.Most));
+            if (_sum?.EpicSlots is { } epic)
+                _rows.AddChild(Line(UiLanguage.T("Epic spells"), epic.Most > 0 ? $"{epic.Left} / {epic.Most}" : epic.Left.ToString(), epic.Left, Math.Max(epic.Most, epic.Left)));
             if (_rows.GetChildCount() == 0)
                 _rows.AddChild(new Label { Text = UiLanguage.T("You have no power points, spontaneous spell slots or epic spell slots to show."), AutowrapMode = TextServer.AutowrapMode.WordSmart });
             Size = new Vector2(Size.X, 0);
             ResetSize();
         }
+
+        static string FocusText(string result) => UiLanguage.T(result switch
+        {
+            "ok" => "You are now psionically focused.",
+            "failed" => "Your Concentration check failed; the round is spent.",
+            "focused" => "You are already psionically focused.",
+            "notpsionic" => "You have no power points to focus with.",
+            "noaction" => "You cannot spend a full-round action now.",
+            _ => "The psionic focus could not be gained.",
+        });
 
         static HBoxContainer Line(string what, string value, int left, int most)
         {
