@@ -179,6 +179,22 @@ public static class ForkSunder
         return (dealt, true);
     }
 
+    /// <summary>PRC8 scripts that eat a weapon outright with DestroyObject (rusting touches and the like).</summary>
+    static readonly HashSet<string> RuiningScripts = new(StringComparer.OrdinalIgnoreCase) { "prc_disp_rust", "prc_onhitcast", "prc_evnt_strmtl" };
+
+    /// <summary>
+    /// Request 775 item 1 (Weapons of Legacy ch.1: even a spell like disintegrate leaves the remains): <paramref name="script"/> is
+    /// about to delete <paramref name="item"/>. True when it is a ruining script and the item a legacy one, which is then destroyed by
+    /// <see cref="Destroy"/> instead. Every other deletion (quests, shops, tidying) is left alone.
+    /// </summary>
+    public static bool RuinedByScript(World w, Item item, string script)
+    {
+        if (!RuiningScripts.Contains(script) || item.IsDestroyed
+            || !IsLegacy(w, item) && item.Locals.Ints.GetValueOrDefault(Rules.LegacyDiscovery.RemainsFlag) == 0) return false;
+        Destroy(w, item);
+        return true;
+    }
+
     /// <summary>
     /// Destroys an item (one of a stack) the way a smashed one goes: the module's <see cref="DestroyedScriptLocal"/> script first, and an
     /// item marked <see cref="KeepRemainsLocal"/> becomes its remains. Request 514: acid does the same to what it dissolves. Plot items stay.

@@ -110,4 +110,16 @@ public class ForkInterface744Tests
         Assert.Equal(6, ForkBonuses.CutHardness(s.W, s.Pc, 10));
         Assert.Equal(0, ForkBonuses.CutHardness(s.W, s.Pc, 3));
     }
+
+    [Fact]
+    public void OnlyRuiningScriptsAreTurnedAside()   // request 775 item 1
+    {
+        using var s = new Scene();
+        var plain = new OpenWinter.Game.Objects.Item();
+        s.W.Register(plain);
+        plain.Locals.Ints[OpenWinter.Game.Rules.LegacyDiscovery.RemainsFlag] = 1;
+        Assert.False(ForkSunder.RuinedByScript(s.W, plain, "quest_handin"));
+        Assert.False(plain.IsDestroyed);
+        Assert.True(ForkSunder.RuinedByScript(s.W, plain, "prc_disp_rust"));
+    }
 }

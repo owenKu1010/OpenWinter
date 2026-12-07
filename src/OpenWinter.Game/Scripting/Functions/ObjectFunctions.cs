@@ -360,8 +360,10 @@ static class ObjectFunctions
         // Queued even without a delay: the object stays valid until the outermost running script has finished,
         // and commands assigned to it before this still run. SetIsDestroyable(FALSE) creatures stay.
         // A door with a transition stays and opens instead (DoorService.KeepOnDestroy).
+        string script = c.Thread.Program.Name;
         c.World.After(c.F(1), () =>
         {
+            if (o is Item ruined && Combat.ForkSunder.RuinedByScript(c.World, ruined, script)) return;
             if (o is Creature { IsDestroyable: false } or Creature { Player.FamiliarMaster: not null }) return;
             if (o is Door d && WorldObjects.DoorService.KeepOnDestroy(c.World, d)) return;
             if (o is Item item) c.World.Inventory.DestroyItem(item);
