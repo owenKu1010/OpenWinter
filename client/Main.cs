@@ -270,6 +270,8 @@ public partial class Main : Node3D
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             if (!_args.ContainsKey("load")) world.RacialHitDiceChoice = Settings.Current.Gameplay.RacialHitDice;
+            // The turn-based capture plays the tabletop rules with turns, whatever the settings say.
+            if (_args.ContainsKey("capture-turn")) { world.ClassicChoice = false; world.TurnBasedChoice = true; }
             if (!_args.ContainsKey("load"))
                 foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
@@ -894,6 +896,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-quickbar-radial", out var quickbarRadialDir))
             _ = QuickbarRadialCapture.Run(quickbarRadialDir, ActionBar, GetTree().Root.FindChildren("*", "Control", true, false).OfType<RadialMenu>().First(), Shot, Wait, code => GetTree().Quit(code));
         else if (_args.TryGetValue("capture-hud", out var hudDir)) _ = CaptureHud(hudDir);
+        else if (_args.TryGetValue("capture-turn", out var turnDir)) _ = CaptureTurn(turnDir);
         else if (_args.TryGetValue("capture-nwn", out var nwnDir)) _ = CaptureNwn(nwnDir);
         else if (_args.TryGetValue("capture-nwn-nui", out var nwnNuiDir)) _ = CaptureNwnNui(nwnNuiDir);
         else if (_args.TryGetValue("capture-nwn-camera", out var nwnCameraDir)) _ = CaptureNwnCamera(nwnCameraDir);

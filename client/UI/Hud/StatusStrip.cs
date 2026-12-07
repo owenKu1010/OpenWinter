@@ -103,6 +103,10 @@ public partial class StatusStrip : HFlowContainer
     string _raw = "";
     double _elapsed;
     uint _askedFor;
+    // Seconds since the last ask that has had no answer yet (NaN once answered). The first ask can come before the server
+    // has the player (it is then dropped, and the strip, the initiative bar and the end-turn button never came): asked again.
+    double _unanswered = double.NaN;
+    const double AskAgain = 2;
     readonly List<(Label Label, double Left)> _timers = new();
 
     public IReadOnlyList<StatusEntry> Rows => _rows;
@@ -120,6 +124,7 @@ public partial class StatusStrip : HFlowContainer
     public void Receive(JsonElement data)
     {
         var rows = StatusEntry.Parse(data);
+        _unanswered = double.NaN;
         _elapsed = 0;
         TurnFeed.Set(rows.Where(r => r.Group == TurnFeed.Group).ToList());
         // The time alone moves on every message; redraw only when a row changed (timers are recounted below).
@@ -216,7 +221,8 @@ public partial class StatusStrip : HFlowContainer
     public override void _Process(double delta)
     {
         // Ask once the character is known, and again for a new one (a possessed familiar).
-        if (Session.ControlledId != 0 && Session.ControlledId != _askedFor) { _askedFor = Session.ControlledId; Session.Request(NotifyKind); }
+        if (Session.ControlledId != 0 && Session.ControlledId != _askedFor) { _askedFor = Session.ControlledId; Session.Request(NotifyKind); _unanswered = 0; }
+        else if (!double.IsNaN(_unanswered) && (_unanswered += delta) >= AskAgain) { Session.Request(NotifyKind); _unanswered = 0; }
         if (_timers.Count == 0) return;
         _elapsed += delta;
         foreach (var (label, left) in _timers) label.Text = ClassPanelWindow.Countdown(left - _elapsed);

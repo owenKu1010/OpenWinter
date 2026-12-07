@@ -11,7 +11,7 @@ namespace OpenWinter.Client.UI;
 /// The initiative order of a turn-based encounter: a row of portraits, the one acting in the middle (larger, gold frame), those
 /// that already acted this round to its left (greyed), those still to act to its right; dead ones are left out. Names show only
 /// in the pointer's card. The rows come from the status channel (<see cref="TurnFeed"/>; the server's ForkTurnBased.Status.cs).
-/// Ending the turn is the status strip's "End turn" chip (ForkTurnBased.Players.cs), not a button on this bar.
+/// Under it, the "End turn" button while the turn under way is this player's to end (ForkTurnBased.Players.cs).
 /// Idea and layout after woodheader358's initiative bar (the contributor's fork), written anew on the status channel.
 /// </summary>
 public partial class InitiativeBar : Control
@@ -28,19 +28,21 @@ public partial class InitiativeBar : Control
 
     HBoxContainer _row = null!;
     Label? _round;
+    Button? _end;
     uint _shownCurrent;
     bool _active;
     string _builtKey = "";
 
     /// <summary>How many portraits fit on each side of the one acting.</summary>
     const int SideSlots = 5;
-    const int CurrentSize = 60, OtherSize = 44;
+    const int CurrentSize = 60, OtherSize = 44, EndHeight = 40;
 
     public InitiativeBar()
     {
-        CustomMinimumSize = new Vector2(0, CurrentSize + 22);
-        // A click on the bar (also between the portraits) must not walk the character.
-        MouseFilter = MouseFilterEnum.Stop;
+        CustomMinimumSize = new Vector2(0, CurrentSize + 22 + EndHeight);
+        // The slot is far wider than the portraits: only they, the gaps between them and the button take the pointer (a
+        // click between the portraits must not walk the character); the rest lets clicks through to the world and the strip.
+        MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
@@ -48,24 +50,47 @@ public partial class InitiativeBar : Control
     {
         TurnFeed.Changed += Refresh;
         var box = Ui.VBox(3);
-        box.MouseFilter = MouseFilterEnum.Stop;
+        box.MouseFilter = MouseFilterEnum.Ignore;
         box.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(box);
         _round = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
         _round.HorizontalAlignment = HorizontalAlignment.Center;
         _round.MouseFilter = MouseFilterEnum.Ignore;
         box.AddChild(_round);
-        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Stop };
+        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         box.AddChild(center);
         _row = Ui.HBox(6);
         _row.MouseFilter = MouseFilterEnum.Stop;
         _row.Alignment = BoxContainer.AlignmentMode.Center;
         center.AddChild(_row);
+        // Ending the turn: a plain, large button right under the one acting, so that it is not missed among the chips.
+        _end = Ui.Primary(UiLanguage.T("End turn"), PressEnd);
+        _end.CustomMinimumSize = new Vector2(160, 34);
+        _end.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _end.MouseDefaultCursorShape = CursorShape.PointingHand;
+        _end.Visible = false;
+        box.AddChild(_end);
         Visible = false;
         Refresh();
     }
 
     public override void _ExitTree() => TurnFeed.Changed -= Refresh;
+
+    void PressEnd()
+    {
+        if (TurnFeed.EndTurn is { Disabled.Length: 0 } r) Session.Request("status-act", new { act = r.Act, id = r.Id, arg = r.Arg });
+    }
+
+    void ShowEnd()
+    {
+        if (_end == null) return;
+        var r = TurnFeed.EndTurn;
+        _end.Visible = r != null;
+        if (r == null) return;
+        _end.Disabled = r.Disabled.Length > 0;
+        // Under party control it may be a companion's turn: its name says whose.
+        _end.TooltipText = r.Value.Length > 0 ? UiLanguage.T("End turn") + "  ·  " + NwnText.Strip(r.Value) : "";
+    }
 
     static bool Flag(StatusEntry e, int flag) => (e.Arg & flag) != 0;
     static uint IdOf(StatusEntry e) => e.Objects.Length > 0 ? e.Objects[0] : 0;
@@ -75,12 +100,14 @@ public partial class InitiativeBar : Control
         var entries = TurnFeed.Order.ToList();
         if (entries.Count == 0)
         {
+            if (_end != null) _end.Visible = false;
             if (_active) { _active = false; Visible = false; _shownCurrent = 0; _builtKey = ""; Clear(); HighlightTurn(0); FocusOn?.Invoke(0); }
             return;
         }
         bool wasActive = _active;
         _active = true;
         Visible = true;
+        ShowEnd();
         uint current = entries.Where(e => Flag(e, TurnFeed.RowCurrent)).Select(IdOf).FirstOrDefault();
         int round = Math.Max(1, entries[0].Sub);
         bool surprise = entries[0].Max > 0;
