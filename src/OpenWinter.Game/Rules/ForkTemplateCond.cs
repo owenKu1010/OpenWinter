@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// OW_TCOND_ plus the template's label; when one stops holding the effect goes (looked at about once a second). Columns:
 /// <list type="bullet">
 /// <item>Cond, words with ";" between that must all be true, "!" in front turning a word round: area:NAME (the area's integer NAME is not 0), terrain:NAME (<see cref="Terrain"/>: Forest, Desert...),
-/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area), near:RACE[,FEET],
+/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), fog (inside a cloud, smoke or fog area of effect), indoors (an interior area), near:RACE[,FEET],
 /// wet (request 731 item 9, the dry lich's fast healing, Sandstorm: in water or still soaked, in the rain, in damp country (marsh, water, or the area's integer OW_HUMID),
 /// or under a water effect: a spell with the Water descriptor, or listed "Wet" in fork_spelldesc, for the round it lands and while its area covers the creature).</item>
 /// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), regen (fast healing, points a round), speed (percent of the movement speed, negative: slower),
@@ -144,6 +144,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             "daylight" => !area.IsInterior && !area.IsUnderground && world.Clock.IsDay,
             "dark" => area.IsUnderground || !area.IsInterior && !world.Clock.IsDay,
             "water" => SavantForm.InWater(world, c),
+            "fog" => area.Objects.OfType<AreaOfEffect>().Any(a => a.Contains(c.Position) && ForkCloudWalk.IsCloud(world, a)),   // request 780: in smoke or mist
             "indoors" => area.IsInterior,
             "wet" => Wet(c),
             "near" => Near(c, arg),

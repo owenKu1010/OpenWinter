@@ -285,11 +285,17 @@ public static partial class CreatureRules
     /// The benefits of a full rest (ForceRest): effects end (all but permanent supernatural and unyielding
     /// ones), then hit points, spells, spell-like abilities and feat uses are restored.
     /// </summary>
+    /// <summary>Request 780: an effect whose tag begins with this stays through a rest (it can still be dispelled), tabletop rules.</summary>
+    public const string KeepThroughRestTag = "OW_KEEP_REST";
+
+    public static bool KeptThroughRest(World w, Scripting.Effect e) =>
+        e.Tag.StartsWith(KeepThroughRestTag, StringComparison.Ordinal) && Combat.ForkClassRules.Pnp(w);
+
     public static void Rest(World w, Creature c)
     {
         EnsureInit(w, c);
         var k = Scripting.EffectConstants.Of(w);
-        w.System<EffectSystem>().RemoveWhere(c, e => e.SubType != k.Unyielding && !(e.SubType == k.Supernatural && e.DurationType == k.Permanent));
+        w.System<EffectSystem>().RemoveWhere(c, e => e.SubType != k.Unyielding && !(e.SubType == k.Supernatural && e.DurationType == k.Permanent) && !KeptThroughRest(w, e));
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);

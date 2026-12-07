@@ -9319,3 +9319,11 @@ int OW_GazeReaches(object oGazer, object oTarget)
     NWNXCall("NWNX_OpenWinter", "GazeReaches");
     return NWNXPopInt();
 }
+
+// ---- 需求 780：灵光压制、守护对象、休息不掉的效果（只桌面规则）----
+// 按住（bOff＝TRUE）或放开 fork_auraeffect 里 Suppress＝1、Label 为 sLabel 的灵光（脚本直接设，不收动作；昏迷时照样生效）。
+void OW_SuppressAura(object oCreature, string sLabel, int bOff) { SetLocalInt(oCreature, "OW_AURA_OFF_" + GetStringUpperCase(sLabel), bOff); }
+// 守望者随时知道守护对象的状况与所在区域，变化时收到消息；OBJECT_INVALID 解除。
+void OW_SetWatched(object oWatcher, object oWard) { SetLocalObject(oWatcher, "OW_WATCHED", oWard); }
+// 可以解除、但休息不掉的效果：施加前用它包一层标签（sMore 接在后面，用来认自己的效果）。
+effect OW_KeepThroughRest(effect eEffect, string sMore = "") { return TagEffect(eEffect, "OW_KEEP_REST" + sMore); }

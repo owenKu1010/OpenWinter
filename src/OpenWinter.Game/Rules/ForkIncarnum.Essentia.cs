@@ -32,6 +32,18 @@ public static partial class ForkIncarnum
     public static int SoulSpeedPoints(Creature c) =>
         c.Locals.Ints.Count == 0 ? 0 : Math.Min(SoulSpeedMost(c), c.Locals.Ints.GetValueOrDefault(OtherPrefix + SoulSpeed));
 
+    /// <summary>Request 780 (MoI dread-soul zombie, incarnum defense): 1 gives the receptacle <see cref="SoulDefense"/>, and the same essentia pool.</summary>
+    public const string SoulDefenseLocal = "OW_SOUL_DEFENSE", SoulDefense = "SoulDefense";
+
+    public static int SoulDefenseMost(Creature c) => c.Locals.Ints.GetValueOrDefault(SoulDefenseLocal) > 0 ? 1 + c.TotalLevel / 6 : 0;
+
+    /// <summary>The essentia in incarnum defense: each point is an insight bonus of 1 to armour class and saves.</summary>
+    public static int SoulDefensePoints(Creature c) =>
+        c.Locals.Ints.Count == 0 ? 0 : Math.Min(SoulDefenseMost(c), c.Locals.Ints.GetValueOrDefault(OtherPrefix + SoulDefense));
+
+    /// <summary>What a creature with essentia of its own (a dread-soul zombie) has: 1, and 1 per 6 Hit Dice.</summary>
+    public static int SoulMost(Creature c) => Math.Max(SoulSpeedMost(c), SoulDefenseMost(c));
+
     public static int Damage(Creature c) => c.Locals.Ints.GetValueOrDefault(LocalDamage);
 
     /// <summary>The essentia the creature has to invest: the pool less damage and 2 for each negative level.</summary>
@@ -91,7 +103,7 @@ public static partial class ForkIncarnum
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
         {
             if (name.Length == 0) return new(InvestError.NoName, -1);
-            if (v < 0 || v > (name == SoulSpeed ? SoulSpeedMost(c) : OtherCapacity(w, c))) return new(InvestError.Capacity, have.Count);
+            if (v < 0 || v > (name == SoulSpeed ? SoulSpeedMost(c) : name == SoulDefense ? SoulDefenseMost(c) : OtherCapacity(w, c))) return new(InvestError.Capacity, have.Count);
             total += v;
         }
         return total > Pool(w, c) ? new(InvestError.Pool, -1) : new(InvestError.None, -1);

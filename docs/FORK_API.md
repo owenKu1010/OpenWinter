@@ -43,6 +43,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 541 | 需求 780 第 7 组与第 8 组后半（只 PnP）：`fork_auraeffect` 选填 `SaveImmune`、`Suppress`、`SuppressCost`、`Name`，Target 词 `notkind`、`notimmune`；请求 `aura-suppress`、通知 `aura-state`；冷却改按游戏小时；条件词 `fog`；`BloodDrain` 词 `cap`；标签 `OW_KEEP_REST`；`OW_WATCHED`；`OW_SOUL_DEFENSE` |
 | 540 | 需求 772 第 3、6、7 项：`character-sheet` 加 `languages`、`languagePicks`、`levels`、`favoredClass`、`xpPenalty`、`levelAdjustment`、`ecl`、`resources`；请求 `learn-languages` |
 | 539 | 需求 771（只 PnP）：凝视攻击（MM 名词解释）：`OW_SetGaze`、范围内对手各自回合开始跑脚本；移开视线／闭眼（`OW_GAZE_GUARD`，请求 `gaze-guard`、通知 `gaze-state`）；`OW_GazeReaches` |
 | 538 | 保留（J6 的需求 768 重复实作已撤回，需求 768 见 J4 的列） |
@@ -3424,6 +3425,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GAZE_SCRIPT`、`OW_GAZE_FEET` | 生物：凝视脚本与范围（尺，默认 30）；脚本空＝没有凝视（需求 771） |
 | `OW_GAZE_TARGET` | 生物（对象）：凝视脚本里这次要豁免的生物（需求 771） |
 | `OW_GAZE_GUARD` | 生物：0 照常看、1 移开视线、2 闭眼（需求 771） |
+| `OW_AURA_OFF_` | 生物整数前缀，后接灵光 Label 大写：大于 0＝按住这个灵光（需求 780） |
+| `OW_BLOOD_HOUR` | 生物字串（引擎写）：这一小时开始的日历毫秒|已吸的体质点（需求 780） |
+| `OW_WATCHED` | 生物（对象）：守护对象（需求 780） |
+| `OW_SOUL_DEFENSE` | 生物整数 1：自带精魂与魂能容器 `SoulDefense`（需求 780） |
+| `OW_KEEP_REST` | 效果标签前缀：休息不掉、仍可解除（需求 780） |
 | `OW_LYCAN_INFECTED` | 生物字串：被咬时的模组日历毫秒，试过颠茄后接 `|1`（需求 767） |
 | `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
 | `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
@@ -4630,7 +4636,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_abolethglyph` | Label Name Radius CL Price MakeSpells Effect（选填 DC Appearance） | 底栖魔鱼大师符印（需求 653）。Radius 尺；Effect：DROWN／ENFEEBLE／LAW／GLORY／SLIME／EXTEND；CL、Price、MakeSpells 给打造脚本读 |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
-| `fork_auraeffect` | Label Feat Template Local Song Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
+| `fork_auraeffect` | Label Feat Template Local Song Radius Target Save SaveType DC Effect Param Period SaveImmune Suppress SuppressCost Name | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
 | `fork_song` | Label Feat Skill Rank Rounds | 持续表演的歌曲（需求 610，`ForkSong`，只 PnP）：写法见 ApiLevel 329 |
 | `fork_mount` | Label BASERESREF Class MinLevel Variant | 专用坐骑名单（需求 603，`ForkFollowers`，只 PnP）：写法见 ApiLevel 330 |
 | `fork_slameta` | Feat Meta PerDay LevelCut | 类法术能力超魔专长（需求 628，`ForkSlaMeta`，只 PnP）：写法见 ApiLevel 331 |
@@ -4999,3 +5005,15 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - `levels[{level, class, className, hp, feats[{id,name}], skillPoints, ability}]`：照升级纪录；`skillPoints` 是这一级加的技能级数；`ability` -1 表示没加属性。
 - `favoredClass`（classes.2da 行，-1＝取最高职业）、`xpPenalty`（多职经验惩罚百分比）、`levelAdjustment`、`ecl`（总等级＋等级调整）。
 - `resources[{key, feat, name, icon, left, max, per, class}]`：有每日次数的专长能力，一个次数池一行；`per`＝`day`／`week`；`class`＝靠升级给该专长的职业，-1 表示不是。
+
+## 灵光压制与几项模版效果（需求 780，只桌面规则）
+
+- `fork_auraeffect` 新选填列：`SaveImmune`（游戏小时；**只有豁免成功**的生物这么久不再受影响，失败的照 `Period` 再来。旱巫妖绝望灵光填 24，`Cooldown` 留空）；`Suppress`＝1 表示携带者可以按住它；`SuppressCost`（如 `Str:1`：每按住满一分钟受 1 点力量伤害）；`Name`（按钮用的 strref，空＝Label）。
+- Target 新词：`notkind`（不含自己也带这个灵光的）、`notimmune`（Effect 是 negative／positive 时不含免疫该能量的；负能量还排除不死生物、构装与免疫负向等级者）。
+- 按住：生物整数 `OW_AURA_OFF_<LABEL 大写>`；玩家用快捷栏上方的按钮（请求 `aura-suppress {label, off}`，按住是标准动作、放开免费；通知 `aura-state {auras:[{label,name,off}]}`）；脚本 `OW_SuppressAura`。昏迷、睡着时照样生效。
+- 修正：`Cooldown` 的游戏小时现在按模块的小时长度算（原来固定当 3600 秒）。
+- `fork_template_cond` 新条件词 `fog`：身在云、烟、雾类区域效果里（迷雾生物躲藏 +8）。
+- `fork_template` 的 `BloodDrain` 新词 `cap`：一游戏小时内吸的体质点总数不超过自己的体质调整值（半吸血鬼：`1d4:temp5:cap`）；吸血所得临时生命持续一游戏小时。
+- 效果标签以 `OW_KEEP_REST` 开头的，休息不会清掉，仍可被解除（`OW_KeepThroughRest`）。
+- `OW_SetWatched(守望者, 对象)`：守望者是玩家时，对象的状况（安然无恙、受伤、无法行动、失去意识、死亡）变化就告诉他连同所在区域（BoED 神圣守望者）。传送过去和观看由模版自己的能力做。
+- 生物整数 `OW_SOUL_DEFENSE` 1（MoI 死魂僵尸的魂能防御）：精魂 1＋HD/6 点（与 `OW_SOUL_SPEED` 共用同一池），容器 `SoulDefense` 容量 1＋HD/6，每投 1 点护甲等级与所有豁免 +1 洞察；这样的生物没有魂能职业也能打开精魂分配窗。

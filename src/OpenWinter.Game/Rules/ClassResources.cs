@@ -84,7 +84,7 @@ public static class ClassResources
         if (CreatureRules.EffectiveClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
         // Incarnum: the engine's soulmeld window (ForkIncarnumPanel) when the game plays it, else PRC8's incarnum, whose only
         // window is the incarnum page of PRC8's spellbook (the client then lets that spellbook through).
-        if (ForkIncarnum.Enabled(w)) { if (ForkIncarnum.ClassesOf(w, c).Any()) list.Add("incarnum"); }
+        if (ForkIncarnum.Enabled(w)) { if (ForkIncarnum.ClassesOf(w, c).Any() || ForkIncarnum.SoulMost(c) > 0) list.Add("incarnum"); }
         else if (HasIncarnumClass(w, c)) list.Add("prc-incarnum");
         return [.. list];
     }

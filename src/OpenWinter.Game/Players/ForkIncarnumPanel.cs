@@ -39,7 +39,7 @@ public sealed class ForkIncarnumPanel : IWorldSystem
     /// <summary>The class panel's one row: a button that opens the soulmeld window (only for a creature that shapes soulmelds).</summary>
     public static IEnumerable<StatusRow> Rows(World w, Creature pc)
     {
-        if (!ForkIncarnum.ClassesOf(w, pc).Any()) return [];
+        if (!ForkIncarnum.ClassesOf(w, pc).Any() && ForkIncarnum.SoulMost(pc) == 0) return [];   // or essentia of its own (request 780)
         return [new StatusRow { Id = "incarnum/open", Group = Group, GroupName = GroupName, Kind = StatusKind.Action, Icon = "incarnum", Title = "Open the soulmelds", Act = OpenAct }];
     }
 
