@@ -3237,6 +3237,9 @@ int OW_WalkedSeconds(object oCreature);
 // The NWNX event OW_ON_VISIBLE_CHANGE runs on the one who made it (data: KIND "area" or "script", SPELL_ID, AREA, POS_X, POS_Y, POS_Z). The engine raises it
 // when a creature makes an area of effect that is not hidden; this raises it for a change of a script's own (a conjured wall, a changed terrain). 1 raised.
 int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1);
+// how big a thing is (接口 564 item 13; Isolation's 2 cubic feet a level)
+// oObject's volume in cubic feet: its int OW_VOLUME_CUFT, else fork_volume.2da (Type Item/Placeable/Door, Row = baseitems row or appearance row, Cuft); -1 when unknown.
+int OW_ObjectVolume(object oObject);
 // moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
 // Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
 int OW_AreaOfEffectMove(object oAoE, location lTo);
@@ -7787,5 +7790,12 @@ int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1)
     NWNXPushLocation(lAt);
     NWNXPushInt(nSpell);
     NWNXCall("NWNX_OpenWinter", "NotifyVisibleChange");
+    return NWNXPopInt();
+}
+
+int OW_ObjectVolume(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "ObjectVolume");
     return NWNXPopInt();
 }
