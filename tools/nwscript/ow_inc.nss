@@ -421,6 +421,11 @@ int OW_GuardianRelease(object oGuardian, object oTarget);
 int OW_CanTouch(object oAttacker, object oDefender);
 // Takes nLevels levels away for good (recorded, OW_RestoreLostLevel gives them back). Returns the levels lost, -1 when a 1st-level creature lost 2 Con instead.
 int OW_LoseLevel(object oCreature, int nLevels = 1);
+// Request 708 (Simulacrum, PHB p.279): a copy of oOriginal with half its levels at lAt serving oMaster as a henchman.
+// OBJECT_INVALID when oOriginal has more than twice nCasterLevel Hit Dice (0: GetCasterLevel(oMaster)).
+object OW_CreateSimulacrum(object oOriginal, location lAt, object oMaster, int nCasterLevel = 0);
+// The Hit Dice a copy of oOriginal would have: the ruby is 100 gp and the experience 100 for each (at least 1000).
+int OW_SimulacrumHD(object oOriginal);
 // Whole game days since oCreature died; -1 when alive.
 int OW_DeadSince(object oCreature);
 // Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
@@ -8890,5 +8895,23 @@ int OW_GetMountId(object oPC, int nIndex)
     NWNXPushObject(oPC);
     NWNXPushInt(nIndex);
     NWNXCall("NWNX_OpenWinter", "MountIdAt");
+    return NWNXPopInt();
+}
+
+object OW_CreateSimulacrum(object oOriginal, location lAt, object oMaster, int nCasterLevel = 0)
+{
+    if (nCasterLevel <= 0) nCasterLevel = GetCasterLevel(oMaster);
+    NWNXPushObject(oOriginal);
+    NWNXPushLocation(lAt);
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "CreateSimulacrum");
+    return NWNXPopObject();
+}
+
+int OW_SimulacrumHD(object oOriginal)
+{
+    NWNXPushObject(oOriginal);
+    NWNXCall("NWNX_OpenWinter", "SimulacrumHD");
     return NWNXPopInt();
 }

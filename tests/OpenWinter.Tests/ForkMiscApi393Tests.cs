@@ -629,6 +629,30 @@ public class ForkMiscApi393Tests
         Assert.True(rounds >= 1);
     }
 
+    /// <summary>708: a simulacrum has half the levels, serves its maker, never grows, and is gone when it falls.</summary>
+    [Fact]
+    public void ASimulacrumIsHalfOfItsOriginal()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        foe.Classes.Clear();
+        foe.Classes.Add(new CreatureClass { Class = 4, Level = 8 });
+        Assert.Equal(4, ForkSimulacrum.HitDice(foe));
+        Assert.Null(ForkSimulacrum.Create(s.W, foe, s.Pc.Location, s.Pc, 3));
+        var copy = ForkSimulacrum.Create(s.W, foe, s.Pc.Location, s.Pc, 15);
+        Assert.NotNull(copy);
+        Assert.Equal(4, copy!.TotalLevel);
+        Assert.Equal(8, foe.TotalLevel);
+        Assert.Equal(s.Pc.Id, copy.Master);
+        Assert.False(copy.IsRaiseable);
+        copy.Experience = 1_000_000;
+        Assert.False(CreatureRules.CanLevelUp(s.W, copy));
+        HitPoints.Die(s.W, copy, s.Pc.Id);
+        for (int i = 0; i < 10; i++) s.F.Server.Tick(.1f);
+        Assert.True(copy.IsDestroyed);
+        Assert.False(foe.IsDestroyed);
+    }
+
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
     [Fact]
     public void AVoiceHeardCanBeImitated()
