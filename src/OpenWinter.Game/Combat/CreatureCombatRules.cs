@@ -515,6 +515,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
+        if (ForkArmorSpikes.Is(_w, a.Weapon)) best = Math.Max(best, a.Weapon!.Locals.Ints.GetValueOrDefault(ForkArmorSpikes.EnhanceLocal));   // 632: the spikes' own enchantment
         // Defending: what the Kensai moved to AC comes off.
         return best - penalty + SoulbowRules.BladeBonus(a) - KensaiRules.Defended(a, best - penalty);
     }

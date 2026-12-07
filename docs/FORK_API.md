@@ -2605,6 +2605,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BURROW_CRUSH` | 生物：非 0＝掘地结束时若还在不能待的地方（地下无地面处）被推出到最近的空地，每推出 5 尺受 1d6 钝击伤害（需求 456 第 24 项；不设就只推出、不伤） |
 | `OW_STABLE` | 生物：非 0＝瀕死且被稳定着（`OW_Stabilize` 写，站起来或死了自动清；脚本只读） |
 | `OW_CLIMB` | 大于 0＝蛛行 |
+| `OW_CLIMB_HALF` | 生物整数（需求 673；XPH 壁行者）：≠0＝蛛行者在墙面和天花板上半速、不能奔跑。PnP |
 | `OW_CLIMB_SPEED` | 生物：攀爬速度（尺），能走岩壁、岩架（不含天花板），在上面按这个速度对 30 尺折算。种族用 `racialtypes` 的 ForkPnpClimb。PnP |
 | `OW_CLIMB_DC` `OW_CLIMB_FAST` `OW_CLIMB_ROUND` `OW_CLIMB_OK` | 没有攀爬速度的玩家也能爬岩壁、岩架（PnP，《玩家手册》p.69 攀爬）：在上面每轮（6 秒）攀爬检定。DC＝所在触发范围的整数 `OW_CLIMB_DC`，没有看区域的，再没有看模块的，都没有＝15（粗糙天然岩壁）；触发范围或区域设 −1＝没有抓手，一上去就掉下来；重力（G1 编号 168）以后加在这个 DC 上。加值＝攀爬技能（没有就力量调整值减防具检定减值），再减负重减值。成功该轮四分之一速度前进（生物设 `OW_CLIMB_FAST`＝1 是加速攀爬：检定 −5、半速），差 4 以内原地不动，差 5 以上掉到最近的地面，每 10 尺 1d6（至少 1d6、最多 20d6）；攀爬中受伤马上再检定，没过就掉下来。攀爬中失去对 AC 的敏捷加值与盾牌加值。`OW_CLIMB_ROUND`／`OW_CLIMB_OK` 是生物身上记这一轮检定的内部变数。深水里算游泳不算攀爬。只在走网格本来标为可攀的陡面生效，标了 DC 的地方不会因此变成能爬。尚未还原：抓住坠落的同伴；（需求 193）触发器上的 OW_CLIMB_DC 大于 0 时，那块范围里任何实心地面（不只陡坡）都能用攀爬技能爬，只对触发器有效，整个区域的值不算 |
 | `OW_REACH` | 生物：近战触及（尺），大于 5 的部分加在近战距离上。种族用 ForkPnpReach。PnP |
@@ -2781,6 +2782,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MINDLESS` | 整数：1＝无智力（不能被佯攻） |
 | `OW_NEXT_ATTACK` | **效果标签**（`TagEffect`）：`EffectAttackIncrease`／`EffectDamageIncrease` 只给下一次攻击（攻击骰与那一击的伤害），那一击打完（中或不中）就移除；两种规则都有。标成 `OW_NEXT_ATTACK:`＋`ObjectToString(目标)` 时只对那个目标算、也只有打它才用掉（破邪、威力打击）。需求 345：标签后可接 `|NOT:Good`（Good、Evil、Lawful、Chaotic，`;` 隔开多个，可跟在 `:<ObjectToString>` 后），只对不是这些阵营的目标算，打到那些阵营的目标既不用也不扣。需求 596-1：标签再加条件 `|TOUCH`（`OW_NEXT_ATTACK|TOUCH`，可与 `|NOT:Evil` 并用）＝那一击算接触攻击，无视护甲、盾牌、天生护甲、强化加值（灵能锤击术） |
 | `OW_ARMOR_SPIKES` | 生物整数（需求 632，PnP，PHB p.123）：非 0 且穿着尖刺盔甲时，甲刺作副手攻击（军用轻武器、穿刺 1d6／小型 1d4、×2、照双武器减值；不占手，持盾照用；副手有武器或在盾击时以它们为先；护甲的增强不加到这一击） |
+| `OW_SPIKE_ENHANCE` | 护甲物品的整数（需求 632）：甲刺自己附魔的增强值，只加到甲刺攻击的命中与伤害；打造脚本写 |
 | `OW_CONFUSION_IGNORE` | 生物整数（需求 597 第 7 项）：非 0＝混乱（精神崩溃）的人选「最近的生物」时不选它（灵晶仆） |
 | `OW_DOUBLE_DAMAGE` | **效果标签**（`TagEffect`，需求 606）：带着它的期间每一击多一倍伤害倍数（与重击相加，PHB p.304；精准伤害等额外骰不乘）。只要那一击就用 `OW_NEXT_ATTACK\|DOUBLE`（打完就没）。整轮单击：脚本先挂标签，再 `OW_FreeAttack`（躲闪攻击另挂一轮的闪避 AC，反击在 `OW_ON_ALLY_ATTACKED`／被打事件里 `OW_FreeAttack`） |
 | `OW_ONHURT_SCRIPT` | 字符串：这个生物被攻击打出伤害时跑这个脚本。OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者。照专长挂的用 `fork_onhurt` |

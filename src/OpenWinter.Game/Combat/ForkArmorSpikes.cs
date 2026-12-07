@@ -35,6 +35,9 @@ public static class ForkArmorSpikes
         return true;
     }
 
+    /// <summary>The armour's int: the enhancement bonus enchanted into the spikes themselves (PHB: spikes are enchanted apart from the armour).</summary>
+    public const string EnhanceLocal = "OW_SPIKE_ENHANCE";
+
     /// <summary>Spiked armour, which reads as a weapon.</summary>
     public static bool Is(World w, Item? item) => item != null && item.BaseItem == ArmourBaseItem && !w.ClassicRules && ForkGear.Spiked(item);
 
