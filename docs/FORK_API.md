@@ -30,6 +30,7 @@
 | 678 | 需求 731-1：`fork_spelllike` 选填栏 `Su`＝1：这一项是超自然能力，施放不引发借机攻击（PnP） |
 | 679 | 需求 731-8：活化咒语包卷（`OpenWinter.Engulf`，触及内两个以上敌人时自动做） |
 | 680 | 需求 732：3.5 再生（生物 `OW_REGEN`、`OW_REGEN_BYPASS`，只 PnP） |
+| 681 | 需求 734：①`OW_Grant` 项目 `SpellDamageFire`（还有 Acid、Cold、Electrical、Sonic）：该类型的法术伤害每个受术者每次施法多这么多；②下一次命中的一次性脚本 `OW_NEXT_HIT_SCRIPT`、`OW_NEXT_HIT_KIND` |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -2361,6 +2362,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
+- 项目（编号 734，只看法术）：`SpellDamageFire`、`SpellDamageAcid`、`SpellDamageCold`、`SpellDamageElectrical`、`SpellDamageSonic`：持有者放的法术造成该类型伤害时，每个受术者每次施法多这么多点。只加近战武器伤害用 `Damage|Melee`（可再接 `As:Fire`）；猛力攻击时才加用 `PowerAttackDamage`（不超过本次猛力攻击的减值）。
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
 - 项目（编号 421，圣念者光环；只 PnP，ApiLevel 18）：`SpellDC`（这个生物所施法术、异能的豁免 DC 加值；可在 `|` 后接描述条件 `Descriptor:Light`、`Descriptor:Darkness`，逗号隔开，施放的法术描述要全含；可用描述名 Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water；描述取自 prc_spells.2da 或施法者的 PRC_Descriptor；不带条件＝所有法术）、`FatigueIgnore`（值大于 0＝这个生物不受疲劳与力竭的任何负面效果：属性减值、减速、不能跑与冲锋都不套用，也包括 PRC8 的 PRCFatigue、PRCExhausted 与狂暴后遗症的属性减值；疲劳状态本身保留，疲劳等级照旧回报，收回来源或离开光环后立刻生效）。光暗各给一个来源时两项相加。
@@ -2942,6 +2944,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAPPLE_BONUS` `OW_GRAPPLE_ESCAPE` `OW_GRAPPLE_RESIST` | 脚本加的擒抱加值：全部擒抱检定／只加挣脱／只加抵抗别人的检定。脚本自己设、自己清（法术效果、架势、专注状态这类表里写不出的条件用这个） |
 | `OW_ONHIT_SCRIPT` | **物品**字符串（武器、弹药；徒手时看手套）：用它打出伤害（大于 0）时跑这个脚本。OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标，`GetSpellCastItem()`＝这件物品。两种规则都有。放在**生物**身上时（可用 ; 分隔几个脚本）：这个生物不管用什么打出伤害都跑，`GetSpellCastItem()`＝武器，徒手为 OBJECT_INVALID；给“下一次武器命中”的异能与法术用 |
 | `OW_ONHIT_ONCE` | 生物整数：1＝生物身上的 OW_ONHIT_SCRIPT 只跑在下一次打出伤害的攻击上，跑完两个变量一起清掉 |
+| `OW_NEXT_HIT_SCRIPT` | 生物字符串（需求 734-7，两种规则）：下一次种类符合且打出伤害（大于 0）的攻击跑这些脚本（`;` 分隔），跑完与 `OW_NEXT_HIT_KIND` 一起清掉；没打中或打别的种类不消耗。脚本环境同生物身上的 `OW_ONHIT_SCRIPT` |
+| `OW_NEXT_HIT_KIND` | 生物字符串：`bite`（啮咬）、`claw`、`natural`（任何天生武器）、`any` 或空（任何攻击）；生物武器的 `OW_NATURAL_KIND` 优先 |
 | `OW_NONLETHAL_WEAPON` | 整数（编号 237，弱化打击）：武器物品设 1＝这把制式武器打出的伤害全部变成非致命伤害，不扣生命值（同仁慈武器的做法）；生物设 1＝它的徒手与天生武器攻击变成非致命。制式武器只看物品身上的，不看持有者的。C# `CombatSystem.NonlethalWeapon(攻击)` |
 | `OW_RIPOSTE` | 生物整数（编号 238，完美还击）：1＝有人近战攻击它而落空时，它马上对攻击者做一次借机攻击；每轮（6 秒）最多一次，只在真的打出借机攻击时才算用掉。要它威胁得到攻击者（在战斗中、手上近战武器、看得见、够得到），也占它这轮的借机攻击次数。远程、接触攻击、打自己的不算 |
 | `OW_LIVING_ARROW` | 生物整数（编号 243，活化箭矢）：1＝它每轮（6 秒）第一发远程攻击无视掩护与隐蔽（不加掩护 AC，隐蔽失手率当 0），同一轮之后的照常。C# `AttackContext.LivingArrow` 标出这一发 |

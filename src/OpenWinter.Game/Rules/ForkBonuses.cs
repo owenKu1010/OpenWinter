@@ -142,6 +142,7 @@ public static class ForkBonuses
     {
         "PrecisionDamage", "StunDamage", "StunDC", "SmiteDamage", "SmiteUses", "FavoredSkill", "TurnDamage", "PowerPoints", "RunSpeed", "RunCheck",
         "RunKeepDex", "RunAooAC", "DodgeTarget", "Feint", "ExpertiseAC", "PowerAttackDamage", "Overrun", "Sunder", "Dispel", "HealingLevel", "MassiveSave",
+        "SpellDamageAcid", "SpellDamageCold", "SpellDamageElectrical", "SpellDamageFire", "SpellDamageSonic",   // request 734
     };
 
     /// <summary>

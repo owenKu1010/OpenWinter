@@ -19,6 +19,9 @@ public sealed partial class CombatSystem
     public const string OnHitScriptLocal = "OW_ONHIT_SCRIPT", OnHurtScriptLocal = "OW_ONHURT_SCRIPT", OnHitOnceLocal = "OW_ONHIT_ONCE";
     public const string HitDamageLocal = "OW_HIT_DAMAGE", HitRangedLocal = "OW_HIT_RANGED", HitCriticalLocal = "OW_HIT_CRITICAL";
 
+    /// <summary>Request 734-7: scripts for the next blow of one kind that hurts ("bite", "claw", "natural", "any" or empty).</summary>
+    public const string NextHitScriptLocal = "OW_NEXT_HIT_SCRIPT", NextHitKindLocal = "OW_NEXT_HIT_KIND";
+
     void HitScripts(AttackOutcome o)
     {
         if (_world.Scripts is not { } scripts || o.Dealt <= 0) return;
@@ -52,6 +55,15 @@ public sealed partial class CombatSystem
                 att.Locals.Strings.Remove(OnHitScriptLocal);
                 att.Locals.Ints.Remove(OnHitOnceLocal);
             }
+        }
+        if (att.Locals.Strings.GetValueOrDefault(NextHitScriptLocal) is { Length: > 0 } next
+            && att.Locals.Strings.GetValueOrDefault(NextHitKindLocal) is var kind
+            && OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(string.IsNullOrWhiteSpace(kind) ? "any" : kind, a.Weapon, a.CreatureWeapon))
+        {
+            foreach (var name in next.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (!chosen.Contains(name)) chosen.Add(name);
+            att.Locals.Strings.Remove(NextHitScriptLocal);
+            att.Locals.Strings.Remove(NextHitKindLocal);
         }
         if (chosen.Count > 0)
         {
