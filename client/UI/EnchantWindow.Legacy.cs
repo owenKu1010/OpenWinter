@@ -8,7 +8,7 @@ namespace OpenWinter.Client.UI;
 /// middle the abilities of lists A to I, right the plan with the level each pick comes at. The server checks and prices (LegacyDiscovery).</summary>
 public partial class EnchantWindow
 {
-    sealed record LegacyAbility(int Row, string Name, string List, int CasterLevel, string Text, bool Known, string Choice);
+    sealed record LegacyAbility(int Row, string Name, string List, int CasterLevel, string Text, bool Known, string Choice, bool Enhancement);
     sealed record LegacyTable(string Code, string Name, int Least, int Lesser, int Greater, int[][] Levels);
 
     List<LegacyAbility> _legacyAbilities = new();
@@ -18,6 +18,10 @@ public partial class EnchantWindow
     Dictionary<string, List<(int Value, string Name)>> _legacyChoices = new();
     uint _legacyItem;
     int _legacySave;
+    /// <summary>The abilities one's unearthed item has already (empty while unearthing a new one).</summary>
+    List<(int Level, string Name)> _legacyHave = new();
+    bool _legacyAdding;
+    List<(int Value, string Name, int Plus)> _legacySpecials = new();
     string _legacyTable = "", _legacyList = "A";
     VBoxContainer? _legacyLeft, _legacyMiddle;
     JsonElement? _legacyQuote;
@@ -31,9 +35,21 @@ public partial class EnchantWindow
         _legacyTables = d.GetProperty("tables").EnumerateArray().Select(x => new LegacyTable(Str(x, "code"), Str(x, "name"), x.GetProperty("least").GetInt32(), x.GetProperty("lesser").GetInt32(),
             x.GetProperty("greater").GetInt32(), x.GetProperty("levels").EnumerateArray().Select(l => l.EnumerateArray().Select(v => v.GetInt32()).ToArray()).ToArray())).ToList();
         _legacyAbilities = d.GetProperty("abilities").EnumerateArray().Select(x => new LegacyAbility(x.GetProperty("row").GetInt32(), Str(x, "name"), Str(x, "list"),
-            x.GetProperty("cl").GetInt32(), Str(x, "text"), x.GetProperty("known").GetBoolean(), Str(x, "choice"))).ToList();
+            x.GetProperty("cl").GetInt32(), Str(x, "text"), x.GetProperty("known").GetBoolean(), Str(x, "choice"),
+            x.TryGetProperty("enhancement", out var e) && e.ValueKind == JsonValueKind.True)).ToList();
         _legacyChoices = d.GetProperty("choices").EnumerateObject().ToDictionary(p => p.Name,
             p => p.Value.EnumerateArray().Select(c => (c.GetProperty("value").GetInt32(), Str(c, "name"))).ToList());
+        _legacyHave = new(); _legacyAdding = false; _legacySpecials = new();
+        string ownedLook = "";
+        if (d.TryGetProperty("owned", out var o) && o.ValueKind == JsonValueKind.Object)
+        {
+            _legacyAdding = true;
+            _legacyItem = o.GetProperty("id").GetUInt32();
+            _legacyTable = Str(o, "table");
+            ownedLook = Str(o, "resref");
+            _legacyItems = new() { (_legacyItem, Str(o, "name"), ownedLook) };
+            _legacyHave = o.GetProperty("abilities").EnumerateArray().Select(a => (a.GetProperty("level").GetInt32(), Str(a, "name"))).ToList();
+        }
         Frame(UiLanguage.T("Unearth a legacy"), "magic");
         _left.AddChild(BackButton());
         _legacyLeft = Ui.VBox(Palette.Space1);
@@ -43,6 +59,16 @@ public partial class EnchantWindow
         FillLegacyLeft();
         FillLegacyMiddle();
         FillLegacySlip();
+        if (!_legacyAdding) return;
+        ShowModel("item", ownedLook);
+        Session.Request("legacyforge-specials", new { item = _legacyItem });
+    }
+
+    void LegacySpecials(JsonElement d)
+    {
+        if (_mode != "legacy" || d.GetProperty("item").GetUInt32() != _legacyItem) return;
+        _legacySpecials = d.GetProperty("rows").EnumerateArray().Select(x => (x.GetProperty("value").GetInt32(), Str(x, "name"), x.GetProperty("plus").GetInt32())).ToList();
+        FillLegacySlip();
     }
 
     void FillLegacyLeft()
@@ -51,7 +77,7 @@ public partial class EnchantWindow
         foreach (var c in _legacyLeft.GetChildren()) c.QueueFree();
         _legacyLeft.AddChild(CraftArt.Heading(UiLanguage.T("Table of personal costs")));
         if (_legacyTables.Count == 0) _legacyLeft.AddChild(Wrapped(UiLanguage.T("The legacy tables aren't in the game's data yet.")));
-        foreach (var table in _legacyTables)
+        foreach (var table in _legacyTables.Where(t => !_legacyAdding || t.Code == _legacyTable))
         {
             var t = table;
             _legacyLeft.AddChild(CraftArt.Line(t.Name, () => { _legacyTable = t.Code; FillLegacyLeft(); AskLegacy(); }, chosen: t.Code == _legacyTable));
@@ -68,7 +94,18 @@ public partial class EnchantWindow
         foreach (var (id, name, resref) in _legacyItems)
         {
             uint item = id; string look = resref;
-            _legacyLeft.AddChild(CraftArt.Line(name, () => { _legacyItem = item; ShowModel("item", look); FillLegacyLeft(); AskLegacy(); }, chosen: item == _legacyItem));
+            _legacyLeft.AddChild(CraftArt.Line(name, () =>
+            {
+                if (item != _legacyItem && !_legacyAdding)
+                {
+                    // the special abilities are the item's own: forget those picked for another
+                    for (int i = 0; i < _legacyPicks.Count; i++)
+                        if (_legacyAbilities.Any(a => a.Row == _legacyPicks[i].Row && a.Enhancement)) _legacyPicks[i] = (_legacyPicks[i].Row, -1);
+                    _legacySpecials = new();
+                    Session.Request("legacyforge-specials", new { item });
+                }
+                _legacyItem = item; ShowModel("item", look); FillLegacyLeft(); AskLegacy();
+            }, chosen: item == _legacyItem));
         }
     }
 
@@ -131,6 +168,7 @@ public partial class EnchantWindow
         SlipHead(UiLanguage.T("Legacy item"));
         var levels = _legacyQuote is { } q ? q.GetProperty("levels").EnumerateArray().Select(x => x.GetInt32()).ToArray() : [];
         var notes = _legacyQuote is { } n ? n.GetProperty("notes").EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : [];
+        foreach (var (level, name) in _legacyHave) _right.AddChild(CraftArt.InkText(UiLanguage.F("Level {0}: {1}", level, name), CraftArt.InkMuted, 14));
         if (_legacyPicks.Count == 0) _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick abilities in the middle; each takes the next free level."), CraftArt.InkMuted, 14));
         for (int i = 0; i < _legacyPicks.Count; i++)
         {
@@ -153,9 +191,18 @@ public partial class EnchantWindow
                 pick.ItemSelected += index => { _legacyPicks[at] = (_legacyPicks[at].Row, index == 0 ? -1 : options[(int)index - 1].Value); AskLegacy(); };
                 _right.AddChild(pick);
             }
+            else if (ability.Enhancement && _legacySpecials.Count > 0)
+            {
+                var special = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                special.AddItem(UiLanguage.T("Enhancement bonus"));
+                foreach (var (_, name, plus) in _legacySpecials) special.AddItem($"+{plus} · {name}");
+                special.Selected = _legacySpecials.FindIndex(x => x.Value == _legacyPicks[at].Choice) + 1;
+                special.ItemSelected += index => { _legacyPicks[at] = (_legacyPicks[at].Row, index == 0 ? -1 : _legacySpecials[(int)index - 1].Value); AskLegacy(); };
+                _right.AddChild(special);
+            }
         }
         if (_legacyQuote is not { } quote) return;
-        if (_legacyTables.FirstOrDefault(t => t.Code == _legacyTable) is { } table && table.Levels.Any(l => l[3] > 0))
+        if (!_legacyAdding && _legacyTables.FirstOrDefault(t => t.Code == _legacyTable) is { } table && table.Levels.Any(l => l[3] > 0))
         {
             _right.AddChild(CraftArt.InkText(UiLanguage.T("This table lowers one saving throw:"), CraftArt.Ink, 14));
             var save = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -170,10 +217,12 @@ public partial class EnchantWindow
         foreach (var p in quote.GetProperty("problems").EnumerateArray())
             _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p.GetString() ?? ""), CraftArt.InkRed, 14));
         int price = quote.GetProperty("least").GetInt32();
-        var go = Ui.Primary(UiLanguage.T("Perform the least ritual"), () =>
-            Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Least ritual"),
-                UiLanguage.F("Pay {0} gold? The abilities can't be changed afterwards, and the personal costs stay until you give the legacy up.", price),
-                UiLanguage.T("Perform the least ritual"), () => Session.Request("legacyforge-perform", LegacyAsk())));
+        string act = UiLanguage.T(_legacyAdding ? "Add these abilities" : "Perform the least ritual");
+        var go = Ui.Primary(act, () =>
+            Dialogs.Confirm(GetParent() ?? this, _legacyAdding ? act : UiLanguage.T("Least ritual"),
+                _legacyAdding ? UiLanguage.T("Add these abilities to your legacy item? They can't be changed afterwards.")
+                    : UiLanguage.F("Pay {0} gold? The abilities can't be changed afterwards, and the personal costs stay until you give the legacy up.", price),
+                act, () => Session.Request("legacyforge-perform", LegacyAsk())));
         go.Name = "LegacyForgeRitual";
         go.Disabled = quote.GetProperty("problems").GetArrayLength() > 0;
         _right.AddChild(go);

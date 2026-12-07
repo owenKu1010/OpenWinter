@@ -1,6 +1,7 @@
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -8,8 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// Unearthing one's own legacy item (自制传古物品; Weapons of Legacy ch.4): the maker picks one of her items, a table of personal costs
 /// (fork_legacy_cost.2da, tables 4-1 to 4-10, with the three rituals' prices) and her abilities from lists A to I (fork_legacy_ability.2da).
 /// A character has eighteen slots at most: levels 5–10 (least), 11–16 (lesser), 17–20 (greater). In its own tier a list A/D/G ability takes
-/// one slot, B/E/H two, C/F/I three (the ability comes at the last of them); an ability of a lower tier takes one. The plan is fixed at
-/// the least ritual; the engine applies the abilities (<see cref="LegacyAbilities"/>) and the costs (<see cref="ForkLegacyCost"/>).
+/// one slot, B/E/H two, C/F/I three (the ability comes at the last of them); an ability of a lower tier takes one. Abilities are added
+/// at the least ritual and whenever the maker likes after it, never changed. A destroyed legacy leaves remains that can be reforged; the engine applies the abilities (<see cref="LegacyAbilities"/>) and the costs (<see cref="ForkLegacyCost"/>).
 /// </summary>
 public static class LegacyDiscovery
 {
@@ -26,7 +27,17 @@ public static class LegacyDiscovery
     /// <summary>A pick put on its slot: the level it comes at, 0 when it doesn't fit.</summary>
     public sealed record Placed(char List, int Level, string Problem);
 
-    public sealed record Plan(List<(Ability Ability, int Level)> Picks, int Least, int Lesser, int Greater, List<string> Problems, List<string> Notes);
+    public sealed record Plan(List<(Ability Ability, int Level)> Picks, int Least, int Lesser, int Greater, List<string> Problems, List<string> Notes,
+        List<(int Value, string Spec)> Values);
+
+    /// <summary>A special ability an enhancement slot may give instead of the bonus: its property and how much of a bonus it is worth.</summary>
+    public sealed record Special(string Spec, int Plus);
+
+    /// <summary>The property of a slot that gives a special ability instead of an enhancement (item local string + slot number).</summary>
+    public const string SpecialLocal = "OW_LEG_X";
+
+    /// <summary>False until the engine puts those properties on (interface request: legacy special abilities).</summary>
+    public static readonly bool SpecialsApplied = false;
 
     /// <summary>The abilities that ask which one: the kinds of choice and, for the fixed ones, their names (skills come from skills.2da).</summary>
     public static readonly string[] AbilityNames = ["力量", "敏捷", "体质", "智力", "感知", "魅力"];
@@ -153,6 +164,7 @@ public static class LegacyDiscovery
 
     static string Unfit(World w, Item item)
     {
+        if (IsRemains(item)) return "Those are the remains of a legacy item.";
         if (ItemEnchanting.KindOf(w, item) == null) return "That item can't become a legacy item.";
         if (item.Locals.Strings.GetValueOrDefault(RelicMaking.RelicLocal) is { Length: > 0 }) return "That item can't become a legacy item.";
         return LegacyAbilities.Slots(w, item).Count > 0 ? "That item is a legacy item already." : "";
@@ -171,28 +183,98 @@ public static class LegacyDiscovery
         };
     }
 
+    /// <summary>The special abilities an enhancement slot may give on this item, by the bonus they are worth (+1 to +5).</summary>
+    public static List<Special> Specials(World w, Item item)
+    {
+        var list = new List<Special>();
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        if (kind is not (ItemPricing.ItemKind.Weapon or ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield)) return list;
+        var have = Own(item);
+        var before = ItemPricing.Price(w, item.BaseItem, have);
+        foreach (var c in Inventory.ItemProperties.Choices(w, item.BaseItem, item))
+        {
+            if (c.Type == EnhancementType(kind) || (long)c.SubTypes.Length * c.CostValues.Length > 300) continue;
+            foreach (int sub in c.SubTypes)
+                foreach (int value in c.CostValues)
+                {
+                    string spec = $"{c.Type},{sub},{c.CostTable},{value},{c.ParamTable},{(c.ParamValues.Length > 0 ? c.ParamValues[0] : -1)}";
+                    if (ItemEnchanting.Parse(spec) is not { } property) continue;
+                    var after = ItemPricing.Price(w, item.BaseItem, have.Append(property));
+                    int plus = after.Plus - before.Plus;
+                    if (plus is >= 1 and <= 5 && after.Unpriced.Count == before.Unpriced.Count) list.Add(new Special(spec, plus));
+                }
+        }
+        return list;
+    }
+
+    /// <summary>The item's own properties, without those its legacy put on it.</summary>
+    static List<ItemProperty> Own(Item item) => item.Properties.Where(p => p.Valid && p.Tag != LegacyAbilities.PropertyTag).ToList();
+
+    static int EnhancementType(ItemPricing.ItemKind kind) => kind == ItemPricing.ItemKind.Weapon ? 6 : 1;   // itempropdef: Enhancement Bonus, AC Bonus
+
+    static int Worth(World w, Item item, string spec)
+    {
+        if (ItemEnchanting.Parse(spec) is not { } property) return 0;
+        var own = Own(item);
+        return Math.Max(0, ItemPricing.Price(w, item.BaseItem, own.Append(property)).Plus - ItemPricing.Price(w, item.BaseItem, own).Plus);
+    }
+
+    /// <summary>
+    /// The plan for an item: a new legacy, or (when it is the maker's unearthed one already) more abilities for it. A choice of -1 on an
+    /// enhancement ability takes the bonus; otherwise it is an index into <see cref="Specials"/>.
+    /// </summary>
     public static Plan Evaluate(World w, Creature maker, uint itemId, string tableCode, IReadOnlyList<(int Row, int Choice)> wanted, int oneSave = 0)
     {
         var why = new List<string>();
         void Say(string m) { if (!why.Contains(m)) why.Add(m); }
         var item = w.Get<Item>(itemId);
         if (item == null || w.Inventory.Owner(item) != maker) { item = null; Say("Choose the item to become your legacy."); }
+        bool adding = item != null && item == ItemOf(w, maker);
+        if (adding) tableCode = maker.Locals.Strings.GetValueOrDefault(ForkLegacyCost.TableLocal, "");
         var table = Tables(w).FirstOrDefault(x => x.Code == tableCode);
         if (table == null) Say("Choose a table of personal costs.");
-        if (table != null && NeedsSave(table) && oneSave is < 1 or > 3) Say("Choose the saving throw the cost falls on.");
-        if (Has(w, maker)) Say("You already have a legacy item.");
-        else if (LegacyAbilities.ItemOf(w, maker) != null) Say("You are carrying another legacy item.");
+        if (!adding)
+        {
+            if (table != null && NeedsSave(table) && oneSave is < 1 or > 3) Say("Choose the saving throw the cost falls on.");
+            if (Has(w, maker)) Say("You already have a legacy item.");
+            else if (LegacyAbilities.ItemOf(w, maker) != null) Say("You are carrying another legacy item.");
+            if (item != null && Unfit(w, item) is { Length: > 0 } unfit) Say(unfit);
+        }
         if (item != null && ForkItemLock.Locked(item)) Say("That item is already being worked on.");
-        else if (item != null && Unfit(w, item) is { Length: > 0 } unfit) Say(unfit);
+
         var all = Abilities(w).ToDictionary(a => a.Row);
         var asked = wanted.Where(x => all.ContainsKey(x.Row)).ToList();
         var chosen = asked.Select(x => all[x.Row]).ToList();
-        var placed = Place(chosen.Select(a => a.List));
-        var picks = new List<(Ability, int)>();
+        var have = adding ? LegacyAbilities.Slots(w, item!).Where(s => all.ContainsKey(s.Row)).ToList() : [];
+        var placed = Place(have.Select(s => all[s.Row].List).Concat(chosen.Select(a => a.List))).Skip(have.Count).ToList();
         var taken = new HashSet<string>();
         var kind = item == null ? (ItemPricing.ItemKind?)null : ItemPricing.KindOf(w, item.BaseItem);
+
+        // the item's enhancement bonus, and its effective bonus with the special abilities
+        int enhancement = 0, effective = 0;
+        if (item != null)
+        {
+            var own = Own(item);
+            effective = ItemPricing.Price(w, item.BaseItem, own).Plus;
+            enhancement = own.Where(p => p.Type == EnhancementType(kind!.Value)).Select(p => p.CostTableValue).DefaultIfEmpty(0).Max();
+        }
+        foreach (var slot in have)
+        {
+            var a = all[slot.Row];
+            int stored = item!.Locals.Ints.GetValueOrDefault(LegacyAbilities.ChoiceLocal + slot.Index, -1);
+            if (ChoiceKind(a).Length > 0) taken.Add($"{a.Label}:{stored}");
+            else if (a.Param is "enh_weapon" or "enh_armor")
+            {
+                if (item.Locals.Strings.GetValueOrDefault(SpecialLocal + slot.Index) is { Length: > 0 } spec) effective += Worth(w, item, spec);
+                else if (stored > enhancement) { effective += stored - enhancement; enhancement = stored; }
+            }
+            else if (a.Kind != "PROP") taken.Add(a.Label);
+        }
+
+        var picks = new List<(Ability, int)>();
         var notes = new List<string>();
-        int bonus = item == null ? 0 : ItemPricing.Price(w, item.BaseItem, item.Properties.Where(p => p.Valid)).Plus;
+        var values = new List<(int, string)>();
+        var specials = item != null && asked.Any(x => x.Choice >= 0 && all[x.Row].Param is "enh_weapon" or "enh_armor") ? Specials(w, item) : [];
         for (int i = 0; i < chosen.Count; i++)
         {
             var a = chosen[i];
@@ -200,57 +282,185 @@ public static class LegacyDiscovery
             if (placed[i].Problem.Length > 0) Say(placed[i].Problem);
             if (!a.Known) Say("Something it needs isn't in the game yet.");
             if (kind is { } k && Unsuited(a, k) is { Length: > 0 } bad) Say(bad);
-            string note = "";
+            string note = "", written = "";
+            int value = -1;
             if (ChoiceKind(a).Length > 0)
             {
-                if (asked[i].Choice < 0) Say("Say which one each ability with a choice is for.");
-                else if (!taken.Add($"{a.Label}:{asked[i].Choice}")) Say("Choose a different one each time you take that ability.");
+                value = asked[i].Choice;
+                if (value < 0) Say("Say which one each ability with a choice is for.");
+                else if (!taken.Add($"{a.Label}:{value}")) Say("Choose a different one each time you take that ability.");
             }
             else if (a.Param is "enh_weapon" or "enh_armor")
             {
-                int gain = EnhancementGain(a.List, a.Param == "enh_armor", bonus);
-                if (item != null && gain == 0) Say("That enhancement can't raise the item any further.");
-                else if (item != null) note = $"+{bonus} → +{bonus += gain}";
+                int gain = EnhancementGain(a.List, a.Param == "enh_armor", effective);
+                if (item == null) { }
+                else if (gain == 0) Say("That enhancement can't raise the item any further.");
+                else if (asked[i].Choice < 0)
+                {
+                    if (enhancement + gain > 5) Say("That would pass +5: choose a special ability instead.");
+                    int was = effective;
+                    enhancement = Math.Min(5, enhancement + gain);
+                    effective += gain;
+                    value = enhancement;
+                    note = $"+{was} → +{effective}";
+                }
+                else if (asked[i].Choice >= specials.Count || specials[asked[i].Choice].Plus > gain) Say("That special ability is more than this slot gives.");
+                else
+                {
+                    var special = specials[asked[i].Choice];
+                    if (!SpecialsApplied) Say("The game can't give a special ability this way yet.");
+                    note = $"+{effective} → +{effective += special.Plus}";
+                    value = enhancement;   // the engine reads the enhancement bonus the item has after this slot
+                    written = special.Spec;
+                }
             }
             else if (a.Kind != "PROP" && !taken.Add(a.Label)) Say("That ability can only be chosen once.");
             notes.Add(note);
+            values.Add((value, written));
         }
         if (chosen.Count == 0) Say("Choose the legacy abilities.");
-        int top = picks.Count == 0 ? 0 : picks.Max(p => p.Item2 == 0 ? 0 : Tier(p.Item2));
-        int least = table?.Least ?? 0, lesser = top >= 2 ? table?.Lesser ?? 0 : 0, greater = top >= 3 ? table?.Greater ?? 0 : 0;
+        var levels = have.Select(s => s.Level).Concat(picks.Select(p => p.Item2)).Where(l => l > 0).ToList();
+        int top = levels.Count == 0 ? 0 : levels.Max(l => Tier(l));
+        int least = adding ? 0 : table?.Least ?? 0, lesser = top >= 2 ? table?.Lesser ?? 0 : 0, greater = top >= 3 ? table?.Greater ?? 0 : 0;
         if (table != null && maker.Gold < least) Say($"You need {least} gold.");
-        return new Plan(picks, least, lesser, greater, why, notes);
+        return new Plan(picks, least, lesser, greater, why, notes, values);
     }
 
     // ------------------------------------------------------------------ the rituals
 
-    /// <summary>The least ritual: pays for it, writes the plan on the item and takes on the table's costs. "" or why not.</summary>
+    /// <summary>
+    /// The least ritual: pays for it, writes the plan on the item and takes on the table's costs. For one's unearthed item it only adds
+    /// the new abilities. "" or why not.
+    /// </summary>
     public static string Perform(World w, Creature c, uint itemId, string tableCode, IReadOnlyList<(int Row, int Choice)> wanted, int oneSave)
     {
         var plan = Evaluate(w, c, itemId, tableCode, wanted, oneSave);
         if (plan.Problems.Count > 0) return plan.Problems[0];
         var item = w.Get<Item>(itemId)!;
-        DropRituals(c);                                  // a destroyed legacy may have left them behind
-        if (ForkLegacyCost.Begin(w, c, item, tableCode, oneSave) is { Length: > 0 } refused) return refused;
-        if (plan.Least > 0) w.Inventory.ChangeGold(c, -plan.Least);
-        var rows = wanted.Where(x => Abilities(w).Any(a => a.Row == x.Row)).ToList();
-        int bonus = ItemPricing.Price(w, item.BaseItem, item.Properties.Where(p => p.Valid)).Plus;
+        bool adding = item == ItemOf(w, c);
+        int start = adding ? LegacyAbilities.Slots(w, item).Count : 0;
+        if (!adding)
+        {
+            DropRituals(c);                                  // a destroyed legacy may have left them behind
+            if (ForkLegacyCost.Begin(w, c, item, tableCode, oneSave) is { Length: > 0 } refused) return refused;
+            if (plan.Least > 0) w.Inventory.ChangeGold(c, -plan.Least);
+        }
         for (int i = 0; i < plan.Picks.Count; i++)
         {
             var (ability, level) = plan.Picks[i];
-            int choice = ChoiceKind(ability).Length > 0 ? rows[i].Choice : -1;
-            // an enhancement pick keeps the bonus it brings the item to (a weapon or armour enhancement stops at +5)
-            if (ability.Param is "enh_weapon" or "enh_armor")
-                choice = Math.Min(5, bonus += EnhancementGain(ability.List, ability.Param == "enh_armor", bonus));
-            Write(item, LegacyAbilities.AbilityLocal + (i + 1), ability.Row);
-            Write(item, LegacyAbilities.LevelLocal + (i + 1), level);
-            if (choice >= 0) Write(item, LegacyAbilities.ChoiceLocal + (i + 1), choice);
+            var (value, spec) = plan.Values[i];
+            int n = start + i + 1;
+            Write(item, LegacyAbilities.AbilityLocal + n, ability.Row);
+            Write(item, LegacyAbilities.LevelLocal + n, level);
+            if (value >= 0) Write(item, LegacyAbilities.ChoiceLocal + n, value);
+            if (spec.Length > 0) Write(item, SpecialLocal + n, spec);
         }
-        Write(item, LegacyAbilities.CountLocal, plan.Picks.Count);
-        c.Feats.Add(LegacyWeapons.FeatLeast);
+        Write(item, LegacyAbilities.CountLocal, start + plan.Picks.Count);
+        if (!adding)
+        {
+            KeepRemains(item);
+            c.Feats.Add(LegacyWeapons.FeatLeast);
+        }
         w.MarkChanged(c);
         LegacyAbilities.Apply(w, c);
         return "";
+    }
+
+    // ------------------------------------------------------------------ destroyed and reforged (ch.1)
+
+    /// <summary>On the remains: the highest ritual its owner had done, the plan's length, the table, the owner and the save of the cost.</summary>
+    public const string BrokenLocal = "OW_LEG_BROKEN", BrokenCount = "OW_LEG_BROKEN_N", BrokenTable = "OW_LEG_BROKEN_TABLE",
+        BrokenOwner = "OW_LEG_BROKEN_OWNER", BrokenSave = "OW_LEG_BROKEN_SAVE", RemainsFlag = "OW_LEG_REMAINS";
+
+    public static bool IsRemains(Item item) => item.Locals.Ints.GetValueOrDefault(BrokenLocal) > 0;
+
+    /// <summary>A legacy item leaves something behind when destroyed.</summary>
+    static void KeepRemains(Item item)
+    {
+        if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.KeepRemainsLocal) != 0) return;
+        Write(item, Combat.ForkSunder.KeepRemainsLocal, 1);
+        Write(item, RemainsFlag, 1);
+    }
+
+    /// <summary>
+    /// An unearthed legacy item is destroyed and its remains stay: the owner loses the connection as by giving it up (costs back,
+    /// rituals' prices not), and the plan is kept on the remains for a reforging. Called as the item breaks.
+    /// </summary>
+    public static void Broken(World w, Item item)
+    {
+        var persistence = w.System<Persistence.PersistenceSystem>();
+        if (item.Locals.Strings.GetValueOrDefault(ForkLegacyCost.OwnerLocal) is not { Length: > 0 } owner) return;
+        if (persistence.ByUuid(owner) is not Creature c || ItemOf(w, c) != item) return;
+        bool Done(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+        int tier = Done(LegacyWeapons.FeatGreater) ? 3 : Done(LegacyWeapons.FeatLesser) ? 2 : 1;
+        string table = c.Locals.Strings.GetValueOrDefault(ForkLegacyCost.TableLocal, "");
+        int save = c.Locals.Ints.GetValueOrDefault(ForkLegacyCost.WhichSave);
+        var slots = LegacyAbilities.Slots(w, item);
+        var ints = new List<(string Name, int Value)>();
+        var strings = new List<(string Name, string Value)> { (BrokenTable, table), (BrokenOwner, owner) };
+        foreach (var (n, _, _) in slots)
+        {
+            foreach (var name in new[] { LegacyAbilities.AbilityLocal + n, LegacyAbilities.LevelLocal + n, LegacyAbilities.ChoiceLocal + n })
+                if (item.Locals.Ints.TryGetValue(name, out int v)) ints.Add((name, v));
+            if (item.Locals.Strings.GetValueOrDefault(SpecialLocal + n) is { Length: > 0 } spec) strings.Add((SpecialLocal + n, spec));
+        }
+        Strip(w, c, item);
+        ForkLegacyCost.Abandon(w, c);
+        DropRituals(c);
+        foreach (var (name, v) in ints) Write(item, name, v);
+        foreach (var (name, v) in strings) Write(item, name, v);
+        Write(item, BrokenLocal, tier);
+        Write(item, BrokenCount, slots.Count);
+        Write(item, BrokenSave, save);
+        LegacyAbilities.Apply(w, c);
+        w.Output?.SendMessage(c, "Your legacy item is destroyed. Its remains can be repaired and reforged.");
+        w.MarkChanged(c);
+    }
+
+    /// <summary>The ritual that binds remains again: the owner redoes the highest one done; anyone else only the least.</summary>
+    public static LegacyWeapons.Ritual? Reforging(World w, Creature c, Item item)
+    {
+        if (!IsRemains(item)) return null;
+        var table = Tables(w).FirstOrDefault(x => x.Code == item.Locals.Strings.GetValueOrDefault(BrokenTable, ""));
+        if (table == null) return null;
+        int tier = FormerOwner(w, c, item) ? item.Locals.Ints.GetValueOrDefault(BrokenLocal) : 1;
+        int cost = tier == 1 ? table.Least : tier == 2 ? table.Lesser : table.Greater;
+        var why = new List<string>();
+        if (Has(w, c)) why.Add("You already have a legacy item.");
+        else if (LegacyAbilities.ItemOf(w, c) != null) why.Add("You are carrying another legacy item.");
+        if (w.Inventory.Owner(item) != c) why.Add("You need your legacy item with you.");
+        if (Combat.ForkSunder.Ruined(item)) why.Add("Repair the remains first.");
+        if (c.Gold < cost) why.Add($"You need {cost} gold.");
+        return new LegacyWeapons.Ritual(tier, cost, why);
+    }
+
+    public static bool FormerOwner(World w, Creature c, Item item) =>
+        item.Locals.Strings.GetValueOrDefault(BrokenOwner, "") == w.System<Persistence.PersistenceSystem>().GetUuid(c);
+
+    /// <summary>Reforges repaired remains. <paramref name="oneSave"/> only matters to a new owner with a single-save table. "" or why not.</summary>
+    public static string Reforge(World w, Creature c, Item item, int oneSave)
+    {
+        if (Reforging(w, c, item) is not { } ritual) return "Those aren't the remains of a legacy item.";
+        if (ritual.Problems.Count > 0) return ritual.Problems[0];
+        string table = item.Locals.Strings[BrokenTable];
+        if (FormerOwner(w, c, item)) oneSave = item.Locals.Ints.GetValueOrDefault(BrokenSave);
+        DropRituals(c);
+        if (ForkLegacyCost.Begin(w, c, item, table, oneSave) is { Length: > 0 } refused) return refused;
+        if (ritual.Cost > 0) w.Inventory.ChangeGold(c, -ritual.Cost);
+        Write(item, LegacyAbilities.CountLocal, item.Locals.Ints.GetValueOrDefault(BrokenCount));
+        foreach (var name in new[] { BrokenLocal, BrokenCount, BrokenSave }) { item.Locals.Ints.Remove(name); item.Locals.Touch(name); }
+        foreach (var name in new[] { BrokenTable, BrokenOwner }) { item.Locals.Strings.Remove(name); item.Locals.Touch(name); }
+        KeepRemains(item);
+        for (int tier = 1; tier <= ritual.Tier; tier++) c.Feats.Add(LegacyWeapons.FeatLeast + tier - 1);
+        w.MarkChanged(c);
+        LegacyAbilities.Apply(w, c);
+        return "";
+    }
+
+    static void Write(Item item, string name, string value)
+    {
+        item.Locals.Strings[name] = value;
+        item.Locals.Touch(name);
     }
 
     static void Write(Item item, string name, int value)
@@ -320,6 +530,7 @@ public static class LegacyDiscovery
             .Where(a => a is { Kind: "SPELL", PerDay: -1 }).Select(a => LegacyAbilities.SpellOf(w, a!.Param1)).Where(s => s >= 0).ToHashSet();
         foreach (var e in c.Effects.Where(x => x.Creator == c.Id && lasting.Contains(x.SpellId)).ToList()) effects.RemoveOnly(c, e);
         foreach (var p in item.Properties.Where(p => p.Tag == LegacyAbilities.PropertyTag).ToList()) effects.RemoveItemProperty(item, p);
+        if (item.Locals.Ints.GetValueOrDefault(RemainsFlag) != 0) { item.Locals.Ints.Remove(Combat.ForkSunder.KeepRemainsLocal); item.Locals.Touch(Combat.ForkSunder.KeepRemainsLocal); }
         // what its abilities brought into the world goes with them
         if (LegacyAbilities.IsMounted(item)) ForkOwnedMounts.Dismiss(w, c, item.Locals.Ints[LegacyAbilities.MountedLocal]);
         foreach (var companion in w.AllObjects.OfType<Creature>().Where(x => x.Master == c.Id && !x.IsDestroyed && x.Locals.Ints.GetValueOrDefault(LegacyAbilities.CompanionLocal) > 0).ToList())

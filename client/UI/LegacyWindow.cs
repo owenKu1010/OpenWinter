@@ -162,6 +162,7 @@ public partial class LegacyWindow : UiTheme.Window
             box.AddChild(row);
             _own.AddChild(box);
         }
+        FillRemains();
         FillAbilities();
         foreach (var c in _rows.GetChildren()) c.QueueFree();
         var shown = st.Weapons.Where(x => _search.Length == 0 || x.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.Can).ThenBy(x => x.Name, StringComparer.CurrentCulture).ToList();

@@ -108,6 +108,7 @@ public static class ItemEnchanting
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
         if (item.Locals.Strings.GetValueOrDefault(RelicMaking.RelicLocal) is { Length: > 0 }) why.Add("A relic can't be improved for now.");
         if (item.Locals.Ints.GetValueOrDefault(LegacyAbilities.CountLocal) > 0) why.Add("A legacy item can't be enchanted.");
+        if (LegacyDiscovery.IsRemains(item)) why.Add("Those are the remains of a legacy item.");
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) why.Add("A ruined item can't be enchanted.");
         if (added.Count == 0) { why.Add("Choose at least one ability to add."); return new Plan(kind, 0, 0, default, 0, 0, none, none, why); }
 
