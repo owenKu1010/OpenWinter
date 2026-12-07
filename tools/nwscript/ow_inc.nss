@@ -7745,6 +7745,59 @@ int OW_SlaMetaLeft(object oCreature, int nFeat)
     return NWNXPopInt();
 }
 
+// Request 634: a feat taken several times has a slot for each time, each with its own ability and its own uses. How many slots oCreature has for nFeat (0 without it). ApiLevel 342.
+int OW_SlaMetaSlots(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaSlots");
+    return NWNXPopInt();
+}
+
+// Sets the ability of slot nSlot (from 1). Returns 1 chosen; 0 also when another slot holds nSpell. OW_SlaMetaChoose takes the first empty slot (the last when all are full).
+int OW_SlaMetaChooseSlot(object oCreature, int nFeat, int nSlot, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChooseSlot");
+    return NWNXPopInt();
+}
+
+// The spell chosen in slot nSlot, -1 for none.
+int OW_SlaMetaChosen(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChosen");
+    return NWNXPopInt();
+}
+
+// As OW_SlaMetaCast with the ability and uses of slot nSlot (OW_SlaMetaCast casts slot 1).
+int OW_SlaMetaCastSlot(object oCreature, int nFeat, int nSlot, object oTarget, int nCasterLevel, int nSpellLevel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaCastSlot");
+    return NWNXPopInt();
+}
+
+// The uses slot nSlot of nFeat has left today (OW_SlaMetaLeft is slot 1).
+int OW_SlaMetaLeftSlot(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaLeftSlot");
+    return NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
