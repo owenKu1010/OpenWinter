@@ -3223,6 +3223,12 @@ int OW_OutOfTime(object oObject, float fSeconds, int nMaxPounds = 300);
 int OW_BackInTime(object oObject);
 // The seconds still left out of the time stream (0 when it is not).
 float OW_OutOfTimeLeft(object oObject);
+// incorporeal for a while (接口 626; MM p.310, tabletop rules)
+// Makes oCreature incorporeal for fSeconds (as OW_INCORPOREAL 1, which it gives back when the time is up: one that is incorporeal of its own stays so);
+// a longer time already running stays; 0 or less ends it. 1 done, 0 no creature.
+int OW_IncorporealFor(object oCreature, float fSeconds);
+// The seconds left on that timer (0 when none).
+float OW_IncorporealLeft(object oCreature);
 // moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
 // Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
 int OW_AreaOfEffectMove(object oAoE, location lTo);
@@ -7743,4 +7749,19 @@ int OW_AreaOfEffectResize(object oAoE, float fRadiusMeters, float fLength = 0.0,
     NWNXPushFloat(fWidth);
     NWNXCall("NWNX_OpenWinter", "AreaOfEffectResize");
     return NWNXPopInt();
+}
+
+int OW_IncorporealFor(object oCreature, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "IncorporealFor");
+    return NWNXPopInt();
+}
+
+float OW_IncorporealLeft(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "IncorporealLeft");
+    return NWNXPopFloat();
 }
