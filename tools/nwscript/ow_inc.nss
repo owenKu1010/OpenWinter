@@ -3218,6 +3218,10 @@ float OW_IncorporealLeft(object oCreature);
 // The game seconds oCreature (a player) has spent moving on land since it last rested: not flying, swimming, burrowing or clinging; the count starts over
 // after a rest. The same number is its int OW_WALKED_SECONDS. Whoever sets the Constitution checks reads it.
 int OW_WalkedSeconds(object oCreature);
+// a visible change around the caster (接口 564 item 12; Mind Blank and the like)
+// The NWNX event OW_ON_VISIBLE_CHANGE runs on the one who made it (data: KIND "area" or "script", SPELL_ID, AREA, POS_X, POS_Y, POS_Z). The engine raises it
+// when a creature makes an area of effect that is not hidden; this raises it for a change of a script's own (a conjured wall, a changed terrain). 1 raised.
+int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1);
 // moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
 // Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
 int OW_AreaOfEffectMove(object oAoE, location lTo);
@@ -7355,5 +7359,14 @@ int OW_WalkedSeconds(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "WalkedSeconds");
+    return NWNXPopInt();
+}
+
+int OW_NotifyVisibleChange(object oActor, location lAt, int nSpell = -1)
+{
+    NWNXPushObject(oActor);
+    NWNXPushLocation(lAt);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "NotifyVisibleChange");
     return NWNXPopInt();
 }
