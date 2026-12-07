@@ -4,6 +4,7 @@ using OpenWinter.Game.Areas;
 using OpenWinter.Game.DungeonMaster;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using OpenWinter.Game.WorldObjects;
 using OpenWinter.Net;
 
@@ -273,6 +274,95 @@ static class CheatWorldRequests
         bool Has(string mark) => area.Locals.Ints.GetValueOrDefault(mark) != 0 || (area.Locals.Strings.GetValueOrDefault(mark) ?? "").Length > 0;
         r.World.Output?.Notify("cheat-areamark", r.Player, new { area = name, water = Has(ForkVehicles.WaterMark), rail = Has(ForkVehicles.RailMark) }, r.Player);
     }
+
+    /// <summary>cheat-effect's states: key, shown name, EFFECT_TYPE_* (empty: made another way), its integers, save (1 Fort, 2 Ref, 3 Will) and SAVING_THROW_TYPE_*.</summary>
+    static readonly (string Key, string Name, string Type, int[] Ints, int Save, string Versus)[] TestEffects =
+    [
+        ("stun", "震慑", "STUNNED", [6], 1, ""), ("paralyze", "麻痹", "PARALYZE", [8], 1, ""), ("sleep", "睡眠", "SLEEP", [9], 3, "MIND_SPELLS"),
+        ("fear", "恐惧", "FRIGHTENED", [3], 3, "FEAR"), ("confuse", "混乱", "CONFUSED", [2], 3, "MIND_SPELLS"), ("charm", "魅惑", "CHARMED", [1], 3, "MIND_SPELLS"),
+        ("blind", "目盲", "BLINDNESS", [16], 1, ""), ("deaf", "耳聋", "DEAF", [], 1, ""), ("silence", "沉默", "SILENCE", [], 3, ""),
+        ("slow", "缓慢", "SLOW", [], 3, ""), ("entangle", "纠缠", "ENTANGLE", [], 2, ""), ("knockdown", "倒地", "KNOCKDOWN", [], 2, ""),
+        ("petrify", "石化", "PETRIFY", [15], 1, ""), ("poison", "中毒", "POISON", [0], 1, "POISON"), ("disease", "疾病", "DISEASE", [0], 1, "DISEASE"),
+        ("curse", "诅咒", "CURSE", [2, 2, 2, 2, 2, 2], 3, ""), ("negativelevel", "负向等级", "NEGATIVELEVEL", [1, 0], 1, "NEGATIVE"),
+        ("abilitydamage", "属性伤害（力量 −4）", "ABILITY_DECREASE", [0, 4], 1, ""), ("fatigue", "疲劳", "", [], 1, ""),
+        ("exhausted", "力竭", "", [], 1, ""), ("sicken", "反胃", "", [], 1, ""), ("daze", "晕眩", "DAZED", [5], 3, "MIND_SPELLS"),
+    ];
+
+    /// <summary>
+    /// 687: puts a state on a creature to test with (<c>cheat-effect {target?, effect, rounds?, save?}</c>; rounds 10 unless said, 0 for
+    /// good; <c>cheat-clear</c> takes it off). No saving throw unless <c>save</c> (DC 10 + half the player's level). Without
+    /// <c>effect</c> the states are listed: notification <c>cheat-effect</c> {effects:[{key,name}]}.
+    /// </summary>
+    [ClientRequest("cheat-effect")]
+    static void TestEffect(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        if (r.Element("effect") == null)
+        {
+            r.World.Output?.Notify("cheat-effect", r.Player, new { effects = TestEffects.Select(e => new { key = e.Key, name = e.Name }).ToList() }, r.Player);
+            return;
+        }
+        var row = TestEffects.FirstOrDefault(e => e.Key == r.Str("effect"));
+        int rounds = r.Int("rounds", 10);
+        if (row.Key == null || rounds < 0) { Answer(r, "bad-value"); return; }
+        var who = r.Element("target") == null ? r.Player : r.Obj<Creature>("target");
+        if (who == null || who.IsDead) { Answer(r, "no-target"); return; }
+        Answer(r, PutTestEffect(r.World, r.Player, who, row, rounds * 6f, r.Bool("save")));
+    }
+
+    static string PutTestEffect(World w, Creature by, Creature who, (string Key, string Name, string Type, int[] Ints, int Save, string Versus) row, float seconds, bool save)
+    {
+        var k = Scripting.EffectConstants.Of(w);
+        if (save)
+        {
+            int versus = row.Versus.Length == 0 ? NwRules.SaveTypeAll : k["SAVING_THROW_TYPE_" + row.Versus];
+            int made = CreatureRules.RollSave(w, who, row.Save, 10 + by.TotalLevel / 2, versus, by);
+            if (made != CreatureRules.SaveFailed) return made == CreatureRules.SaveImmune ? "immune" : "saved";
+        }
+        if (row.Key is "fatigue" or "exhausted")
+        {
+            int before = ForkFatigue.Level(w, who);
+            for (int i = row.Key == "fatigue" ? 1 : 2; i > 0; i--)
+                if (seconds > 0) ForkFatigue.TireFor(w, who, seconds); else ForkFatigue.Tire(w, who);
+            return ForkFatigue.Level(w, who) > before ? "" : "immune";
+        }
+        int duration = seconds > 0 ? k.Temporary : k.Permanent;
+        var effects = w.System<EffectSystem>();
+        Effect Make(string type, params int[] ints)
+        {
+            var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = type == "DISEASE" ? k.Supernatural : k.Magical, Creator = by.Id, Tag = TestEffectTag };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            return e;
+        }
+        if (row.Key == "sicken")
+        {
+            foreach (var e in new[] { Make("ATTACK_DECREASE", 2, 0), Make("SAVING_THROW_DECREASE", NwRules.SaveAll, 2, NwRules.SaveTypeAll), Make("SKILL_DECREASE", NwRules.SkillAll, 2) })
+                effects.Apply(ForkConditions.MarkEffect(e, ForkConditions.Sickened, 0, 0), duration, who, seconds);
+            return ForkConditions.Has(who, ForkConditions.Sickened) ? "" : "immune";
+        }
+        effects.Apply(Make(row.Type, row.Ints), duration, who, seconds);
+        return who.Effects.Any(e => e.Tag == TestEffectTag && e.Type == k["EFFECT_TYPE_" + row.Type]) ? "" : "immune";
+    }
+
+    const string TestEffectTag = "OW_CHEAT_EFFECT";
+
+    /// <summary>687: every door and container within 20 m is unlocked and every trap there disarmed (<c>cheat-unlock</c>).</summary>
+    [ClientRequest("cheat-unlock")]
+    static void Unlock(Request r) => Do(r, () =>
+    {
+        if (r.Player.Area is not { } area) return "failed";
+        foreach (var o in area.Objects.Where(o => !o.IsDestroyed && Vector3.Distance(o.Position, r.Player.Position) <= NearbyRange).ToList())
+        {
+            if (o is ITrappable { IsTrapped: true }) TrapSystem.Disarm(r.World, o, r.Player);
+            if (o is ILockable { IsLocked: true } locked)
+            {
+                locked.IsLocked = false;
+                r.World.MarkChanged(o);
+                r.World.RunEvent(o, "OnUnlock", new Scripting.EventContext().Set("UnlockedBy", r.Player.Id));
+            }
+        }
+        return "";
+    });
 
     /// <summary>The creatures and placeables around the player, nearest first: notification <c>cheat-nearby</c> {objects:[{id,name,kind}]}.</summary>
     [ClientRequest("cheat-nearby")]

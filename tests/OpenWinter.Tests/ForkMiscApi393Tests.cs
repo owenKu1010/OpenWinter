@@ -442,6 +442,14 @@ public class ForkMiscApi393Tests
         Ask("cheat-time", new { hour = 13 });
         Assert.Equal(13, s.W.Clock.Hour);
         Assert.True(Ask("cheat-nearby", new { }));
+        var stunned = s.Foe(4, 0);
+        Ask("cheat-effect", new { target = stunned.Id, effect = "stun", rounds = 2 });
+        Assert.Contains(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
+        Ask("cheat-clear", new { target = stunned.Id });
+        Assert.DoesNotContain(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
+        Assert.True(Ask("cheat-effect", new { }));
+        Assert.True(Ask("cheat-unlock", new { }));
+        s.W.Destroy(stunned);
         Ask("cheat-areamark", new { mark = "water", on = true });
         Assert.Equal(1, s.Pc.Area!.Locals.Ints[ForkVehicles.WaterMark]);
         Ask("cheat-areamark", new { mark = "water", on = true });
