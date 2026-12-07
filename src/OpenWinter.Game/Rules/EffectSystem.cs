@@ -358,7 +358,10 @@ public sealed partial class EffectSystem : IWorldSystem
                 });
             else if (leaf.Type == k.AreaOfEffect && durationType != k.Instant)
             {
-                if (CreateAreaOfEffect(leaf, area, location.Position, location.FacingDegrees * MathF.PI / 180f, null,
+                var centre = location.Position;
+                float facing = location.FacingDegrees * MathF.PI / 180f;
+                ForkMetaMagic.SculptArea(_world, leaf, ref centre, ref facing);   // Sculpt Spell
+                if (CreateAreaOfEffect(leaf, area, centre, facing, null,
                     durationType == k.Temporary ? _world.RuleTime + Math.Max(0, duration) : 0) is { } placed)
                     placed.PlacedBy = leaf;   // saved with the area (AuroraSaveResources), placed again on load (AreaLoader)
             }
