@@ -273,6 +273,18 @@ public class PnpCastingTests
     }
 
     [DataFact]
+    public void TheHasteSwitchStopsTheDoubleCastUnderTheClassicRulesToo()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Classic(w);
+        Assert.True(CastSpellAction.HasteSpeedsCasting(w));
+        OpenWinter.Game.Combat.RulesToggles.HasteNoDoubleCast = true;
+        try { Assert.False(CastSpellAction.HasteSpeedsCasting(w)); }
+        finally { OpenWinter.Game.Combat.RulesToggles.HasteNoDoubleCast = false; }
+        Assert.True(CastSpellAction.HasteSpeedsCasting(w));
+    }
+
+    [DataFact]
     public void AQuickenedSpellNeverProvokesByTheBookEvenHasted()
     {
         var (f, w, pc) = Setup(); using var _ = f;

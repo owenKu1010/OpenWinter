@@ -16,7 +16,7 @@ public static partial class ForkIncarnum
     /// <summary>Creature local int: essentia damage. Other receptacles: <see cref="OtherPrefix"/> and a name, the essentia in it.</summary>
     public const string LocalDamage = "OW_INC_DAMAGE", OtherPrefix = "OW_INC_R_";
 
-    public enum InvestError { None, Off, DeadMagic, NoAction, Count, Capacity, Pool, NoName }
+    public enum InvestError { None, Off, DeadMagic, NoAction, Count, Capacity, Pool, NoName, FeatLocked }
 
     public readonly record struct InvestResult(InvestError Error, int Index)
     {
@@ -42,22 +42,25 @@ public static partial class ForkIncarnum
     /// <summary>The essentia not invested anywhere.</summary>
     public static int Free(World w, Creature c) => Math.Max(0, Pool(w, c) - Invested(c));
 
-    public static int CapacityOf(World w, Creature c, Shaped m)
+    public static int CapacityOf(World w, Creature c, Shaped m) => CapacityIn(w, c, m, ShapedMelds(c));
+
+    /// <summary>The soulmeld's capacity as one of <paramref name="list"/> (the list being shaped, before it is stored).</summary>
+    static int CapacityIn(World w, Creature c, Shaped m, IReadOnlyList<Shaped> list)
     {
         int n = Capacity(w, c, m.Class, (m.Links & Chakra.Totem) != 0);
-        return n + ExpandedAt(w, c, ShapedMelds(c).FindIndex(s => s.Meld == m.Meld), n);
+        return n + ExpandedOn(w, c, m, list, n) + SoulBoost(w, c);
     }
 
     /// <summary>What the other receptacles take: the character level's capacity and what a feat or item adds.</summary>
     public static int OtherCapacity(World w, Creature c)
     {
         int n = BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity);
-        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0);
+        return n + (Owned(w, c, "IMPROVED") > 0 && n < CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) ? 1 : 0) + SoulBoost(w, c);
     }
 
     /// <summary>How many soulmelds the creature can have all in all: what its classes allow, less a negative level each.</summary>
     public static int TotalMelds(World w, Creature c) =>
-        Math.Max(0, ClassesOf(w, c).Sum(k => MaxMelds(w, c, k)) - ForkPsionics.NegativeLevels(c));
+        Math.Max(0, ClassesOf(w, c).Concat(FeatClasses(w, c)).Sum(k => MaxMelds(w, c, k)) - ForkPsionics.NegativeLevels(c));
 
     public static bool InDeadMagic(World w, Creature c) => w.System<ForkPlaneSystem>().Magic.TraitHere(c) == ForkPlaneMagic.Dead;
 
@@ -94,17 +97,29 @@ public static partial class ForkIncarnum
         var r = CheckInvest(w, c, melds, others);
         if (!r.Ok) return r;
         if (InDeadMagic(w, c)) return new(InvestError.DeadMagic, -1);
+        // An incarnum feat takes its essentia once a day and keeps it for 24 hours (Magic of Incarnum, chapter 3): a rest frees it.
+        var before = Others(c);
+        var changed = (others ?? new Dictionary<string, int>()).Where(p => IsFeatContainer(p.Key) && p.Value != before.GetValueOrDefault(p.Key)).Select(p => p.Key)
+            .Concat(before.Keys.Where(k => IsFeatContainer(k) && !(others?.ContainsKey(k) ?? false) && before[k] > 0)).Distinct().Where(k => !IsReceptacle(w, c, k)).ToList();
+        if (changed.Any(k => c.Locals.Ints.GetValueOrDefault(FeatLockPrefix + k) != 0)) return new(InvestError.FeatLocked, -1);
         if (spend && !TurnEconomy.Spend(w, c, TurnEconomy.Swift)) return new(InvestError.NoAction, -1);
+        foreach (var k in changed) c.Locals.Ints[FeatLockPrefix + k] = 1;
         var have = ShapedMelds(c);
         for (int i = 0; i < have.Count; i++) have[i] = have[i] with { Essentia = i < melds.Count ? melds[i] : 0 };
         Store(c, have);
         foreach (var name in Others(c).Keys) c.Locals.Ints.Remove(OtherPrefix + name);
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
             if (v > 0) c.Locals.Ints[OtherPrefix + name] = v;
+        foreach (var k in changed) FeatInvested(w, c, k, others?.GetValueOrDefault(k) ?? 0);
         ApplyBonuses(w, c);
         w.MarkChanged(c);
         return r;
     }
+
+    /// <summary>Creature local int (prefix, then the receptacle's name): the incarnum feat took its essentia today.</summary>
+    public const string FeatLockPrefix = "OW_INC_FLOCK_";
+
+    static bool IsFeatContainer(string name) => name.Length > 1 && name[0] == 'F' && name[1..].All(char.IsAsciiDigit);
 
     // ------------------------------------------------------------------ losing essentia
 

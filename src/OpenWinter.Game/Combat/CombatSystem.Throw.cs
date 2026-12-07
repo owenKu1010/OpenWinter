@@ -37,14 +37,17 @@ public sealed partial class CombatSystem
         if (Creature is not { } r || r.Weapons(c).Main is not { } weapon || r.Stats(weapon).Ranged || r.Stats(weapon).Creature) return ThrowNoWeapon;
         float increment = ImprovisedIncrementFeet * CreatureRules.FeetToMeters * ForkGravity.RangeFactor(_world, c);   // request 168
         float distance = Distance2(c, target);
-        if (distance > increment * ImprovisedIncrements + Radius(c) + (target is Creature tc ? Radius(tc) : 0)) return ThrowTooFar;
+        // Request 522 (PHB p.116, the spear): a melee weapon with a range increment of its own in fork_weaponrange is made for throwing, with that increment, its own number of increments, and no -4.
+        bool own = ForkWeaponRange.Increment(_world, c, weapon) > 0;
+        float farthest = own ? ForkWeaponRange.MaxRange(_world, c, weapon, null, thrown: true) : increment * ImprovisedIncrements;
+        if (distance > farthest + Radius(c) + (target is Creature tc ? Radius(tc) : 0)) return ThrowTooFar;
         TurnEconomy.Note(_world, c, TurnEconomy.Standard);
         if (target is Creature foe) BeginHostility(c, foe);
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Ranged = a.Thrown = a.NoAmmo = true;
-        bool made = weapon.Locals.Ints.GetValueOrDefault(ThrowingLocal) != 0 || KensaiRules.Throws(a);
+        bool made = own || weapon.Locals.Ints.GetValueOrDefault(ThrowingLocal) != 0 || KensaiRules.Throws(a);
         bool back = Returns(weapon) || KensaiRules.ComesBack(a);
-        a.Penalty += 2 * (int)(distance / increment) + (made ? 0 : ImprovisedPenalty);
+        a.Penalty += (own ? 0 : 2 * (int)(distance / increment)) + (made ? 0 : ImprovisedPenalty);   // an own increment is charged by ForkWeaponRange.AttackModifier
         var o = Resolve(a, 1f);
         if (!back && !weapon.IsDestroyed)
             _world.Inventory.Drop(weapon, new Location(target.Area!.Id, target.Position, 0), c);

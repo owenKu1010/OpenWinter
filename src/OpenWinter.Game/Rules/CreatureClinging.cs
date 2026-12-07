@@ -82,7 +82,7 @@ public static partial class CreatureRules
         if (!falls) return;
         c.FlightAltitude = FlyHeight(c);
         if (ForkClassRules.Pnp(world) && !c.IsDead)
-            HitPoints.Damage(world, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = Random.Shared.Next(1, 7) }, 0, ignoreReductions: true);
+            ForkFall.Fall(world, c, ClingHeight(c), FallSource.Released, minDice: 1);   // request 541: at least 1d6 as before
     }
 
     /// <summary>A creature the rules play, with a foe to fight hand to hand right below it: it climbs down.</summary>

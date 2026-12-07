@@ -71,6 +71,46 @@ public static class PrcRites
         ["prc_fact_sklconv"] = "Cunning Knowledge",
         ["prc_fact_cunconv"] = "Cunning Brilliance",
         ["tmp_c_halfvamp"] = "Half-Vampire",
+        // One spell's or ability's single choice (C-PRC對話盤點 priority 3, the user 12-07 「通用選一項卡」): an ability score,
+        // a weapon type, a spell, a companion to raise, a sub-option to cast. Limited Wish branches to its two pickers.
+        ["cv_limited_wish"] = "Limited Wish",
+        ["sp_lw_spellpick"] = "Limited Wish: choose a spell",
+        ["sp_lw_invpick"] = "Limited Wish: choose an invocation",
+        ["power_leech"] = "Power Leech",
+        ["psi_animalaffin"] = "Animal Affinity",
+        ["psi_psychofeed"] = "Psychofeedback",
+        ["psi_callweapon"] = "Call Weaponry",
+        ["prc_nbl_favorcnv"] = "Noble's Favour: call a weapon",
+        ["sp_cnv_trures"] = "True Resurrection",
+        ["ep_cnv_risres"] = "Risen Reunited",
+        ["sp_cnv_bldmartyr"] = "Blood of the Martyr",
+        ["codi_s2_ancdaic"] = "Ancestral Daisho",
+        ["prc_ur_siphoncnv"] = "Siphon Spell Power",
+        ["prc_um_eskcon"] = "Expanded Spell Knowledge",
+        ["tob_jpm_spellcon"] = "Jade Phoenix Mage: choose a spell",
+        ["prc_ef_spell"] = "Enlightened Fist: choose a spell",
+        ["prc_metabrth_cnv"] = "Metabreath",
+        ["inf_armor_enh"] = "Armor Enhancement",
+        ["inf_weapon_aug"] = "Weapon Augmentation",
+        ["prc_domain_conv"] = "Choose the option to cast",
+        // The rest of PRC8's dynamic conversations (the user 12-07 「繼續做下一批」): the spellbook and learning fallbacks the
+        // native windows mostly replace, the familiar and school picks, augmentation, crafting, the cohort, runescars, the
+        // template wand and two places (the crater's cleft, the maze). moi_rebindcnv and sarc_stone have no script in PRC8.
+        ["prc_s_spellb"] = "Prepare spells",
+        ["prc_s_spellgain"] = "Unlearn a spell",
+        ["prc_pnp_fam_conv"] = "Choose a familiar",
+        ["prc_pnp_school"] = "Specialist school",
+        ["psi_powconv"] = "Learn powers",
+        ["psi_augment_conv"] = "Augmentation",
+        ["tob_moveconv"] = "Learn maneuvers",
+        ["tob_etbl_conv"] = "Eternal Blade: choose a maneuver",
+        ["prc_craft"] = "Crafting",
+        ["forge_conv"] = "Forge",
+        ["rune_convb"] = "Runescars",
+        ["prc_cohort_convo"] = "Your cohort",
+        ["wnd_tmpl_conv"] = "Wand of templates",
+        ["bdd_cave_conv"] = "The crater's cleft",
+        ["prc_maze_convo"] = "The maze",
     };
 
     /// <summary>The system of a one-time choice whose prefix does not tell it.</summary>
@@ -83,6 +123,16 @@ public static class PrcRites
         ["prc_fact_splconv"] = "factotum", ["prc_fact_sklconv"] = "factotum", ["prc_fact_cunconv"] = "factotum",
         ["tmp_c_halfvamp"] = "vampire",
         ["prc_switchesc"] = "options",
+        ["cv_limited_wish"] = "arcane", ["sp_lw_spellpick"] = "arcane", ["sp_lw_invpick"] = "arcane", ["prc_um_eskcon"] = "arcane",
+        ["prc_ef_spell"] = "arcane", ["inf_armor_enh"] = "arcane", ["inf_weapon_aug"] = "arcane",
+        ["power_leech"] = "psionic", ["psi_animalaffin"] = "psionic", ["psi_psychofeed"] = "psionic", ["psi_callweapon"] = "psionic",
+        ["sp_cnv_trures"] = "divine", ["ep_cnv_risres"] = "divine", ["sp_cnv_bldmartyr"] = "divine", ["prc_ur_siphoncnv"] = "divine",
+        ["prc_domain_conv"] = "divine",
+        ["prc_nbl_favorcnv"] = "choice", ["codi_s2_ancdaic"] = "choice", ["prc_metabrth_cnv"] = "choice",
+        ["prc_s_spellb"] = "spellbook", ["prc_s_spellgain"] = "spellbook", ["prc_pnp_fam_conv"] = "arcane", ["prc_pnp_school"] = "arcane",
+        ["psi_powconv"] = "psionic", ["psi_augment_conv"] = "psionic", ["prc_craft"] = "craft", ["forge_conv"] = "craft",
+        ["rune_convb"] = "choice", ["prc_cohort_convo"] = "choice", ["wnd_tmpl_conv"] = "choice", ["bdd_cave_conv"] = "choice",
+        ["prc_maze_convo"] = "choice",
     };
 
     static readonly Dictionary<uint, string> Shown = new();

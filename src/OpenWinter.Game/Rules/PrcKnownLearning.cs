@@ -124,29 +124,44 @@ public static class PrcKnownLearning
     }
 
     /// <summary>
-    /// GetInvocationPRCLevels: always Hellfire Warlock, Eldritch Disciple and Eldritch Theurge; with INV_Caster 2 the arcane
-    /// prestige classes chosen to advance the invoker by their feats. (A Wild Mage counts its level less 3 plus 3.5 on
-    /// average: PRC8 rolls a d6 each time it asks.)
+    /// Request 624 item 1: the classes whose levels count as invoker levels come from fork_invlevels.2da (Class, Feats, Halved), not from class
+    /// numbers written into the code. A row with no Feats always counts (PRC8: Hellfire Warlock, Eldritch Disciple, Eldritch Theurge, and the new
+    /// Hellfire Disciple and the like); one with Feats (feat rows, ';' between) counts only when the creature has the feat of one of them and
+    /// INV_Caster is 2, the arcane prestige class chosen to advance the invoker (PRC8: the Alienist, Mystic Theurge ... by their feats; the Arcane
+    /// Trickster's own FEAT_AOTS_INVOKING_WARLOCK/DFA, CAr p.18 "may choose the warlock"). Halved 1: half the class level, rounded up. The
+    /// built-in rows are PRC8's own, used when the table is not there.
     /// </summary>
+    public const string InvokerLevelsTable = "fork_invlevels";
+
+    static readonly (int Cls, string Feats, bool Halved)[] DefaultInvokerLevels =
+    [
+        (162, "", false), (184, "", false), (185, "", false),
+        (99, "18000;18015;18028", false), (68, "18001;18016", true), (44, "18002;18017", false),
+        (152, "18003;18018", false), (222, "18005;18020;18029", true), (153, "18004;18019", true),
+        (204, "18008;18022;18031", false), (168, "18010;18023", false), (241, "18011;18024;18032", true),
+        (69, "18012;18025;18033", false), (58, "18013;18026;18034", false),
+        (97, "18014;18027;18035", false),
+    ];
+
+    /// <summary>GetInvocationPRCLevels (see <see cref="InvokerLevelsTable"/>). (A Wild Mage counts its level less 3 plus 3.5 on average: PRC8 rolls a d6 each time it asks.)</summary>
     public static int InvocationPrestigeLevels(World w, Creature c)
     {
-        int n = Lvl(c, 162) + Lvl(c, 184) + Lvl(c, 185);
-        if (c.Locals.Ints.GetValueOrDefault("INV_Caster") != 2) return n;
-        bool Has(int feat) => CreatureRules.OwnsFeat(w, c, feat);
-        int Half(int cls) => (Lvl(c, cls) + 1) / 2;
-        // Feats per prestige class: for the warlock, the dragonfire adept, the dragon shaman (-1: none).
-        (int Cls, int Warlock, int Dfa, int Shaman, bool Halved)[] table =
-        [
-            (99, 18000, 18015, 18028, false), (68, 18001, 18016, -1, true), (44, 18002, 18017, -1, false),
-            (152, 18003, 18018, -1, false), (222, 18005, 18020, 18029, true), (153, 18004, 18019, -1, true),
-            (204, 18008, 18022, 18031, false), (168, 18010, 18023, -1, false), (241, 18011, 18024, 18032, true),
-            (69, 18012, 18025, 18033, false), (58, 18013, 18026, 18034, false),
-        ];
-        foreach (var (cls, f1, f2, f3, halved) in table)
-            foreach (int f in new[] { f1, f2, f3 })
-                if (f > 0 && Has(f)) n += halved ? Half(cls) : Lvl(c, cls);
-        foreach (int f in new[] { 18014, 18027, 18035 })
-            if (Has(f) && Lvl(c, 97) > 0) n += Lvl(c, 97);
+        var t = w.Resources.TwoDA(InvokerLevelsTable);
+        var rows = new List<(int Cls, string Feats, bool Halved)>();
+        if (t.RowCount == 0) rows.AddRange(DefaultInvokerLevels);
+        else
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.GetInt(r, "Class", -1) is >= 0 and var cls) rows.Add((cls, t.IsEmpty(r, "Feats") ? "" : t.Get(r, "Feats"), t.GetInt(r, "Halved", 0) != 0));
+        bool chosen = c.Locals.Ints.GetValueOrDefault("INV_Caster") == 2;
+        int n = 0;
+        foreach (var (cls, feats, halved) in rows)
+        {
+            int level = Lvl(c, cls);
+            if (level == 0) continue;
+            bool counts = feats.Length == 0
+                || chosen && feats.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(f => int.TryParse(f, out int feat) && CreatureRules.OwnsFeat(w, c, feat));
+            if (counts) n += halved ? (level + 1) / 2 : level;
+        }
         return n;
     }
 

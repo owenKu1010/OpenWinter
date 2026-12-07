@@ -28,16 +28,18 @@ public static partial class ClassPanels
     /// </summary>
     public static PanelGroup? Spellthief(World w, Creature pc)
     {
-        if (!Has(w, pc, FeatStealSpell)) return null;
+        int cls = SpellthiefClass(w), level = cls >= 0 ? CreatureRules.ClassLevel(pc, cls) : 0;
+        // A spellthief without the feats yet still gets the section: each ability says it isn't there yet.
+        if (!Has(w, pc, FeatStealSpell) && level <= 0) return null;
         var ints = pc.Locals.Ints; var floats = pc.Locals.Floats;
         var rows = new List<PanelRow>();
-        int cls = SpellthiefClass(w), level = cls >= 0 ? CreatureRules.ClassLevel(pc, cls) : 0;
+        PanelRow Missing(string label) => Text(label, MissingAbility, PanelSeverity.Warning);
         if (level == 0) level = pc.Classes.Sum(x => x.Level);   // the feats without the class: as ForkSpellthief.Level counts
         int mode = ints.GetValueOrDefault("OW_STH_MODE");
 
         foreach (var s in Steals)
         {
-            if (!Has(w, pc, s.Feat)) continue;
+            if (!Has(w, pc, s.Feat)) { rows.Add(Missing(s.Label)); continue; }
             bool on = mode == s.Mode;
             string what = "", arg = "";
             if (on && s.Mode is (1 or 2 or 4) && ints.GetValueOrDefault("OW_STH_WANT") is > 0 and var want) { what = "On: the next sneak attack gives up {0}; you want {1}"; arg = SpellName(w, want); }
@@ -91,6 +93,7 @@ public static partial class ClassPanels
             }
             if (holding.Count > 0) rows.Add(new(PanelRowKind.Action, "Let all stolen spells go") { Feat = FeatCastStolen, Sub = SthSubDrop });
         }
+        else rows.Add(Missing("Cast Stolen Spell"));
         if (Has(w, pc, FeatAbsorbSpell))
         {
             bool on = ints.GetValueOrDefault("OW_STH_NOABSORB") == 0;
@@ -99,6 +102,7 @@ public static partial class ClassPanels
                 On = on, Feat = FeatAbsorbSpell, Value = on ? "On: a spell you save against may be stolen" : "Off", Severity = on ? PanelSeverity.Good : PanelSeverity.Normal,
             });
         }
+        else rows.Add(Missing("Absorb Spell"));
 
         // What else is in hand.
         if (floats.GetValueOrDefault("OW_STH_FX_END") is var fx && fx > w.Time)
@@ -119,6 +123,7 @@ public static partial class ClassPanels
         }
 
         if (Has(w, pc, FeatThiefDetect)) { if (Uses(w, pc, FeatThiefDetect, "Detect Magic left today") is { } left) rows.Add(left); rows.Add(Action(w, pc, FeatThiefDetect, "Detect Magic")); }
+        else rows.Add(Missing("Detect Magic"));
         if (Has(w, pc, FeatThiefSight))
         {
             bool running = floats.GetValueOrDefault("OW_STH_SIGHT_END") > w.Time;
@@ -127,8 +132,10 @@ public static partial class ClassPanels
             rows.Add(running ? new(PanelRowKind.Action, "Arcane Sight") { Feat = FeatThiefSight } : Action(w, pc, FeatThiefSight, "Arcane Sight"));
             if (running) rows.Add(new(PanelRowKind.Timer, "Arcane Sight ends in") { Until = floats["OW_STH_SIGHT_END"] });
         }
+        else rows.Add(Missing("Arcane Sight"));
         if (Has(w, pc, FeatSpellgrace))
             rows.Add(Text("Spellgrace", "+{0} on saves against spells", PanelSeverity.Normal, (level >= 20 ? 3 : level >= 11 ? 2 : 1).ToString()));
+        else rows.Add(Missing("Spellgrace"));
         if (cls >= 0 && CreatureRules.ClassLevel(pc, cls) > 0)
             rows.Add(Text("Light armour", ForkClassRules.Pnp(w) ? "Your spellthief spells don't fail in it" : "Your spellthief spells may fail in it, as any arcane spell"));
         return new("class:spellthief", "Spellthief", rows);

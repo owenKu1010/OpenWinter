@@ -42,6 +42,7 @@ public sealed class InteractAction : GameAction
             case Creature npc when npc != pc:
                 // A creature in combat is busy; a dead one says nothing (ConversationService.Refuses).
                 if (convo.Refuses(pc, npc)) break;
+                if (Rules.ForkCohortTalk.Talk(world, pc, npc)) break;   // a cohort's own window (docs/COHORT.md)
                 if (npc.Script("ScriptDialogue").Length > 0)
                     world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", pc.Id).Set("PCSpeaker", pc.Id).Set("ListenPatternNumber", -1));
                 else convo.Start(npc, pc, npc.Conversation);
@@ -65,7 +66,7 @@ public sealed class InteractAction : GameAction
                 p.LastUsedBy = pc.Id;
                 var dlg = p.Template.GetString("Conversation");
                 if (dlg.Length > 0 && Talk) convo.Start(p, pc, dlg);
-                else if (p.Useable)
+                else if (p.Useable && !Rules.ForkOutOfTime.IsOut(p))
                 {
                     // A portal or planar merchant set by locals alone (request 266): as DoorService.Use does for a
                     // scripted ActionUseObject, which doesn't come through here.

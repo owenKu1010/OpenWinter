@@ -16,4 +16,9 @@ public static partial class OpenWinterPlugin
         string label = n.PopString();
         n.Push(n.PopObject<Creature>() is { } c ? ForkForms.Shift(n.World, c, label) : ForkForms.NotApplicable);
     }
+
+    /// <summary>FormsAvailable (push the creature; pops the labels of the forms it may take now, ";" between, "" none or classic rules; request 612).</summary>
+    [NwnxFunc("OpenWinter", "FormsAvailable")]
+    static void FormsAvailable(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? ForkForms.Available(n.World, c) : "");
 }

@@ -28,7 +28,26 @@ public static class ForkShieldBash
 
     public static bool Light(World w, int baseItem) => Row(w, baseItem) is >= 0 and var row && w.Resources.TwoDA("fork_weaponuse").GetInt(row, "BashLight", 0) == 1;
 
-    public static bool On(World w, Creature c) => ForkManeuvers.Replaces(w, ForkManeuvers.Kind.ShieldBash) && c.Locals.Ints.GetValueOrDefault(Local) != 0;
+    /// <summary>
+    /// Bashing is on: the creature's <see cref="Local"/> is 1 (the toggle, or a script), or it is a creature nobody plays
+    /// that bashes on its own (<see cref="NpcBashes"/>). -1 keeps an NPC from it.
+    /// </summary>
+    public static bool On(World w, Creature c) => ForkManeuvers.Replaces(w, ForkManeuvers.Kind.ShieldBash) && (c.Locals.Ints.GetValueOrDefault(Local) > 0 || NpcBashes(w, c));
+
+    /// <summary>Intelligence at or under this never thinks of bashing on its own.</summary>
+    public const int NpcBashMind = 3;
+
+    /// <summary>
+    /// A creature nobody plays, nor follows a player, with a weapon in its main hand and Improved Shield Bash (its shield
+    /// keeps its AC) or Two-Weapon Fighting (the bash is a fair off-hand attack) bashes with its shield every round,
+    /// unless its <see cref="Local"/> is -1. The witless don't.
+    /// </summary>
+    public static bool NpcBashes(World w, Creature c)
+    {
+        if (c.IsPC || c.Player != null || c.Locals.Ints.GetValueOrDefault(Local) < 0 || c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == null) return false;
+        if (Society.AssociateService.PlayerMaster(w, c) != null || CreatureRules.AbilityScore(w, c, NwRules.AbilityInt) <= NpcBashMind) return false;
+        return ForkManeuvers.Has(w, c, ForkManeuvers.Kind.ImprovedShieldBash) || CreatureRules.HasFeat(w, c, CombatK.FeatTwoWeaponFighting, ignoreUses: true);
+    }
 
     /// <summary>Whether this item in the off hand attacks this round: bashing is on, and it is a shield that can.</summary>
     public static bool Bashing(World w, Creature c, Item? left) => left != null && On(w, c) && Row(w, left.BaseItem) >= 0;
@@ -44,6 +63,17 @@ public static class ForkShieldBash
         };
     }
 
+    /// <summary>Spikes on this shield (request 555, PHB p.116; tabletop rules only): the xSpikes switch or a fork_gear row with ShieldSpikes 1.</summary>
+    public static bool Spiked(World w, Item? shield) => shield != null && !w.ClassicRules && (ForkGear.Spiked(shield) || ForkGear.ShieldSpikes(w, shield));
+
+    /// <summary>The shield's bash stats for this very shield: spikes lift its die one step (1d3 to 1d4, 1d4 to 1d6) and make it piercing; the critical stays x2.</summary>
+    public static WeaponStats Stats(World w, WeaponStats s, Item shield)
+    {
+        if (s.Wield != WieldShield || !Spiked(w, shield)) return s;
+        int at = Array.FindIndex(Steps, x => x.Count == 1 && x.Die == s.Die);
+        return s with { Die = at >= 0 && at + 1 < Steps.Length ? Steps[at + 1].Die : s.Die, Type = 1 };
+    }
+
     static readonly (int Count, int Die)[] Steps = { (1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 6), (3, 6), (4, 6) };
 
     /// <summary>The dice of a Medium wielder's die for a wielder of this size.</summary>
@@ -55,7 +85,7 @@ public static class ForkShieldBash
 
     public static bool Toggle(World w, Creature c)
     {
-        bool on = c.Locals.Ints.GetValueOrDefault(Local) == 0;
+        bool on = c.Locals.Ints.GetValueOrDefault(Local) <= 0;
         if (on) c.Locals.Ints[Local] = 1;
         else c.Locals.Ints.Remove(Local);
         c.Locals.Touch(Local);

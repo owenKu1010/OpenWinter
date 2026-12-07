@@ -46,6 +46,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkTaggedEffects.Landed(_world, target, spell);
         Rules.ForkConditions.SpellLanded(_world, target, caster, spell, harmful);
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
+        Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
@@ -102,6 +103,7 @@ public sealed partial class SpellSystem : IWorldSystem
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
         Rules.ForkBurrow.SpellLanded(_world, caster, info);
+        Rules.ForkDraconicFeats.SpellLanded(_world, caster, info);   // F8-81 Draconic Flight
         if (caster is Creature rite && info.SpellId == Rules.ForkDragonRite.EntrySpell) Rules.ForkDragonRite.Entered(_world, rite, -1, info.SpellId);   // request 425
     }
 
@@ -115,7 +117,7 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
-        if (script.Length == 0 || _world.Scripts == null) return;
+        if ((script.Length == 0 && !ForkNativeSpells.Has(info.SpellId)) || _world.Scripts == null) return;   // request 621: a registered handler needs no script
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
@@ -148,7 +150,7 @@ public sealed partial class SpellSystem : IWorldSystem
         {
             // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
             if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
-            else _world.Scripts.Run(script, caster.Id, ctx);
+            else if (!ForkNativeSpells.Handle(_world, caster, info, full, ctx) && script.Length > 0) _world.Scripts.Run(script, caster.Id, ctx);   // request 621
         }
         finally
         {

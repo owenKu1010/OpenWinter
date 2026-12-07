@@ -18,8 +18,10 @@ public enum BlowTraits
     Grounded = 8192,
     /// <summary>The blow counts as having an element (request 423: elemental weapons and creatures' reductions name one).</summary>
     Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
+    /// <summary>The blow counts as psionic (request 564 item 9: a psionic weapon, or a creature that counts as such; "10/psionic" is overcome by it).</summary>
+    Psionic = 262144,
     /// <summary>Eberron (request 581): byeshk overcomes a daelkyr's reduction, targath an Aerenal deathless's.</summary>
-    Byeshk = 262144, Targath = 524288,
+    Byeshk = 524288, Targath = 1048576,
 }
 
 /// <summary>
@@ -127,16 +129,18 @@ public static partial class ForkReduction
     {
         var t = w.Resources.TwoDA(Table);
         if (t.RowCount == 0) t = BuiltIn;
+        // Request 608: a table in the hak adds to the built-in rows (the same Kind and Id replaces its row) instead of replacing the whole list.
         return Lists.GetValue(t, static t =>
         {
             var d = new Dictionary<(int, int), (int, string, ReductionBypass, string)>();
-            for (int i = 0; i < t.RowCount; i++)
-            {
-                string text = t.Get(i, "Bypass") ?? "";
-                int kind = Array.FindIndex(KindNames, name => name.Equals(t.Get(i, "Kind"), StringComparison.OrdinalIgnoreCase));
-                if (kind >= 0 && t.GetInt(i, "Id", -1) is >= 0 and var id && ReductionBypass.Parse(text) is { } bypass)
-                    d[(kind, id)] = (t.GetInt(i, "Amount", 0), text, bypass, t.Get(i, "Check") ?? "");
-            }
+            foreach (var table in ReferenceEquals(t, BuiltIn) ? new[] { t } : new[] { BuiltIn, t })
+                for (int i = 0; i < table.RowCount; i++)
+                {
+                    string text = table.Get(i, "Bypass") ?? "";
+                    int kind = Array.FindIndex(KindNames, name => name.Equals(table.Get(i, "Kind"), StringComparison.OrdinalIgnoreCase));
+                    if (kind >= 0 && table.GetInt(i, "Id", -1) is >= 0 and var id && ReductionBypass.Parse(text) is { } bypass)
+                        d[(kind, id)] = (table.GetInt(i, "Amount", 0), text, bypass, table.Get(i, "Check") ?? "");
+                }
             return d;
         });
     }
@@ -257,7 +261,8 @@ public static partial class ForkReduction
             }
         // Request 581: the material row of the weapon (or of its ammunition) says what the blow counts as (DrBypass).
         traits |= ForkMaterial.Traits(w, launched && a.Ammo != null ? a.Ammo : rules.WeaponItem(a));
-        if (enhancement >= 1) traits |= BlowTraits.Magic;
+        if (enhancement >= 1 || ForkWeaponMarks.Magic(rules.WeaponItem(a))) traits |= BlowTraits.Magic;   // request 563 item 6: a weapon marked as magic
+        if (ForkWeaponMarks.Psionic(rules.WeaponItem(a))) traits |= BlowTraits.Psionic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
         if (a.Weapon?.Locals.Ints.GetValueOrDefault(ForkRelicEffects.ClawLocal) == 1) traits |= BlowTraits.Magic;   // request 651: a relic's claws
 

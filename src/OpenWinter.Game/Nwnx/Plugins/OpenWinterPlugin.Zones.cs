@@ -39,7 +39,7 @@ public static partial class OpenWinterPlugin
         n.Push(aoe.TruthHeld.Contains(c.Id) ? 1 : 2);
     }
 
-    /// <summary>LightAreaOfEffect (push the effect, the light in percent 0–200; pops OW_YES then the marked effect, or OW_NO).</summary>
+    /// <summary>LightAreaOfEffect (push the effect, the light in percent 0–300; pops OW_YES then the marked effect, or OW_NO).</summary>
     [NwnxFunc("OpenWinter", "LightAreaOfEffect")]
     static void LightAreaOfEffect(NwnxCall n)
     {
@@ -53,7 +53,7 @@ public static partial class OpenWinterPlugin
         else n.Push(2);
     }
 
-    /// <summary>AreaLight (push the area of effect, the light in percent 0–200 or -1 for none; pops OW_YES, or OW_NO).</summary>
+    /// <summary>AreaLight (push the area of effect, the light in percent 0–300 or -1 for none; pops OW_YES, or OW_NO).</summary>
     [NwnxFunc("OpenWinter", "AreaLight")]
     static void AreaLight(NwnxCall n)
     {

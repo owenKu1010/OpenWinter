@@ -191,7 +191,7 @@ public static class ChargenData
             {
                 id = d,
                 name = Tlk(w, "domains", d, "Name"),
-                description = Tlk(w, "domains", d, "Description"),
+                description = DomainText(w, d),
                 icon = domains.Get(d, "Icon").ToLowerInvariant(),
                 feat = domains.GetInt(d, "GrantedFeat", -1),
             }).ToArray(),
@@ -310,6 +310,13 @@ public static class ChargenData
         return new { race, gender, portraits = own.Concat(others).ToList() };
     }
 
+    /// <summary>A domain's description, with the spells the tabletop rules give when they differ from its text (F8-78).</summary>
+    static string DomainText(World w, int domain)
+    {
+        string text = Tlk(w, "domains", domain, "Description");
+        return Spells.ForkDomainSpells.TabletopLine(w, domain) is { Length: > 0 } line ? text + "\n\n" + line : text;
+    }
+
     /// <summary>Name and description of one entry ("feat", "spell", "skill", "class", "race", "domain", "school", "package").</summary>
     public static object Describe(World w, string kind, int id)
     {
@@ -327,7 +334,7 @@ public static class ChargenData
             _ => ("", "", ""),
         };
         if (table.Length == 0) return new { kind, id, name = "", text = "" };
-        string text = Tlk(w, table, id, desc);
+        string text = kind == "domain" ? DomainText(w, id) : Tlk(w, table, id, desc);
         if (kind == "spell" && Rules.ForkPreCast.ComponentLine(w, id) is { Length: > 0 } line) text += "\n\n" + line;   // G10: the spell's components
         return new { kind, id, name = kind == "spell" ? ProgressionRules.SpellName(w, id) : Tlk(w, table, id, name), text };
     }

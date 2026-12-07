@@ -79,7 +79,7 @@ public static partial class CreatureRules
 
         // A familiar: the engine's tabletop level (or the classic one), and the classes fork_familiar.2da adds to it.
         int adj = familiar ? 0 : ForkCompanionTables.LevelAdj(w, type);
-        int level = familiar ? ForkFamiliar.Level(w, master) : MasterLevel(w, master, associateType) - adj;
+        int level = (familiar ? ForkFamiliar.Level(w, master) : MasterLevel(w, master, associateType) - adj) + ForkCompanionMod.LevelShift(w, master, familiar, type);   // request 603: a variant's level change
         if (adj > 0 && level < 1)                                     // 280: too strong a companion for this master
         {
             if (master.IsPC) w.Output?.SendMessage(master, CompanionTooStrong);
@@ -103,6 +103,7 @@ public static partial class CreatureRules
             summoned.CurrentHitPoints = summoned.MaxHitPoints = MaxHitPoints(w, summoned);
         if (!familiar) Combat.ForkStack.Empower(w, master, summoned);
         if (!familiar) ForkCompanionTables.Equip(w, summoned, level);
+        ForkCompanionMod.Apply(w, master, summoned, familiar, type);                   // request 603: what a class variant changes in it
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;

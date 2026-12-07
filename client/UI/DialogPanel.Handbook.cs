@@ -138,6 +138,11 @@ public partial class DialogPanel
                     grid.AddChild(bazaar);
                     continue;
                 }
+                if (e.Value == 9 && side.Inert && info != null)
+                {
+                    grid.AddChild(TemplateSwitchCard(e.Index, e.Text, side.Line!, side.Tag, theme));
+                    continue;
+                }
                 grid.AddChild(OptionCard(e.Index, e.Value, e.Text, theme, side.Line, side.Tag, side.Inert));
             }
             foreach (var sys in systems) grid.AddChild(SystemCard(sys, info!, theme));
@@ -145,6 +150,11 @@ public partial class DialogPanel
             if (chapter == "Your character" && info is { Classic: false } && OpenDragonRite != null)
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Dragonblood rebirth"), theme,
                     UiLanguage.T("Fast a day and sleep a day in an egg, and rise a dragonblood (Races of the Dragon)."), "New", false, "scales", OpenDragonRite));
+            // F8-81: every template and how it is gained, beside the template card (which switches the next game's version).
+            if (chapter == "Your character" && info is { Classic: false } && info.On("TEMPLATES") && info.Catalog.Count > 0)
+                grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Templates at a glance"), theme,
+                    UiLanguage.T("Every template, how it is gained in play, and whether you could have it."), "Tabletop", false, "mask",
+                    () => TemplateGuideNotice.Show(GetParent() ?? this, Session)));
             foreach (var extra in HandbookPages.Where(x => x.Chapter == chapter && (x.Shown?.Invoke(info) ?? true)))
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T(extra.Title), theme, UiLanguage.T(extra.Line), extra.Tag, false, extra.Emblem, extra.Open));
             pages.AddChild(grid);
@@ -174,6 +184,35 @@ public partial class DialogPanel
             default:
                 return (null, null, false);
         }
+    }
+
+    /// <summary>
+    /// The template card under the tabletop rules with the new templates (the user, 12-07: "那故意不能點你就應該在pnp顯示只有在prc
+    /// 生效 然後也有一個開關"): it says PRC8's template option works only where the game plays PRC8's templates, and a press
+    /// switches which templates the next new game plays (GameplaySettings.Systems, as the options' replaced systems do). This
+    /// game's version stays: it was written down when the character came in, and the character was checked against it.
+    /// </summary>
+    Control TemplateSwitchCard(int index, string text, string line, string? tag, RiteTheme theme)
+    {
+        const string code = Game.Rules.ForkSystems.Templates;
+        bool nextNew = Settings.Current.Gameplay.SystemChoices().TryGetValue(code, out bool chosen) ? chosen
+            : Game.Rules.ForkSystems.BuiltIn.FirstOrDefault(s => s.Code == code)?.DefaultNew ?? false;
+        string words = UiLanguage.T(line) + "\n" + UiLanguage.T("PRC8's template option works only in a game that plays PRC8's templates.")
+            + UiLanguage.F(" Next new game: {0}.", UiLanguage.T(nextNew ? "the new templates" : "PRC8's templates"))
+            + UiLanguage.T(" Press to switch.");
+        Control card = null!;
+        card = OptionCard(index, 9, text, theme, words, tag, false, "mask", () =>
+        {
+            Settings.Update(s => s.Gameplay.ChooseSystem(code, !nextNew));
+            if (card.GetParent() is not { } grid) return;
+            int at = card.GetIndex();
+            var again = TemplateSwitchCard(index, text, line, tag, theme);
+            grid.AddChild(again);
+            grid.MoveChild(again, at);
+            card.QueueFree();
+        });
+        card.TooltipText = UiLanguage.T("In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.");
+        return card;
     }
 
     /// <summary>The line above the chapters: which rules this game plays.</summary>
@@ -230,7 +269,7 @@ public partial class DialogPanel
     Control OptionCard(int index, int value, string text, RiteTheme theme, string? sideLine = null, string? tag = null, bool inert = false, string? emblemKind = null, Action? pressed = null)
     {
         var known = OptionEntries.TryGetValue(value, out var entry);
-        var card = new Button { CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+        var card = new Button { Name = $"RiteOption{value}", CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
         card.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0.05f, 0.045f, 0.04f, 0.97f), 4, theme.Main with { A = 0.35f }, 1, 10, 8));
         card.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.16f), 4, theme.Ember, 1, 10, 8));
         card.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.28f), 4, theme.Ember, 2, 10, 8));
@@ -242,7 +281,7 @@ public partial class DialogPanel
             card.MouseDefaultCursorShape = CursorShape.Help;
         }
         else if (pressed != null) card.Pressed += pressed;
-        else card.Pressed += () => Reply?.Invoke(index);
+        else card.Pressed += () => { if (RiteSettled) Reply?.Invoke(index); };
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
         row.SetAnchorsPreset(LayoutPreset.FullRect);

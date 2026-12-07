@@ -205,7 +205,7 @@ public static class ForkMonsterClass
         return ValidBypass(text) ? text : null;
     }
 
-    static readonly HashSet<string> BypassNames = new() { "magic", "epic", "good", "evil", "lawful", "chaotic", "silver", "coldiron", "adamantine", "bludgeoning", "piercing", "slashing" };
+    static readonly HashSet<string> BypassNames = new() { "magic", "epic", "psionic", "good", "evil", "lawful", "chaotic", "silver", "coldiron", "adamantine", "bludgeoning", "piercing", "slashing" };
 
     /// <summary>"-", or names joined by "+" and "|".</summary>
     public static bool ValidBypass(string text) =>
@@ -214,6 +214,14 @@ public static class ForkMonsterClass
     /// <summary>Damage reduction against a hit of this power; DRPower is the enhancement that overcomes it (0 or empty: none does).</summary>
     public static int DamageReduction(World w, GameObject o, int power) =>
         o is Creature c && Value(w, c, "DR") is > 0 and var dr && (Value(w, c, "DRPower") is not (> 0 and var need) || power < need) ? dr : 0;
+
+    /// <summary>Request 556: damage reduction against a blow with its traits. A row with DRBypass ("silver|good") is stopped by what <see cref="ReductionBlow.StoppedBy"/> says; one without goes by DRPower as before.</summary>
+    public static int DamageReduction(World w, GameObject o, ReductionBlow blow)
+    {
+        if (o is Creature c && blow.Tabletop && Value(w, c, "DR") is > 0 and var dr && DamageReductionBypass(w, c) is { } text && ReductionBypass.Parse(text) is { } bypass)
+            return blow.StoppedBy(bypass) ? dr : 0;
+        return DamageReduction(w, o, blow.EffectivePower);
+    }
 
     /// <summary>Resistance to cold or fire damage (a great deal: immune), 0 for any other damage.</summary>
     public static int Resistance(World w, GameObject o, int damageType)

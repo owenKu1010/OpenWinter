@@ -84,6 +84,27 @@ public class ForkG11Tests
     }
 
     [DataFact]
+    public void AFearRowWithFearBelowTakesOnlyThoseOfFewerHitDiceAndAHitRowRunsOnlyOnAHit()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, "fork_onattack", "   Feat Race Script When Cooldown Fear FearFeet FearClass FearRounds FearBelow\n0 9504 **** **** 7 **** 1 30 **** 3 5\n1 9505 **** **** 8 **** 1 30 **** 3 5\n");
+        s.Pc.Classes.Add(new CreatureClass { Class = 12, Level = 10 });
+        s.Pc.Feats.Add(9504);
+        var weak = s.Foe(3f, 0);
+        weak.Classes.Add(new CreatureClass { Class = 12, Level = 4 });
+        var middling = s.Foe(-3f, 0);
+        middling.Classes.Add(new CreatureClass { Class = 12, Level = 6 });                // fewer than its own 10, but not fewer than 5
+        s.Roll(1, 1, 1, 1, 1, 1, 1, 1);
+        var fear = s.W.System<ForkOnAttackSystem>();
+        Assert.Equal(1, fear.Trigger(s.Pc, weak, ForkOnAttackSystem.WhenAttack));
+        Assert.Contains(weak.Effects, e => e.Type == CombatK.EffectFrightened);
+        Assert.DoesNotContain(middling.Effects, e => e.Type == CombatK.EffectFrightened || e.Tag == ForkClassRules.ShakenTag);
+        s.Pc.Feats.Add(9505);                                                              // the hit row: not on a swing, only on a hit
+        Assert.Equal(0, fear.Trigger(s.Pc, middling, ForkOnAttackSystem.WhenAttack));
+        Assert.Equal(1, fear.Trigger(s.Pc, middling, ForkOnAttackSystem.WhenHit, 7));
+    }
+
+    [DataFact]
     public void FrightfulPresenceShakesOrPanicsWeakerFoesInRangeOncePerDay()
     {
         using var s = new ForkManeuversTests.Scene(false);

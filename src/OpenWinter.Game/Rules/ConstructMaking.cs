@@ -16,7 +16,9 @@ public static class ConstructMaking
     // skills.2da rows added by B (skill_port): Craft (alchemy, basketweaving, weaving, bookbinding), Knowledge (the planes), Use Rope.
     public const int SkillAlchemy = 64, SkillBasketweaving = 65, SkillWeaving = 66, SkillBookbinding = 67, SkillPlanes = 58, SkillUseRope = 43;
 
-    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "", int Count = 1);
+    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "", int Count = 1, bool Psionic = false);
+
+    public const string PsionicFeatLabel = "ZH_CraftPsionicConstruct";
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
@@ -64,7 +66,7 @@ public static class ConstructMaking
         B("clockroach", "Clockwork roach", "zh_con_cl_roach", 2150, 1075, 80, 4, ["arcaneeye", "melfsacidarrow", "sending"], [25, 26], 14, 2000, 3),
         B("magmacore", "Magmacore golem", "zh_con_magmacore", 35000, 19650, 1400, 9, ["animateobject", "commune", "lesserplanarbinding"], [61], 10),
         B("soulbreaker", "Soulbreaker (a set of three)", "zh_con_soulbreak", 70000, 41000, 2800, 9, ["animateobject", "lesserplanarbinding", "shatter"], [25], 15, 0, 0, 3),
-        B("scouringpillar", "Scouring pillar", "zh_con_scourpil", 105000, 52500, 3000, 18, ["insectplague", "animateplants"], [61], 25),
+        B("scouringpillar", "Scouring pillar", "zh_con_scourpil", 105000, 52500, 3000, 18, ["creepingdoom", "animateplants"], [], 25, 250, 10),
         B("siege", "Siege golem", "zh_con_siege", 100000, 56000, 4000, 14, ["fabricate", "geas", "limitedwish"], [], 15),
         B("gravedirt", "Grave dirt golem", "zh_con_gravedirt", 36500, 18250, 1400, 11, ["animateobject", "commune", "resurrection"], [61], 15),
         B("cadaver", "Cadaver golem", "zh_con_cadaver", 30000, 15750, 1170, 12, ["bullsstrength", "animatedead", "geas", "limitedwish"], [4], 16),
@@ -94,6 +96,15 @@ public static class ConstructMaking
         B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["fly", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
         B("ballista", "Arcane ballista", "zh_con_ballista", 75000, 37000, 2960, 12, ["flameblade", "flamestrike"], [26], 18),
         B("forcegolem", "Force golem", "zh_con_forcegolm", 50000, 29250, 2000, 12, ["animateobject", "lesserplanarbinding"], [25], 20),
+        // The third batch (Q, 專案資料/q_monsters/K2-構裝第三批-製作欄位.tsv). Extra hit dice only where the book says what they cost. Not checked: the willing treant,
+        // the celestial blood, the silver flame pyromancer's rite. The psion killer is a psionic construct: Craft Psionic Construct, manifester level, powers known.
+        B("psionkiller", "Psion killer", "zh_con_psionkill", 150000, 79000, 5680, 16, ["zhpsibendreality", "dispelpsionics", "zhpsifabricate", "mindseed"], [61, 63], 20) with { Psionic = true },
+        B("scouringslinger", "Scouring slinger", "zh_con_scourslg", 117000, 58500, 3000, 18, ["creepingdoom", "shambler"], [], 0, 250, 18),
+        B("hellfireengine", "Hellfire engine", "zh_con_hellfire", 320000, 200000, 9600, 25, ["hellfirestorm", "geas", "limitedwish", "polymorphany"], [25, 26], 20) with { Align = -2 },
+        B("walkingstatue", "Walking statue of Waterdeep", "zh_con_walkstat", 250000, 150000, 8000, 18, ["zhetherealjaunt", "mordenkainensdisjunction", "seeinvisibility"], [61, 63], 25),
+        B("silvereye", "Silver eye marauder", "zh_con_silvereye", 120000, 65000, 4600, 15, ["limitedwish", "zhmajorcreation", "permanency"], [26], 20, 2500, 7),
+        B("effigylion", "Effigy dire lion", "zh_con_efflion", 21000, 13000, 640, 8, [], [], 15),
+        B("eidolonsquid", "Eidolon (deep squid)", "zh_con_eidosquid", 145000, 85000, 4800, 20, [], [61, 63], 25),
     ];
 
     public static Kind? Find(string key) => Table.FirstOrDefault(k => k.Key == key);
@@ -167,14 +178,22 @@ public static class ConstructMaking
             if (Phylactery(w, maker) == null) why.Add("You need a lich's phylactery.");
         }
         var jobs = w.System<ItemCreationJobs>();
-        var missing = groups.Where(g => !jobs.CanCast(maker, g[0])).ToList();
-        if (s.NeedFeat)
+        // a psionic construct asks for powers the maker knows (like the psionic items), nothing is manifested day by day
+        var known = k.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
+        var missing = groups.Where(g => k.Psionic ? !known.Contains(g[0]) : !jobs.CanCast(maker, g[0])).ToList();
+        if (s.NeedFeat && k.Psionic)
+        {
+            if (w.Resources.TwoDA("feat").Find("LABEL", PsionicFeatLabel) is not (>= 0 and var row) || !CreatureRules.HasFeat(w, maker, row))
+                why.Add("You don't have the feat to make this.");
+        }
+        else if (s.NeedFeat)
         {
             bool feat = CreatureRules.HasFeat(w, maker, ItemCrafting.FeatCraftConstruct)
                 && CreatureRules.HasFeat(w, maker, ItemCrafting.FeatArmsArmor) && CreatureRules.HasFeat(w, maker, ItemCrafting.FeatWondrous);
             if (!feat) why.Add("Craft Construct needs Craft Magic Arms and Armor and Craft Wondrous Item.");
         }
-        if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < k.CasterLevel) why.Add($"This needs caster level {k.CasterLevel}.");
+        int level = k.Psionic ? ItemEnchanting.MakerManifesterLevel(w, maker) : ItemEnchanting.MakerCasterLevel(w, maker);
+        if (s.NeedCasterLevel && level < k.CasterLevel) why.Add($"This needs caster level {k.CasterLevel}.");
         // A module whose skills.2da lacks these rows (before the rebuild) has no such skill to check; Use Rope with 5 ranks adds 2 to a hangman golem's body.
         int skillRows = w.Resources.TwoDA("skills").RowCount;
         var skills = k.Skills.Where(sk => sk < skillRows).ToArray();
@@ -182,11 +201,13 @@ public static class ConstructMaking
         if (skills.Length > 0 && skills.Max(sk => CreatureRules.SkillRank(w, maker, sk)) + 10 + bonus < k.SkillDc)
             why.Add($"Putting the body together needs a skill check of {k.SkillDc} (taking ten counts).");
         if (k.Align == -1 && maker.GoodEvil > 30) why.Add("Only an evil maker can make this.");
+        if (k.Align == -2 && (CreatureRules.GoodEvil(maker.GoodEvil) != NwRules.AlignEvil || CreatureRules.LawChaos(maker.LawfulChaotic) != NwRules.AlignLawful))
+            why.Add("Only a lawful evil maker can make this.");
         if (k.Align == 1 && maker.GoodEvil < 70) why.Add("Only a good maker can make this.");
         if (k.Plane.Length > 0 && ForkPlanes.Of(w, maker) != k.Plane) why.Add("This has to be made on the plane of shadow.");
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
         if (xp > 0 && maker.Experience - xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {xp} XP.");
-        if (missing.Count > 0) why.Add("A spell the construct needs isn't at hand.");
+        if (missing.Count > 0) why.Add(k.Psionic ? "A power the construct needs isn't one you know." : "A spell the construct needs isn't at hand.");
         if (k.NeedsBlueprint && !w.Resources.Contains(k.Blueprint, OpenWinter.Aurora.Resources.ResType.Utc)) why.Add("This construct can't be made in this module yet.");
         return new Plan(k, gold, xp, days, groups, missing, left, why);
     }
@@ -196,7 +217,7 @@ public static class ConstructMaking
         var plan = Evaluate(w, maker, k, extraHd, larger, picks);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
-        string groups = string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
+        string groups = k.Psionic ? "" : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell the construct needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);

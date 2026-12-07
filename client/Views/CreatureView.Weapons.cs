@@ -19,7 +19,8 @@ public partial class CreatureView
         int right = Base(PartBasedBuilder.SlotRight);
         return WeaponStances.For(items, size, right, Base(PartBasedBuilder.SlotLeft),
             row => row == right && PartBasedBuilder.HoldsAnimatedItem(model, PartBasedBuilder.SlotRight), a.MonkeyGrip,
-            row => OpenWinter.Game.Rules.ForkWeaponRange.OneHanded(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkWeaponRange.Table), row));
+            row => OpenWinter.Game.Rules.ForkWeaponRange.OneHanded(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkWeaponRange.Table), row),
+            row => ForkGunFx.Find(content.Resources.TwoDA(ForkGunFx.Table), row, a.Equipment.FirstOrDefault(e => e.Slot == PartBasedBuilder.SlotRight)?.WeaponRow ?? -1));
     }
 
     /// <summary>

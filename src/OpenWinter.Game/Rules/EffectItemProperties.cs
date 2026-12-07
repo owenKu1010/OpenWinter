@@ -130,6 +130,7 @@ public static class ItemPropertyRules
         foreach (var ip in Equipped(o))
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
+        best = Math.Max(best, ForkFeatStack.Resistance(w, o, damageType));   // request 637: heritage resistance on top of class and race
         return Math.Max(Math.Max(Math.Max(Math.Max(Math.Max(best, ForkMaterial.EnergyResist(w, o, damageType)), Math.Max(ForkElemBound.Resist(w, o, damageType), ForkDragonCraft.Resist(w, o, damageType))), Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
     }
 
@@ -139,8 +140,9 @@ public static class ItemPropertyRules
     /// <summary>The same, against a blow.</summary>
     public static int ItemDamageReduction(World w, GameObject o, ReductionBlow blow)
     {
-        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow.EffectivePower)));
+        int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow)));
         if (o is not Creature c) return best;
+        best = Math.Max(best, ForkFeatStack.Reduction(w, o, blow));   // request 637
         if (blow.Tabletop) best = Math.Max(best, ForkElemBound.Reduction(w, c));   // request 582: stonemeld armour
         if (blow.Tabletop && blow.StoppedBy(ForkMaterial.ArmorDrBypass(w, c))) best = Math.Max(best, ForkMaterial.ArmorDr(w, c));   // request 581: adamantine, susalian
         // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.

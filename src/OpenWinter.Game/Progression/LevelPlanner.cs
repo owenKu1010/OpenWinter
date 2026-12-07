@@ -193,6 +193,7 @@ public static partial class ProgressionRules
             if (refused != null) plan.Errors.Add(new("sublevel", refused));
         }
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
+        if (plan.HitDie > 0 && Rules.ForkTemplates.HitDieOver(w, c) is > 0 and var templateDie) plan.HitDie = templateDie;   // request 533a: a template makes every new Hit Die that die
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls
@@ -253,10 +254,11 @@ public static partial class ProgressionRules
             var schools = w.Resources.TwoDA("spellschools");
             if (ch.School < 0 || ch.School >= schools.RowCount || schools.Get(ch.School, "Label").Length == 0) plan.Errors.Add(new("school", "Choose a school of magic."));
             else cc.School = ch.School;
-            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School);
+            if (cc.School > 0 && ForkVariants.Mine(w, s, cls).Any(v => v.NoSpecialist)) plan.Errors.Add(new("school", "This variant can't be a school specialist."));
+            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School, s, cls);
             if (plan.BarredSchools > 0)
             {
-                if (ForkSchools.BarredError(w, cc.School, ch.Barred) is { } why) plan.Errors.Add(new("school", why));
+                if (ForkSchools.BarredError(w, cc.School, ch.Barred, plan.BarredSchools) is { } why) plan.Errors.Add(new("school", why));
                 else cc.Barred.AddRange(ch.Barred);
             }
         }
@@ -381,7 +383,7 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
-        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)))
+        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)) + Rules.ForkDraconicRepair.OwedTo(before))
             + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
         {

@@ -99,6 +99,50 @@ public partial class Main
                 ints["OW_STH_1_ID"] = 2; ints["OW_STH_1_SPELL"] = 107; ints["OW_STH_1_LEVEL"] = 1; ints["OW_STH_1_CL"] = 5; ints["OW_STH_1_KIND"] = 1; pc.Locals.Floats["OW_STH_1_END"] = (float)w.Time + 40;
                 ints["OW_STH_RES_TYPE"] = 32; ints["OW_STH_RES_AMOUNT"] = 20; pc.Locals.Floats["OW_STH_RES_END"] = (float)w.Time + 50;
             });
+            // A class of the character whose panel has nothing to show yet: a greyed section that says what it waits for.
+            {
+                var table = w.Resources.TwoDA("classes");
+                var added = new List<OpenWinter.Game.Objects.CreatureClass>();
+                foreach (var label in new[] { "Kensai", "Bowman", "Soulknife" })
+                    for (int i = 0; i < table.RowCount; i++)
+                        if (table.Get(i, "Label").StartsWith(label, StringComparison.OrdinalIgnoreCase) && !pc.Classes.Any(c => c.Class == i)) { var c = new OpenWinter.Game.Objects.CreatureClass { Class = i, Level = 1 }; pc.Classes.Add(c); added.Add(c); break; }
+                var keep = pc.Feats.ToList();
+                pc.Feats.Clear(); pc.Feats.AddRange(first.Where(f => f is < 27000 and not 25));
+                Feed();
+                await Wait(0.6);
+                await Shot(dir, "class_panel_locked");
+                GD.Print($"[class-panel] locked: {string.Join(", ", ClassPanel.Groups.Where(g => g.Id.StartsWith("locked:")).Select(g => g.Title))}");
+                // With some of a class's feats, the ones it lacks are listed under the section.
+                pc.Feats.Add(KensaiRules.FeatSignature);
+                Feed();
+                await Wait(0.6);
+                await Shot(dir, "class_panel_partial");
+                foreach (var c in added) pc.Classes.Remove(c);
+                pc.Feats.Clear(); pc.Feats.AddRange(keep);
+            }
+            // The generic page every class gets: a barbarian, a cleric and a rogue (no section of their own) with the feats their class tables give.
+            {
+                var table = w.Resources.TwoDA("classes");
+                var added = new List<OpenWinter.Game.Objects.CreatureClass>();
+                var keep = pc.Feats.ToList();
+                pc.Feats.Clear();
+                foreach (var label in new[] { "Barbarian", "Cleric", "Rogue" })
+                    for (int i = 0; i < table.RowCount; i++)
+                        if (table.Get(i, "Label").Equals(label, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var cc = new OpenWinter.Game.Objects.CreatureClass { Class = i, Level = 8 }; pc.Classes.Add(cc); added.Add(cc);
+                            var ft = OpenWinter.Game.Rules.CreatureRules.ClassTable(w, i, "FeatsTable");
+                            for (int r = 0; r < ft.RowCount; r++)
+                                if (ft.GetInt(r, "List", -1) == 3 && ft.GetInt(r, "GrantedOnLevel", 99) <= 8 && ft.GetInt(r, "FeatIndex", -1) is >= 0 and var f && !pc.Feats.Contains(f)) pc.Feats.Add(f);
+                            break;
+                        }
+                Feed();
+                await Wait(0.6);
+                await Shot(dir, "class_panel_generic");
+                GD.Print($"[class-panel] generic: {string.Join(", ", ClassPanel.Groups.Where(g => g.Id.StartsWith("class-feats:")).Select(g => g.Title + "/" + g.Tone + ": " + string.Join(" | ", g.Rows.Select(r => r.Kind + ":" + r.Label + (r.Max > 0 ? " " + r.Current + "/" + r.Max : "")))))}");
+                foreach (var cc in added) pc.Classes.Remove(cc);
+                pc.Feats.Clear(); pc.Feats.AddRange(keep);
+            }
             CheckClassPanelWiring(w, pc, dir);
             await ShootEachClassAlone(w, pc, dir);
             // The spellbook's stolen spells page (the real "spellbook" notify: it needs no new channel).

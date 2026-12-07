@@ -63,7 +63,7 @@ public static class UltimateRangerRules
 
     /// <summary>Hide in Plain Sight in natural surroundings (outdoors, above ground).</summary>
     public static bool HidesInPlainSight(World w, Creature c) =>
-        c.Area is { IsNatural: true, IsInterior: false, IsUnderground: false } && Has(w, c, FeatHide);
+        c.Area is { IsNatural: true, IsInterior: false, IsUnderground: false } && Has(w, c, FeatHide) || OpenWinter.Game.Rules.ForkHideRule.HidesInPlainSight(w, c);   // request 609: a feat's own table row
 
     /// <summary>From level 5 the animal companion counts every Ultimate Ranger level.</summary>
     public static int CompanionLevels(World w, Creature c) => DervishRules.Level(w, c, FeatTrack) is >= 5 and var level ? level : 0;

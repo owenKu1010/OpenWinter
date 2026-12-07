@@ -21,7 +21,12 @@ public class CampaignTimeTests
         public void Disconnect() { }
     }
 
-    static World Make() => new(new ResMan(new GamePaths("", "")));
+    static World Make()
+    {
+        var w = new World(new ResMan(new GamePaths("", "")));
+        w.Systems.RemoveAll(s => s is ForkAgeSystem);       // these tests are about the bare contract: the world's own age system would answer first
+        return w;
+    }
 
     static Creature Player(World w, string name)
     {

@@ -78,6 +78,10 @@ public static class ClassReasonText
     /// <summary>Feat prerequisite wording (ProgressionRules.FeatPrerequisiteErrors, without the leading feat name); the generic "requires X." is a feat.</summary>
     static readonly (Regex Pattern, string Template)[] FeatTable =
     [
+        R(@"^requires a Draconic Heritage feat\.$", "requires a Draconic Heritage feat."),        // F8-79: PRC's draconic feats
+        R(@"^allows only one Draconic Heritage\.$", "allows only one Draconic Heritage."),
+        R(@"^can't be taken with (.+): only one of that kind\.$", "can't be taken with {0}: only one of that kind."),   // request 637
+        R(@"^requires a level of (.+) or (.+)\.$", "requires a level of {0} or {1}."),
         R(@"^requires base attack bonus \+(\d+)\.$", "requires base attack bonus +{0}."),
         R(@"^requires (STR|DEX|CON|INT|WIS|CHA) (\d+)\.$", "requires {0} {1}."),
         R(@"^requires the ability to cast level (\d+) spells\.$", "requires the ability to cast level {0} spells."),

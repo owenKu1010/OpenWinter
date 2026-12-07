@@ -45,6 +45,25 @@ public static class ForkScry
         return stopped;
     }
 
+    /// <summary>fork_scryspell.2da (request 564 item 6): one column Spell, the old spells (PRC8's scrying, clairvoyance and the like) that count as looking from afar.</summary>
+    public const string SpellTable = "fork_scryspell";
+
+    /// <summary>Whether the spell is on the <see cref="SpellTable"/> list.</summary>
+    public static bool IsScrySpell(World w, int spell)
+    {
+        var t = w.Resources.TwoDA(SpellTable);
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Spell", -1) == spell) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Called as a spell is let go: an old scrying spell raises <see cref="Event"/> as OW_ViewFrom does (SPELL_ID the spell, KIND script,
+    /// SENSOR none). True when a handler stopped it, so the spell has no impact.
+    /// </summary>
+    public static bool OldSpell(World w, Creature? caster, int spell, GameObject? target, Location at) =>
+        caster != null && IsScrySpell(w, spell) && Notify(w, caster, target, at, spell, null);
+
     /// <summary>NotifyScry (push the viewer, the object looked at or OBJECT_INVALID, the spot, the spell or -1; pops 1 when a handler stopped it).</summary>
     [NwnxFunc("OpenWinter", "NotifyScry")]
     static void NotifyScryCall(NwnxCall n)

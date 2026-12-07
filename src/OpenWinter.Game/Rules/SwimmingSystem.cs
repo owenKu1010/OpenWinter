@@ -47,8 +47,16 @@ public sealed class SwimmingSystem : IWorldSystem
     public void Round(Creature c, int swimRoll, int breathRoll)
     {
         var ints = c.Locals.Ints;
-        int outcome = CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c));
+        int outcome = ForkFreeMove.Has(_world, c) ? 0 : CreatureRules.SwimOutcome(swimRoll, CreatureRules.SwimBonus(_world, c), ForkWind.WaterDc(_world, c));   // 563-15: freedom of movement swims as if on land
         ints[CreatureRules.LocalSwimPass] = outcome == 0 ? 1 : 0;
+        if (ForkGround.Active(_world, c))
+        {
+            // Held at the surface (request 563 item 11): swims on, doesn't go under, and the held breath starts over.
+            ints[CreatureRules.LocalUnderwater] = 0;
+            ints[CreatureRules.LocalBreath] = 0;
+            ints[CreatureRules.LocalDrowning] = 0;
+            return;
+        }
         bool breathes = CreatureRules.BreathesWater(_world, c) || !CreatureRules.NeedsBreath(_world, c);
         if (outcome == 0)
         {

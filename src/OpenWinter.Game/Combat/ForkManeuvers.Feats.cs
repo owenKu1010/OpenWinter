@@ -53,6 +53,7 @@ public sealed partial class CombatSystem
         var charge = charging ? ChargeOf(c, target) : new ForkBodyMods.Charge();
         SpendRound(c);
         BeginHostility(c, target);
+        if (charging && !MeetCharge(c, target)) return false;
         var a = Rules.Context(c, target, shield, true, Dice);
         a.Modifier += (charging ? 2 + charge.Attack - ForkPsiClassRules.SidestepBonus(_world, a) : 0) - r.TwoWeaponModifier(a);
         if (charging) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
@@ -116,13 +117,15 @@ public sealed partial class CombatSystem
         var way = Heading(c, target);
         int moved = 0;
         while (moved < 2 && Movement.StepTo(_world, target, way * Square)) moved++;
+        bool over = moved < 2 && OverTheEdge(target, way * Square);
+        if (over) moved = 2;
         if (moved < 2)
         {
             int crash = OpenWinter.Game.Rules.ForkGravity.FallHurt(target, Dice.Roll(6));
             if (crash > 0) HitPoints.Damage(_world, target, c.Id, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = crash }, 0, combat: true);
         }
         if (!HitPoints.IsDead(target) && CanFall(target, c)) KnockProne(c, target);
-        TellBoth(c, target, moved < 2 ? $"Awesome Blow: knocked {moved * 5} feet into something in the way." : "Awesome Blow: knocked 10 feet away.");
+        TellBoth(c, target, over ? "Awesome Blow: knocked over the edge." : moved < 2 ? $"Awesome Blow: knocked {moved * 5} feet into something in the way." : "Awesome Blow: knocked 10 feet away.");
         return true;
     }
 

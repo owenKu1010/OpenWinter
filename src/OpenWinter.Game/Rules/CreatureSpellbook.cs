@@ -332,8 +332,9 @@ public static partial class CreatureRules
     /// </summary>
     static (bool Chose, bool Picked) SpellcastingChoice(World w, Creature c, int provider, int target)
     {
-        var targetToken = ClassToken(w, target);
-        if (targetToken.Length == 0) return (false, false);
+        // The Constant's name and the Label's both: Shaman is CLASS_TYPE_SHAMAN, but PRC's feats say ..._SPELLCASTING_OASHAMAN (its Label OAShaman).
+        var tokens = ClassTokens(w, target);
+        if (tokens.Count == 0) return (false, false);
         var feats = w.Resources.TwoDA("feat");
         var offered = ProviderFeats(w, provider);
         bool chose = false;
@@ -343,9 +344,12 @@ public static partial class CreatureRules
             string part = SpellcastingTarget(feats.Get(feat, "LABEL"));
             if (part.Length == 0) continue;
             chose = true;
-            if (part == targetToken) return (true, true);
-            // PRC sometimes shortens the name: Suel_Archanamach's feats say ..._ARCHANAMACH.
-            if (part.Length >= 6 && targetToken.EndsWith(part, StringComparison.Ordinal)) return (true, true);
+            foreach (var targetToken in tokens)
+            {
+                if (part == targetToken) return (true, true);
+                // PRC sometimes shortens the name: Suel_Archanamach's feats say ..._ARCHANAMACH.
+                if (part.Length >= 6 && targetToken.EndsWith(part, StringComparison.Ordinal)) return (true, true);
+            }
         }
         return (chose, false);
     }
@@ -386,19 +390,20 @@ public static partial class CreatureRules
         return at < 0 ? "" : Normalize(label[(at + SpellcastingTag.Length)..]);
     }
 
-    /// <summary>职业在专长名里的缩写：classes.2da 的 Constant（CLASS_TYPE_*）归一化，取不到再用 Label。</summary>
-    static string ClassToken(World w, int cls)
+    /// <summary>职业在专长名里可能的缩写：classes.2da 的 Constant（CLASS_TYPE_*）与 Label 各自归一化（萨满 Constant 是 SHAMAN、PRC 专长写 OASHAMAN＝Label）。</summary>
+    static List<string> ClassTokens(World w, int cls)
     {
         var classes = w.Resources.TwoDA("classes");
+        var tokens = new List<string>();
         foreach (var column in new[] { "Constant", "Label" })
         {
             var raw = classes.Get(cls, column);
             if (raw.Length == 0) continue;
             if (raw.StartsWith("CLASS_TYPE_", StringComparison.OrdinalIgnoreCase)) raw = raw[11..];
             var token = Normalize(raw);
-            if (token.Length > 0) return token;
+            if (token.Length > 0 && !tokens.Contains(token)) tokens.Add(token);
         }
-        return "";
+        return tokens;
     }
 
     /// <summary>上游规则：进阶职业的等级只加给第一个同类（同为奥术/神术）的施法职业。</summary>
@@ -461,7 +466,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + ForkSchools.TopSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0),
             ForkRelic.Reserved(c, ClassIndex(c, cls), level));
     }
 
@@ -634,7 +639,7 @@ public static partial class CreatureRules
             }
         }
         var ability = c.SpellAbilities.FirstOrDefault(a => a.Spell == spell && a.Ready);
-        if (ability != null && !ability.AtWill) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+        if (ability != null && !ability.AtWill) { ability.Ready = false; ForkSpellLikeTable.Spent(w, c, ability); Combat.ForkCompanion.BreathSpent(w, c); }
     }
 
     /// <summary>ReadySpellLevel: 255 readies everything, 0 clears, positive readies that many more, negative un-readies.</summary>
@@ -675,12 +680,13 @@ public static partial class CreatureRules
     public static void RestoreSpells(World w, Creature c)
     {
         EnsureInit(w, c);
+        ForkTransmuteMemory.Rest(c);                        // request 604: the slots made for the day go
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);
         Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
-        foreach (var a in c.SpellAbilities) a.Ready = true;
+        ForkSpellLikeTable.Rested(w, c);
     }
 }

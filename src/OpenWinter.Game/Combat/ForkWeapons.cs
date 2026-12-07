@@ -18,7 +18,8 @@ public static class ForkWeapons
     /// </summary>
     public static ForkSunder.Grip GripOf(World w, Creature wielder, Item? weapon, bool otherEnd = false)
     {
-        if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (weapon == null || otherEnd || ForkWeaponRange.LightShooter(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.OneHanded;   // a crossbow shot from one hand (request 504)
         var t = w.Resources.TwoDA("baseitems");
         if (SoulknifeRules.TwoHanded(w, wielder, weapon) is { } blade)   // a mind blade is its wielder's size
             return blade ? ForkSunder.Grip.TwoHanded : weapon.BaseItem is 0 or SoulknifeRules.ThrownBlade ? ForkSunder.Grip.Light : ForkSunder.Grip.OneHanded;
@@ -30,8 +31,15 @@ public static class ForkWeapons
     {
         if (weapon == null) return 0;
         var t = w.Resources.TwoDA("fork_weaponuse");
+        // 586-3: a row may name its own weapon (optional column Weapon, a fork_weapons Label), so weapons made as the same base item keep their own rules;
+        // a row that names none stays the base item's.
+        int named = t.ColumnIndex("Weapon");
+        string label = named >= 0 ? OpenWinter.Game.Rules.ForkWeaponKind.Label(w, weapon) : "";
+        if (label.Length > 0)
+            for (int i = 0; i < t.RowCount; i++)
+                if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem && string.Equals(t.Get(i, "Weapon").Trim(), label, StringComparison.OrdinalIgnoreCase)) return t.GetInt(i, column, 0);
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem) return t.GetInt(i, column, 0);
+            if (t.GetInt(i, "BaseItem", -1) == weapon.BaseItem && (named < 0 || t.Get(i, "Weapon").Trim() is "" or "****")) return t.GetInt(i, column, 0);
         return 0;
     }
 
@@ -109,10 +117,37 @@ public static class ForkWeapons
     public static int ReloadCost(World w, Creature c, Item? weapon)
     {
         if (weapon == null || !ForkClassRules.Pnp(w)) return ReloadNone;
+        if (Magazine(w, weapon) > 0) return ReloadFullRound;   // a new magazine: a full-round action (PHB repeating crossbow)
         int kind = Use(w, weapon, "Reload");
         if (kind is not (1 or 2)) return ReloadNone;
         bool rapid = CreatureRules.HasFeat(w, c, CombatK.FeatRapidReload, ignoreUses: true) && UseOr(w, weapon, "RapidReload", 1) != 0;
         return kind + 1 - (rapid ? 1 : 0);
+    }
+
+    /// <summary>The shots a magazine holds (fork_weaponuse Magazine: 5 for a repeating crossbow); 0 for a weapon without one, and under the classic rules.</summary>
+    public static int Magazine(World w, Item? weapon) => weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, UseOr(w, weapon, "Magazine", 0));
+
+    /// <summary>Item local int: a composite bow's Strength rating (request 522): each point wants one point of Strength modifier.</summary>
+    public const string CompositeLocal = "OW_COMPOSITE_RATING";
+
+    /// <summary>The Strength rating of a composite bow (0 for none, and under the classic rules).</summary>
+    public static int CompositeRating(World w, Item? weapon) =>
+        weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, weapon.Locals.Ints.GetValueOrDefault(CompositeLocal));
+
+    /// <summary>fork_weaponuse SetAgainstCharge 1: a weapon that may be set against a charge (PHB p.113: spear, longspear and the like); tabletop only.</summary>
+    public static bool SetsAgainstCharge(World w, Item? weapon) =>
+        weapon != null && ForkClassRules.Pnp(w) && (UseOr(w, weapon, "SetAgainstCharge", 0) == 1 || BayonetSetsAgainstCharge(w, weapon));
+
+    /// <summary>Request 586 item 11: a crossbow with a bayonet (fork_gear Blade names the spear it counts as) may be set against a charge when that spear may.</summary>
+    static bool BayonetSetsAgainstCharge(World w, Item weapon)
+    {
+        int blade = Rules.ForkGear.BladeBase(w, weapon);
+        if (blade < 0) return false;
+        var t = w.Resources.TwoDA("fork_weaponuse");
+        if (t.ColumnIndex("SetAgainstCharge") < 0) return false;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == blade) return t.GetInt(i, "SetAgainstCharge", 0) == 1;
+        return false;
     }
 
     static int UseOr(World w, Item weapon, string column, int otherwise)
@@ -140,6 +175,7 @@ public static class ForkWeapons
     {
         // Four legs steady nobody in the air.
         if (CreatureRules.IsFlying(c)) return 0;
+        int gear = Rules.ForkGear.StableBonus(w, c);   // 586-9: stability weights
         var t = w.Resources.TwoDA("fork_stable");
         int best = 0;
         for (int i = 0; i < t.RowCount; i++)
@@ -147,6 +183,6 @@ public static class ForkWeapons
             else if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
                 || t.GetInt(i, "Appearance", -1) is >= 0 and var look && c.AppearanceType == look
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
-        return best;
+        return best + gear;
     }
 }

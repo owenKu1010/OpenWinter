@@ -1,0 +1,3852 @@
+{
+ "module": {
+  "name": "OW_Stage",
+  "description": "AI 城主的舞台：没有剧情的通用场景范本，城主复制来开新场景。只用原版资源。",
+  "haks": [],
+  "tlk": "",
+  "entry": "ow_stage_start",
+  "events": {},
+  "ints": {},
+  "tag": "OW_STAGE",
+  "id": "OW_STAGE_ZH_01",
+  "scripts": "",
+  "files": [
+   "fork_ai_scenes.2da"
+  ]
+ },
+ "areas": [
+  {
+   "resref": "stg_tavern",
+   "tag": "STG_TAVERN",
+   "name": "酒馆",
+   "tileset": "tin01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "W": "Wall",
+     "I": "Inn"
+    },
+    "corners": [
+     "WWWWW",
+     "WIIWW",
+     "WIIWW",
+     "WIIWW",
+     "WWWWW"
+    ],
+    "groups": [
+     {
+      "name": "DoorInn01",
+      "at": [
+       1,
+       0
+      ],
+      "turns": 3
+     },
+     {
+      "name": "KitchenRoom",
+      "at": [
+       3,
+       0
+      ],
+      "turns": 1
+     },
+     {
+      "name": "InnRoom",
+      "at": [
+       3,
+       2
+      ],
+      "turns": 1
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 2109520,
+    "sunDiffuse": 3168400,
+    "main1": 29,
+    "main2": 28,
+    "source1": 31,
+    "source2": 30,
+    "skyBox": 0,
+    "shadowOpacity": 70
+   },
+   "sound": {
+    "musicDay": 22,
+    "musicNight": 23,
+    "musicBattle": 34,
+    "ambientDay": 7,
+    "ambientNight": 8,
+    "ambientDayVolume": 45,
+    "ambientNightVolume": 35
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_start",
+     "at": [
+      15,
+      8
+     ],
+     "facing": 90
+    },
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      13,
+      8
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      36,
+      4
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      9,
+      17
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      21,
+      25
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_3",
+     "at": [
+      14,
+      31
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      34,
+      23
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      35,
+      5
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_nook_3",
+     "at": [
+      3,
+      37
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_table",
+     "at": [
+      8,
+      12
+     ],
+     "facing": 10.0,
+     "name": "桌子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      9.3,
+      12.03
+     ],
+     "facing": 181.19163824165813,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      7.5,
+      13.2
+     ],
+     "facing": 292.5424586962251,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      7.72,
+      10.73
+     ],
+     "facing": 77.54672365199269,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_table",
+     "at": [
+      20,
+      14
+     ],
+     "facing": 50.0,
+     "name": "桌子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      21.14,
+      14.62
+     ],
+     "facing": 208.62181433337713,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      18.98,
+      14.8
+     ],
+     "facing": 321.7941002153344,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      19.05,
+      13.11
+     ],
+     "facing": 43.28444584562931,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      20.61,
+      12.85
+     ],
+     "facing": 117.89994623873531,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_table",
+     "at": [
+      9,
+      24
+     ],
+     "facing": 80.0,
+     "name": "桌子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      9.22,
+      25.28
+     ],
+     "facing": 260.371786659471,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      7.7,
+      24.07
+     ],
+     "facing": 356.87478292209926,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      9.95,
+      23.11
+     ],
+     "facing": 136.6822841831193,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_tablepoor",
+     "at": [
+      21,
+      19
+     ],
+     "facing": 20.0,
+     "name": "桌子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      22.3,
+      18.97
+     ],
+     "facing": 178.49277117873095,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      20.36,
+      20.13
+     ],
+     "facing": 299.53565066719324,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      20.69,
+      17.74
+     ],
+     "facing": 76.22595945712567,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_tablefancy",
+     "at": [
+      35.5,
+      25.5
+     ],
+     "facing": 0.0,
+     "name": "桌子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      36.75,
+      25.87
+     ],
+     "facing": 196.3426062336019,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      34.27,
+      25.92
+     ],
+     "facing": 341.19009805748226,
+     "name": "椅子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_fireplace1",
+     "at": [
+      3,
+      21.5
+     ],
+     "facing": 0.0,
+     "name": "壁炉"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_keg",
+     "at": [
+      25.5,
+      36.5
+     ],
+     "facing": 114.0,
+     "name": "酒桶"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_brlstack1",
+     "at": [
+      27,
+      31
+     ],
+     "facing": 180.0,
+     "name": "酒桶堆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_mugbrnfl",
+     "at": [
+      15,
+      32.6
+     ],
+     "facing": 322.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_tnkrdwdfl",
+     "at": [
+      17.6,
+      32.4
+     ],
+     "facing": 321.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_candelabra",
+     "at": [
+      33.5,
+      27.5
+     ],
+     "facing": 298.0,
+     "name": "烛台"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_rugoriyel1",
+     "at": [
+      35,
+      25
+     ],
+     "facing": 0.0,
+     "name": "地毯"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bookshelf",
+     "at": [
+      37.5,
+      26.5
+     ],
+     "facing": 270.0,
+     "name": "书架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_cardtable1",
+     "at": [
+      25,
+      7
+     ],
+     "facing": 20.0,
+     "name": "牌桌"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stool01",
+     "at": [
+      26.5,
+      6
+     ],
+     "facing": 31.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stool01",
+     "at": [
+      24,
+      8.5
+     ],
+     "facing": 295.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_cookpot",
+     "at": [
+      35,
+      4
+     ],
+     "facing": 299.0,
+     "name": "汤锅"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sacks",
+     "at": [
+      36,
+      2
+     ],
+     "facing": 203.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_barrel",
+     "at": [
+      32.5,
+      2.5
+     ],
+     "facing": 25.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_meatrack1",
+     "at": [
+      33.5,
+      7.5
+     ],
+     "facing": 180.0,
+     "name": "肉架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_trophydeer",
+     "at": [
+      3,
+      30
+     ],
+     "facing": 0.0,
+     "name": "鹿头"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bench",
+     "at": [
+      4,
+      9
+     ],
+     "facing": 90.0,
+     "name": "长凳"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_drum01",
+     "at": [
+      4,
+      34
+     ],
+     "facing": 113.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_lutemah",
+     "at": [
+      5,
+      35.5
+     ],
+     "facing": 23.0,
+     "name": "摆设"
+    }
+   ],
+   "flags": 1,
+   "people": [
+    {
+     "template": "nw_innkeeper",
+     "at": [
+      15,
+      36.5
+     ],
+     "facing": 270,
+     "tag": "ow_stage_innkeeper",
+     "name": "酒馆老板",
+     "silent": true
+    }
+   ]
+  },
+  {
+   "resref": "stg_shop",
+   "tag": "STG_SHOP",
+   "name": "商店",
+   "tileset": "tin01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "W": "Wall",
+     "S": "Shop"
+    },
+    "corners": [
+     "WWWWW",
+     "WSSWW",
+     "WSSWW",
+     "WWWWW"
+    ],
+    "groups": [
+     {
+      "name": "DoorShop01",
+      "at": [
+       1,
+       0
+      ],
+      "turns": 3
+     },
+     {
+      "name": "ShopRoom",
+      "at": [
+       3,
+       1
+      ],
+      "turns": 1
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 3688536,
+    "sunDiffuse": 6324384,
+    "main1": 6,
+    "main2": 5,
+    "source1": 30,
+    "source2": 7,
+    "skyBox": 0
+   },
+   "sound": {
+    "musicDay": 26,
+    "musicNight": 26,
+    "musicBattle": 34,
+    "ambientDay": 72,
+    "ambientNight": 73,
+    "ambientDayVolume": 40,
+    "ambientNightVolume": 30
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      14,
+      8
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      36,
+      13
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      15,
+      19
+     ],
+     "facing": 270.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      7,
+      10
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_3",
+     "at": [
+      23,
+      12
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      33,
+      14
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      5,
+      25
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_3",
+     "at": [
+      26,
+      27
+     ],
+     "facing": 270.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_weaponrack",
+     "at": [
+      3,
+      21.5
+     ],
+     "facing": 0.0,
+     "name": "兵器架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_armoire",
+     "at": [
+      26,
+      26
+     ],
+     "facing": 180.0,
+     "name": "衣柜"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bookshelf",
+     "at": [
+      4,
+      11.5
+     ],
+     "facing": 0.0,
+     "name": "书架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chstdrwrs",
+     "at": [
+      26,
+      16
+     ],
+     "facing": 180.0,
+     "name": "抽屉柜"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_rackshld01",
+     "at": [
+      9,
+      27
+     ],
+     "facing": 270.0,
+     "name": "盾架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_potclaylg",
+     "at": [
+      22,
+      5
+     ],
+     "facing": 285.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_potclaymed",
+     "at": [
+      23.2,
+      4.2
+     ],
+     "facing": 68.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box1",
+     "at": [
+      34,
+      13
+     ],
+     "facing": 148.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box2",
+     "at": [
+      37,
+      14
+     ],
+     "facing": 214.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chest2",
+     "at": [
+      37,
+      12.5
+     ],
+     "facing": 180.0,
+     "name": "箱子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sacks",
+     "at": [
+      34,
+      12
+     ],
+     "facing": 73.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_globe",
+     "at": [
+      8,
+      6
+     ],
+     "facing": 276.0,
+     "name": "地球仪"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pottedplant",
+     "at": [
+      25,
+      3
+     ],
+     "facing": 60.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_candelabra",
+     "at": [
+      24,
+      24
+     ],
+     "facing": 0.0,
+     "name": "烛台"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_basket01",
+     "at": [
+      6,
+      24
+     ],
+     "facing": 292.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_tomepile",
+     "at": [
+      8,
+      14
+     ],
+     "facing": 157.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      23,
+      20
+     ],
+     "facing": 286.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_rugrectred",
+     "at": [
+      15,
+      9
+     ],
+     "facing": 0.0,
+     "name": "地毯"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box3",
+     "at": [
+      33,
+      16.5
+     ],
+     "facing": 349.0,
+     "name": "摆设"
+    }
+   ],
+   "flags": 1
+  },
+  {
+   "resref": "stg_camp",
+   "tag": "STG_CAMP",
+   "name": "营地",
+   "tileset": "ttf01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "F": "Forest"
+    },
+    "corners": [
+     "FFFFF",
+     "FFFFF",
+     "FFFFF",
+     "FFFFF",
+     "FFFFF"
+    ],
+    "paths": [
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        0,
+        1
+       ],
+       [
+        1,
+        1
+       ]
+      ],
+      "from": "W"
+     },
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        3,
+        0
+       ],
+       [
+        3,
+        1
+       ]
+      ],
+      "from": "S"
+     }
+    ],
+    "groups": [
+     {
+      "name": "Camp01_2x2",
+      "at": [
+       1,
+       2
+      ]
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 5267536,
+    "sunDiffuse": 9478304,
+    "moonAmbient": 3153952,
+    "moonDiffuse": 6307904,
+    "main1": 1,
+    "main2": 8,
+    "source1": 31,
+    "source2": 29,
+    "dayNight": true,
+    "skyBox": 1,
+    "wind": 1,
+    "fogClip": 60
+   },
+   "sound": {
+    "musicDay": 65,
+    "musicNight": 6,
+    "musicBattle": 35,
+    "ambientDay": 49,
+    "ambientNight": 53
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      6,
+      15
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      35,
+      6
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      12,
+      14
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      35,
+      12
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      22,
+      21
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      25,
+      14
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_3",
+     "at": [
+      8,
+      24
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      6,
+      34
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      36,
+      34
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_3",
+     "at": [
+      34,
+      22
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_campfrwpot",
+     "at": [
+      24,
+      18.5
+     ],
+     "facing": 0.0,
+     "name": "篝火"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bedrolls",
+     "at": [
+      20,
+      16.5
+     ],
+     "facing": 92.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bedrolls",
+     "at": [
+      28.5,
+      20
+     ],
+     "facing": 52.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_woodpile",
+     "at": [
+      27,
+      22
+     ],
+     "facing": 297.0,
+     "name": "柴堆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sacks",
+     "at": [
+      13,
+      22
+     ],
+     "facing": 292.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_barrel",
+     "at": [
+      12.5,
+      24
+     ],
+     "facing": 327.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_lootbag2",
+     "at": [
+      14,
+      20.5
+     ],
+     "facing": 96.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_emptywagon",
+     "at": [
+      6,
+      8
+     ],
+     "facing": 30.0,
+     "name": "马车"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_meatrack2",
+     "at": [
+      31,
+      29
+     ],
+     "facing": 200.0,
+     "name": "肉架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_weaponrack",
+     "at": [
+      32,
+      26
+     ],
+     "facing": 180.0,
+     "name": "兵器架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      1.82,
+      32.26
+     ],
+     "facing": 32.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      1.5,
+      28.5
+     ],
+     "facing": 254.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      2.79,
+      27.4
+     ],
+     "facing": 160.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      31.17,
+      30.62
+     ],
+     "facing": 185.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      33.16,
+      32.59
+     ],
+     "facing": 357.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      34.26,
+      28.62
+     ],
+     "facing": 153.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushsm01",
+     "at": [
+      7.2,
+      3.55
+     ],
+     "facing": 229.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushsm01",
+     "at": [
+      9.3,
+      6.89
+     ],
+     "facing": 60.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushsm01",
+     "at": [
+      8.39,
+      3.88
+     ],
+     "facing": 175.0,
+     "name": "灌木"
+    }
+   ],
+   "flags": 4
+  },
+  {
+   "resref": "stg_forest_road",
+   "tag": "STG_FOREST_ROAD",
+   "name": "林间道路",
+   "tileset": "ttf01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "F": "Forest",
+     "C": "Cliff"
+    },
+    "corners": [
+     "FFFFFFFFF",
+     "FFFFFFFFF",
+     "FFFFFFFFF",
+     "FFFFFFFFF",
+     "FFFFFFFFF",
+     "FFFFFFFFF",
+     "FFFFFFCCF",
+     "FFFFFFCCF",
+     "FFFFFFFFF"
+    ],
+    "paths": [
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        0,
+        3
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        3
+       ],
+       [
+        3,
+        3
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        6,
+        3
+       ],
+       [
+        7,
+        3
+       ]
+      ],
+      "from": "W",
+      "to": "E"
+     },
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        4
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        2,
+        5
+       ],
+       [
+        3,
+        5
+       ],
+       [
+        4,
+        5
+       ],
+       [
+        5,
+        5
+       ],
+       [
+        6,
+        5
+       ],
+       [
+        6,
+        4
+       ],
+       [
+        6,
+        3
+       ]
+      ]
+     },
+     {
+      "crosser": "Stream",
+      "cells": [
+       [
+        4,
+        7
+       ],
+       [
+        4,
+        6
+       ],
+       [
+        4,
+        5
+       ],
+       [
+        4,
+        4
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        4,
+        1
+       ],
+       [
+        4,
+        0
+       ]
+      ],
+      "from": "N",
+      "to": "S"
+     }
+    ],
+    "groups": []
+   },
+   "light": {
+    "sunAmbient": 4214848,
+    "sunDiffuse": 8429712,
+    "moonAmbient": 3153952,
+    "moonDiffuse": 5259328,
+    "main1": 1,
+    "main2": 9,
+    "dayNight": true,
+    "skyBox": 1,
+    "wind": 2,
+    "fogClip": 70,
+    "sunFog": 8,
+    "sunFogColor": 5267536
+   },
+   "sound": {
+    "musicDay": 4,
+    "musicNight": 6,
+    "musicBattle": 35,
+    "ambientDay": 50,
+    "ambientNight": 54
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      6,
+      35
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      74,
+      35
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      66,
+      2
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      14,
+      36
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      66,
+      36
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      30,
+      55
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      45,
+      34
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      52,
+      6
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      12,
+      70
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_heart_1",
+     "at": [
+      42,
+      54
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      23.04,
+      18.5
+     ],
+     "facing": 20.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      23.16,
+      14.23
+     ],
+     "facing": 285.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      14.07,
+      12.07
+     ],
+     "facing": 160.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      17.49,
+      18.5
+     ],
+     "facing": 254.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      15.5,
+      12.53
+     ],
+     "facing": 47.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_treeautumn",
+     "at": [
+      64.19,
+      68.48
+     ],
+     "facing": 340.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_treeautumn",
+     "at": [
+      64.84,
+      72.09
+     ],
+     "facing": 158.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_treeautumn",
+     "at": [
+      56.4,
+      65.22
+     ],
+     "facing": 228.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_treeautumn",
+     "at": [
+      58.5,
+      74.05
+     ],
+     "facing": 342.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_fern",
+     "at": [
+      27.21,
+      28.99
+     ],
+     "facing": 181.0,
+     "name": "蕨"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_fern",
+     "at": [
+      31.23,
+      27.17
+     ],
+     "facing": 30.0,
+     "name": "蕨"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_fern",
+     "at": [
+      30.62,
+      28.08
+     ],
+     "facing": 126.0,
+     "name": "蕨"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_fern",
+     "at": [
+      26.14,
+      27.88
+     ],
+     "facing": 254.0,
+     "name": "蕨"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_boulder",
+     "at": [
+      48.5,
+      13.41
+     ],
+     "facing": 281.0,
+     "name": "巨石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_boulder",
+     "at": [
+      46.64,
+      14.03
+     ],
+     "facing": 220.0,
+     "name": "巨石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_boulder",
+     "at": [
+      48.5,
+      11.5
+     ],
+     "facing": 212.0,
+     "name": "巨石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      14.26,
+      49.64
+     ],
+     "facing": 194.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      12.55,
+      49.31
+     ],
+     "facing": 90.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      12.45,
+      53.43
+     ],
+     "facing": 6.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      5.98,
+      50.38
+     ],
+     "facing": 134.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushgrs01",
+     "at": [
+      69.48,
+      52.56
+     ],
+     "facing": 273.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushgrs01",
+     "at": [
+      67.29,
+      52.91
+     ],
+     "facing": 64.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushgrs01",
+     "at": [
+      68.6,
+      46.43
+     ],
+     "facing": 316.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_bushgrs01",
+     "at": [
+      67.52,
+      46.35
+     ],
+     "facing": 233.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_signpost",
+     "at": [
+      12,
+      33
+     ],
+     "facing": 0.0,
+     "name": "路牌"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_milestone1",
+     "at": [
+      70,
+      33
+     ],
+     "facing": 0.0,
+     "name": "里程碑"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_woodpile",
+     "at": [
+      24,
+      60
+     ],
+     "facing": 348.0,
+     "name": "柴堆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_ruinwagon",
+     "at": [
+      34,
+      41.5
+     ],
+     "facing": 15.0,
+     "name": "破马车"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_carvnwhl1",
+     "at": [
+      36.5,
+      38.5
+     ],
+     "facing": 286.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_rock1",
+     "at": [
+      46,
+      58
+     ],
+     "facing": 200.0,
+     "name": "摆设"
+    }
+   ],
+   "flags": 4
+  },
+  {
+   "resref": "stg_cave",
+   "tag": "STG_CAVE",
+   "name": "洞穴",
+   "tileset": "tdm01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "W": "Wall",
+     "F": "Floor",
+     "A": "Water"
+    },
+    "corners": [
+     "WWWWWWWWW",
+     "WFFWWWFFW",
+     "WFFWWWFAW",
+     "WWFFFFFAW",
+     "WWFWWWFFW",
+     "WWFWWWFWW",
+     "WFFFFFFFW",
+     "WFFWWWFFW",
+     "WWWWWWWWW"
+    ],
+    "groups": [
+     {
+      "name": "Exit01",
+      "at": [
+       1,
+       0
+      ],
+      "turns": 2
+     },
+     {
+      "name": "Exit01",
+      "at": [
+       6,
+       0
+      ],
+      "turns": 2
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 1053720,
+    "sunDiffuse": 2109504,
+    "main1": 16,
+    "main2": 0,
+    "source1": 13,
+    "source2": 0,
+    "skyBox": 0,
+    "shadowOpacity": 90,
+    "fogClip": 30,
+    "sunFog": 20,
+    "sunFogColor": 1052688
+   },
+   "sound": {
+    "musicDay": 9,
+    "musicNight": 9,
+    "musicBattle": 37,
+    "ambientDay": 60,
+    "ambientNight": 61,
+    "envAudio": 8
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      15,
+      10
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      65,
+      10
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      15,
+      17
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      65,
+      17
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      6,
+      70
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      40,
+      22
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      40,
+      50
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      15,
+      70
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      25,
+      40
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_heart_1",
+     "at": [
+      66,
+      70
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_stones",
+     "at": [
+      14.32,
+      59.25
+     ],
+     "facing": 246.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_stones",
+     "at": [
+      15.1,
+      56.99
+     ],
+     "facing": 34.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_stones",
+     "at": [
+      18.16,
+      57.79
+     ],
+     "facing": 56.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      21.29,
+      31.12
+     ],
+     "facing": 0.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      19.87,
+      29.05
+     ],
+     "facing": 186.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_mushroom1",
+     "at": [
+      10.96,
+      65.1
+     ],
+     "facing": 106.0,
+     "name": "蘑菇"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_mushroom1",
+     "at": [
+      10.81,
+      64.96
+     ],
+     "facing": 129.0,
+     "name": "蘑菇"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_mushroom1",
+     "at": [
+      14.35,
+      65.33
+     ],
+     "facing": 242.0,
+     "name": "蘑菇"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bones",
+     "at": [
+      62,
+      52
+     ],
+     "facing": 62.0,
+     "name": "骸骨"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pileskulls",
+     "at": [
+      64,
+      68
+     ],
+     "facing": 59.0,
+     "name": "头骨堆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_waterdrip",
+     "at": [
+      70,
+      72
+     ],
+     "facing": 0.0,
+     "name": "滴水"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_flamesmall",
+     "at": [
+      40,
+      20
+     ],
+     "facing": 0.0,
+     "name": "火堆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bedrolls",
+     "at": [
+      46,
+      21
+     ],
+     "facing": 249.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_lootbag3",
+     "at": [
+      16,
+      72
+     ],
+     "facing": 238.0,
+     "name": "破包"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_spdcocoon",
+     "at": [
+      26,
+      46
+     ],
+     "facing": 245.0,
+     "name": "蛛网茧"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_fungus",
+     "at": [
+      58,
+      24
+     ],
+     "facing": 247.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_mushroom2",
+     "at": [
+      60,
+      40
+     ],
+     "facing": 159.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_shroomblu1",
+     "at": [
+      24,
+      36
+     ],
+     "facing": 43.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bones",
+     "at": [
+      20,
+      12
+     ],
+     "facing": 73.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_boulder",
+     "at": [
+      18.5,
+      33
+     ],
+     "facing": 52.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_spearcorpse",
+     "at": [
+      70,
+      14
+     ],
+     "facing": 0.0,
+     "name": "尸体"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_mushroom3",
+     "at": [
+      56,
+      70
+     ],
+     "facing": 175.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_deadtree",
+     "at": [
+      4,
+      20
+     ],
+     "facing": 135.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_puddle1",
+     "at": [
+      58.3,
+      30.23
+     ],
+     "facing": 264.0,
+     "name": "水洼"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_puddle1",
+     "at": [
+      61.94,
+      30.28
+     ],
+     "facing": 270.0,
+     "name": "水洼"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stone12a",
+     "at": [
+      27.78,
+      54.62
+     ],
+     "facing": 13.0,
+     "name": "石块"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stone12a",
+     "at": [
+      30.13,
+      49.46
+     ],
+     "facing": 329.0,
+     "name": "石块"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stone12a",
+     "at": [
+      32.25,
+      49.39
+     ],
+     "facing": 133.0,
+     "name": "石块"
+    }
+   ],
+   "flags": 7
+  },
+  {
+   "resref": "stg_dungeon",
+   "tag": "STG_DUNGEON",
+   "name": "地城房间",
+   "tileset": "tde01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "W": "Wall",
+     "F": "Floor"
+    },
+    "corners": [
+     "WWWWWWWWWWW",
+     "WWWWWWWWWWW",
+     "WWWWWWWFFWW",
+     "WFFWWWWFFWW",
+     "WFFWFFWWWWW",
+     "WFFWFFWWWWW",
+     "WWWWWWWFWWW",
+     "WWWWWWWFWWW",
+     "WFWWFFWFWFW",
+     "WFWWFFWWWFW",
+     "WWWWWWWWWWW"
+    ],
+    "paths": [
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        3,
+        1
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        4,
+        2
+       ],
+       [
+        4,
+        3
+       ],
+       [
+        4,
+        4
+       ]
+      ]
+     },
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        3
+       ],
+       [
+        1,
+        4
+       ]
+      ]
+     },
+     {
+      "crosser": "Doorway",
+      "cells": [
+       [
+        5,
+        1
+       ],
+       [
+        6,
+        1
+       ]
+      ]
+     },
+     {
+      "crosser": "Doorway",
+      "cells": [
+       [
+        7,
+        1
+       ],
+       [
+        8,
+        1
+       ]
+      ]
+     },
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        7,
+        4
+       ],
+       [
+        7,
+        5
+       ],
+       [
+        7,
+        6
+       ]
+      ]
+     },
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        2,
+        7
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        4,
+        7
+       ],
+       [
+        5,
+        7
+       ],
+       [
+        6,
+        7
+       ]
+      ]
+     },
+     {
+      "crosser": "Corridor",
+      "cells": [
+       [
+        4,
+        6
+       ],
+       [
+        4,
+        7
+       ]
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "name": "Exit01",
+      "at": [
+       4,
+       0
+      ],
+      "turns": 2
+     },
+     {
+      "name": "Exit01",
+      "at": [
+       1,
+       7
+      ]
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 789520,
+    "sunDiffuse": 1581096,
+    "main1": 24,
+    "main2": 0,
+    "source1": 29,
+    "source2": 28,
+    "skyBox": 0,
+    "shadowOpacity": 90,
+    "fogClip": 30
+   },
+   "sound": {
+    "musicDay": 13,
+    "musicNight": 14,
+    "musicBattle": 38,
+    "ambientDay": 57,
+    "ambientNight": 58,
+    "envAudio": 10
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      45,
+      9
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      15,
+      72
+     ],
+     "facing": 270.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      45,
+      18
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      12,
+      62
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_3",
+     "at": [
+      75,
+      52
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      45,
+      45
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      8,
+      15
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_3",
+     "at": [
+      70,
+      20
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      90,
+      12
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      5,
+      22
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_3",
+     "at": [
+      28,
+      76
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_heart_1",
+     "at": [
+      80,
+      74
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      92,
+      20
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_hidden_2",
+     "at": [
+      86,
+      84
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_brazier",
+     "at": [
+      36,
+      50
+     ],
+     "facing": 0.0,
+     "name": "火盆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_brazier",
+     "at": [
+      54,
+      56
+     ],
+     "facing": 0.0,
+     "name": "火盆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sarco1",
+     "at": [
+      81.5,
+      81.5
+     ],
+     "facing": 90.0,
+     "name": "石棺"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_statue1",
+     "at": [
+      81.5,
+      72
+     ],
+     "facing": 45.0,
+     "name": "雕像"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pillar2",
+     "at": [
+      66,
+      80
+     ],
+     "facing": 0.0,
+     "name": "石柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bones",
+     "at": [
+      8,
+      52
+     ],
+     "facing": 265.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chest3",
+     "at": [
+      92,
+      18
+     ],
+     "facing": 180.0,
+     "name": "箱子"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bookpiles",
+     "at": [
+      86,
+      8
+     ],
+     "facing": 187.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_flrshackles",
+     "at": [
+      74,
+      66
+     ],
+     "facing": 0.0,
+     "name": "镣铐"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_torture1",
+     "at": [
+      78,
+      68
+     ],
+     "facing": 180.0,
+     "name": "刑具"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      30,
+      74
+     ],
+     "facing": 85.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pileskulls",
+     "at": [
+      34,
+      72
+     ],
+     "facing": 182.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_barrel",
+     "at": [
+      4,
+      22
+     ],
+     "facing": 114.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box3",
+     "at": [
+      6,
+      6
+     ],
+     "facing": 272.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_candelabra",
+     "at": [
+      52,
+      14
+     ],
+     "facing": 0.0,
+     "name": "烛台"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_throneevil",
+     "at": [
+      85,
+      82
+     ],
+     "facing": 270.0,
+     "name": "王座"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pillar1",
+     "at": [
+      36,
+      8
+     ],
+     "facing": 277.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pillar1",
+     "at": [
+      54,
+      8
+     ],
+     "facing": 257.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_fallentimber",
+     "at": [
+      41.5,
+      18
+     ],
+     "facing": 168.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bloodstain",
+     "at": [
+      48,
+      12
+     ],
+     "facing": 325.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_cot",
+     "at": [
+      6,
+      21.5
+     ],
+     "facing": 114.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_table",
+     "at": [
+      10,
+      10
+     ],
+     "facing": 313.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_chair",
+     "at": [
+      12,
+      8.5
+     ],
+     "facing": 99.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sarco2",
+     "at": [
+      8,
+      66
+     ],
+     "facing": 0.0,
+     "name": "石棺"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sarco3",
+     "at": [
+      12,
+      56
+     ],
+     "facing": 0.0,
+     "name": "石棺"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "nw_plc_candle1",
+     "at": [
+      6,
+      70
+     ],
+     "facing": 122.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_runecircle",
+     "at": [
+      41.5,
+      46
+     ],
+     "facing": 0.0,
+     "name": "符文圈"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_statue2",
+     "at": [
+      38,
+      62
+     ],
+     "facing": 270.0,
+     "name": "雕像"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_weaponrack",
+     "at": [
+      72,
+      21.5
+     ],
+     "facing": 270.0,
+     "name": "兵器架"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_barrel",
+     "at": [
+      66,
+      16
+     ],
+     "facing": 205.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box2",
+     "at": [
+      68,
+      18
+     ],
+     "facing": 116.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_treasuremed",
+     "at": [
+      94,
+      22
+     ],
+     "facing": 270.0,
+     "name": "宝物"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_candelabra",
+     "at": [
+      70,
+      84
+     ],
+     "facing": 0.0,
+     "name": "烛台"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_candelabra",
+     "at": [
+      86,
+      66
+     ],
+     "facing": 0.0,
+     "name": "烛台"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_flrblood1",
+     "at": [
+      78,
+      74
+     ],
+     "facing": 102.0,
+     "name": "摆设"
+    }
+   ],
+   "flags": 3,
+   "secrets": [
+    [
+     80,
+     15,
+     20
+    ]
+   ]
+  },
+  {
+   "resref": "stg_ruins",
+   "tag": "STG_RUINS",
+   "name": "废墟",
+   "tileset": "tdr01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "W": "Wall",
+     "P": "Plaza",
+     "C": "Chasm"
+    },
+    "corners": [
+     "WWWWWWWWW",
+     "WPPPPPPPW",
+     "WPPPPPPPW",
+     "WPPPCCPPW",
+     "WPPPCCPPW",
+     "WPPPPPPPW",
+     "WPPPPPPPW",
+     "WPPPPPPPW",
+     "WWWWWWWWW"
+    ],
+    "groups": [
+     {
+      "name": "ExteriorExit01",
+      "at": [
+       1,
+       0
+      ],
+      "turns": 2
+     },
+     {
+      "name": "ExteriorExit01",
+      "at": [
+       7,
+       5
+      ],
+      "turns": 3
+     },
+     {
+      "name": "ExteriorRuinedTower_2x2",
+      "at": [
+       5,
+       5
+      ]
+     },
+     {
+      "name": "ExteriorStairsDown_2x2",
+      "at": [
+       1,
+       5
+      ]
+     },
+     {
+      "name": "ExteriorStage_2x2",
+      "at": [
+       5,
+       1
+      ]
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 3160128,
+    "sunDiffuse": 6320256,
+    "moonAmbient": 2103320,
+    "moonDiffuse": 4206640,
+    "main1": 1,
+    "main2": 0,
+    "source1": 29,
+    "source2": 0,
+    "dayNight": true,
+    "skyBox": 1,
+    "wind": 2,
+    "fogClip": 50,
+    "sunFog": 15,
+    "sunFogColor": 4212816,
+    "shadowOpacity": 80
+   },
+   "sound": {
+    "musicDay": 7,
+    "musicNight": 7,
+    "musicBattle": 37,
+    "ambientDay": 96,
+    "ambientNight": 97
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      15,
+      9
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      70,
+      55
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      15,
+      17
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      62,
+      55
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      17,
+      60,
+      -4
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      30,
+      30
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      44,
+      70
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      12,
+      48
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      70,
+      12
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_heart_1",
+     "at": [
+      60,
+      20,
+      3.0
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_heart_2",
+     "at": [
+      24,
+      52
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_ruinedpillar",
+     "at": [
+      30.99,
+      19.55
+     ],
+     "facing": 14.0,
+     "name": "断柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_ruinedpillar",
+     "at": [
+      40.43,
+      19.64
+     ],
+     "facing": 241.0,
+     "name": "断柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_ruinedpillar",
+     "at": [
+      34.7,
+      25.15
+     ],
+     "facing": 176.0,
+     "name": "断柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      61.4,
+      41.58
+     ],
+     "facing": 178.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      69.26,
+      39.05
+     ],
+     "facing": 112.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_rubble",
+     "at": [
+      68.97,
+      42.22
+     ],
+     "facing": 172.0,
+     "name": "碎石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_cityrubble1",
+     "at": [
+      26.17,
+      48.5
+     ],
+     "facing": 312.0,
+     "name": "瓦砾"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_cityrubble1",
+     "at": [
+      27.01,
+      41.85
+     ],
+     "facing": 334.0,
+     "name": "瓦砾"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_ivy12a",
+     "at": [
+      42.68,
+      73.47
+     ],
+     "facing": 338.0,
+     "name": "藤蔓"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_ivy12a",
+     "at": [
+      47.53,
+      72.37
+     ],
+     "facing": 102.0,
+     "name": "藤蔓"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_statue3",
+     "at": [
+      31.5,
+      51.5
+     ],
+     "facing": 90.0,
+     "name": "残像"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_brokenpillar",
+     "at": [
+      52,
+      32
+     ],
+     "facing": 244.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_headstone",
+     "at": [
+      70,
+      30
+     ],
+     "facing": 91.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_brazier",
+     "at": [
+      48,
+      62
+     ],
+     "facing": 0.0,
+     "name": "火盆"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_overgrownrui",
+     "at": [
+      15,
+      35
+     ],
+     "facing": 0.0,
+     "name": "长满草的残垣"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_runestone1",
+     "at": [
+      30,
+      8
+     ],
+     "facing": 0.0,
+     "name": "符文石"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_urn",
+     "at": [
+      20,
+      30
+     ],
+     "facing": 222.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_pillar3",
+     "at": [
+      40,
+      28
+     ],
+     "facing": 325.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_moss",
+     "at": [
+      70,
+      70
+     ],
+     "facing": 170.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bones",
+     "at": [
+      8,
+      70
+     ],
+     "facing": 44.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "x0_fenceruined",
+     "at": [
+      61.5,
+      34
+     ],
+     "facing": 0.0,
+     "name": "残破的栅栏"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_well",
+     "at": [
+      62,
+      72
+     ],
+     "facing": 0.0,
+     "name": "枯井"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed12a",
+     "at": [
+      26.55,
+      13.31
+     ],
+     "facing": 202.0,
+     "name": "杂草"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed12a",
+     "at": [
+      20.7,
+      19.01
+     ],
+     "facing": 43.0,
+     "name": "杂草"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed12a",
+     "at": [
+      24.57,
+      15.32
+     ],
+     "facing": 65.0,
+     "name": "杂草"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed13a",
+     "at": [
+      69.98,
+      66.7
+     ],
+     "facing": 238.0,
+     "name": "杂草"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed13a",
+     "at": [
+      66.91,
+      63.54
+     ],
+     "facing": 305.0,
+     "name": "杂草"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_weed13a",
+     "at": [
+      70.18,
+      65.48
+     ],
+     "facing": 179.0,
+     "name": "杂草"
+    }
+   ],
+   "flags": 0
+  },
+  {
+   "resref": "stg_square",
+   "tag": "STG_SQUARE",
+   "name": "村庄广场",
+   "tileset": "tno01",
+   "terrain": null,
+   "map": null,
+   "paint": {
+    "legend": {
+     "G": "Grass",
+     "D": "Dirt"
+    },
+    "corners": [
+     "GGGGGGGGG",
+     "GGGGGGGGG",
+     "GGDDDDDGG",
+     "GGDDDDDGG",
+     "GGDDDDDGG",
+     "GGDDDDDGG",
+     "GGDDDDDGG",
+     "GGGGGGGGG",
+     "GGGGGGGGG"
+    ],
+    "paths": [
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        0,
+        4
+       ],
+       [
+        1,
+        4
+       ]
+      ],
+      "from": "W"
+     },
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        7,
+        4
+       ],
+       [
+        6,
+        4
+       ]
+      ],
+      "from": "E"
+     },
+     {
+      "crosser": "Road",
+      "cells": [
+       [
+        4,
+        0
+       ],
+       [
+        4,
+        1
+       ]
+      ],
+      "from": "S"
+     }
+    ],
+    "groups": [
+     {
+      "name": "MarketStall_2x2 m54",
+      "at": [
+       2,
+       4
+      ]
+     },
+     {
+      "name": "well_grass",
+      "at": [
+       4,
+       4
+      ]
+     },
+     {
+      "name": "House_Inn_2x2",
+      "at": [
+       5,
+       6
+      ]
+     },
+     {
+      "name": "MarketStall02",
+      "at": [
+       5,
+       3
+      ]
+     },
+     {
+      "name": "Thatch_House_1",
+      "at": [
+       1,
+       1
+      ]
+     },
+     {
+      "name": "Thatch_House_2",
+      "at": [
+       6,
+       1
+      ]
+     },
+     {
+      "name": "house 1x1 m61",
+      "at": [
+       1,
+       6
+      ]
+     }
+    ]
+   },
+   "light": {
+    "sunAmbient": 5269624,
+    "sunDiffuse": 10533064,
+    "moonAmbient": 3156008,
+    "moonDiffuse": 6312016,
+    "main1": 2,
+    "main2": 4,
+    "source1": 30,
+    "source2": 0,
+    "dayNight": true,
+    "skyBox": 1,
+    "wind": 1,
+    "fogClip": 80
+   },
+   "sound": {
+    "musicDay": 20,
+    "musicNight": 3,
+    "musicBattle": 34,
+    "ambientDay": 15,
+    "ambientNight": 17
+   },
+   "waypoints": [
+    {
+     "tag": "ow_stage_entry_1",
+     "at": [
+      6,
+      45
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_entry_2",
+     "at": [
+      74,
+      45
+     ],
+     "facing": 180.0
+    },
+    {
+     "tag": "ow_stage_entry_3",
+     "at": [
+      45,
+      6
+     ],
+     "facing": 90.0
+    },
+    {
+     "tag": "ow_stage_gate_1",
+     "at": [
+      15,
+      45
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_2",
+     "at": [
+      45,
+      15
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_gate_3",
+     "at": [
+      66,
+      45
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_hidden_1",
+     "at": [
+      66,
+      79
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_1",
+     "at": [
+      38,
+      38
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_mid_2",
+     "at": [
+      52,
+      50
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_1",
+     "at": [
+      12,
+      72
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_nook_2",
+     "at": [
+      72,
+      12
+     ],
+     "facing": 0.0
+    },
+    {
+     "tag": "ow_stage_heart_1",
+     "at": [
+      44,
+      56
+     ],
+     "facing": 0.0
+    }
+   ],
+   "placeables": [
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stallmark1",
+     "at": [
+      32,
+      31.5
+     ],
+     "facing": 90.0,
+     "name": "货摊"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_stallmark3",
+     "at": [
+      58,
+      42
+     ],
+     "facing": 180.0,
+     "name": "货摊"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_haybundle",
+     "at": [
+      36,
+      25
+     ],
+     "facing": 79.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_barrel",
+     "at": [
+      60,
+      30
+     ],
+     "facing": 280.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_box2",
+     "at": [
+      61.5,
+      31.5
+     ],
+     "facing": 280.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_sacks",
+     "at": [
+      30,
+      33
+     ],
+     "facing": 67.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_fullwagon",
+     "at": [
+      64,
+      21.5
+     ],
+     "facing": 120.0,
+     "name": "满载马车"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_lamppost",
+     "at": [
+      38,
+      52
+     ],
+     "facing": 0.0,
+     "name": "灯柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_lamppost",
+     "at": [
+      54,
+      36
+     ],
+     "facing": 0.0,
+     "name": "灯柱"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_bench",
+     "at": [
+      48,
+      60
+     ],
+     "facing": 0.0,
+     "name": "长凳"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_signpost",
+     "at": [
+      20,
+      40
+     ],
+     "facing": 0.0,
+     "name": "路牌"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_watertrough",
+     "at": [
+      25,
+      58
+     ],
+     "facing": 0.0,
+     "name": "水槽"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_animalcage",
+     "at": [
+      18,
+      31.5
+     ],
+     "facing": 10.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_drum02",
+     "at": [
+      50,
+      28
+     ],
+     "facing": 7.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_stocks",
+     "at": [
+      71.5,
+      61.5
+     ],
+     "facing": 270.0,
+     "name": "刑枷"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_woodpile",
+     "at": [
+      10,
+      20
+     ],
+     "facing": 332.0,
+     "name": "摆设"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      68,
+      57
+     ],
+     "facing": 52.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      73,
+      58.5
+     ],
+     "facing": 269.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_tree",
+     "at": [
+      12,
+      75
+     ],
+     "facing": 71.0,
+     "name": "树"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_flower03",
+     "at": [
+      26.55,
+      71.53
+     ],
+     "facing": 108.0,
+     "name": "花"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_flower03",
+     "at": [
+      32.27,
+      70.4
+     ],
+     "facing": 256.0,
+     "name": "花"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "tm_pl_flower03",
+     "at": [
+      30.19,
+      73.22
+     ],
+     "facing": 132.0,
+     "name": "花"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      9.33,
+      54.24
+     ],
+     "facing": 31.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      13.7,
+      53.92
+     ],
+     "facing": 234.0,
+     "name": "灌木"
+    },
+    {
+     "tag": "ow_stage_prop",
+     "template": "plc_shrub",
+     "at": [
+      10.56,
+      52.65
+     ],
+     "facing": 264.0,
+     "name": "灌木"
+    }
+   ],
+   "flags": 0,
+   "ground": 5
+  }
+ ],
+ "dialogs": {},
+ "tests": []
+}

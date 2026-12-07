@@ -46,6 +46,9 @@ public static class LegalCharacterCheck
         s.Skills = new int[Math.Max(c.Skills.Length, w.Resources.TwoDA("skills").RowCount)];
         int carried = 0;
         var outside = ForkClassExtend.GivenOutsideLevels(c);   // caught up at login, owed picks
+        // What templates raise counts in the replay too. The history doesn't say at which level a template came, so only what
+        // raises is taken: a penalty would refuse levels taken before it.
+        var raised = Enumerable.Range(0, 6).Select(a => Math.Max(0, Rules.ForkTemplates.AbilityBonus(w, c, a))).ToArray();
         for (int i = 0; i < history.Count; i++)
         {
             var e = history[i];
@@ -61,6 +64,11 @@ public static class LegalCharacterCheck
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
             // A level taken before fork_classextend replays without it; owed bonus feats it used are offered again.
+            for (int a = 0; a < 6; a++)
+            {
+                if (raised[a] > 0) s.Locals.Ints[Rules.ForkTemplates.ReplayAbilityPrefix + a] = raised[a];
+                if (Rules.ForkTemplates.AbilityFloor(c, a) is > 0 and var floor) s.Locals.Ints[Rules.ForkTemplates.AbilityMinPrefix + a] = floor;
+            }
             s.Locals.Ints[ForkClassExtend.OffLocal] = e.GetInt(ForkClassExtend.MarkField) != 0 ? 0 : 1;
             foreach (var k in s.Locals.Ints.Keys.Where(k => k.StartsWith(ForkClassExtend.OwedLocal, StringComparison.Ordinal)).ToList()) s.Locals.Ints.Remove(k);
             if (e.GetInt(ForkClassExtend.OwedField) is > 0 and var owed) s.Locals.Ints[ForkClassExtend.OwedLocal + cls + "_" + ForkClassExtend.BonusFeat] = (int)owed;
@@ -88,7 +96,7 @@ public static class LegalCharacterCheck
             // A level a template gave (CreatureRules.TemplateLevelField) wasn't chosen: it isn't held to the class's own entry rules.
             bool gave = e.Has(CreatureRules.TemplateLevelField);
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment" && !gave)) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
-            if (e.GetInt("LvlStatHitDie") > plan.HitDie) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
+            if (e.GetInt("LvlStatHitDie") > Math.Max(plan.HitDie, Rules.ForkTemplates.HitDieOver(w, c))) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
             carried = Math.Max(0, plan.SkillPointsLeft);
             s = plan.After;
             s.RulesInitialised = true;
@@ -117,7 +125,7 @@ public static class LegalCharacterCheck
                         && !(Rules.PrcManeuvers.Exists(w, cc.Class) && Rules.ManeuverLearning.Entry(w, cc.Class, sp) is { } me && me.Level == lvl))
                         errors.Add(new("spells", $"{ProgressionRules.SpellName(w, sp)} wasn't learnt by levelling.", Spell: sp));
         }
-        long hp = template.GetInt("HitPoints"), maxDice = history.Sum(e => ProgressionRules.HitDie(w, (int)e.GetInt("LvlStatClass")));
+        long hp = template.GetInt("HitPoints"), maxDice = history.Sum(e => Math.Max(ProgressionRules.HitDie(w, (int)e.GetInt("LvlStatClass")), Rules.ForkTemplates.HitDieOver(w, c)));
         if (hp > maxDice) errors.Add(new("hitpoints", $"{hp} base hit points; the class hit dice allow {maxDice}."));
         return errors;
     }

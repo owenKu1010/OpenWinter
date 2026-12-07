@@ -47,7 +47,7 @@ public sealed class NullField : IWorldSystem
     /// <summary>Local string of a winked-out summoned creature: the area and place it comes back to.</summary>
     public const string WinkedLocal = "OW_NULLFIELD_WINKED";
     public const int KindMagic = 1, KindPsionic = 2;
-    public const string NoSupernaturalTag = "OW_NO_SUPERNATURAL", SupernaturalTable = "fork_supernat";
+    public const string NoSupernaturalTag = "OW_NO_SUPERNATURAL", SupernaturalTable = "fork_supernat", SupernaturalColumn = "ForkSupernatural";
     const float MetresPerFoot = 0.3048f, Every = 0.5f, FindEvery = 10f;
 
     readonly World _world;
@@ -140,10 +140,16 @@ public sealed class NullField : IWorldSystem
     public static bool Barred(World w, Creature c, int spell)
     {
         if (!NoSupernatural(c) && At(w, c.Area, c.Position, suppressing: true) == 0) return false;
+        return IsSupernatural(w, spell);
+    }
+
+    /// <summary>Whether the data calls the spells.2da row a supernatural ability (fork_supernat, or the ForkSupernatural column).</summary>
+    public static bool IsSupernatural(World w, int spell)
+    {
         var t = w.Resources.TwoDA(SupernaturalTable);
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Spell", -1) == spell) return true;
-        return false;
+        return Spells.SpellTable.Table(w).GetInt(spell, SupernaturalColumn, 0) == 1;   // 564-11: any spells.2da row may say it is supernatural
     }
 
     /// <summary>

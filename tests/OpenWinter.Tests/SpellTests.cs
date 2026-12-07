@@ -461,6 +461,34 @@ public class SpellTests
         }
     }
 
+    // Request 620 (PHB p.140, p.170): the book's DC is 15 + the spell's level with nobody's presence added, and Combat Casting is +4 on the check.
+    [DataFact]
+    public void UnderTheBooksRulesDefensiveCastingIsFifteenPlusTheSpellsLevelAndCombatCastingIsFourOnTheCheck()
+    {
+        var f = Login();
+        f.Unarmour();
+        var wizard = f.AddClass(ClassWizard, 1);
+        f.Pc.ActionModes.Add(10);
+        f.Pc.Skills[1] = 100;
+        var foe = f.Spawn("defensive_foe", 2, faction: FactionTable.Hostile);
+        foe.IsImmortal = true;
+        foreach (var (feat, dc) in new[] { (false, 16), (true, 12) })
+        {
+            f.Tick(6f);
+            if (feat) f.Pc.Feats.Add(7); else f.Pc.Feats.Remove(7);
+            f.World.Jump(foe, new Location(f.Pc.Area!.Id, f.Pc.Position + new Vector3(2f, 0, 0), 0));
+            wizard.Memorized[1].Clear();
+            wizard.Memorized[1].Add((SpellMagicMissile, 0, true));
+            f.Drain();
+            f.Messages.Clear();
+            var cast = new CastSpellAction { Spell = SpellMagicMissile, Target = foe.Id, Class = ClassWizard, MetaMagic = 0 };
+            cast.Step(f.World, f.Pc, 0.1f);
+            cast.Step(f.World, f.Pc, 2f);
+            f.Drain();
+            Assert.Contains(f.Messages, m => m.Contains($"vs. DC: {dc})"));
+        }
+    }
+
     [DataFact]
     public void MagicMissileDamagesSpendsTheSlotAndFiresSpellCastAt()
     {

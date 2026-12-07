@@ -199,9 +199,10 @@ public sealed partial class GameServer : IWorldOutput
     /// <paramref name="creatureFor"/> picks in the new world and sent its area, as on an area
     /// transition; no module or area enter events run.
     /// </summary>
-    public void SwapWorld(World next, Func<PlayerSession, Creature?> creatureFor)
+    public void SwapWorld(World next, Func<PlayerSession, Creature?> creatureFor, Func<Creature, Creature?>? drivenBy = null)
     {
         ResetWorld(next);
+        var resume = new List<(PlayerSession Session, Creature Driven)>();
         foreach (var s in _sessions)
         {
             if (creatureFor(s) is not { Area: { } area } c) continue;
@@ -211,9 +212,12 @@ public sealed partial class GameServer : IWorldOutput
             // The creature may keep the id it had in the world before (a loaded save): tell the client its bar, abilities and
             // spell counts are of another world now.
             World.Output?.Notify("world-replaced", c, new { }, c);
-            if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar)
-                World.System<Players.FamiliarPossession>().Possess(s, familiar);
+            // 接口 505: a save made while she drove a companion (party control) records it; once everyone is in, it is taken up again.
+            if (drivenBy?.Invoke(c) is { } driven) { c.PossessedFamiliar = GameObject.InvalidId; resume.Add((s, driven)); continue; }
+            if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar && World.System<Players.FamiliarPossession>().Possess(s, familiar)) continue;
+            c.PossessedFamiliar = GameObject.InvalidId;
         }
+        foreach (var (s, driven) in resume) World.System<Players.ForkPartyControl>().Resume(s, driven);
     }
 
     public PlayerSession Accept(IConnection connection)
@@ -792,6 +796,13 @@ public sealed partial class GameServer : IWorldOutput
             World.System<WorldObjects.TransitionService>().Click(pc, target);
             return;
         }
+        // 神殿代鉴定圣物: talking to a marked temple servant opens the page (only with the optional rule on).
+        if (talk && target is Creature servant && Rules.TempleIdentify.Offers(World, servant) && World.System<Players.ReactionFeed>().Of(servant, pc) != Players.ReactionFeed.Hostile)
+        {
+            pc.Actions.Add(new MoveAction { TargetObject = servant.Id, Run = true, Range = 2f });
+            Requests.EnchantRequests.OpenTemple(World, pc, servant);
+            return;
+        }
         // Like the original, clicking a creature that is hostile to you (by faction reputation and the PvP
         // setting) attacks it; anyone else is talked to.
         if (target is Creature { IsDead: false } foe && World.System<Players.ReactionFeed>().Of(foe, pc) == Players.ReactionFeed.Hostile)
@@ -1028,6 +1039,7 @@ public sealed partial class GameServer : IWorldOutput
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
         Progression.GreatAbilities.Migrate(World, creature);
         Rules.ForkAging.Settle(World, creature);
+        Rules.ForkAging.AskLegacy(World, creature);   // a character from before the age rules: its player sets an age once
         Combat.SoulknifeRules.Migrate(World, creature);
         Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
         Rules.ForkRacialHitDice.Grant(World, creature);       // forced racial Hit Dice: the experience for them, once
@@ -1195,6 +1207,7 @@ public sealed partial class GameServer : IWorldOutput
     {
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
+        if (o is Item or Placeable && Rules.ForkOutOfTime.IsOut(o)) return !s.IsDM;   // request 577 item 2: out of the time stream
         if (o is Door or Placeable) return !s.IsDM && Rules.ForkHiddenThings.IsHidden(o);   // 接口 417 item 11: a secret door or object nobody found
         if (o is not Creature c) return false;
         if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
@@ -1339,6 +1352,7 @@ public sealed partial class GameServer : IWorldOutput
                 _ => ObjectFlags.None,
             };
         }
+        if (Rules.ForkMuteSounds.Has(c)) flags |= ObjectFlags.Muted;   // request 642
         switch (Rules.ForkPlaneLayer.Of(World, c))   // 接口 330: shown see-through; its player sees the plane it is on
         {
             case Rules.ForkPlaneLayer.Ethereal: flags |= ObjectFlags.Translucent | ObjectFlags.EtherealView; break;
@@ -1375,7 +1389,7 @@ public sealed partial class GameServer : IWorldOutput
                     // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
                     MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Motion = Rules.CreatureRules.Motion(World, c),
-                    Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
+                    Equipment = c.Equipment.Select(kv => Rules.ForkWeaponKind.Mark(World, ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c)), kv.Value)).ToList(),
                 };
                 if (Rules.ForkLight.Of(c) is { } glow)
                     (msg.Appearance.GlowBright, msg.Appearance.GlowShadowy, msg.Appearance.GlowRgb) = (glow.Bright, glow.Shadowy, glow.Rgb);

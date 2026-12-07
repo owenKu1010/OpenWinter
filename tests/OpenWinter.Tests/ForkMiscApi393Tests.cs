@@ -105,6 +105,22 @@ public class ForkMiscApi393Tests
     sealed class HighDice : IDice { public int Roll(int sides) => sides; }
 
     [DataFact]
+    public void PrecisionDiceTakeCombinedConditionsAndOptionalEnergy()
+    {
+        using var s = new Scene();
+        Table(s, "fork_precision", "   Feat Dice Cond Energy\n0  9504 1d6 Melee,VsAttacker ****\n1  9505 2d6 Unarmed,Align:Evil Fire\n");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        var rules = s.Combat.Rules;
+        var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
+        s.Pc.Feats.Add(9504); s.Pc.Feats.Add(9505);
+        Assert.Empty(ForkPrecision.Dice(s.W, (CreatureCombatRules)rules, a));                                 // the foe has not struck at me, the blow is armed
+        Assert.True(ForkBonuses.BlowMeets(s.W, "Melee", a));
+        Assert.False(ForkBonuses.BlowMeets(s.W, "Unarmed", a));
+        Assert.False(ForkBonuses.BlowMeets(s.W, "VsAttacker", a));
+    }
+
+    [DataFact]
     public void PrecisionDiceAreRolledOnceOnACriticalAndNotAgainstWhatCannotBeStruckPrecisely()
     {
         using var s = new Scene();
@@ -166,5 +182,78 @@ public class ForkMiscApi393Tests
         Assert.Equal(skills.Bonus(s.Pc, Spot), skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);   // Spot's modifier in place of Listen's
         s.Classic();
         Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
+    }
+
+    [DataFact]
+    public void BoltedOnGearCountsOnlyWhereItsRowSaysItWorks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_gear", "   Label Name SkillBonus ArmourOnly Terrain EntangleEscape HiddenDC\n0  camo c hide:2 **** ITEM **** ****\n1  keel k swim:2 1 **** **** ****\n2  cutter n **** **** **** 4 15\n");
+        const int Hide = SkillIds.Hide, Swim = 20;
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(56));
+        shield.Template.SetString(ForkGear.GearField, "keel");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Swim));                      // a keel does a shield no good
+        shield.Template.SetString(ForkGear.GearField, "camo");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Hide));                      // no ground painted on it
+        shield.Locals.Strings[ForkGear.CamouflageLocal] = ForkTerrain.Of(s.W, s.Pc).ToString();
+        Assert.Equal(2, ForkGear.SkillBonus(s.W, s.Pc, Hide));
+        shield.Template.SetString(ForkGear.GearField, "cutter");
+        Assert.Equal(15, ForkGear.HiddenDC(s.W, s.Pc));
+        Assert.Equal(0, ForkGear.EntangleBonus(s.W, s.Pc));                         // only the body armour's spikes cut a net
+    }
+
+    [DataFact]
+    public void AMasterGlyphWorksOnThoseInsideAndLetsThemGo()
+    {
+        using var s = new Scene();
+        Table(s, "fork_abolethglyph", "   Label Name Radius Effect\n0  LAW law 30 LAW\n");
+        s.Pc.LawfulChaotic = 15;
+        var at = new Location(s.Pc.Area!.Id, s.Pc.Position, 0);
+        var glyph = ForkAbolethGlyph.CreateMaster(s.W, at, null, "LAW")!;
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.Contains(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.Suppress(s.W, glyph);
+        for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
+        Assert.DoesNotContain(s.Pc.Effects, e => e.Tag == "OW_ABG_LAW");
+        ForkAbolethGlyph.SpellLanded(s.W, glyph, ForkAbolethGlyph.Disjunction);
+        Assert.True(glyph.IsDestroyed || !ForkAbolethGlyph.Glyphs(s.Pc.Area!).Any());
+    }
+
+    [DataFact]
+    public void APlainGlyphCastsItsSpellOnTheEnemyThatComesToIt()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(6f, 0);
+        var glyph = ForkAbolethGlyph.Create(s.W, new Location(foe.Area!.Id, foe.Position, 0), s.Pc, 107, 9)!;   // magic missile
+        for (int i = 0; i < 80; i++) s.F.Server.Tick(.1f);
+        Assert.True(glyph.Locals.Floats.GetValueOrDefault(ForkAbolethGlyph.ReadyLocal) > 0);
+        Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
+    }
+
+    [DataFact]
+    public void ArmourSpikesTakeTheirOwnEnchantment()
+    {
+        using var s = new Scene();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(16));
+        armour.Template.SetInt(ForkGear.SpikesField, 1);
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Plus() => rules.Enhancement(rules.Context(s.Pc, foe, armour, true, new HighDice()));
+        Assert.Equal(0, Plus());
+        armour.Locals.Ints[ForkArmorSpikes.EnhanceLocal] = 2;
+        Assert.Equal(2, Plus());
+    }
+
+    [DataFact]
+    public void AWallWalkerGoesAtHalfSpeedOnTheCeiling()
+    {
+        using var s = new Scene();
+        s.Pc.Locals.Ints[CreatureRules.ClimbLocal] = 1;
+        s.Pc.Locals.Ints[CreatureRules.ClimbHalfLocal] = 1;
+        Assert.Equal(1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));                 // on the floor
+        s.Pc.Locals.Ints["OW_CLINGING"] = 1;
+        Assert.Equal(CreatureRules.IsClinging(s.Pc) ? 0.5f : 1f, CreatureRules.ClimbSpeedFactor(s.W, s.Pc));
+        Assert.True(CreatureRules.IsClinging(s.Pc));
+        Assert.NotNull(ForkRun.Refusal(s.W, s.Pc));
     }
 }

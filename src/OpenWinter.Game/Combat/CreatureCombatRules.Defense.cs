@@ -67,8 +67,13 @@ public sealed partial class CreatureCombatRules
         {
             var combat = _w.System<CombatSystem>();
             uint opponent = combat.TargetOf(t);
-            if (Has(t, CombatK.FeatDodge) && (opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
-                dodge += RI("DODGE_AC_BONUS", 1);
+            var (anyFoe, focusExtra) = ForkCombatFocus.Defense(_w, t);   // PHB2 Combat Defense: switching Dodge is an immediate action
+            if (Has(t, CombatK.FeatDodge) && (anyFoe || opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
+                dodge += RI("DODGE_AC_BONUS", 1) + focusExtra;
+            // request 630: Midnight Dodge, against the one creature chosen (else the one being attacked)
+            uint chosen = t.Locals.Objects.GetValueOrDefault(ForkBonuses.DodgeTargetLocal, GameObject.InvalidId);
+            if (chosen == GameObject.InvalidId || _w.Get(chosen) == null) chosen = opponent;
+            if (chosen == a.Attacker.Id || chosen == GameObject.InvalidId) dodge += ForkBonuses.Extra(_w, t, "DodgeTarget");
             if (a.Kind == AttackKind.Opportunity && Has(t, CombatK.FeatMobility)) dodge += RI("MOBILITY_DODGE_BONUS", 4);
             dodge += ForkRaceWords.DodgeAgainst(_w, t, a.Attacker);
             dodge = Math.Min(dodge, RI("MAX_AC_DODGE_MOD", 20));
@@ -76,9 +81,11 @@ public sealed partial class CreatureCombatRules
         parts.Dodge = dodge;
         int ac = parts.Total + insight;
         int eaStep = RulesToggles.PnpExpertise ? RulesToggles.ExpertiseStep(t) : 0;
-        if (eaStep > 0) ac += eaStep;
-        else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
-        else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
+        int expert = eaStep > 0 ? eaStep
+            : InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise) ? RI("IMPROVED_EXPERTISE_AC_BONUS", 10)
+            : InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise) ? RI("EXPERTISE_AC_BONUS", 5) : 0;
+        if (expert > 0) ac += expert + Math.Min(expert, Math.Max(0, ForkBonuses.Extra(_w, t, "ExpertiseAC")));   // request 630
+        if (a.Kind == AttackKind.Opportunity && OpenWinter.Game.Rules.ForkRun.Running(t)) ac += ForkBonuses.Extra(_w, t, "RunAooAC");
         if (a.Attacker.CountsAsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
         return ac + defending + ForkManeuvers.ArmorModifier(_w, a) + ForkShooting.CoverArmor(_w, a);
     }
@@ -101,7 +108,11 @@ public sealed partial class CreatureCombatRules
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
+        // Request 626 item 3 (tabletop rules): concealment that depends on how far the attacker stands: OW_CONCEAL_FAR (percent) against one more than 5 feet away, OW_CONCEAL_NEAR against one within 5 feet.
+        if (a.Target is Creature misty && ForkClassRules.Pnp(_w))
+            best = Math.Max(best, misty.Locals.Ints.GetValueOrDefault(a.Distance > AdjacentMetres ? ConcealFarLocal : ConcealNearLocal));
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
+        if (a.Target is Creature shy) best = Math.Max(best, ForkFeatConceal.Of(_w, shy));   // request 609: a feat's concealment in poor light
         if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)
         if (a.Target is Creature dusty) best = Math.Max(best, _w.System<ForkWhirlwind>().Dust(dusty));   // a whirlwind's cloud of dust (request 424)
         if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)
@@ -117,6 +128,13 @@ public sealed partial class CreatureCombatRules
     }
 
     public const string NaturalCritLocal = "OW_NATURAL_CRIT", NaturalCritMultLocal = "OW_NATURAL_CRITMULT";
+
+    /// <summary>Request 626 item 5: creature local int, a sum of bits: 1 doubles the threat range of its melee weapons, 2 that of its natural attacks and bare hands; one doubling only, never on top of Keen or Improved Critical. Tabletop rules only.</summary>
+    public const string CritDoubleLocal = "OW_CRIT_DOUBLE";
+
+    /// <summary>Request 626 item 3: creature local ints, percent concealment against attackers more than 5 feet away / within 5 feet (the soul meld's Mist Robe). Centre to centre, 2.3 m is the line between the two.</summary>
+    public const string ConcealFarLocal = "OW_CONCEAL_FAR", ConcealNearLocal = "OW_CONCEAL_NEAR";
+    const float AdjacentMetres = 2.3f;
 
     /// <summary>
     /// Threat range (baseitems CritThreat, plus as much again for Improved Critical and again for Keen: they stack in
@@ -145,6 +163,8 @@ public sealed partial class CreatureCombatRules
         {
             range += (keen ? s.CritThreat : 0) + (improved ? s.CritThreat : 0);
         }
+        if (ForkClassRules.Pnp(_w) && !(keen || improved) && c.Locals.Ints.GetValueOrDefault(CritDoubleLocal) is > 0 and var doubling
+            && ((doubling & 1) != 0 && !s.Ranged && !s.Creature && !s.Unarmed || (doubling & 2) != 0 && (s.Creature || s.Unarmed))) range += s.CritThreat;   // 626-5
         int mult = s.CritMult;
         if (WeaponOfChoice(c, s))
         {

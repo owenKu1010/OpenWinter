@@ -1,0 +1,16 @@
+2DA V2.0
+
+  Feat Kind Feet Cond
+0 29016 Swim 10 armor:medium;swimmer
+1 29017 Swim 10 armor:light;load:light;swimmer
+2 29111 Swim 10 armor:light;load:light;swimmer
+3 29112 Swim 10 armor:light;load:light;swimmer
+4 29113 Swim 10 armor:light;load:light;swimmer
+5 29114 Swim 10 armor:light;load:light;swimmer
+6 29011 Climb half armor:light;load:light
+7 29013 Climb land armor:light;load:light
+8 29066 Land 10 ****
+9 29116 WaterWalk 1 ****
+10 29040 WallRun 20 ****
+11 28937 Land 10 armor:medium
+12 28854 Land 10 armor:light;load:light

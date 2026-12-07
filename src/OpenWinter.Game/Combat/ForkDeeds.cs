@@ -71,6 +71,7 @@ public static class ForkDeeds
 
     public static void Died(World w, Creature victim, uint killer)
     {
+        ForkDeedTable.PlayerDied(w, victim);   // request 623
         Fights.TryGetValue(victim, out var f);
         Fights.Remove(victim);
         if (AssociateService.PlayerMaster(w, w.Get<Creature>(killer)) is not { } pc || pc == victim) return;

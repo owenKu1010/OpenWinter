@@ -451,6 +451,10 @@ public sealed class GameplaySettings
     /// <summary>Party control (a fork addition, a test version): the player may take direct control of her own companions.
     /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
     public bool PartyControl { get; set; }
+    /// <summary>F8-82: players may take any template they can from the Adventurer's Handbook (tabletop templates only); off by
+    /// default, as the tabletop rules give templates only at creation or in play. A new game takes it; a module variable
+    /// (OW_TEMPLATE_FREE) decides over it.</summary>
+    public bool FreeTemplates { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
     /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>
@@ -462,6 +466,8 @@ public sealed class GameplaySettings
     /// so a new release does not bring it back (not in RearmNotices).
     /// </summary>
     public bool HideHomeNotice { get; set; }
+    /// <summary>"Don't remind me again" on the home's how-to shown the first time in (HomeGuideNotice); for good, like the home notice.</summary>
+    public bool HideHomeGuide { get; set; }
     /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
     public bool HidePrcOptionsNotice { get; set; }
     /// <summary>"Don't remind me again" on the Adventurer's Handbook notice (the renamed PRC options, 12-05); separate from the old one so it shows once more to everyone.</summary>
@@ -480,6 +486,8 @@ public sealed class GameplaySettings
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+    /// <summary>Haste does not speed up casting (one spell a round, as in 3.5), under either rule set. Off: as the rules in force say.</summary>
+    public bool HasteNoDoubleCast { get; set; }
     /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells instead of cures (the host's).</summary>
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>

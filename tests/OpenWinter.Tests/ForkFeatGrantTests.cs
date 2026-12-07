@@ -43,6 +43,74 @@ public class ForkFeatGrantTests
     }
 
     [DataFact]
+    public void AHitPointConditionHoldsOnlyBelowThatManyForEachClassLevel()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        int cls = pc.Classes[0].Class, levels = CreatureRules.ClassLevel(pc, cls);
+        pc.CurrentHitPoints = 5 * levels;
+        Assert.False(ForkBonuses.Holds(w, pc, $"HPBelow:{cls}:5"));
+        pc.CurrentHitPoints = 5 * levels - 1;
+        Assert.True(ForkBonuses.Holds(w, pc, $"HPBelow:{cls}:5"));
+        Assert.False(ForkBonuses.Holds(w, pc, "HPBelow:250:5"));   // no level of that class
+    }
+
+    [DataFact]
+    public void ATerrainConditionHoldsOnThatLandOnly()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        pc.Area!.Locals.Strings["OW_TERRAIN"] = "Forest";
+        Assert.True(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Frozen"));
+    }
+
+    [DataFact]
+    public void AStackingFeatAddsToClassSourcesByTheFeatsCounted()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("stack637");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_feat_stack", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
+            "2DA V2.0\n\n  Feat Kind Type Bypass Base PerFeat CountPrereq\n0 39031 Resist Fire **** 0 3 99999\n1 39031 Resist Acid **** 6 0 99999\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Feats.Add(39031);
+        Assert.Equal(0, ForkFeatStack.Resistance(w, pc, 256));                              // fire: no feat counted
+        Assert.Equal(6, ForkFeatStack.Resistance(w, pc, 16));                               // acid
+        var warlock = new Effect { Type = EffectConstants.Of(w)["EFFECT_TYPE_DAMAGE_RESISTANCE"], Tag = "x " + ForkFeatStack.ClassSourceTag };
+        warlock.Ints[0] = 16; warlock.Ints[1] = 5;
+        pc.Effects.Add(warlock);
+        Assert.Equal(11, ForkFeatStack.Resistance(w, pc, 16));                              // adds to the class's
+        warlock.Tag = "spell";
+        Assert.Equal(6, ForkFeatStack.Resistance(w, pc, 16));                               // not to a spell's
+    }
+
+    [DataFact]
+    public void ACasterAlignRowCountsOnlyAgainstSourcesOfThatAlignment()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("align637");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_feat_save", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
+            string.Join("\n", "2DA V2.0", "", "  Feat SaveType Bonus Pnp CasterAlign", "0 39032 **** 1 1 Good", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Feats.Add(39032);
+        pc.GoodEvil = 100;
+        Assert.Equal(1, CreatureRules.FeatSaveVersus(w, pc, pc));
+        Assert.Equal(0, CreatureRules.FeatSaveBonus(w, pc, 3));                              // not a bonus against a kind of save
+        pc.GoodEvil = 0;
+        Assert.Equal(0, CreatureRules.FeatSaveVersus(w, pc, pc));
+        Assert.Equal(0, CreatureRules.FeatSaveVersus(w, pc, null));
+    }
+
+    [DataFact]
+    public void ACreatureBelongsToTheOrganisationsItsStringNames()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.False(ForkOrganizations.Belongs(w, pc, "Zhent"));
+        pc.Locals.Strings[ForkOrganizations.Local] = "Harpers; Zhent";
+        Assert.True(ForkOrganizations.Belongs(w, pc, "zhent"));
+        Assert.False(ForkOrganizations.Belongs(w, pc, "Red"));
+    }
+
+    [DataFact]
     public void AGiftGivesFlyAndClimbSpeedAndRegenerationAndTakesThemBackWithTheFeat()
     {
         var (f, w, pc) = Setup(); using var fx = f;

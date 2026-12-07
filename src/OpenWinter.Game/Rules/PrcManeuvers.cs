@@ -353,6 +353,36 @@ public static class PrcManeuvers
         ClearExpended(c, cls);
     }
 
+    /// <summary>
+    /// A15：把一招加到准备名单末尾，不清已消耗、不看上限（永恒之刃的永恒训练借来的招式，本场遭遇额外准备）。
+    /// </summary>
+    public static void AddReadied(Creature c, int cls, int spell)
+    {
+        string key = ReadiedKey(cls);
+        int count = Math.Clamp(c.Locals.Ints.GetValueOrDefault(key), 0, 63);
+        for (int i = 1; i <= count; i++) if (c.Locals.Ints.GetValueOrDefault(key + i) == spell) return;
+        c.Locals.Ints[key + (count + 1)] = spell;
+        c.Locals.Ints[key] = count + 1;
+    }
+
+    /// <summary>A15：把一招从准备名单和已消耗名单拿掉（借来的招式在遭遇结束时忘掉）。</summary>
+    public static void RemoveReadied(Creature c, int cls, int spell)
+    {
+        foreach (string key in new[] { ReadiedKey(cls), ExpendedKey(cls) })
+        {
+            int count = Math.Clamp(c.Locals.Ints.GetValueOrDefault(key), 0, 64);
+            var kept = new List<int>();
+            for (int i = 1; i <= count; i++)
+            {
+                int v = c.Locals.Ints.GetValueOrDefault(key + i);
+                if (v != spell) kept.Add(v);
+                c.Locals.Ints.Remove(key + i);
+            }
+            for (int i = 0; i < kept.Count; i++) c.Locals.Ints[key + (i + 1)] = kept[i];
+            if (kept.Count > 0 || c.Locals.Ints.ContainsKey(key)) c.Locals.Ints[key] = kept.Count;
+        }
+    }
+
     /// <summary>适应风格（Adaptive Style）专长号（PRC feat.2da）。</summary>
     public const int FeatAdaptiveStyle = 24075;
 
@@ -418,6 +448,7 @@ public static class PrcManeuvers
         // 军道：上一轮点的「恢复」在这一轮开始时结算
         ManeuverRecovery.EndRound(w, c);
         CrusaderGrant.NewRound(w, c);
+        if (ForkMartial.On(w)) ForkMartial.OnRoundStart(w, c);   // A15：火鸟光环、秘凤减伤、奥术之怒到期
     }
 
     /// <summary>

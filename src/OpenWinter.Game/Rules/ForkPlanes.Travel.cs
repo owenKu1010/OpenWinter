@@ -87,7 +87,7 @@ public static partial class ForkPlanes
 
     /// <summary>Whether something bars the creature from dimensional travel.</summary>
     public static bool Anchored(Creature c) =>
-        c.Locals.Ints.GetValueOrDefault(AnchorLocal) > 0 || c.Locals.Ints.GetValueOrDefault(AnchorSpellLocal) != 0;
+        c.Locals.Ints.GetValueOrDefault(AnchorLocal) > 0 || c.Locals.Ints.GetValueOrDefault(AnchorSpellLocal) != 0 || ForkDimensionalAnchor.Has(c);
 
     /// <summary>
     /// Request 563 item 2: whether <paramref name="c"/> can be teleported (a spell, a power, a door) to <paramref name="to"/>: not while

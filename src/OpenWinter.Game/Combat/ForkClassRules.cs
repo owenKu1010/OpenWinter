@@ -63,7 +63,9 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return ForkFavoredEnemy.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
+        int hunted = ForkFavoredEnemy.SkillBonus(w, c, target, skill);
+        if (hunted > 0) hunted += Rules.ForkBonuses.Extra(w, c, "FavoredSkill");   // request 630: Azure Enmity
+        return hunted + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>
@@ -466,6 +468,7 @@ public static class ForkClassRules
     {
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else if (feat == ForkCombatFocus.FeatStrike && ForkCombatFocus.Strike(w, c)) { }   // PHB2 Combat Strike, the new version
         else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
         else return ForkManeuvers.Use(w, c, feat, target);
         return true;

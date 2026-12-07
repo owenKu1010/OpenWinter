@@ -35,6 +35,7 @@ public sealed class ForkIceBalance(World world) : IWorldSystem
         if (!world.Pnp(PnpRule.Environment)) return;
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.Speed > 0 && x.Area != null && !x.IsDead).ToList())
         {
+            ForkBalance.Tick(world, c);      // request 543
             if (_next.TryGetValue(c.Id, out double due) && world.Time < due) continue;
             if (Check(c) >= 0) _next[c.Id] = world.Time + RoundSeconds;
         }

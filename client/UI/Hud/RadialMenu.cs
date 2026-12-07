@@ -1137,6 +1137,8 @@ public partial class RadialMenu : Control
                 list[4] = ControlBackEntry();
             else if (Fact("canUnpossessFamiliar"))
                 list[4] = FamiliarEntry(false);
+            else if (Fact("canLeavePossession"))
+                list[4] = new RadialEntry { Label = "Leave Body", Glyph = "eye", Act = () => Session.Request("possession-leave") };
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
             // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
@@ -1436,6 +1438,12 @@ public partial class RadialMenu : Control
             ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
         }
         ring.Add(Category("Build Home", "chest", BuildRing));
+        // The how-to shown the first time in (HomeGuideNotice), for whenever the player wants it again.
+        ring.Add(new RadialEntry
+        {
+            Label = "How It Works", Glyph = "book", Detail = "Where everything in your home is",
+            Act = () => { if (GetParent() is { } over) HomeGuideNotice.Show(over); },
+        });
         return ring;
     }
 
@@ -1707,6 +1715,14 @@ public partial class RadialMenu : Control
             foreach (var entry in HenchmanLevels(t))
                 if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
                 else ring.Add(entry);
+        // While a level is waiting, Level up comes onto the first page: the last entry there moves on one.
+        int onPage = (int)MaxPerRing - 1;
+        if (ring.Count > MaxPerRing && ring.FindIndex(r => r.Label == "Level up" && !r.Disabled) is var at && at >= onPage)
+        {
+            var level = ring[at];
+            ring.RemoveAt(at);
+            ring.Insert(onPage - 1, level);
+        }
         return ring;
     }
 

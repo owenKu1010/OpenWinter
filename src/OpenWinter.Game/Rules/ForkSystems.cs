@@ -25,7 +25,7 @@ public sealed record ForkSystem(string Code, string Name, string Description, bo
 /// </summary>
 public static class ForkSystems
 {
-    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS";
+    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS", ChoiceSpells = "CHOICESPELLS", Runescars = "RUNESCARS";
     public const string VariablePrefix = "OW_SYS_", RecordPrefix = "OW_SYSVER_", LockedVariable = "OW_SYS_LOCKED";
     public const string ClassColumn = "ForkSystem", OnlyColumn = "ForkSystemOnly";
     /// <summary>The values of a system's module variable and of a character's record.</summary>
@@ -37,7 +37,12 @@ public static class ForkSystems
         new(Incarnum, "New incarnum", "Magic of Incarnum in the engine: essentia, soulmelds, chakras and incarnum feats. Some soulmelds and class abilities are not finished yet. Off: PRC8's incarnum.", false),
         new(Templates, "New templates", "Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.", true),
         new(Components, "New spell components", "Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).", true),
+        new(Combat.ForkCombatFocus.System, "New combat form feats", "Combat Focus and the combat form feats (Player's Handbook II) in the engine: Will, Combat Stability, Combat Defense, Combat Vigor and Combat Awareness's blindsight. Combat Strike. Off: PRC8's scripts.", false),
+        new(ForkCohortTalk.System, "New cohort window", "Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.", true),
+        new(Runescars, "New runescars", "The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.", true),
+        new(ForkMartial.System, "New martial choices", "Tome of Battle's choices that PRC8 asked in conversations, by the engine: Sudden Recovery, Psychic Renewal, the warblade's Weapon Aptitude, the eternal blade's Eternal Training and the jade phoenix mage's Arcane Wrath and turned stances. Off: PRC8's conversations.", false),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
+        new(ChoiceSpells, "New spell choices", "True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.", true),
     ];
 
     /// <summary>The module variable of a system's choice (incarnum keeps the one it had before there were others).</summary>
@@ -78,12 +83,46 @@ public static class ForkSystems
         return w.SystemWanted(code);
     }
 
+    /// <summary>
+    /// Request 535: fork_system.2da's optional column <c>PrcScripts</c> (script names separated by ';') lists PRC8 scripts
+    /// that the system's new version does by itself; while that version is played the engine doesn't run them (ExecuteScript,
+    /// feat and spell scripts alike: any run by name). Case ignored. Under the classic rules, or with PRC8's version, they run.
+    /// </summary>
+    public static bool ReplacesScript(World w, string script)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (t.RowCount == 0 || t.ColumnIndex(PrcScriptsColumn) < 0) return false;
+        var map = Replaced.GetValue(t, BuildReplaced);
+        return map.TryGetValue(script, out var codes) && codes.Any(code => On(w, code));
+    }
+
+    public const string PrcScriptsColumn = "PrcScripts";
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aurora.Formats.TwoDA, Dictionary<string, List<string>>> Replaced = new();
+
+    static Dictionary<string, List<string>> BuildReplaced(Aurora.Formats.TwoDA t)
+    {
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            string code = t.Get(row, "Code").Trim().ToUpperInvariant();
+            if (code.Length == 0) continue;
+            foreach (string name in t.Get(row, PrcScriptsColumn).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (name == "****") continue;
+                if (!map.TryGetValue(name, out var codes)) map[name] = codes = new();
+                codes.Add(code);
+            }
+        }
+        return map;
+    }
+
     /// <summary>The system a class belongs to, or null.</summary>
     public static string? OfClass(World w, int cls)
     {
         if (cls < 0) return null;
         var classes = w.Resources.TwoDA("classes");
         if (classes.Get(cls, ClassColumn).Trim() is { Length: > 0 } code) return code.ToUpperInvariant();
+        if (cls == ForkRunescars.Class && classes.Get(cls, "Label") == "Runescarred_Berserker") return Runescars;
         if (classes.Get(cls, "PsiCastProg").Contains('1')) return Psionics;
         var books = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < books.RowCount; row++)

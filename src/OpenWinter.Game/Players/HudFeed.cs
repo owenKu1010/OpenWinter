@@ -126,7 +126,7 @@ public sealed class HudFeed : IWorldSystem
         int rep = _world.Factions.ReputationOf(o, pc);
         string attitude = o is not Creature ? "object" : rep < 0 ? "neutral" : rep <= FactionTable.HostileTo ? "hostile" : rep >= FactionTable.FriendFrom ? "friendly" : "neutral";
         // Like the original, only the party sees exact numbers; everyone else gets a fraction.
-        bool exact = o is Creature cr && (cr == pc || cr.Faction == pc.Faction);
+        bool exact = o is Creature cr && (cr == pc || cr.Faction == pc.Faction || Combat.ForkCombatFocus.SeesExactHitPoints(_world, pc, cr));   // 接口 573
         return new
         {
             id = o.Id, name = o.DisplayName(_world.Resources.Talk), portrait = o is Creature tc ? PortraitOf(tc) : "",

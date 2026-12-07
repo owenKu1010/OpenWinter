@@ -17,7 +17,16 @@ public static class FeatKinds
 {
     public const string Meta = "meta", Divine = "divine", Incarnum = "incarnum", Psionic = "psionic", Epic = "epic", Tool = "tool", Craft = "craft",
         Armor = "armor", Weapon = "weapon", Resist = "resist", Skill = "skill", Enemy = "enemy", Cast = "cast", Shape = "shape", Spell = "spell",
-        Combat = "combat", Defense = "defense", Class = "class", Other = "other";
+        Combat = "combat", Defense = "defense", Class = "class", Other = "other", Breath = "breath";
+
+    /// <summary>
+    /// The breath weapon tab (user 12-07): the metabreath feats of the Draconomicon, the breath feats of Races of the Dragon,
+    /// and the true dragons' own breath and its energy swap. By label, so feats added later under these names land here too.
+    /// </summary>
+    static readonly Regex BreathLabel = new(
+        "^(Clinging|Lingering|Enlarge|Heighten|Maximize|Recover|Shape|Spreading|Extend_?Spreading|Tempest|Split|Quicken)_?Breath$" +
+        "|^(Entangling_Exhalation|Exhaled_Barrier|Exhaled_Immunity|Extra_Exhalation(_\\d+)?|Furious_Inhalation|ZH_DragonBreath|ZH_BreathSubst)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     static readonly Regex MetaLabel = new("metamagic|empower|maximi[sz]e|quicken|extend|silent|still ?spell|enlarge|widen|persistent|heighten|energy ?sub",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -52,6 +61,7 @@ public static class FeatKinds
         var feats = w.Resources.TwoDA("feat");
         string label = feats.Get(feat, "LABEL");
         if (name.Contains("玩家工具") || name.Contains("DM工具")) return Tool;
+        if (BreathLabel.IsMatch(label)) return Breath;
         if (name.StartsWith("传奇") || name.StartsWith("超凡") || name.StartsWith("自动法术") || EpicLabel.IsMatch(label)) return Epic;
         if (metaFeats.Contains(feat) || name.Contains("超魔") || MetaLabel.IsMatch(label) && name.Contains("法术")) return Meta;
         if (name.Contains("魂能") || name.Contains("魂器") || IncarnumLabel.IsMatch(label)) return Incarnum;

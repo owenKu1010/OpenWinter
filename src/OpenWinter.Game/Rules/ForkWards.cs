@@ -31,6 +31,8 @@ public static class ForkWards
     /// <summary>NWNX event on the barred creature found inside: TAG, OWNER. Not skippable.</summary>
     public const string Event = "OW_ON_WARD_INSIDE";
     public const int AnyAlign = 0, Evil = 1, NotGood = 2, Good = 3, NotEvil = 4, Chaotic = 5, Lawful = 6, NotChaotic = 7, NotLawful = 8;
+    /// <summary>接口 524: the pseudo type of <see cref="Ward.Types"/> for everything alive (all the types but construct, elemental, outsider and undead).</summary>
+    public const string Living = "Living";
     const float Foot = 0.3048f;
 
     public sealed class Ward
@@ -39,10 +41,12 @@ public static class ForkWards
         public float Feet = 10;
         public int Race = -1, MaxHD, Align = AnyAlign;
         public bool SummonedOnly;
+        /// <summary>接口 524 (PHB antilife shell): creature types barred, ";" apart (<see cref="CreatureRules.TypeNames"/>, or <see cref="Living"/>: all but constructs, elementals, outsiders and undead); empty: any.</summary>
+        public string Types = "";
 
         public string Text() => string.Join('|', Feet.ToString("R", CultureInfo.InvariantCulture),
             Race.ToString(CultureInfo.InvariantCulture), MaxHD.ToString(CultureInfo.InvariantCulture),
-            Align.ToString(CultureInfo.InvariantCulture), SummonedOnly ? "1" : "0", Script);
+            Align.ToString(CultureInfo.InvariantCulture), SummonedOnly ? "1" : "0", Script, Types);
 
         public static Ward? Parse(string tag, string? text)
         {
@@ -52,17 +56,18 @@ public static class ForkWards
             return new Ward
             {
                 Tag = tag, Feet = float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 10,
-                Race = I(1), MaxHD = I(2), Align = I(3), SummonedOnly = I(4) != 0, Script = p[5],
+                Race = I(1), MaxHD = I(2), Align = I(3), SummonedOnly = I(4) != 0, Script = p[5], Types = p.Length > 6 ? p[6] : "",
             };
         }
 
         /// <summary>Whether the ward keeps this creature out.</summary>
-        public bool Bars(GameObject owner, Creature c)
+        public bool Bars(World w, GameObject owner, Creature c)
         {
             if (c == owner || c.IsDead || c.Master == owner.Id) return false;
             if (Race >= 0 && c.Race != Race) return false;
             if (MaxHD > 0 && c.TotalLevel >= MaxHD) return false;
             if (SummonedOnly && !Combat.CombatSystem.Conjured(c)) return false;
+            if (Types.Length > 0 && !OfType(w, c)) return false;
             return Align switch
             {
                 Evil => c.GoodEvil <= 30,
@@ -75,6 +80,15 @@ public static class ForkWards
                 NotChaotic => c.LawfulChaotic > 30,
                 _ => true,
             };
+        }
+
+        bool OfType(World w, Creature c)
+        {
+            string type = CreatureRules.CreatureType(w, c);
+            foreach (string name in Types.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                if (string.Equals(name, Living, StringComparison.OrdinalIgnoreCase) ? type is not ("Construct" or "Elemental" or "Outsider" or "Undead")
+                    : string.Equals(name, type, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         public bool Holds(GameObject owner, Vector3 p) => owner.Area != null && Vector2.Distance(new(owner.Position.X, owner.Position.Y), new(p.X, p.Y)) <= Feet * Foot;
@@ -123,6 +137,15 @@ public static class ForkWards
         return gone.Count > 0;
     }
 
+    /// <summary>接口 524: the creature types the ward of that tag bars (";" apart, or <see cref="Living"/>; empty: any). False when the owner has no such ward.</summary>
+    public static bool SetTypes(GameObject owner, string tag, string types)
+    {
+        if (Get(owner, tag) is not { } ward) return false;
+        ward.Types = types.Replace("|", "");
+        owner.Locals.Strings[LocalPrefix + ward.Tag] = ward.Text();
+        return true;
+    }
+
     public static Ward? Get(GameObject owner, string tag) => Ward.Parse(Clean(tag), owner.Locals.Strings.GetValueOrDefault(LocalPrefix + Clean(tag)));
 
     static List<GameObject> Owners(World w)
@@ -149,7 +172,7 @@ public static class ForkWards
         {
             if (owner.Area != c.Area || owner is Creature { IsDead: true }) continue;
             foreach (string tag in Tags(owner))
-                if (Get(owner, tag) is { } ward && ward.Holds(owner, to) && !ward.Holds(owner, c.Position) && ward.Bars(owner, c))
+                if (Get(owner, tag) is { } ward && ward.Holds(owner, to) && !ward.Holds(owner, c.Position) && ward.Bars(w, owner, c))
                     return owner;
         }
         return null;
@@ -166,7 +189,7 @@ public static class ForkWards
         {
             if (owner.Area != c.Area || owner is Creature { IsDead: true }) continue;
             foreach (string tag in Tags(owner))
-                if (Get(owner, tag) is { } ward && !ward.Holds(owner, c.Position) && ward.Bars(owner, c))
+                if (Get(owner, tag) is { } ward && !ward.Holds(owner, c.Position) && ward.Bars(w, owner, c))
                     (list ??= new()).Add((new Vector2(owner.Position.X, owner.Position.Y), ward.Feet * Foot));
         }
         return list;
@@ -180,7 +203,7 @@ public static class ForkWards
         {
             if (owner.Area != defender.Area || owner is Creature { IsDead: true }) continue;
             foreach (string tag in Tags(owner))
-                if (Get(owner, tag) is { SummonedOnly: true } ward && ward.Holds(owner, defender.Position) && ward.Bars(owner, attacker)) return true;
+                if (Get(owner, tag) is { SummonedOnly: true } ward && ward.Holds(owner, defender.Position) && ward.Bars(w, owner, attacker)) return true;
         }
         return false;
     }
@@ -202,7 +225,7 @@ public static class ForkWards
                 s.Inside[(owner.Id, tag)] = now.Select(c => c.Id).ToHashSet();
                 if (before == null) continue;
                 foreach (var c in now)
-                    if (!before.Contains(c.Id) && ward.Bars(owner, c)) Inside(w, owner, ward, c);
+                    if (!before.Contains(c.Id) && ward.Bars(w, owner, c)) Inside(w, owner, ward, c);
             }
         }
     }

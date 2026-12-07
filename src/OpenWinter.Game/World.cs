@@ -630,7 +630,10 @@ public sealed partial class World
             {
                 switch (o)
                 {
-                    case Creature: Beat(o, "ScriptHeartbeat"); break;
+                    case Creature creature:
+                        if (creature.IsPC) Rules.ForkSunMoon.Tick(this, creature);   // request 604
+                        Beat(o, "ScriptHeartbeat");
+                        break;
                     case Trigger: Beat(o, "ScriptHeartbeat"); break;
                     case Placeable or Door: Beat(o, "OnHeartbeat"); break;
                     // Measured (encounter_events): an inactive encounter's OnHeartbeat doesn't run.

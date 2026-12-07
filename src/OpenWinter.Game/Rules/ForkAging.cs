@@ -45,8 +45,14 @@ public static class ForkAging
     /// <summary>Whether the race grows old at all.</summary>
     public static bool Ages(World w, int race) => Row(w, race) >= 0;
 
+    /// <summary>
+    /// The race whose years the creature counts: the row laid over its race (the dragonborn of the rite of rebirth, Races of the
+    /// Dragon p.10: its own middle, old and venerable ages, counted from the day it hatched) when fork_age has a row for it, else its race.
+    /// </summary>
+    public static int AgeRace(World w, Creature c) => ForkRaceOverlay.Of(c) is >= 0 and var over && Ages(w, over) ? over : c.Race;
+
     /// <summary>Whether these rules are played and the creature is one they hold for.</summary>
-    public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, c.Race);
+    public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, AgeRace(w, c));
 
     /// <summary>The stage an age is at for a race: 0 adult, 1 middle age, 2 old, 3 venerable.</summary>
     public static int StageAt(World w, int race, int age, int scale = 1)
@@ -62,7 +68,7 @@ public static class ForkAging
     }
 
     /// <summary>The stage of the creature's years (which may be further than what has come of them).</summary>
-    public static int Stage(World w, Creature c) => StageAt(w, c.Race, c.Age, Scale(w, c));
+    public static int Stage(World w, Creature c) => StageAt(w, AgeRace(w, c), c.Age, Scale(w, c));
 
     /// <summary>
     /// How many times the years of the race's table are for this creature (request 437, fork_age_scale.2da: Feat, Mult, Label): the
@@ -124,7 +130,7 @@ public static class ForkAging
     /// </summary>
     public static bool Settle(World w, Creature c)
     {
-        if (!c.IsPC || c.AgeRules <= 0 || !Ages(w, c.Race)) return false;
+        if (!c.IsPC || c.AgeRules <= 0 || !Ages(w, AgeRace(w, c))) return false;
         int stage = Stage(w, c);
         int physical = (Ageless(w, c) & NoBodilyLoss) != 0 ? c.AgePhysical : Math.Max(c.AgePhysical, stage);
         if (physical == c.AgePhysical && stage <= c.AgeMental) return false;
@@ -142,10 +148,66 @@ public static class ForkAging
     {
         c.Age = Math.Max(0, age);
         if (!c.IsPC) return;
-        int stage = Ages(w, c.Race) ? Stage(w, c) : Adult;
+        int stage = Ages(w, AgeRace(w, c)) ? Stage(w, c) : Adult;
         if (c.AgeRules > 0 && stage == c.AgePhysical && stage == c.AgeMental) return;
         c.AgeRules = Version;
         c.AgePhysical = c.AgeMental = stage;
+        Changed(w, c);
+    }
+
+    /// <summary>The age at which the creature is venerable (its race's, with its years' scale); 0 for a race that doesn't age.</summary>
+    public static int VenerableAt(World w, Creature c) => Value(w, c.Race, "Venerable") * Math.Max(1, Scale(w, c));
+
+    /// <summary>
+    /// The years past venerable age it will live: the race's MaxDice (a number of dice, or CHA for a kobold's Charisma bonus
+    /// in years) rolled, times its years' scale. -1 when the race has none (it doesn't die of its years).
+    /// </summary>
+    public static int LifeRoll(World w, Creature c)
+    {
+        int r = Row(w, c.Race);
+        if (r < 0) return -1;
+        string cell = w.Resources.TwoDA("fork_age").Get(r, "MaxDice") ?? "";
+        int years;
+        if (cell.Equals("CHA", StringComparison.OrdinalIgnoreCase)) years = Math.Max(1, CreatureRules.BaseAbility(w, c, NwRules.AbilityCha));
+        else if (Dice(cell) is var (count, faces)) { years = 0; for (int i = 0; i < count; i++) years += Random.Shared.Next(faces) + 1; }
+        else return -1;
+        return Math.Max(1, years * Math.Max(1, Scale(w, c)));
+    }
+
+    /// <summary>
+    /// A character from before these rules (no OW_AgeVer) of a race that ages, played under them: its player is asked once per
+    /// login to set its age, within what the books allow; that age is then the one that counts. Not answered: asked again next time.
+    /// </summary>
+    public static void AskLegacy(World w, Creature c)
+    {
+        if (!c.IsPC || !c.HasPlayer || c.IsDMAvatar || c.AgeRules > 0 || !w.Pnp(PnpRule.Aging) || !Ages(w, c.Race)) return;
+        int cls = c.Classes.Count > 0 ? c.Classes[0].Class : 0;
+        if (StartingRange(w, c.Race, cls, Scale(w, c)) is not var (min, max)) return;
+        string prompt = $"这个角色是在年龄规则出现之前创建的。请填写 TA 现在几岁（{min}–{max} 岁）；填了之后才开始计年龄、受年龄影响。现在写的是 {c.Age} 岁。取消的话下次登录再问。";
+        ForkPrompt.Text(w, c, prompt, 4, answer =>
+        {
+            if (!int.TryParse(answer?.Trim(), out int age) || age <= 0)
+            {
+                w.Output?.SendMessage(c, "没有填年龄，下次登录再问。");
+                return;
+            }
+            age = Starting(w, c.Race, cls, age, Scale(w, c));
+            SetAge(w, c, age);
+            w.Output?.SendMessage(c, $"年龄设为 {age} 岁。");
+        });
+    }
+
+    /// <summary>
+    /// The rite of rebirth's end (Races of the Dragon p.10, "Age" and the Mechanics of Rebirth): the new dragonborn comes out an
+    /// adult whatever its age was, loses every bonus and penalty its years had given, and grows old again from then on (middle age
+    /// after 200 years, by the dragonborn's own table once fork_age has a row for the race laid over). Its years begin again at the
+    /// race's adult age; what its years have come to is nothing.
+    /// </summary>
+    public static void Reborn(World w, Creature c)
+    {
+        c.AgeRules = Version;
+        c.AgePhysical = c.AgeMental = Adult;
+        if (Ages(w, AgeRace(w, c))) c.Age = Value(w, AgeRace(w, c), "Adult") * Scale(w, c);
         Changed(w, c);
     }
 
@@ -160,7 +222,7 @@ public static class ForkAging
     public static int Ageless(World w, Creature c)
     {
         var t = w.Resources.TwoDA("fork_ageless");
-        int mode = 0;
+        int mode = c.Locals.Ints.GetValueOrDefault(ForkAgeRules.AgelessVariable);   // what a script declared (MakeAgeless)
         for (int i = 0; i < t.RowCount; i++)
         {
             bool byClass = t.GetInt(i, "Class", -1) is int cls and >= 0 && CreatureRules.ClassLevel(c, cls) is int level and > 0

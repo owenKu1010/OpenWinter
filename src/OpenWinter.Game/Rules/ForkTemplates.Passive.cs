@@ -1,0 +1,166 @@
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Request 649 (passive effects of the remaining templates; tabletop rules with the engine's templates), more columns of
+/// fork_template.2da:
+/// <list type="bullet">
+/// <item>SaveMod ("poison:4;illusion:4;mind:4"; negative too): against a save type (poison, disease, fear, mind, spell, trap... the
+/// SAVING_THROW_TYPE_ names) or a school of magic (enchantment, divination, illusion...).</item>
+/// <item>AC ("insight:WIS;deflection:CHA+5"): typed armour class bonuses (insight, deflection, dodge, luck, profane, sacred...), a
+/// number or an ability modifier with a number added. Init (the same value, without a type): initiative.</item>
+/// <item>Grapple (a number): added to the grapple checks (OW_GRAPPLE_BONUS). Immune also takes "enchantment" (spells of that
+/// school) and "web". Tremor (feet): tremorsense. Subtype ("Earth;Water;Extraplanar"): the subtypes it adds.</item>
+/// <item>BabProg ("full", "3/4", "1/2") and GoodSaves ("Fort;Ref;Will", or "none"; empty: unchanged): the base attack bonus and saves
+/// of the Hit Dice the creature had from monster classes (classes.2da PlayerClass 0) are worked out by these instead; its levels in
+/// player classes and the Hit Dice the template itself adds keep their own tables.</item>
+/// <item>Request 663: StripKeep (feat rows StripKind leaves), NatACMul (percent of the base natural armour), FlyManeuverStep (-1: one
+/// step worse, never worse than clumsy), BreathDmgPct (percent of breath weapon damage).</item>
+/// </list>
+/// </summary>
+public sealed partial class ForkTemplates
+{
+    /// <summary>The start of the sources of the typed bonuses (<see cref="ForkBonuses"/>) a template's AC and Init give.</summary>
+    public const string BonusSourcePrefix = "template/";
+
+    /// <summary>Creature local int: the steps its templates move its maneuverability (FlyManeuverStep, request 663; negative is worse).</summary>
+    public const string FlyStepLocal = "OW_TEMPLATE_FLYSTEP";
+
+    /// <summary>BreathDmgPct (request 663): the percent of a breath weapon's damage the creature's templates leave (spells.2da ForkBreath); 100 with none.</summary>
+    public static int BreathPercent(World w, GameObject? creator, int spell)
+    {
+        if (creator is not Creature c || spell < 0 || Spells.SpellTable.Table(w).GetInt(spell, ForkQuickBreath.Column, 0) == 0) return 100;
+        int percent = 100;
+        foreach (int row in Rows(w, c))
+            if (Int(w, row, "BreathDmgPct") is > 0 and var of) percent = percent * of / 100;
+        return percent;
+    }
+
+    static readonly (string Name, string Letter)[] Schools =
+        [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
+
+    static IEnumerable<int> Rows(World w, Creature c)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !On(w)) yield break;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row) yield return row;
+    }
+
+    static IEnumerable<(string Name, string Value)> Pairs(string cell)
+    {
+        foreach (var pair in List(cell))
+        {
+            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2) yield return (parts[0], parts[1]);
+        }
+    }
+
+    /// <summary>A number, or an ability modifier (STR ... CHA) with an optional number added or taken ("CHA+5").</summary>
+    static int Formula(World w, Creature c, string text)
+    {
+        text = text.Trim();
+        if (int.TryParse(text, out int number)) return number;
+        if (text.Length < 3) return 0;
+        int a = Array.FindIndex(AbilityNames, n => n.Equals(text[..3], StringComparison.OrdinalIgnoreCase));
+        if (a < 0) return 0;
+        return CreatureRules.AbilityModifier(w, c, a) + (int.TryParse(text[3..], out int more) ? more : 0);
+    }
+
+    /// <summary>The SaveMod rows that go by save type, as effects (<see cref="Effects"/>).</summary>
+    static IEnumerable<(int Type, int Amount)> SaveTypeMods(World w, EffectConstants k, int row)
+    {
+        foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
+        {
+            if (!int.TryParse(value, out int amount) || amount == 0 || Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (Constant(k, "SAVING_THROW_TYPE_", name.Equals("mind", StringComparison.OrdinalIgnoreCase) ? "MIND_SPELLS" : name) is { } type) yield return (type, amount);
+        }
+    }
+
+    /// <summary>The SaveMod bonus against a spell for its school.</summary>
+    public static int SchoolSaveMod(World w, Creature c, int spell)
+    {
+        int sum = 0;
+        if (spell < 0) return 0;
+        foreach (int row in Rows(w, c))
+        {
+            string letter = w.Resources.TwoDA("spells").Get(spell, "School");
+            foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
+                if (Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && s.Letter.Equals(letter, StringComparison.OrdinalIgnoreCase))
+                    && int.TryParse(value, out int amount)) sum += amount;
+        }
+        return sum;
+    }
+
+    /// <summary>Immune "enchantment" or "web" and this is such a spell.</summary>
+    public static bool ImmuneToSpell(World w, Creature c, int spell)
+    {
+        if (spell < 0) return false;
+        foreach (int row in Rows(w, c))
+            foreach (var name in List(Cell(w, row, "Immune")))
+                if (name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("web", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase))
+                    return true;
+        return false;
+    }
+
+    /// <summary>A Subtype one of the creature's templates adds.</summary>
+    public static bool AddsSubtype(World w, Creature c, string subtype) =>
+        Rows(w, c).Any(row => List(Cell(w, row, "Subtype")).Contains(subtype, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>AC and Init, as typed bonuses that follow the creature's templates and ability scores.</summary>
+    static void SyncBonuses(World w, Creature c)
+    {
+        var want = new List<(string Source, string Item, string Type, int Value)>();
+        foreach (var label in Of(c))
+        {
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            string from = BonusSourcePrefix + label.ToUpperInvariant() + "/";
+            foreach (var (type, value) in Pairs(Cell(w, row, "AC")))
+                if (ForkBonuses.IsType(type.ToLowerInvariant())) want.Add((from + "AC/" + type.ToLowerInvariant(), "AC", type.ToLowerInvariant(), Formula(w, c, value)));
+            if (Cell(w, row, "Init") is { Length: > 0 } init) want.Add((from + "Init", "Initiative", "untyped", Formula(w, c, init)));
+        }
+        ForkBonuses.Replace(w, c, BonusSourcePrefix, want);
+    }
+
+    static bool Existing(World w, int cls) => w.Resources.TwoDA("classes").Get(cls, "PlayerClass") == "0";
+
+    /// <summary>What the creature's monster Hit Dice, those a template added left out, are by class.</summary>
+    static List<(int Class, int Levels)> OldHitDice(World w, Creature c, List<int> rows)
+    {
+        var list = new List<(int, int)>();
+        foreach (var cc in c.Classes)
+        {
+            if (!Existing(w, cc.Class)) continue;
+            int levels = cc.Level - rows.Where(r => Int(w, r, "RacialHD") > 0 && Cell(w, r, "RacialClass").Length > 0 && Int(w, r, "RacialClass") == cc.Class).Sum(r => Int(w, r, "RacialHD"));
+            if (levels > 0) list.Add((cc.Class, levels));
+        }
+        return list;
+    }
+
+    /// <summary>What BabProg adds to (or takes from) the base attack bonus the class tables give.</summary>
+    public static int BabShift(World w, Creature c)
+    {
+        var rows = Rows(w, c).ToList();
+        string progress = rows.Select(r => Cell(w, r, "BabProg")).LastOrDefault(p => p.Length > 0) ?? "";
+        if (progress is not ("full" or "3/4" or "1/2")) return 0;
+        var old = OldHitDice(w, c, rows);
+        int hd = old.Sum(x => x.Levels);
+        int now = progress == "full" ? hd : progress == "3/4" ? hd * 3 / 4 : hd / 2;
+        return hd == 0 ? 0 : now - old.Sum(x => CreatureRules.ClassTable(w, x.Class, "AttackBonusTable").GetInt(x.Levels - 1, "BAB"));
+    }
+
+    /// <summary>What GoodSaves adds to (or takes from) a base save (1 Fortitude, 2 Reflex, 3 Will).</summary>
+    public static int SaveShift(World w, Creature c, int save, string column)
+    {
+        var rows = Rows(w, c).ToList();
+        string good = rows.Select(r => Cell(w, r, "GoodSaves")).LastOrDefault(p => p.Length > 0) ?? "";
+        if (good.Length == 0) return 0;
+        var old = OldHitDice(w, c, rows);
+        int hd = old.Sum(x => x.Levels);
+        string name = save == 1 ? "Fort" : save == 2 ? "Ref" : "Will";
+        int now = List(good).Contains(name, StringComparer.OrdinalIgnoreCase) ? 2 + hd / 2 : hd / 3;
+        return hd == 0 ? 0 : now - old.Sum(x => CreatureRules.ClassTable(w, x.Class, "SavingThrowTable").GetInt(x.Levels - 1, column));
+    }
+}

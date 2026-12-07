@@ -26,7 +26,9 @@ public static class ForkPrompt
         public string Callback = "";
         public List<(string Resref, string Name, int Hd, int Appearance)> List = new();
         public Action<int>? Then;
+        public Action<string?>? TextThen;
         public int Options;
+        public Action? Cancelled;
     }
 
     static readonly ConditionalWeakTable<Creature, Pending> Waiting = new();
@@ -40,6 +42,19 @@ public static class ForkPrompt
     {
         if (!player.HasPlayer || max <= 0 || w.Output == null) return false;
         var p = new Pending { Id = ++_next, Max = max, Callback = callback };
+        Waiting.AddOrUpdate(player, p);
+        w.Output.Notify("prompt-text", player, new { id = p.Id, prompt, max }, player);
+        return true;
+    }
+
+    /// <summary>
+    /// Asks the player for a line of at most <paramref name="max"/> characters and hands the answer to <paramref name="then"/> (null
+    /// when cancelled or the window was closed). False when the creature has no player.
+    /// </summary>
+    public static bool Text(World w, Creature player, string prompt, int max, Action<string?> then)
+    {
+        if (!player.HasPlayer || max <= 0 || w.Output == null) return false;
+        var p = new Pending { Id = ++_next, Max = max, TextThen = then };
         Waiting.AddOrUpdate(player, p);
         w.Output.Notify("prompt-text", player, new { id = p.Id, prompt, max }, player);
         return true;
@@ -73,10 +88,10 @@ public static class ForkPrompt
     /// {id, prompt, options:[{index, text}]}, answered by the request <c>prompt-choice-answer</c> {id, index, cancel}); <paramref name="then"/>
     /// gets the index, or nothing when cancelled. The lines are English, localized by the client like any line. False with no player.
     /// </summary>
-    public static bool Choose(World w, Creature player, string prompt, IReadOnlyList<string> options, Action<int> then)
+    public static bool Choose(World w, Creature player, string prompt, IReadOnlyList<string> options, Action<int> then, Action? cancelled = null)
     {
         if (!player.HasPlayer || w.Output == null || options.Count == 0) return false;
-        var p = new Pending { Id = ++_next, Then = then, Options = options.Count };
+        var p = new Pending { Id = ++_next, Then = then, Options = options.Count, Cancelled = cancelled };
         Waiting.AddOrUpdate(player, p);
         w.Output.Notify("prompt-choice", player, new { id = p.Id, prompt, options = options.Select((o, i) => new { index = i, text = o }).ToList() }, player);
         return true;
@@ -88,7 +103,38 @@ public static class ForkPrompt
         if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.Then == null) return false;
         Waiting.Remove(player);
         if (!cancel && index >= 0 && index < p.Options) p.Then(index);
+        else p.Cancelled?.Invoke();
         return true;
+    }
+
+    public const string PickedKeyLocal = "OW_PICKED_KEY", PickedIndexLocal = "OW_PICKED_INDEX";
+    public const int MaxListRows = 200;
+
+    /// <summary>
+    /// Request 578 item 2 (OW_PickFromList): the script hands the player a list it made up just now (<paramref name="rows"/>: one row a line,
+    /// each "key|text", or just "text" whose key is its number) to pick one from, in the same window as <see cref="Choose"/>. The callback runs with the
+    /// player as OBJECT_SELF, the key in the string local <see cref="PickedKeyLocal"/> and the row number in the int <see cref="PickedIndexLocal"/>
+    /// ("" and -1 when cancelled; <see cref="OkLocal"/> 1 or 0). Returns how many rows were offered, -1 when it could not ask (no player, no rows).
+    /// </summary>
+    public static int PickFromList(World w, Creature player, string title, string rows, string callback)
+    {
+        var keys = new List<string>();
+        var texts = new List<string>();
+        foreach (var line in rows.Replace("\r", "").Split('\n'))
+        {
+            if (line.Trim().Length == 0 || keys.Count >= MaxListRows) continue;
+            int bar = line.IndexOf('|');
+            keys.Add(bar >= 0 ? line[..bar].Trim() : keys.Count.ToString());
+            texts.Add(bar >= 0 ? line[(bar + 1)..].Trim() : line.Trim());
+        }
+        void Finish(int index)
+        {
+            player.Locals.Strings[PickedKeyLocal] = index >= 0 ? keys[index] : "";
+            player.Locals.Ints[PickedIndexLocal] = index;
+            player.Locals.Ints[OkLocal] = index >= 0 ? 1 : 0;
+            if (callback.Length > 0) w.Scripts?.Run(callback, player.Id);
+        }
+        return Choose(w, player, title, texts, Finish, () => Finish(-1)) ? keys.Count : -1;
     }
 
     /// <summary>The player's answer: runs the callback. False when it answers nothing that is waiting (a stale id, the other kind of window).</summary>
@@ -97,6 +143,7 @@ public static class ForkPrompt
         if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.IsPick != pick || p.Then != null) return false;
         Waiting.Remove(player);
         bool ok = !cancel;
+        if (p.TextThen != null) { p.TextThen(ok ? text : null); return true; }
         if (pick)
         {
             ok &= index >= 0 && index < p.List.Count;

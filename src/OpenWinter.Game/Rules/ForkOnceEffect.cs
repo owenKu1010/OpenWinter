@@ -58,6 +58,29 @@ public static class ForkOnceEffect
         return true;
     }
 
+    const string NextKind = "next";
+
+    /// <summary>
+    /// Request 624 (Complete Mage, Corrupting Blast and Strength of Will): the next saving throw takes <paramref name="bonus"/> (negative: a penalty), added before the die and spent win or lose.
+    /// <paramref name="save"/> 0 any, else Fortitude, Reflex or Will; <paramref name="mindOnly"/>: only a save against a mind-affecting effect (fear included).
+    /// </summary>
+    public static Effect NextSave(World w, int bonus, int save = 0, bool mindOnly = false) =>
+        Make(w, NextKind + "|" + bonus.ToString(CultureInfo.InvariantCulture) + "|" + (save + (mindOnly ? 16 : 0)).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>What the kept next-save effects give this save; those that count are removed.</summary>
+    public static int TakeNextSave(World w, GameObject c, int save, int saveType)
+    {
+        int total = 0;
+        foreach (var (effect, kind, bonus, covers) in Live(w, c).ToList())
+        {
+            if (kind != NextKind || (covers & 15) != 0 && (covers & 15) != save) continue;
+            if ((covers & 16) != 0 && saveType != NwRules.SaveTypeMind && saveType != EffectConstants.Of(w)["SAVING_THROW_TYPE_FEAR"]) continue;
+            total += bonus;
+            w.System<EffectSystem>().Remove(c, effect);
+        }
+        return total;
+    }
+
     static IEnumerable<(Effect Effect, string Kind, int Bonus, int Covers)> Live(World w, GameObject c)
     {
         if (c.Effects.Count == 0) yield break;

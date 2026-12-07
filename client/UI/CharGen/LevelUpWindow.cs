@@ -381,6 +381,7 @@ public partial class LevelUpWindow : UiTheme.Window
         var m = _model!;
         var rows = _summary!.Value.GetProperty("classes").EnumerateArray()
             .Select(c => (Id: c.GetProperty("id").GetInt32(), Level: c.GetProperty("level").GetInt32(), Available: c.GetProperty("available").GetBoolean(),
+                Choice: c.TryGetProperty("choice", out var ch) && ch.ValueKind == System.Text.Json.JsonValueKind.Object ? ch.Clone() : default(System.Text.Json.JsonElement),
                 Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "")
                     .Select(r => ClassReasonText.HasChinese(m.ClassName(c.GetProperty("id").GetInt32())) ? ClassReasonText.Chinese(r) : r).ToList()))
             .OrderByDescending(c => c.Level).ThenByDescending(c => c.Available).ThenBy(c => m.ClassName(c.Id)).ToList();
@@ -405,9 +406,11 @@ public partial class LevelUpWindow : UiTheme.Window
             var cls = c;
             if (!c.Available)
                 card.Tooltip = () => Tip.Card(m.ClassName(cls.Id), "Not available yet", footer: string.Join("\n", cls.Reasons), width: 300);
+            void AskChoice() { if (cls.Choice.ValueKind == System.Text.Json.JsonValueKind.Object) ClassChoiceWindow.Open(this, Session, cls.Id, m.ClassName(cls.Id), cls.Choice); }
             card.Pressed += () =>
             {
-                if (cls.Available) SetClass(cls.Id);
+                if (cls.Available) { SetClass(cls.Id); AskChoice(); }
+                else if (cls.Choice.ValueKind == System.Text.Json.JsonValueKind.Object) AskChoice();
                 else _f.SetDescription(m.ClassName(cls.Id), UiLanguage.T("Not available yet:") + "\n" + string.Join("\n", cls.Reasons.Select(r => "•  " + r)) + "\n\n" + (e?.Description ?? ""), ChargenModel.Icon(Session.Content, e?.Icon ?? ""));
             };
             card.DoubleClicked += () => { if (cls.Available) { SetClass(cls.Id); Go(+1); } };

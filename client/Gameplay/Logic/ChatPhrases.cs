@@ -160,6 +160,12 @@ public static class ChatPhrases
             if (shown == body)
                 foreach (var key in DialogTemplates)
                     if (Fill(key, body, t) is { } filled) { shown = filled; break; }
+            // A line wrapped whole in one colour token (PRC8's ActionString: <cXXX>Back</c>): its words looked up, the colour kept.
+            if (shown == body && Regex.Match(body, @"^(<c[^>]{1,4}>)((?:(?!</c>).)+)</c>$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is { Success: true } wrapped)
+            {
+                string inner = wrapped.Groups[2].Value, inside = Dialog(inner, t);
+                if (inside != inner) shown = wrapped.Groups[1].Value + inside + "</c>";
+            }
             if (shown == body) continue;
             int lead = raw.Length - raw.TrimStart().Length;
             lines[i] = raw[..lead] + shown + raw[(lead + body.Length)..];

@@ -164,7 +164,17 @@ public partial class AiDmWindow : UiTheme.Window
         foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
         if (!on)
         {
-            _list.AddChild(Wrapped(UiLanguage.T("The AI Dungeon Master is switched off. The host turns it on under Options, Gameplay, AI Dungeon Master, and chooses the model there."), Ui.TextStyle.Body, Palette.TextSecondary));
+            string why = S(d, "startProblem");
+            if (why.Length > 0)
+            {
+                // Switched on, but it could not start: say what the machine said, and where to put it right.
+                _list.AddChild(Wrapped(UiLanguage.F("The AI Dungeon Master could not start: {0}", why), Ui.TextStyle.Body, Palette.Warning));
+                _list.AddChild(Wrapped(UiLanguage.T("Check the provider, the model name and the key under Options, Gameplay, AI Dungeon Master."), Ui.TextStyle.Small, Palette.TextSecondary));
+            }
+            else if (!B(d, "canPause"))
+                _list.AddChild(Wrapped(UiLanguage.T("You are not hosting this game, so the AI Dungeon Master is the host's to switch on."), Ui.TextStyle.Body, Palette.TextSecondary));
+            else
+                _list.AddChild(Wrapped(UiLanguage.T("The AI Dungeon Master is switched off. The host turns it on under Options, Gameplay, AI Dungeon Master, and chooses the model there."), Ui.TextStyle.Body, Palette.TextSecondary));
             return;
         }
 

@@ -77,14 +77,17 @@ public static class ForkConfusion
         return true;
     }
 
-    static Creature? Nearest(Creature c)
+    /// <summary>Request 597 item 7: a creature with this local is never picked as "the nearest creature" of a confused one (a psicrystal servant for Mind Shatter).</summary>
+    public const string IgnoreLocal = "OW_CONFUSION_IGNORE";
+
+    public static Creature? Nearest(Creature c)
     {
         Creature? best = null;
         float bestD = float.MaxValue;
         if (c.Area == null) return null;
         foreach (var o in c.Area.Objects)
         {
-            if (o is not Creature other || other == c || other.IsDead || other.IsDestroyed) continue;
+            if (o is not Creature other || other == c || other.IsDead || other.IsDestroyed || other.Locals.Ints.GetValueOrDefault(IgnoreLocal) != 0) continue;
             float d = System.Numerics.Vector3.DistanceSquared(c.Position, other.Position);
             if (d < bestD) { bestD = d; best = other; }
         }

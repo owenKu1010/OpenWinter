@@ -23,6 +23,9 @@ public static class ForkFatigue
     const string LevelLocal = "OW_FATIGUE", WeatherLocal = "OW_FATIGUE_WEATHER", AppliedLocal = "OW_FATIGUE_APPLIED";
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
+    /// <summary>Request 633: creature floats, the game time each of the two steps that go by themselves ends at.</summary>
+    public const string TimedLocal = "OW_FATIGUE_TIMED", TimedLocal2 = "OW_FATIGUE_TIMED2";
+    static readonly string[] Timed = { TimedLocal, TimedLocal2 };
     /// <summary>Hours of the last rest, written by the engine's rest (J, interface 177).</summary>
     public const string RestLengthLocal = "OW_REST_LENGTH";
     public const int FatigueRestHours = 8;
@@ -36,7 +39,8 @@ public static class ForkFatigue
         if (!w.Pnp(PnpRule.Fatigue)) return 0;
         int causes = c.Locals.Ints.GetValueOrDefault(WeatherLocal);
         int prc = Prc(c), weather = System.Numerics.BitOperations.PopCount((uint)causes) + ((causes & Hypothermia) != 0 ? 1 : 0);
-        return Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + weather);
+        int level = Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + Timed.Count(c.Locals.Floats.ContainsKey) + weather);
+        return level == Exhausted && ForkBonuses.NoExhaustion(w, c) ? Fatigued : level;
     }
 
     /// <summary>Request 421 (Serenity aura): the creature is fatigued or exhausted as before, but suffers none of it (OW_Grant FatigueIgnore).</summary>
@@ -66,17 +70,64 @@ public static class ForkFatigue
     public static void Tire(World w, Creature c)
     {
         if (!w.Pnp(PnpRule.Fatigue) || c.IsDead || Tireless(w, c)) return;
-        Set(w, c, Math.Min(Exhausted, Math.Max(Prc(c), c.Locals.Ints.GetValueOrDefault(LevelLocal)) + 1));
+        int own = c.Locals.Ints.GetValueOrDefault(LevelLocal);
+        int most = ForkBonuses.NoExhaustion(w, c) ? Fatigued : Exhausted;
+        Set(w, c, Math.Max(own, Math.Min(most, Math.Max(Prc(c), own) + 1)));
+    }
+
+    /// <summary>
+    /// Request 633: one step of fatigue that goes by itself after <paramref name="seconds"/> of game time, leaving what came from
+    /// elsewhere. It is saved with the creature; a rest or a cure takes it too.
+    /// </summary>
+    public static void TireFor(World w, Creature c, double seconds)
+    {
+        if (!w.Pnp(PnpRule.Fatigue) || c.IsDead || Tireless(w, c) || seconds <= 0) return;
+        int before = Level(w, c);
+        if (before >= Fatigued && ForkBonuses.NoExhaustion(w, c)) return;
+        // the free one, or the one that ends sooner
+        string slot = Timed.OrderBy(n => c.Locals.Floats.GetValueOrDefault(n)).First();
+        c.Locals.Floats[slot] = Math.Max(c.Locals.Floats.GetValueOrDefault(slot), (float)(w.GameTime + seconds));
+        c.Locals.Touch(slot);
+        c.Locals.Ints[RestLocal] = 1;
+        c.Locals.Touch(RestLocal);
+        Refresh(w, c, before);
+    }
+
+    static void DropTimed(Creature c, Func<float, bool>? which = null)
+    {
+        foreach (var name in Timed)
+            if (c.Locals.Floats.TryGetValue(name, out var until) && (which?.Invoke(until) ?? true))
+            {
+                c.Locals.Floats.Remove(name);
+                c.Locals.Touch(name);
+            }
     }
 
     /// <summary>Exhausts the creature outright.</summary>
     public static void Exhaust(World w, Creature c)
     {
-        if (w.Pnp(PnpRule.Fatigue) && !c.IsDead && !Tireless(w, c)) Set(w, c, Exhausted);
+        if (w.Pnp(PnpRule.Fatigue) && !c.IsDead && !Tireless(w, c)) Set(w, c, ForkBonuses.NoExhaustion(w, c) ? Fatigued : Exhausted);
+    }
+
+    /// <summary>
+    /// A rest taken in medium or heavy armour (PHB p.145; DMG p.304: sleeping in it leaves you fatigued): the rest cures what it
+    /// would, then the creature wakes fatigued. Under the tabletop rules (fatigue rule on) only; the armour kind is the
+    /// "Kind" column of the armour table (<see cref="ForkArmor.Kind"/>). A creature that is never tired (the undead, warforged) is not.
+    /// </summary>
+    public static void SleptInArmour(World w, Creature c)
+    {
+        if (!w.Pnp(PnpRule.Fatigue) || c.IsDead || Tireless(w, c)) return;
+        if (!c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) || ForkArmor.Kind(w, armour) is not ("medium" or "heavy")) return;
+        Cure(w, c);
+        Tire(w, c);
     }
 
     /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
-    public static void Cure(World w, Creature c) => Set(w, c, 0);
+    public static void Cure(World w, Creature c)
+    {
+        DropTimed(c);
+        Set(w, c, 0);
+    }
 
     /// <summary>Fatigue from one of the surroundings' causes (<see cref="Weather"/>, <see cref="Thirst"/>, <see cref="Altitude"/>, <see cref="Hypothermia"/>), on or off.</summary>
     internal static void SetCause(World w, Creature c, int cause, bool on)
@@ -92,7 +143,7 @@ public static class ForkFatigue
     {
         int before = Level(w, c);
         Put(c, LevelLocal, level);
-        Put(c, RestLocal, level > 0 ? 1 : 0);
+        Put(c, RestLocal, level > 0 || Timed.Any(c.Locals.Floats.ContainsKey) ? 1 : 0);
         Refresh(w, c, before);
     }
 
@@ -101,16 +152,19 @@ public static class ForkFatigue
     {
         var ints = c.Locals.Ints;
         int own = ints.GetValueOrDefault(LevelLocal);
-        if (own == 0 && !ints.ContainsKey(WeatherLocal) && !ints.ContainsKey(AppliedLocal)) return;
+        bool timed = Timed.Any(c.Locals.Floats.ContainsKey);
+        if (own == 0 && !timed && !ints.ContainsKey(WeatherLocal) && !ints.ContainsKey(AppliedLocal)) return;
         if (c.IsDead || !w.Pnp(PnpRule.Fatigue))
         {
+            DropTimed(c);
             foreach (var name in new[] { LevelLocal, WeatherLocal, RestLocal }) Put(c, name, 0);
             Refresh(w, c, 0);
             return;
         }
         int before = Level(w, c);
-        if (own > 0 && !ints.ContainsKey(RestLocal))                                        // rested
+        if ((own > 0 || timed) && !ints.ContainsKey(RestLocal))                             // rested
         {
+            DropTimed(c);
             int after = Rested(own, ints.TryGetValue(RestLengthLocal, out int hours) ? hours : null);
             Put(c, LevelLocal, after);
             Put(c, RestLocal, after > 0 ? 1 : 0);
@@ -120,7 +174,9 @@ public static class ForkFatigue
             Put(c, LevelLocal, 0);
             Put(c, RestLocal, 0);
             ints.Remove(AppliedLocal);
+            DropTimed(c);
         }
+        DropTimed(c, until => until <= w.GameTime);
         Refresh(w, c, before);
     }
 

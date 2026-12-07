@@ -51,6 +51,19 @@ public partial class Main
         view.ShowRulesFor("Experience", finerOpen: false);
         await Wait(0.8);
         await Shot(dir, "pnp_d_experience");
+        // W018: the 3.5 behaviours and the convenience switches live on this page now.
+        view.ShowRulesFor("Combat", finerOpen: false);
+        await Wait(0.8);
+        await Shot(dir, "pnp_e_combat");
+        view.ShowRulesFor("Characters and growth", finerOpen: false);
+        await Wait(0.8);
+        await Shot(dir, "pnp_f_growth");
+        view.ShowRulesFor("Magic", finerOpen: false);
+        await Wait(0.8);
+        await Shot(dir, "pnp_g_magic");
+        view.ShowRulesFor("Magic", finerOpen: false, search: "牧师");
+        await Wait(0.8);
+        await Shot(dir, "pnp_h_search_cleric");
         GetTree().Quit(0);
     }
 

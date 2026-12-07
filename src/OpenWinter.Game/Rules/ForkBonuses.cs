@@ -68,7 +68,7 @@ public static class ForkBonuses
     /// that type of damage, not plain: it counts against the target's resistance and immunity to it, and isn't in <see cref="ToDamage"/>.
     /// </summary>
     const string FallReduceItem = "FallReduce", SwimSpeedItem = "SwimSpeed", PowerPointAbilityItem = "PowerPointAbility", AsPrefix = "As:";
-    static readonly (string Name, int Type)[] DamageTypes =
+    internal static readonly (string Name, int Type)[] DamageTypes =
     {
         ("Acid", Combat.CombatK.DamageAcid), ("Cold", Combat.CombatK.DamageCold), ("Divine", Combat.CombatK.DamageDivine),
         ("Electrical", Combat.CombatK.DamageElectrical), ("Fire", Combat.CombatK.DamageFire), ("Magical", Combat.CombatK.DamageMagical),
@@ -79,12 +79,15 @@ public static class ForkBonuses
     /// immune to that while the bonus counts, so with the condition Focus only while it is psionically focused.
     /// </summary>
     const string ImmunePrefix = "Immune:";
+    /// <summary>Request 633: no IMMUNITY_TYPE_* of the game; what would exhaust the creature only fatigues it.</summary>
+    const int ExhaustionImmunity = 1000;
+    public static bool NoExhaustion(World w, Creature c) => Immune(w, c, ExhaustionImmunity);
     static readonly (string Name, int Type)[] ImmunityNames =
     {
         ("Mind", 1), ("Poison", 2), ("Disease", 3), ("Fear", 4), ("Trap", 5), ("Paralysis", 6), ("Blindness", 7), ("Deafness", 8), ("Slow", 9), ("Entangle", 10),
         ("Silence", 11), ("Stun", 12), ("Sleep", 13), ("Charm", 14), ("Dominate", 15), ("Confusion", 16), ("Cursed", 17), ("Dazed", 18), ("AbilityDecrease", 19),
         ("AttackDecrease", 20), ("DamageDecrease", 21), ("DamageImmunityDecrease", 22), ("AcDecrease", 23), ("MovementSpeedDecrease", 24), ("SavingThrowDecrease", 25),
-        ("SpellResistanceDecrease", 26), ("SkillDecrease", 27), ("Knockdown", 28), ("NegativeLevel", 29), ("SneakAttack", 30), ("CriticalHit", 31), ("DeathMagic", 32),
+        ("SpellResistanceDecrease", 26), ("SkillDecrease", 27), ("Knockdown", 28), ("NegativeLevel", 29), ("SneakAttack", 30), ("CriticalHit", 31), ("DeathMagic", 32), ("Exhaustion", ExhaustionImmunity),
     };
     /// <summary>A bonus that lasts until its giver's next turn (request 455 (2)): the condition Until:NextTurn:&lt;hex object id&gt; becomes Turn:id:round:ms.</summary>
     const string TurnCondition = "Turn";
@@ -99,7 +102,7 @@ public static class ForkBonuses
     /// (a bonus on the caster level check to beat spell or power resistance, with conditions on the target after a '|':
     /// Type:Outsider, Race:row, Subtype:name, Align:Evil, e.g. "Penetration|Type:Outsider").
     /// </summary>
-    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration";
+    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration", CasterLevelTake10Item = "CasterLevelTake10";
     /// <summary>
     /// Request 421 (divine mind auras): "SpellDC" (more on the save DC of the spells and powers the creature casts, the whole
     /// DC or only those whose descriptors include one of the named, "SpellDC|Descriptor:Light", "SpellDC|Descriptor:Darkness":
@@ -120,9 +123,26 @@ public static class ForkBonuses
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
-    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge" };
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
+    /// <summary>
+    /// Request 630 (incarnum feats). With conditions on the blow: "CritConfirm" (on the roll that confirms a threat), "CritDamage"
+    /// (on a critical hit's weapon damage, multiplied with it). Plain: "PrecisionDamage" (once on a blow with sneak attack, sudden
+    /// strike, skirmish or other precision dice), "StunDamage", "StunDC" (Stunning Fist), "SmiteDamage", "SmiteUses" (uses a day
+    /// of the smite feats), "FavoredSkill" (on the favoured enemy skills against a favoured enemy), "TurnDamage" (d8 of damage to
+    /// each undead a turning affects), "PowerPoints", "RunSpeed" (feet), "RunCheck", "RunKeepDex" (above 0), "RunAooAC" (armour
+    /// class against attacks of opportunity while running), "DodgeTarget" (dodge armour class against the creature local object
+    /// OW_DODGE_TARGET, or the one being attacked), "Feint", "ExpertiseAC" (no more than the Combat Expertise penalty),
+    /// "PowerAttackDamage" (no more than the Power Attack penalty), "Overrun", "Sunder" (the attacker's checks), "Dispel" (the
+    /// dispel check), and two for scripts to read: "HealingLevel" (class levels more for lay on hands), "MassiveSave".
+    /// </summary>
+    public const string CritConfirmItem = "CritConfirm", CritDamageItem = "CritDamage", DodgeTargetLocal = "OW_DODGE_TARGET";
+    public static readonly string[] FeatHookItems =
+    {
+        "PrecisionDamage", "StunDamage", "StunDC", "SmiteDamage", "SmiteUses", "FavoredSkill", "TurnDamage", "PowerPoints", "RunSpeed", "RunCheck",
+        "RunKeepDex", "RunAooAC", "DodgeTarget", "Feint", "ExpertiseAC", "PowerAttackDamage", "Overrun", "Sunder", "Dispel", "HealingLevel", "MassiveSave",
+    };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -166,7 +186,7 @@ public static class ForkBonuses
     /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
-    const string RageTable = "fork_rage", RageCondition = "Rage";
+    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow", TerrainCondition = "Terrain", TwoLightCondition = "TwoLight";
     static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
@@ -231,7 +251,7 @@ public static class ForkBonuses
         if (BlowItem(w, item) is { } blow) return blow;
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
             return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
@@ -262,7 +282,7 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem, CritConfirmItem, CritDamageItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
         if (head == SpellDcItem)
         {
@@ -291,16 +311,24 @@ public static class ForkBonuses
                 && Elements.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } element) all.Add($"Element:{element}");
             else if (head == DamageItem && p.Length == 2 && p[0].Equals("As", StringComparison.OrdinalIgnoreCase)
                 && DamageTypes.FirstOrDefault(n => n.Name.Equals(p[1], StringComparison.OrdinalIgnoreCase)).Name is { } typed) all.Add(AsPrefix + typed);
+            else if (head == DamageItem && p.Length == 2 && p[0].Equals("Dice", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int faces) && Array.IndexOf(DiceFaces, faces) >= 0) all.Add(DicePrefix + faces);
             else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
+            else if (p.Length == 2 && p[0].Equals("Org", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetterOrDigit)) all.Add($"Org:{p[1]}");   // request 614
             else if (p.Length == 2 && p[0].Equals("Subtype", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && !p[1].Any(ch => ch is ',' or '|' or '\t' or '\n')) all.Add($"Subtype:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Align", StringComparison.OrdinalIgnoreCase)
                 && new[] { "Good", "Evil", "Lawful", "Chaotic" }.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } align) all.Add($"Align:{align}");
             else return null;
         }
+        // Dice only makes sense for damage of a named type: the value is how many dice of that size.
+        if (all.Any(c => c.StartsWith(DicePrefix, StringComparison.Ordinal)) && !all.Any(c => c.StartsWith(AsPrefix, StringComparison.Ordinal))) return null;
         return all.Count > MaxConditions ? null : head + "|" + string.Join(',', all);
     }
+
+    /// <summary>Request 606: whether a blow meets a comma list of blow conditions ("Unarmed,Align:Evil", "VsAttacker"; the words of an "Attack|" item and "VsAttacker").</summary>
+    public static bool BlowMeets(World w, string conditions, Combat.AttackContext a) => Fits(w, "x|" + conditions, a.Attacker, a.Target as Creature, a);
 
     /// <summary>Whether a blow meets the conditions of an "Attack|…" or "Damage|…" item.</summary>
     static bool BlowFits(World w, string item, Combat.AttackContext a) => Fits(w, item, a.Attacker, a.Target as Creature, a);
@@ -317,6 +345,7 @@ public static class ForkBonuses
             bool met = p[0] switch
             {
                 "As" => true,                                                  // the damage type is no condition, only how it is dealt
+                "Dice" => true,                                                // nor is the die: the value counts dice of that many faces (request 626)
                 "Melee" => a != null && !a.Ranged,
                 "Ranged" => a != null && a.Ranged,
                 "Natural" => natural,
@@ -325,10 +354,14 @@ public static class ForkBonuses
                 "Incorporeal" => t != null && Combat.ForkIncorporeal.Is(w, t),
                 "VsHurt" => t != null && t.CurrentHitPoints < t.MaxHitPoints,
                 "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
+                "VsAttacker" => t != null && AttackedMeRecently(w, attacker, t),   // 606: the foe struck at me within the last round (Riposte)
                 "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
+                "Favored" => t != null && w.System<Combat.CombatSystem>().FavoredAgainst(attacker, t) > 0,   // request 630
+                "Within30" => a != null && a.Distance <= 9.15f,
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
+                "Org" => t != null && ForkOrganizations.Belongs(w, t, p[1]),   // request 614 (rival organisation)
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
                 {
                     "Good" => NwRules.AlignGood, "Evil" => NwRules.AlignEvil, "Lawful" => NwRules.AlignLawful, _ => NwRules.AlignChaotic,
@@ -338,6 +371,20 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    /// <summary>A weapon in each hand, both light for the wielder (PHB p.113: smaller than the wielder), a double weapon not counting.</summary>
+    static bool FightsWithTwoLight(World w, Creature c)
+    {
+        if (w.System<Combat.CombatSystem>().Rules is not Combat.CreatureCombatRules rules) return false;
+        var (main, off, _) = rules.Weapons(c);
+        return main != null && off != null && main != off && rules.Stats(main).Size < c.WieldSize && rules.Stats(off).Size < c.WieldSize;
+    }
+
+    static bool AttackedMeRecently(World w, Creature me, Creature foe)
+    {
+        var combat = w.System<Combat.CombatSystem>();
+        return combat.SwingTargetOf(foe) == me.Id || (combat.TryState(foe)?.Target ?? GameObject.InvalidId) == me.Id || combat.AttackedRecently(foe).Contains(me.Id);
     }
 
     /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has, or anyone it swung at within the last round).</summary>
@@ -356,6 +403,13 @@ public static class ForkBonuses
         foreach (var part in parts)
         {
             if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
+            if (part.Equals(TwoLightCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(TwoLightCondition); continue; }
+            if (part.Equals(RageCondition, StringComparison.OrdinalIgnoreCase) || part.Equals("Mounted", StringComparison.OrdinalIgnoreCase))
+            {
+                if (all.Count >= MaxConditions) return null;
+                all.Add(part.Equals(RageCondition, StringComparison.OrdinalIgnoreCase) ? RageCondition : "Mounted");
+                continue;
+            }
             var p = part.Split(':');
             if (p.Length == 3 && p[0].Equals("Until", StringComparison.OrdinalIgnoreCase) && p[1].Equals("NextTurn", StringComparison.OrdinalIgnoreCase))
             {
@@ -364,6 +418,19 @@ public static class ForkBonuses
                 // turn-based: until its next turn begins; real time: its round is six seconds
                 long ms = (long)(w.Time * 1000) + (w.System<Combat.ForkTurnBased>().InEncounter(giver) ? 3_600_000 : 6000);
                 all.Add($"{TurnCondition}:{id}:{Round(giver)}:{ms}");
+                continue;
+            }
+            if (p.Length == 3 && p[0].Equals(HpBelowCondition, StringComparison.OrdinalIgnoreCase))   // request 607
+            {
+                if (all.Count >= MaxConditions || !int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int row) || row >= w.Resources.TwoDA("classes").RowCount
+                    || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out int each) || each <= 0) return null;
+                all.Add($"{HpBelowCondition}:{row}:{each}");
+                continue;
+            }
+            if (p.Length == 2 && p[0].Equals(TerrainCondition, StringComparison.OrdinalIgnoreCase))   // request 614
+            {
+                if (all.Count >= MaxConditions || !Enum.TryParse<Terrain>(p[1], ignoreCase: true, out var land) || !Enum.IsDefined(land) || int.TryParse(p[1], out _)) return null;
+                all.Add($"{TerrainCondition}:{land}");
                 continue;
             }
             var numbers = new int[p.Length];
@@ -389,6 +456,9 @@ public static class ForkBonuses
             {
                 "Focus" => PsionicFocus.Has(c),
                 "Rage" => ForkRage.Raging(c),
+                TwoLightCondition => FightsWithTwoLight(w, c),   // request 606 (blade shield)
+                // request 607 (berserker strength): below so many hit points for each level of that class
+                HpBelowCondition => Number(1) >= 0 && Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) is > 0 and var levels && c.CurrentHitPoints < Number(2) * levels,
                 "Turn" => p.Length == 4 && uint.TryParse(p[1], out uint giverId) && int.TryParse(p[2], out int round) && long.TryParse(p[3], out long until)
                     && w.Time * 1000 < until && (w.Get(giverId) is not Creature giver || Round(giver) == round),
                 "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
@@ -396,6 +466,8 @@ public static class ForkBonuses
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
                     && p[1].Split(',').Any(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row == held.BaseItem),
+                // request 614 (favoured environment): standing on that kind of land (OW_TERRAIN / fork_terrain)
+                TerrainCondition => p.Length == 2 && c.Area is { } area && ForkTerrain.Of(w, area, c.Position).ToString() == p[1],
                 _ => false,                                       // one this engine doesn't know
             };
             if (!met) return false;
@@ -438,6 +510,15 @@ public static class ForkBonuses
             Store(w, c, next);
         }
         return on ? Result.Done : Result.NotApplicable;
+    }
+
+    /// <summary>Makes the sources that begin with <paramref name="prefix"/> give exactly these (a source gives one item).</summary>
+    internal static void Replace(World w, Creature c, string prefix, List<(string Source, string Item, string Type, int Value)> want)
+    {
+        foreach (var gone in Own(c).Select(b => b.Source).Where(s => s.StartsWith(prefix, StringComparison.Ordinal) && !want.Any(x => x.Source == s && x.Value != 0)).Distinct().ToList())
+            Revoke(w, c, gone);
+        foreach (var (source, item, type, value) in want)
+            if (value != 0) Grant(w, c, source, item, type, value, nameof(Lasts.Keep));
     }
 
     /// <summary>Takes back all a source gave; "name/" stands for every source that begins so. False when there was nothing.</summary>
@@ -499,21 +580,43 @@ public static class ForkBonuses
     public static int ToAttack(World w, Creature c, Combat.AttackContext a, Func<string, int>? have = null) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a), have: have) : 0;
 
+    /// <summary>Request 630: what is granted to one of the plain items of <see cref="FeatHookItems"/>.</summary>
+    public static int Extra(World w, Creature c, string item) => HasAny(w, c) ? Sum(w, c, item, null) : 0;
+
+    /// <summary>Request 630: what is granted to a "CritConfirm" or "CritDamage" item whose conditions the blow meets.</summary>
+    public static int ToBlow(World w, string head, Combat.AttackContext a) =>
+        HasAny(w, a.Attacker) ? SumWhere(w, a.Attacker, i => (i == head || i.StartsWith(head + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && !i.Contains(AsPrefix) && BlowFits(w, i, a)) : 0;
 
     /// <summary>Request 451: the "Damage|…,As:Type" items the blow meets, by damage type (NWN's DAMAGE_TYPE_* bit), each as the best of its kind does.</summary>
-    public static IEnumerable<(int Type, int Amount)> TypedDamage(World w, Creature c, Combat.AttackContext a)
+    public static IEnumerable<(int Type, int Amount)> TypedDamage(World w, Creature c, Combat.AttackContext a, Combat.IDice? dice = null)
     {
         if (!HasAny(w, c)) yield break;
         foreach (var (name, type) in DamageTypes)
         {
             string tag = AsPrefix + name;
-            int amount = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',').Contains(tag) && BlowFits(w, i, a));
+            int amount = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',') is var conds && conds.Contains(tag)
+                && !conds.Any(x => x.StartsWith(DicePrefix, StringComparison.Ordinal)) && BlowFits(w, i, a));
+            // Request 626: "Damage|Natural,As:Fire,Dice:4" with the value 2 is 2d4 fire on each blow that meets the conditions (rolled when the blow lands).
+            if (dice != null)
+                foreach (int faces in DiceFaces)
+                {
+                    string diceTag = DicePrefix + faces;
+                    int count = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',') is var conds && conds.Contains(tag)
+                        && conds.Contains(diceTag) && BlowFits(w, i, a));
+                    if (count > 0) amount += Combat.DiceExtensions.Roll(dice, Math.Min(count, MaxDice), faces);
+                }
             if (amount != 0) yield return (type, amount);
         }
     }
+
+    /// <summary>The dice a "Dice:N" condition may name, and the most dice one grant gives (request 626).</summary>
+    static readonly int[] DiceFaces = { 2, 3, 4, 6, 8, 10, 12, 20, 100 };
+    const string DicePrefix = "Dice:";
+    const int MaxDice = 50;
 
     /// <summary>Request 451: feet a fall counts shorter (at most 0 or more).</summary>
     public static int FallReduce(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, FallReduceItem, null)) : 0;
@@ -539,6 +642,9 @@ public static class ForkBonuses
     public static int ToCritThreat(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, CritThreatItem, null)) : 0;
 
     /// <summary>What the creature strikes counts half its hardness (request 396).</summary>
+    /// <summary>Request 628 (Arcane Mastery, CAr): the caster level checks (against spell resistance, to dispel) may be taken as 10: a "CasterLevelTake10" grant, tabletop rules only.</summary>
+    public static bool CasterLevelTake10(World w, GameObject? c) => c is Creature cr && ForkRaceGaps.Tabletop(w) && HasAny(w, cr) && Sum(w, cr, CasterLevelTake10Item, null) > 0;
+
     public static bool HalvesHardness(World w, Creature c) => HasAny(w, c) && Sum(w, c, HardnessHalfItem, null) > 0;
 
     /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>

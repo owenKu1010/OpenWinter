@@ -192,4 +192,84 @@ public class NaturalWeaponsTests
         Assert.Equal(Claw, slam.BaseItem);
         Assert.Contains(slam.Properties, p => p.Type == 16 && p.SubType == Fire && p.CostTableValue == D6);
     }
+
+    [DataFact]
+    public void AClassRowWithAMaxLevelIsOnlyOnInsideItsRange()
+    {
+        var w = Make();
+        var source = new MemorySource("ranges");
+        source.Set(ResKey.Of("fork_natural", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n Race Name BaseItem Count NumDice Die Secondary Armed Feat Class MinLevel MaxLevel Classic\r\n"
+            + $"0 **** **** {Claw} 1 1 6 0 0 **** {Fighter} 3 8 1\r\n1 **** **** {Claw} 1 2 6 0 0 **** {Fighter} 9 **** 1\r\n"));
+        w.Resources.AddFirst(source);
+        var c = Someone(w, 6);
+        c.Classes.Single().Level = 5;
+        Assert.Equal(0, NaturalWeapons.Of(w, c).Single().Row);
+        c.Classes.Single().Level = 9;
+        Assert.Equal(1, NaturalWeapons.Of(w, c).Single().Row);
+    }
+
+    sealed class OneDice : IDice { public int Roll(int sides) => 1; }
+
+    static Item Blade(World w, Creature c, string blueprint = "nw_wswls001") => w.Inventory.CreateOn(blueprint, c, 1, "")!;
+
+    [DataFact]
+    public void ACreatureWithFourArmsHasTwoMoreWeaponSlotsAndEachWeaponInThemStrikesOnce()
+    {
+        var w = Make();
+        var c = Someone(w, 6);
+        var swords = Enumerable.Range(0, 4).Select(_ => Blade(w, c)).ToList();
+        Assert.False(w.Inventory.Equip(c, swords[2], 20, force: true));                                // two arms: no second pair
+        Assert.Equal(0, w.Inventory.SlotMask(c, swords[2]) & EquipSlot.ExtraHands);
+        c.Locals.Ints[ForkArms.Local] = 4;
+        Assert.Equal(EquipSlot.ExtraHands, w.Inventory.SlotMask(c, swords[2]) & EquipSlot.ExtraHands);
+        Assert.True(w.Inventory.Equip(c, swords[0], 4, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[1], 5, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[2], 20, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[3], 21, force: true));
+        Assert.Equal(swords[3], c.Equipment[EquipSlot.LeftHand2]);
+        Assert.Equal(2, Rules(w).Extras(c).Count);
+        Assert.Equal(2, Rules(w).PlanRound(c).Count(p => p.OffHand && p.Weapon != null && Rules(w).Extras(c).Contains(p.Weapon)));
+        c.Locals.Ints[ForkArms.MultiweaponLocal] = 1;                                     // Multiweapon Fighting: every attack at -2
+        var first = Rules(w).Context(c, c, swords[0], false, new OneDice());
+        Assert.Equal(-2, Rules(w).TwoWeaponModifier(first));
+    }
+
+    [DataFact]
+    public void ATwoHandedWeaponTakesBothHandsOfThePairAndAnOnlyExtraWeaponIsFoughtWith()
+    {
+        var w = Make();
+        var c = Someone(w, 6);
+        c.Locals.Ints[ForkArms.Local] = 4;
+        var small = Blade(w, c); var big = Blade(w, c, "nw_wswgs001");   // a greatsword
+        Assert.True(w.Inventory.Equip(c, small, 21, force: true));
+        Assert.True(w.Inventory.Equip(c, big, 21, force: true));            // takes both hands: goes to the right hand 2 and the left hand 2 empties
+        Assert.Equal(big, c.Equipment[EquipSlot.RightHand2]);
+        Assert.False(c.Equipment.ContainsKey(EquipSlot.LeftHand2));
+        Assert.Equal(big, Rules(w).Weapons(c).Main);           // nothing in the first pair: it fights with this one
+        c.Locals.Ints[ForkArms.Local] = 2;                     // the arms are gone
+        Assert.False(ForkArms.Four(w, c));
+        Assert.Empty(ForkArms.Held(w, c));                    // and what is in the second pair no longer counts
+    }
+
+    const string CRLF = "\r\n";
+    [DataFact]
+    public void AnImprovedNaturalAttackMovesTheDiceUpTheLadderForOneKindOrAll()
+    {
+        var w = Make();
+        var source = new MemorySource("improved");
+        source.Set(ResKey.Of("fork_natural", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0"+CRLF+CRLF+" Race Name BaseItem Count NumDice Die Secondary Armed Kind"+CRLF
+            + $"0 {Biter} **** {Bite} 1 1 6 0 1 bite"+CRLF));
+        source.Set(ResKey.Of("fork_naturalup", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0"+CRLF+CRLF+" Feat Kind Steps"+CRLF+"0 5400 bite ****"+CRLF));
+        w.Resources.AddFirst(source);
+        var c = Someone(w, Biter);
+        var table = w.Resources.TwoDA("fork_natural");
+        Assert.Equal(0, NaturalWeapons.StepUp(w, c, table, 0));
+        c.Feats.Add(5400);
+        Assert.Equal(1, NaturalWeapons.StepUp(w, c, table, 0));
+        c.Locals.Ints[NaturalWeapons.StepLocal] = 1;
+        Assert.Equal(2, NaturalWeapons.StepUp(w, c, table, 0));
+    }
+
 }
