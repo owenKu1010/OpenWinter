@@ -560,4 +560,13 @@ public class ItemEnchantingTests
         Assert.Contains($"You need {plan.Gold} gold.", plan.Problems);
         Assert.Equal("OW_PHYLACTERY", ConstructMaking.PhylacteryLocal);
     }
+
+    [Fact]
+    public void ASpecialItemNeedsAChosenRecipe()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the item to make.", SpecialItemMaking.Evaluate(w, maker, "").Problems);
+        Assert.Empty(SpecialItemMaking.Recipes(w));
+    }
 }
