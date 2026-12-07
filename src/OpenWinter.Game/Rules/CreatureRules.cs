@@ -374,13 +374,14 @@ public static partial class CreatureRules
         // Magic jar (request 98): the possessor's own Intelligence, Wisdom and Charisma, in the host's body.
         if (ability >= NwRules.AbilityInt && Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return AbilityScore(w, owner, ability, baseOnly, effects, helpless, items);
         int b = BaseAbility(w, c, ability);
-        if (baseOnly) return b;
+        if (baseOnly) return Math.Min(b, ForkTemplates.AbilityCeiling(c, ability));
         if (ForkTemplates.AbilityOverride(c, ability) is < 0) return b;   // no such score (request 533a): nothing adds to it
         // A helpless creature (held, stunned, asleep, entangled, petrified) has a Dexterity of 3.
         if (effects && helpless && ability == NwRules.AbilityDex && IsHelpless(c) && !Nwnx.Plugins.NwnxTweaks.Of(w).AlwaysReturnFullDexStat) return 3;
         var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items, out var typed);
         int total = b + Clamp(inc, dec, w.Limits.AbilityBonus, w.Limits.AbilityPenalty) + ForkTemplates.SizeAbility(c, ability);
         if (effects) total += ForkBonuses.ToAbility(w, c, ability, ForkBonusTypes.HaveFn(typed));
+        total = Math.Min(total, ForkTemplates.AbilityCeiling(c, ability));   // request 731: AbilityMax
         return Math.Max(ForkTemplates.AbilityFloor(c, ability), Math.Max(ForkTemplates.AbilityOverride(c, ability) is > 0 and var set ? Math.Min(3, set) : 3, total));   // a template's own Charisma 1 isn't lifted to 3
     }
 

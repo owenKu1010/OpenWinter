@@ -128,6 +128,11 @@ public static class ForkForms
     /// <summary>The label of the form the creature is in, "" when in none.</summary>
     public static string Current(Creature c) => c.Locals.Strings.GetValueOrDefault(FormLocal) ?? "";
 
+    /// <summary>fork_form TrackBonus (request 731, 10): added to Survival checks to follow tracks while in the form.</summary>
+    public static int TrackBonus(World w, Creature c) =>
+        Current(c) is { Length: > 0 } label && w.Resources.TwoDA(Table).ColumnIndex("TrackBonus") >= 0 && Row(w, label) is >= 0 and var row
+            ? Int(w, row, "TrackBonus") : 0;
+
     /// <summary>
     /// Takes the form named <paramref name="label"/> ("" or "none" for the creature's normal shape; the form it is in
     /// goes first). <see cref="Done"/> or why not.

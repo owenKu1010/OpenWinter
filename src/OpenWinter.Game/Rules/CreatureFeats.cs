@@ -137,6 +137,7 @@ public static partial class CreatureRules
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
         if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);
         if (uses > 0) uses += LegacyAbilities.ExtraFeatUses(w, c, f);   // request 694: the champion's extra use
+        uses = Math.Max(uses, ForkTemplates.FeatUsesPerDay(w, c, feat, f));   // request 731, 7
         if (uses < 0) return -1;
         return Math.Min(uses, 100);
     }

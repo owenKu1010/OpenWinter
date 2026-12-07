@@ -121,7 +121,9 @@ public static class ForkSpellLikeTable
         if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) return false;
         if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) return false;
         if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
-        if (race >= 0 && feat < 0 && templates.Length == 0 && variant.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) return false;   // request 592: StripKind
+        // request 592 StripKind; request 731: also the rows of a race's feat (a class's own abilities stay)
+        if (templates.Length == 0 && variant.Length == 0 && (race >= 0 && feat < 0 || feat >= 0 && Progression.ProgressionRules.RaceFeats(w, c.Race).Contains(feat))
+            && ForkTemplates.StripsKind(w, c, "SP")) return false;
         if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
         if (!MeetsAbility(w, c, t, r)) return false;   // request 672: MinAbil
         string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
