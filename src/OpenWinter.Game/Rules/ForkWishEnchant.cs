@@ -15,11 +15,14 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkWishEnchant
 {
-    public const string Local = "OW_WISH_ENCHANT", BlankLocal = "OW_WISH_BLANK";
+    public const string Local = "OW_WISH_ENCHANT", BlankLocal = "OW_WISH_BLANK", PaidLocal = "OW_WISH_PAID";
     public const int Experience = 5000;
 
     /// <summary>The caster level of the wish the creature has open, 0 none.</summary>
     public static int Level(Creature c) => c.Locals.Ints.GetValueOrDefault(Local);
+
+    /// <summary>Request 747: the experience the open wish asks over twice the work's; none when it was paid before (a scroll's, at its scribing).</summary>
+    public static int Base(Creature c) => c.Locals.Ints.GetValueOrDefault(PaidLocal) != 0 ? 0 : Experience;
 
     /// <summary>Gives the creature the wish. <paramref name="casterLevel"/> 0 or less: that of the spell it is casting, else its own.</summary>
     public static void Open(World w, Creature c, int casterLevel)
@@ -35,6 +38,7 @@ public static class ForkWishEnchant
     public static void End(World w, Creature c, Item? keep = null)
     {
         c.Locals.Ints.Remove(Local);
+        c.Locals.Ints.Remove(PaidLocal);
         c.Locals.Touch(Local);
         keep?.Locals.Ints.Remove(BlankLocal);
         TakeBlanks(w, c, null);
