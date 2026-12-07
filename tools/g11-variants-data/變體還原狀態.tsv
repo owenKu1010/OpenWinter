@@ -51,7 +51,7 @@ SubGnomeIncarnateL2	SUBLEVEL	76	PART	28850(侏儒魂能师替换等级：侦测�
 SubGnomeIncarnateL7	SUBLEVEL	76	PART	28851(侏儒魂能师替换等级：共享魂能光辉)
 SubHalflingTotemistL1	SUBLEVEL	78	FULL	
 SubHalflingTotemistL3	SUBLEVEL	78	PART	28853(半身人图腾师替换等级：野性精力(Su))
-SubHalflingTotemistL8	SUBLEVEL	78	PART	28854(半身人图腾师替换等级：快速移动(Ex))
+SubHalflingTotemistL8	SUBLEVEL	78	PART	
 SubTieflingIncarnateL1	SUBLEVEL	76	FULL	
 SubTieflingIncarnateL3	SUBLEVEL	76	NONE	28856(提夫林魂能师替换等级：魂能光辉(Su))
 SubTieflingIncarnateL7	SUBLEVEL	76	FULL	
@@ -60,8 +60,8 @@ PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制�
 BarbarianBard	ALT	1	PART	28929(野蛮吟游诗人：文盲)
 UrbanRanger	ALT	7	PART	28931(城市巡林客：迅捷追踪者);28932(城市巡林客：躲藏目光（任意区域）);28934(城市巡林客特性)
 PlanarRanger	ALT	7	PART	28935(位面巡林客特性)
-DruidAvenger	ALT	3	PART	28936(德鲁伊复仇者：狂暴);28937(德鲁伊复仇者：健步如飞);28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
-HunterDruid	ALT	3	NONE	28940(猎手德鲁伊：无甲防御与速度);28941(猎手德鲁伊：追踪);28942(猎手德鲁伊：宿敌)
+DruidAvenger	ALT	3	PART	28936(德鲁伊复仇者：狂暴);28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
+HunterDruid	ALT	3	PART	28940(猎手德鲁伊：无甲防御与速度);28941(猎手德鲁伊：追踪);28942(猎手德鲁伊：宿敌)
 HunterBarbarian	ALT	0	PART	28943(猎人野蛮人：宿敌);28944(猎人野蛮人：精通精准射击)
 Thug	ALT	4	PART	28945(暴徒)
 SneakFighter	ALT	4	FULL	
@@ -125,7 +125,7 @@ OverpoweringAttack	ALT	4	NONE	29025(会心一击)
 AdrenalineBoost	ALT	59	NONE	29026(底力爆发)
 EclecticLearning	ALT	62	NONE	29027(学无定式)
 DecisiveStrike	ALT	5	NONE	29028(乾坤一击)
-ShieldOfBlades	ALT	60	NONE	29029(剑刃之盾)
+ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
 FiendishFlamewreath	ALT	112	NONE	29031(炼狱火环)
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
@@ -134,7 +134,7 @@ TrapKiller	ALT	0	PART
 MimicrySong	ALT	1	NONE	29035(拟声歌曲)
 DivineRestoration	ALT	2	FULL	
 UnderdarkWalker	ALT	3	NONE	29037(地底行者)
-DungeonCrasher	ALT	4	NONE	29038(地城横行者)
+DungeonCrasher	ALT	4	PART	29038(地城横行者)
 StandingLeap	ALT	5	NONE	29039(旱地拔葱)
 WallRunner	ALT	5	PART	
 SpiritPaladin	ALT	6	NONE	29041(圣魂)
@@ -155,16 +155,16 @@ FrostfellHazardSense	ALT	0	NONE	29045(灾害陷阱感知)
 WarMegalocerosMount	ALT	6	NONE	29048(替代伙伴／坐骑选单)
 PolarCompanionsDruid	ALT	3	NONE	29048(替代伙伴／坐骑选单)
 PolarCompanionsRanger	ALT	7	NONE	29048(替代伙伴／坐骑选单)
-SpiritTotemBear	ALT	0	PART	
-SpiritTotemEagle	ALT	0	PART	
-SpiritTotemFox	ALT	0	PART	
+SpiritTotemBear	ALT	0	FULL	
+SpiritTotemEagle	ALT	0	FULL	
+SpiritTotemFox	ALT	0	FULL	
 SpiritTotemLion	ALT	0	NONE	29052(灵魂图腾：狮(Su))
-SpiritTotemWolf	ALT	0	PART	
+SpiritTotemWolf	ALT	0	FULL	
 TotemManifestBear	ALT	0	FULL	
 TotemManifestEagle	ALT	0	NONE	29055(图腾显现：鹰(Su))
 TotemManifestFox	ALT	0	FULL	
 TotemManifestLion	ALT	0	NONE	29057(图腾显现：狮(Su))
-TotemManifestWolf	ALT	0	NONE	29058(图腾显现：狼(Su))
+TotemManifestWolf	ALT	0	FULL	
 ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
 HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
@@ -256,9 +256,9 @@ SmallStature	SUBLEVEL	5	FULL
 DomainGrantedPower	ALT	10	NONE	28512(领域之力)
 SenseDragonblood	ALT	6	NONE	28515(侦测龙血)
 LuckyRogue	ALT	8	NONE	28516(盗贼的幸运)
-BoarTotemRage	ALT	0	NONE	28517(野猪图腾狂暴)
+BoarTotemRage	ALT	0	PART	
 DurableMonk	ALT	5	NONE	28518(耐打武僧)
-BerserkerStrength	ALT	0	NONE	28519(狂战士之力)
+BerserkerStrength	ALT	0	PART	
 AlignedStrike	ALT	4	NONE	28520(阵营之击)
 HolyStrike	ALT	5	PART	
 ArcaneEarthbond	ALT	9	FULL	
