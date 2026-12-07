@@ -18,7 +18,7 @@ public sealed partial class CombatSystem
         /// <summary>The weapon a disarm takes falls to the ground, even for a bare-handed disarmer.</summary>
         public bool Drop;
         /// <summary>A disarm by a force: the bonus is its whole check, from any area, in either game.</summary>
-        public bool Force;
+        public bool Force, Seize;
         /// <summary>The bull rusher goes along with the one pushed (which is what pushes farther than 5 feet).</summary>
         public bool Follow;
         /// <summary>Added to the maneuver's own check.</summary>
@@ -43,7 +43,7 @@ public sealed partial class CombatSystem
     /// "overrun", "grapple", "sunder", "sundershield". Options, separated by semicolons: no-aoo, no-touch (hit means the
     /// same: the blow has landed), no-counter (lost, nothing is tried in return), follow (bull rush: goes along),
     /// not-grappled (grapple: holds with one limb at -20 and isn't grappled itself), drop (disarm: the weapon falls to
-    /// the ground), force (disarm: <see cref="ForceDisarm"/>). 0 when the old engine's ways are in
+    /// the ground), force (disarm: <see cref="ForceDisarm"/>), seize (force, and the weapon goes into the taker's pack; 564-8). 0 when the old engine's ways are in
     /// use (classic rules, OW_PRC_MANEUVERS; for a grapple also fork_maneuver without a Grapple row), 1 done, 2 failed,
     /// negative when it couldn't be tried.
     /// </summary>
@@ -60,13 +60,14 @@ public sealed partial class CombatSystem
                 case "not-grappled": how.NotGrappled = true; break;
                 case "drop": how.Drop = true; break;
                 case "force": how.Force = true; break;
+                case "seize": how.Force = how.Seize = true; break;
                 default: return ManeuverBadOption;
             }
         string name = action.ToLowerInvariant();
         if (name is not ("trip" or "disarm" or "bullrush" or "overrun" or "grapple" or "sunder" or "sundershield")) return ManeuverUnknown;
         if (how.Force && name != "disarm") return ManeuverBadOption;
         if (c == null || target == null) return ManeuverNoCreature;
-        if (how.Force) return ForceDisarm(c, target, bonus);
+        if (how.Force) return ForceDisarm(c, target, bonus, how.Seize);
         var asked = name switch
         {
             "trip" => ForkManeuvers.Kind.Trip, "disarm" => ForkManeuvers.Kind.Disarm, "bullrush" => ForkManeuvers.Kind.BullRush,
