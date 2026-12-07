@@ -60,6 +60,45 @@ public static partial class OpenWinterPlugin
         n.Push(count);
     }
 
+    /// <summary>接口 546: PathAction (push the creature, the target; pops what the next step takes: 0 walk, 1 open a door, 2 unlock one, 3 climb, -1 no way).</summary>
+    [NwnxFunc("OpenWinter", "PathAction")]
+    static void PathAction(NwnxCall n)
+    {
+        var target = n.PopLocation();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkFindPath.Action(n.World, c, target, out _) : ForkFindPath.NoWay);
+    }
+
+    /// <summary>接口 546: PathActionObject (push the creature, the target; pops the door the action is on, or the trigger the way leads through, invalid when there is none).</summary>
+    [NwnxFunc("OpenWinter", "PathActionObject")]
+    static void PathActionObject(NwnxCall n)
+    {
+        var target = n.PopLocation();
+        GameObject? at = null;
+        if (n.PopObject<Creature>() is { } c) ForkFindPath.Action(n.World, c, target, out at);
+        n.PushObject(at?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>接口 546: DestinationPanel (push the player, the script; pops 1, or 2 when it is not a player's creature or no script is named). Opens the list of places to set out for on the player's client; the pick, or the cancel, runs the script on the player.</summary>
+    [NwnxFunc("OpenWinter", "DestinationPanel")]
+    static void DestinationPanel(NwnxCall n)
+    {
+        string script = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } pc && OpenWinter.Game.Players.ForkDestinations.Open(n.World, pc, script) ? 1 : 2);
+    }
+
+    /// <summary>接口 546: DestinationPicked (pops the place the last pick of the list named, an invalid location when it was cancelled).</summary>
+    [NwnxFunc("OpenWinter", "DestinationPicked")]
+    static void DestinationPicked(NwnxCall n) => n.Push(new NwnxValue(NwnxType.Location, n.World.LastDestination ?? Location.Invalid));
+
+    /// <summary>接口 546: NearestExit (push the creature; pops the place to stand at to take the nearest door or transition of its area that leads to another area, an invalid location when there is none).</summary>
+    [NwnxFunc("OpenWinter", "NearestExit")]
+    static void NearestExit(NwnxCall n)
+    {
+        var at = n.PopObject<Creature>() is { } c && OpenWinter.Game.Players.ForkDestinations.NearestExit(n.World, c) is { } e
+            ? new Location(c.Area!.Id, e.Via is Door d ? OpenWinter.Game.WorldObjects.InterAreaMoveAction.DoorStand(n.World, c, d) : e.Via.Position, 0f) : Location.Invalid;
+        n.Push(new NwnxValue(NwnxType.Location, at));
+    }
+
     /// <summary>PathDirection (push the creature, the target; pops the facing to walk now in degrees, -1.0 no way).</summary>
     [NwnxFunc("OpenWinter", "PathDirection")]
     static void PathDirection(NwnxCall n)

@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 290 | 需求 546（A4 寻路到别的区域、说出该做的动作，PHB 第 225 页、CAd 第 43 页）：`OpenWinter.PathAction`（下一步是走路、开门、解锁还是攀爬，-1 无路）、`OpenWinter.PathActionObject`（那一步所在的门或触发器）；`OpenWinter.DestinationPanel`（打开「去哪里」清单：角色所在区域与去过的区域里的出口与有地图注记的地标，最近的出口标出来；选了或取消了，对玩家跑指定脚本）、`OpenWinter.DestinationPicked`（选中的位置，取消＝无效位置）、`OpenWinter.NearestExit`（本区域最近的出口，不开清单也能用）。去过的区域沿用 ServerEvents 记在角色身上的那份，不另存。客户端请求 `destination-pick`、通知 `destination-panel` 见 NOTIFY。不影响存档。 |
 | 281 | 需求 542（龙卷风漏斗，只 PnP）：`ForkRandomWeather` 的龙卷风（天气本身，或雷暴带来的那一阵）持续期间，区域里有一个标签 `OW_TORNADO` 的置放物（漏斗）：随机位置，顺着风向（`OW_WIND_DIR`）以约 30 英里／时（13.4 米／秒）直线前进，出了区域边界从另一边进来，龙卷风结束就拿掉；吸力、卷入范围、速度、外观由新表 `fork_tornado` 第一行定。吸人、卷人是 `ForkWindSystem` 的事（G3）。 |
 | 280 | 需求 535（原生系统开着时跳过被取代的 PRC 脚本）：`fork_system` 增选填栏 `PrcScripts`（脚本名用 ; 分），那个系统的新版开着（只 PnP）时，引擎按名字跑这些脚本（ExecuteScript、专长与法术脚本都算）一律略过，新版没开或经典规则照跑；`fork_bodymod` 增选填栏 `ForkSystemOnly`（同 classes.2da：`CODE` 只新版、`!CODE` 只 PRC8 版）让某列只在一个版本下算。本轮攻击／伤害加值不需新接口：用 `OW_Grant`（项目 Attack／Damage，可带条件）加上，到时 `OW_Grant` 给 0 或 `Revoke` 收回。 |
 | 280 | 需求 539（K3 模板补栏第二轮，只 PnP，`fork_template` 再多八个选填列）：`NatACMin`（天生护甲补到至少这么多）、`NatACClear`＋`DeflectCha`（天生护甲清掉，改取魅力调整值当偏斜加值）、`FlySpeed`（尺，或 `land`＝陆地速度，取较高）＋`FlyManeuver`（clumsy 到 perfect 或 1–5，取较好）、`RegenBelow`（百分比：快速医疗只在生命值低于这个比例时有效）、`Align` 认 lawful／chaotic／balanced（守序混乱轴，同一轴内任一、两轴都要符合）、`TypeUnless`（这些类型的生物套 `Type` 不改类型）。新的生物变量记在变量表。 |
@@ -349,6 +350,11 @@
 | `OpenWinter.PathNext` | 生物、目标位置 | 下一个该去的位置（同区域就是目标，否则是穿过最少区域那条路的第一个门或触发器）；到不了＝无效位置。需求 92（《玩家手册》p.225 寻路）：见 C# 的 `ForkFindPath`。`OW_PathNext`。 |
 | `OpenWinter.PathTransitions` | 生物、目标位置 | 中间要过几个门或触发器；-1 到不了。`OW_PathTransitions`。 |
 | `OpenWinter.PathDirection` | 生物、目标位置 | 现在该走的朝向（度，路径的第一个转折）；-1.0 到不了。`OW_PathDirection`。 |
+| `OpenWinter.PathAction` | 生物、目标位置 | 到目标位置（可在别的区域）这一步要做什么：0 走路、1 开门、2 解锁、3 攀爬（这一段有步行过不去的陡处），-1 无路。需求 546。`OW_PathAction`，常数 `OW_PATH_WALK` 等。 |
+| `OpenWinter.PathActionObject` | 生物、目标位置 | 那一步所在的门（开、解锁），或路要穿过的触发器、攀爬要去的地方；没有＝无效对象。`OW_PathActionObject`。 |
+| `OpenWinter.DestinationPanel` | 玩家、脚本名 | 在玩家客户端打开「去哪里」清单（所在区域与去过的区域的出口、有地图注记的地标，最近的出口标出）；选了或取消了，对玩家跑那支脚本；1 成功，2 不是玩家或没脚本名。需求 546。`OW_DestinationPanel`。 |
+| `OpenWinter.DestinationPicked` | （无） | 清单最后一次选中的位置；取消＝无效位置（区域为无效对象）。交给 `OW_PathNext`／`OW_PathAction`。`OW_DestinationPicked`。 |
+| `OpenWinter.NearestExit` | 生物 | 它所在区域里通往别的区域的最近的门或转场，要站的位置；没有＝无效位置。`OW_NearestExit`。 |
 | `OpenWinter.PathTrap` | 生物、目标位置、第几个（0＝最近） | 这一段路上已布设的陷阱：路径穿过的陷阱触发器、路旁 1.5 米内有陷阱的门与放置物；不管有没有被发现。没有＝无效对象。`OW_PathTrap`。 |
 | `OpenWinter.Fatigue` | 生物、等级（0 治好休息能消的那部分；1 累一次：没事变疲乏、已疲乏变力竭；2 直接力竭） | 之后的等级 0–2；−1 经典规则（什么都没做，脚本自己套 PRC 的效果）；−2 不是生物；−3 不会累（不死、构装）或已死。需求 178：走 `ForkFatigue`（疲乏 −2 力量敏捷、不能跑不能冲锋；力竭 −6、半速），用来换掉 PRC 的 `EffectFatigue`／`EffectExhausted`。环境造成的疲乏（冷热、口渴、高处）治不掉，原因没了才消。包装 `OW_Fatigue`。 |
 | `OpenWinter.Fallen` | 生物、classes.2da 行、旗标（非 0 堕落，0 恢复） | 1 做了；2 不行（堕落要求该职业有等级）；−1 经典规则；−2 不是生物。需求 420（《完美灵能》前圣念者）：堕落后该职业的职业能力全部失效（职业专长表给的专长、能施放的灵能、灵能点），不能再升这个职业（升级检查列出原因），武器与护甲熟练专长不受影响；恢复（赎罪）后一切回来。堕落的条件（改信神祇、违背神的要求）由脚本判定，引擎只管状态。状态记在生物的局部整数（见变量 OW_FALLEN_ 前缀），随生物存档。包装 `OW_Fallen`。 |

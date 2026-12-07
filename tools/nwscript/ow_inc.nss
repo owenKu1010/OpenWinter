@@ -608,6 +608,26 @@ int OW_PathTransitions(object oCreature, location lTarget);
 // The facing (degrees) oCreature should walk now towards lTarget (the first bend of its path), -1.0 no way.
 float OW_PathDirection(object oCreature, location lTarget);
 
+// 接口 546 (PHB p.225 find the path, CAd p.43). What the next step of oCreature's way to lTarget takes: OW_PATH_WALK, OW_PATH_OPEN
+// (a closed door is next), OW_PATH_UNLOCK (the door is locked), OW_PATH_CLIMB (steep ground a walker can't take lies on the stretch),
+// OW_PATH_NO_WAY. OW_PathActionObject is the door it is on, or the trigger the way leads through (OBJECT_INVALID when none).
+const int OW_PATH_NO_WAY = -1;
+const int OW_PATH_WALK = 0;
+const int OW_PATH_OPEN = 1;
+const int OW_PATH_UNLOCK = 2;
+const int OW_PATH_CLIMB = 3;
+int OW_PathAction(object oCreature, location lTarget);
+object OW_PathActionObject(object oCreature, location lTarget);
+
+// 546: opens on oPC's client a list of the places the character could set out for: the exits (doors and transitions that lead to
+// another area) and the map-noted landmarks of the area it stands in and of the areas it has been in, the nearest exit marked.
+// The pick, or the cancel, runs sScript on oPC; there OW_DestinationPicked is the place chosen (a location whose area is
+// OBJECT_INVALID when cancelled), to be handed to OW_PathNext and OW_PathAction. OW_YES, or OW_NO not a player's creature or no script.
+int OW_DestinationPanel(object oPC, string sScript);
+location OW_DestinationPicked();
+// The place to stand at to take the nearest door or transition of oCreature's area that leads to another area (invalid when none).
+location OW_NearestExit(object oCreature);
+
 // The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
 // doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
 object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
@@ -3514,6 +3534,43 @@ float OW_PathDirection(object oCreature, location lTarget)
     NWNXPushLocation(lTarget);
     NWNXCall("NWNX_OpenWinter", "PathDirection");
     return NWNXPopFloat();
+}
+
+int OW_PathAction(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathAction");
+    return NWNXPopInt();
+}
+
+object OW_PathActionObject(object oCreature, location lTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTarget);
+    NWNXCall("NWNX_OpenWinter", "PathActionObject");
+    return NWNXPopObject();
+}
+
+int OW_DestinationPanel(object oPC, string sScript)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "DestinationPanel");
+    return NWNXPopInt();
+}
+
+location OW_DestinationPicked()
+{
+    NWNXCall("NWNX_OpenWinter", "DestinationPicked");
+    return NWNXPopLocation();
+}
+
+location OW_NearestExit(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "NearestExit");
+    return NWNXPopLocation();
 }
 
 object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
