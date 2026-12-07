@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 478 | 需求 564 第 6 项（旧探知法术触发 OW_ON_SCRY）：新表 `fork_scryspell.2da`（一栏 `Spell`），列在表里的法术（PRC8 的探知／遥视类旧法术，由 A3／数据线填编号）放出时，引擎照 `OW_ViewFrom` 一样发 `OW_ON_SCRY`（SPELL_ID＝法术、KIND＝script、SENSOR 无；被看的是法术目标，只有地点就发在区域上），处理器跳过就整个法术不生效（已耗的法术位不退）。 |
+| 477 | 需求 563 第 11 项（强制降落／浮出水面，心智锁）：`OW_ForceGround(生物, 秒)`——飞行者落地且这段时间不能飞（沿用无翼形态的 `OW_NO_FLY`，原本就有的不会被收掉），游泳者留在水面（照样游，不沉下去，憋气重算）；到时引擎自己放开，不必脚本等；0 秒或更少＝立即放开，更长的旧压制不被短的缩短。`OW_GroundHeld(生物)` 问是否还压着。第 10 项（范围感知）不用新接口：效果标签 `OW_BLINDSIGHT_60`／`OW_BLINDSENSE_30` 已有。 |
 | 476 | 需求 597 第 13、26 项收尾（只 PnP 的影行术，其余两家规则）：①操控光亮（XPH 操控光亮：增强 200％即三倍亮，只撑一轮）：`OW_LightAreaOfEffect`／`OW_AreaLight` 的亮度上限由 200 改 300（150％以上视距按比例加大，300 就是三倍；超过 200 只撑一轮由脚本结束）；每 5％取整、半径随等级仍由脚本（`OW_ShapeAreaOfEffect`）。②影行术（PHB p.279）：`OW_ShadowWalkReady(生物)`（站在昏暗或更暗处才可用）、`OW_ShadowWalkLand(生物, 目标)`（结束时落点：从目标往随机水平方向 1d10×100 尺；那里不是可走地面就再同向 1d10×1000 尺；仍不行就取离目标最近的可走地面，并把生物整数 `OW_SHADOW_TIRED` 设 1＝全员疲乏，由脚本用 `OW_Fatigue`）、`OW_ShadowWalkStray()`（跟丢领队的人：1 在幽影界漫游、2 掉回物质界，各一半）；每小时 50 里的旅行时间、不愿者的意志豁免是脚本的。③星质墙（XPH 外质墙 p.73）：`OW_CreateWallDome`（脚本，球形或半球：一圈圈 `OW_CreateWallRing` 叠上去，每圈半径按球在该高度的截面，最上面盖一块平板）；墙的方向本来就跟着 `OW_CreateWall` 位置的朝向，A3 的异能脚本把朝向交给显能者调就行；墙最薄仍是 0.5 米的行走网格占位（`ForkWall.MinFootprint`），不改，免得快速移动穿墙，厚度只影响各片自己的生命值。 |
 | 475 | 需求 597 第 13 项之星界旅团／星界旅者（XPH 星界旅团，只 PnP）：新类 `ForkAstralJourney` 管旅程状态。`OW_AstralBegin(领队, 旗标, 修正)`：带上周围生物整数 `OW_ASTRAL_TRAVELER`＝1（星界旅者异能给）、彼此手牵手（相邻两人 2 米内，从领队往外最近的先）的成员；旗标 1＝增幅薄膜（不用牵手，速度 40，每 12 小时一次检定）。回 1、−2 已在旅程、−3 经典规则、−4 参数不对。引擎照书管：链断（任一环超过 2 米）连续 2 轮＝旅程终止、队伍滞留；每 24 小时（薄膜 12 小时）领队做一次知识（位面）检定，DC 20（领队整数 `OW_ASTRAL_DC` 可改）减去开始时给的修正（目的地知识、联系的加值由脚本算好给），可取 10 不可取 20；12 天内成功 6 次＝到达，领队整数 `OW_ASTRAL_MILES`＝10 到 1000 里（1d%×10）；成员整数 `OW_ASTRAL_SPEED`（视速度尺数，30 或 40）与 `OW_ASTRAL_CORD`＝1（银线还连着）。结束时（到达、滞留、`OW_AstralEnd` 给的文字如 dismissed／dispelled）清掉这些，领队字符串 `OW_ASTRAL_RESULT` 写结果，并以领队为 OBJECT_SELF 跑模块字符串 `OW_ON_ASTRAL_END` 指的脚本。带全队进星界与到终点都是模块自己用 `OW_PlaneTravel`（到达后半径可用 `OW_ASTRAL_MILES` 乘每里公尺数）。`OW_AstralEnd(领队, 结果)`、`OW_AstralProgress(领队)`（12 天内通过几次，没旅程 −1）、`OW_AstralMemberCount`、`OW_AstralMember(领队, 序号)`。旅程不进存档（读档后就没了）。不做：银线被斩（吉斯洋基银剑）的效果，只留 `OW_ASTRAL_CORD` 给脚本；星界遭遇表。 |
 | 474 | 需求 617 第一批（变体给的零散类法术能力，只 PnP）：`fork_spelllike` 增选填栏——Variant（`fork_variant` 标签，取了才有；和 Race、Feat 一样算“至少填一个”）、Req（职业等级要求，`;` 全部成立：`Paladin:6`、`Druid+Ranger:8`、`HD:5`，职业用 classes.2da 的 Label 或行号）、Swift（1＝快速动作使用）、Per（`week`＝用掉的次数一个游戏周后才回来，休息不回；不进存档，读档后算已回）、Pool（同名的几行共用次数：用任何一行都同时用掉同池其他每一行的一次，例如“每日 1＋智力调整值次”的五个小戏法）。Uses 与 CL 可写公式，`+` 连加：整数、`AGE`、属性缩写 `STR` 到 `CHA`（调整值，最少 0）、`HD/3`、`Paladin/3`（生命骰或该职业等级除以几，舍去）、裸职业名（该职业等级）；原有的 `AGE`、`HALF`、`HD/2` 照旧。代码在新类 `ForkReq`（`fork_form` 的 Req 也改用它）。例：医疗之池之外的治疗灵光与诅咒破除者（每周一次再每三级一次）、每日少次数的“毒之使用”都可以这样写；不能这样写的（龙息偷取、迅捷致命、强化夹击、毒血、制作龙息的治疗池点数）见 617 的回复。 |
@@ -808,6 +810,8 @@
 | `OpenWinter.ShadowWalkReady` | 生物 | 整数：1＝站在昏暗或更暗处（影行术可用），否则 0（需求 597 第 13 项，版本表 476）。包装 `OW_ShadowWalkReady` |
 | `OpenWinter.ShadowWalkLand` | 生物、目标位置 | 位置：影行术结束时的落点（从目标往随机水平方向 1d10×100 尺；不是可走地面则再同向 1d10×1000 尺；仍不行取最近可走地面），无效位置＝没有生物或区域；找不到可走地面时生物整数 `OW_SHADOW_TIRED` 设 1。包装 `OW_ShadowWalkLand` |
 | `OpenWinter.ShadowWalkStray` | — | 整数：跟丢领队的人 1＝在幽影界漫游、2＝掉回物质界，各一半。包装 `OW_ShadowWalkStray` |
+| `OpenWinter.ForceGround` | 生物, 秒（浮点） | 整数：1＝已压制，0＝没有生物（需求 563 第 11 项，版本表 477）。飞行者落地且不能飞、游泳者留在水面，到时自己放开；0 秒放开。包装 `OW_ForceGround` |
+| `OpenWinter.GroundHeld` | 生物 | 整数：1＝仍被强制压制中。包装 `OW_GroundHeld` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2305,6 +2309,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ASTRAL_SPEED` `OW_ASTRAL_CORD` | 生物整数（需求 597 第 13 项）：星界旅程中的成员，别人看见的速度（尺，30，增幅薄膜 40）与银线还连着（1）；旅程结束引擎清掉，斩断银线由脚本做 |
 | `OW_ASTRAL_DC` `OW_ASTRAL_MILES` `OW_ASTRAL_RESULT` | 领队：整数 `OW_ASTRAL_DC`＝知识（位面）检定的 DC（预设 20）；旅程到达时引擎写整数 `OW_ASTRAL_MILES`（离目的地 10–1000 里，1d%×10）；结束时写字符串 `OW_ASTRAL_RESULT`（arrived、stranded 或 `OW_AstralEnd` 给的文字） |
 | `OW_SHADOW_TIRED` | 生物整数（需求 597 第 13 项）：最近一次 `OW_ShadowWalkLand` 找不到可走地面时设 1（全员疲乏），否则 0；脚本读 |
+| `OW_GROUND_UNTIL` `OW_GROUND_SET` | 生物整数（需求 563 第 11 项，引擎写，脚本别动）：`OW_ForceGround` 压制到哪一秒（游戏时间）；压制自己设了 `OW_NO_FLY` 时为 1（到时只收自己设的）。脚本用 `OW_GroundHeld` 问 |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
@@ -3319,6 +3324,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_creaturetype` | Feat Class MinLevel Race Type Classic | 职业等级或专长把角色的生物类型改掉（元素学者 10 级变元素）：Race＝改成的 `racialtypes` 行，Type＝类型名（同 `OW_TYPE`，空＝照 Race 行推），多行符合取最后一行；Classic 1＝经典也改（空＝只 PnP）。改后看新类型的：对种族的效果与物品属性（vs race 加值、伤害、命中触发）、宿敌、对种族的战斗训练、生物类型（`fork_spell_type`、类人与否）、要不要呼吸。不变的：`GetRacialType`、物品使用限制、专长先决、种族给的一切（查新类型用 `CreatureInfo` 的 TypeRace） |
 | `fork_feat_gift` | Feat Land Fly Swim Climb DR（选填 Run RunCheck） | 专长给身体的加值（两种规则都算，同一专长或多个专长相加）：Land／Fly／Swim／Climb＝该速度加几尺（Fly／Swim／Climb 只加在本来就有的速度上，Land 一律加；经典下 Land 按比例加快）；DR＝伤害减免 x/–，叠加在生物其他减免最高的那个之上。《龙族大全》提高速度＝Land 10 Fly 20 Swim 10 Climb 10；忍受打击＝DR 2；Run＝奔跑倍数加几、并保住奔跑时的敏捷加值（飞跑＝1），RunCheck＝继续奔跑的体质检定加值（耐力＝4），见「奔跑模式」 |
 | `fork_feat_conceal` | Feat Percent Light（选填 MinHD） | 需求 609：专长给的隐蔽（miss chance），只 PnP。Light＝Dim（昏暗或全黑处）／Dark（全黑处）／Any，空＝不成立；多行取最大 |
+| `fork_scryspell` | Spell | 需求 564 第 6 项：列出的旧法术（PRC8 的探知／遥视类）放出时引擎发 `OW_ON_SCRY`，处理器跳过则法术不生效 |
 | `fork_hide_rule` | Feat Place（选填 MinHD） | 需求 609：有专长就能在 Place 处于众目下进入潜行（视线躲藏）。Place＝Any／Natural／Urban／Dim，只 PnP |
 | `fork_race_domain` | Race Must Only | 种族限制牧师的领域：Must＝两个领域里必须有一个是它（风元素裔必须选风）；Only＝两个领域都只能从这份清单里选（`;` 分隔，空＝不限）。同一种族可以多行。建角、升级选领域与套装自动补全都照它；建角数据每个种族带 `domainMust`、`domainOnly` 给客户端筛选。已经选好的角色不动（合法性重放不查）。PnP |
 | `fork_race_pact` | Race VsRace VsAppearance VsSubtype Hours Attack Save Caster Manifester LoseFeats | 种族的誓约：这个种族攻击或试图伤害（攻击、战技、有害法术）某类生物后受罚。VsRace＝对方种族行，VsAppearance＝对方外观行（`;` 分隔），VsSubtype＝对方子类；填了的都要符合。Hours＝持续游戏小时（空＝24），Attack／Save／Caster＝攻击检定、全部豁免、施法者等级各减多少，Manifester（选填，需求 452）＝显能者等级减多少，空＝跟 Caster 同数（每个显能职业都减，最低留 1 级），LoseFeats＝期间不能用的专长（`;` 分隔，GetHasFeat 为假）。再犯重新计时、不叠加。例：林君精灵打绿龙 `107 11 <绿龙外观> **** 24 1 1 1 <树行专长>`。PnP |

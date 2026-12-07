@@ -31,3 +31,19 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "ShadowWalkStray")]
     static void ShadowWalkStray(NwnxCall n) => n.Push(ForkShadowWalk.Stray(n.World.System<Combat.CombatSystem>().Dice));
 }
+
+/// <summary>Forced landing and surfacing (request 563 item 11, <see cref="ForkGround"/>).</summary>
+public static partial class OpenWinterPlugin
+{
+    /// <summary>ForceGround (push the creature, the seconds; pops 1 done, 0 no creature). A flier comes down and can't fly, a swimmer stays at the surface, until the time is up; 0 seconds lets it go.</summary>
+    [NwnxFunc("OpenWinter", "ForceGround")]
+    static void ForceGround(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        n.Push(ForkGround.Force(n.World, n.PopObject<Creature>(), seconds) ? 1 : 0);
+    }
+
+    /// <summary>GroundHeld (push the creature; pops 1 while a forced hold is on it).</summary>
+    [NwnxFunc("OpenWinter", "GroundHeld")]
+    static void GroundHeld(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkGround.Active(n.World, c) ? 1 : 0);
+}

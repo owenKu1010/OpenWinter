@@ -3193,6 +3193,13 @@ location OW_ShadowWalkLand(object oCreature, location lAimed);
 // What a traveller that lost the leader does: 1 wanders the Plane of Shadow, 2 falls back to the Material Plane.
 int OW_ShadowWalkStray();
 
+// forced landing and surfacing (接口 563 item 11; Mind Lock and the like)
+// For fSeconds: a flier comes down and can not fly, a swimmer stays at the surface (swims on, never goes under, breath starts over). 0 or less lets it go; a
+// longer hold already on stays. Ends by itself. 1 done, 0 no creature.
+int OW_ForceGround(object oCreature, float fSeconds);
+// 1 while a forced hold is on oCreature.
+int OW_GroundHeld(object oCreature);
+
 // ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
@@ -7246,4 +7253,19 @@ string OW_JournalDynamicInfo(object oPC, int nIndex, int nWhat = 2)
     NWNXPushInt(nWhat);
     NWNXCall("NWNX_OpenWinter", "JournalDynamic");
     return NWNXPopString();
+}
+
+int OW_ForceGround(object oCreature, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "ForceGround");
+    return NWNXPopInt();
+}
+
+int OW_GroundHeld(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GroundHeld");
+    return NWNXPopInt();
 }
