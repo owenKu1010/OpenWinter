@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 453 | 需求 669：符文环的主动能力（岩石种族 168–170 页）。`gnomecharm`：侏儒吟游诗人花 1 次吟游诗人音乐（标准动作）施放魅惑怪物，施法者等级＝诗人等级；`goliathword`：整轮动作向另一个话语之环里的生物传一句话（至多 100 字），对方可回一次。请求 `runecircle-list`、`runecircle-use` {id, target, text}，回通知 `runecircle-state`（进出这两种环时服务器主动发）；脚本 `OW_RuneCircleUse`；事件 `OW_ON_RUNEWORD`（`TARGET`、`TEXT`）。 |
 | 452 | 需求 661：新版变形开着时，`fork_shiftprofile` 的 `Spells`（打开变形窗）、`QuickSpells`（快捷格 0 起）、`BackSpells`（变回原形）所列法术——专长径向或施放——由引擎处理，不跑原脚本。PRC8 的事件脚本（如 `prc_uni_shift`）要停用就列进 `fork_system` 的 `PrcScripts`。 |
 | 451 | 需求 659：变形窗的客户端请求 `shift-list`、`shift-do`、`shift-back`、`shift-learn`、`shift-forget`、`shift-quick`，回通知 `shift-state`（字段见协定文件）。角色有规则的 `Needs`（缺则 `UseFeats`）专长、或法术／被接管的对话临时授予时才能用。`fork_shiftprofile` 再读 `Name`、`Needs`、`Learn`、`Spells`、`QuickSpells`、`BackSpells`。新版开着时 PRC8 的 `prc_shift_convo`、`prc_chngshp_conv` 改开这个窗。 |
 | 450 | 需求 660：变身带来的特殊攻击。`fork_shiftprofile` 的 `ExAttacks`（蓝图与 `fork_monster` Vars 里的擒抱、猛扑、绊摔、吞咽等变量，和表 `fork_shiftability`（`Spell` 或 `Feat`、`Type` ex｜su｜sp）标为 ex 的能力）、`SuSp`（蓝图 SpecAbilityList 其余能力，一条一次／日）、`Feats`（蓝图全部专长）。能力进角色的类法术能力列（不限三个），变回收掉；用掉的次数休息前不回。 |
@@ -509,6 +510,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.RuneCircleUse` | 压入生物、能力名、目标、文字；弹出空串或原因（453） |
 | `OpenWinter.ShiftUse` | 压入生物、蓝图、规则名、是否保留装备；弹出空串（完成）或原因（449） |
 | `OpenWinter.ShiftLearn` | 压入生物、目标、规则名；弹出空串或原因（449） |
 | `OpenWinter.ShiftTo` | 压入生物、蓝图、规则名、秒数、是否保留装备；弹出 0 完成，1 经典或未开新版，2 无此蓝图，3 无此规则，4 拒绝，5 被事件跳过（448） |
@@ -3440,6 +3442,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_RUNEWORD_REPLY` | 角色整数：可以回话的对象（453） |
+| `OW_ON_RUNEWORD` | 事件：话语之环传出一句话（453） |
 | `OW_SHIFT_GRANT` / `OW_SHIFT_GRANT_CL` | 角色局部变量：法术临时授予的变身规则与施法者等级，用一次即清（451） |
 | `OW_SHIFT_QUICK_` | 角色字符串（后接规则名）：10 个快捷格的形态（451） |
 | `OW_SHIFT_SPENT` | 角色字符串：变身能力已用掉的次数，休息清除（450） |
