@@ -304,7 +304,8 @@ static class CheatWorldRequests
 
     static bool Markable(string name) =>
         name.Length is > 0 and <= 64 && !name.Contains(':') && !name.Contains('\n') && name != MarkedLocal && name != FixedByCheat
-        && (name.StartsWith("OW_", StringComparison.Ordinal) || name.StartsWith("PRC_", StringComparison.Ordinal))
+        && (name.StartsWith("OW_", StringComparison.Ordinal) || name.StartsWith("PRC_", StringComparison.Ordinal)
+            || name.StartsWith("ZH_", StringComparison.Ordinal))
         && name != WorldObjects.AreaZones.LocalZones && name != WorldObjects.AreaZones.LocalNext;
 
     static void Unset(GameObject o, string name)
@@ -326,7 +327,7 @@ static class CheatWorldRequests
 
     /// <summary>
     /// 687: marks a place to test with (<c>cheat-mark {scope: "area"|"here"|"object"|"module", name, type: "int"|"float"|"string",
-    /// value?, radius?, target?}</c>; only OW_ and PRC_ names; without a value the mark goes). "here" is a circle around the player
+    /// value?, radius?, target?}</c>; only OW_, PRC_ and ZH_ names; without a value the mark goes). "here" is a circle around the player
     /// (metres, 5 unless said; one within 2 m of an earlier one is that one). <c>{clear:true}</c> takes off all it put on this area.
     /// Without a name: notification <c>cheat-mark</c> {area, pnp, marks:[{scope, name, value, id, radius, x, y}]}.
     /// </summary>
