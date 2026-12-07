@@ -62,6 +62,56 @@ public static partial class ForkIncarnum
         list.AddRange(FeatBonuses(w, c));
         list.AddRange(AbilityBonuses(w, c));
         list.AddRange(ActivatedBonuses(w, c));
+        list.AddRange(MeldBonuses(w, c));
+        list.AddRange(SharedFrom(w, c));
+        return list;
+    }
+
+    /// <summary>Creature local int: 1 while the master keeps its soulmelds to itself (Share Soulmeld is "at your option").</summary>
+    public const string ShareOffLocal = "OW_INC_SHARE_OFF";
+
+    /// <summary>
+    /// Share Soulmeld (fork_inc_feat Kind SHARE; A12): the master's soulmelds affect its familiar or animal companion too while it is within
+    /// 5 feet (<see cref="ForkCompanion.Touch"/>): what they give as bonuses, effects and creature integers; not their natural attacks,
+    /// granted feats, hit points or acts. Worked out again whenever the master's links are looked at (every couple of seconds).
+    /// </summary>
+    static IEnumerable<Given> SharedFrom(World w, Creature c)
+    {
+        if (c.AssociateType is not (NwRules.AssociateFamiliar or NwRules.AssociateCompanion) || w.Get(c.Master) is not Creature m || m == c) return [];
+        if (!SharesWith(w, m, c) || InDeadMagic(w, m)) return [];
+        return MeldBonuses(w, m).Where(g => !IsGrant(g.Item) && !IsHitPoints(g.Item))
+            .Select(g => g with { Source = BonusSource + "share/" + g.Source[BonusSource.Length..] }).ToList();
+    }
+
+    /// <summary>Whether the master's soulmelds reach that familiar or companion now: the feat, not turned off, the two within 5 feet.</summary>
+    public static bool SharesWith(World w, Creature master, Creature other) =>
+        Enabled(w) && Owned(w, master, "SHARE") > 0 && master.Locals.Ints.GetValueOrDefault(ShareOffLocal) == 0
+        && master.Area != null && master.Area == other.Area && !other.IsDead && !other.IsDestroyed
+        && System.Numerics.Vector3.Distance(master.Position, other.Position) <= ForkCompanion.Touch;
+
+    public static bool CanShareMelds(World w, Creature c) => Enabled(w) && Owned(w, c, "SHARE") > 0;
+
+    /// <summary>Turns Share Soulmeld on or off for the creature's familiar and companion (it takes effect at once).</summary>
+    public static void SetShareMelds(World w, Creature c, bool on)
+    {
+        if (on) c.Locals.Ints.Remove(ShareOffLocal); else c.Locals.Ints[ShareOffLocal] = 1;
+        foreach (var partner in SharePartners(w, c)) ApplyBonuses(w, partner);
+        w.MarkChanged(c);
+    }
+
+    /// <summary>The familiar and animal companion of the master that Share Soulmeld could reach (in range or not), and any still holding what it shared.</summary>
+    public static IEnumerable<Creature> SharePartners(World w, Creature master)
+    {
+        bool feat = Owned(w, master, "SHARE") > 0;
+        return w.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x != master && !x.IsDestroyed
+            && x.AssociateType is NwRules.AssociateFamiliar or NwRules.AssociateCompanion
+            && (feat || x.Locals.Strings.ContainsKey(LocalBonuses) || x.Locals.Strings.ContainsKey(LocalEffects) || x.Locals.Strings.ContainsKey(LocalLocals))).ToList();
+    }
+
+    /// <summary>What the creature's shaped soulmelds give (fork_meld_bonus).</summary>
+    static List<Given> MeldBonuses(World w, Creature c)
+    {
+        var list = new List<Given>();
         var t = w.Resources.TwoDA(BonusTable);
         if (t.RowCount == 0) return list;
         var shaped = ShapedMelds(c);
