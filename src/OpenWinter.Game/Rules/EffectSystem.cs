@@ -68,6 +68,8 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>ApplyEffectToObject.</summary>
     public void Apply(Effect effect, int durationType, GameObject target, float duration)
     {
+        // Request 534: a goliath rage circle - the rage leaves no fatigue.
+        if (effect.Tag == ForkFatigue.RageFatigue && target is Creature raged && ForkRuneCircleCasting.Stands(_world, raged, "goliathrage")) return;
         if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
