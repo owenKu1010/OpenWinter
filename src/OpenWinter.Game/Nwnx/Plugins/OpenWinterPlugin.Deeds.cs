@@ -90,4 +90,32 @@ public static partial class OpenWinterPlugin
     /// <summary>StopWounds (push the target; pops how many wounds ended): Rules.ForkWound.Stop.</summary>
     [NwnxFunc("OpenWinter", "StopWounds")]
     static void StopWounds(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } t ? Rules.ForkWound.Stop(n.World, t) : 0);
+
+    /// <summary>DeityAlignment (push the deity's name; pops its alignment code LG..CE, "" when fork_deity doesn't have it): Rules.ForkDeity.AlignmentOf.</summary>
+    [NwnxFunc("OpenWinter", "DeityAlignment")]
+    static void DeityAlignment(NwnxCall n) => n.Push(ForkDeity.AlignmentOf(n.World, n.PopString()));
+
+    /// <summary>DeityDistance (push the creature, the deity's name; pops the steps along the alignment grid, -1 unknown deity): Rules.ForkDeity.Distance.</summary>
+    [NwnxFunc("OpenWinter", "DeityDistance")]
+    static void DeityDistance(NwnxCall n)
+    {
+        string deity = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkDeity.Distance(n.World, c, deity) : -1);
+    }
+
+    /// <summary>RelicState (push the item; pops 0 off, 1 the base effect only, 2 tier 1, 3 tier 2, for whoever carries it): Rules.ForkRelic.State (request 568).</summary>
+    [NwnxFunc("OpenWinter", "RelicState")]
+    static void RelicState(NwnxCall n) => n.Push(n.PopObject<Item>() is { } item ? ForkRelic.State(n.World, item) : 0);
+
+    /// <summary>RelicOpen (push the item, the tier, the class position; pops 1 the connection is open, 0 refused): Rules.ForkRelic.OpenConnection.</summary>
+    [NwnxFunc("OpenWinter", "RelicOpen")]
+    static void RelicOpen(NwnxCall n)
+    {
+        int ci = n.PopInt(), tier = n.PopInt();
+        n.Push(n.PopObject<Item>() is { } item && ForkRelic.Holder(n.World, item) is { } c && ForkRelic.OpenConnection(n.World, c, item, tier, ci) ? 1 : 0);
+    }
+
+    /// <summary>RelicClose (push the item; pops 1 a connection was closed and its slot given back): Rules.ForkRelic.Close.</summary>
+    [NwnxFunc("OpenWinter", "RelicClose")]
+    static void RelicClose(NwnxCall n) => n.Push(n.PopObject<Item>() is { } item && ForkRelic.Holder(n.World, item) is { } c && ForkRelic.Close(n.World, c, item) ? 1 : 0);
 }

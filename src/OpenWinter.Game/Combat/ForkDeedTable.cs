@@ -54,11 +54,14 @@ public static class ForkDeedTable
 
     /// <summary>What the class screen says of the deed: the table's Text, else its label.</summary>
     public static string Needs(World w, string deed) =>
-        Find(w, deed) is { Text.Length: > 0 } row ? row.Text : $"Requires a deed: {deed}.";
+        deed.Contains('|') ? string.Join(" / ", deed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(d => Needs(w, d)))
+        : Find(w, deed) is { Text.Length: > 0 } row ? row.Text : $"Requires a deed: {deed}.";
 
     /// <summary>Whether the character has done the deed (a hoard is counted as it is carried now).</summary>
     public static bool Has(World w, Creature c, string deed)
     {
+        // Request 553: "a|b" is met by either deed (a class asks for one of two).
+        if (deed.Contains('|')) return deed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(d => Has(w, c, d));
         if (ForkDeeds.Has(c, Local(deed))) return true;
         return Find(w, deed) is { Event: var e } row && e.Equals("HoardValue", StringComparison.OrdinalIgnoreCase)
             && int.TryParse(row.Param, out int need) && Hoard(w, c) >= need;

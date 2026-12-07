@@ -281,6 +281,9 @@ public static partial class ProgressionRules
                 case "BLADEDUEL": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel), NeedsDuel); p.Waived = !c.IsPC; break;
                 case "ILLITHIDSLAIN": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid), NeedsIllithid); p.Waived = !c.IsPC; break;
                 case "DEED": Yes(Combat.ForkDeedTable.Has(w, c, p1), Combat.ForkDeedTable.Needs(w, p1), p1); p.Waived = !c.IsPC; break;   // request 551: fork_deed
+                // request 569: ReqParam1 a deity's name (empty = the character's own): the alignment is the deity's or one step from it (fork_deity); NPCs aren't asked
+                case "DEITY_NEAR":
+                    { string god = string.IsNullOrWhiteSpace(p1) ? c.Deity : p1; Yes(ForkDeity.Near(w, c, god), "Your alignment must be within one step of your deity's.", p1); p.Waived = !c.IsPC; break; }
                 case "UNDERGROUND": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal), NeedsOrdeal); p.Waived = !c.IsPC; break;
                 // psionics of the fork's own, which the classic rules don't have
                 case "PSIPOINT":
