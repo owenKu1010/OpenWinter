@@ -10147,13 +10147,8 @@ Advanced learning	高阶学习
 Reset a spellbook	重设法术书
 Clear one class's spells and choose them again: the spellbook's Reset button.	清掉一个职业的法术重新选择：法术书里的“重设法术书”按钮。
 Buy off level adjustment?	买断等级调整？
-Buy off 1 for {0} XP now.	现在可花 {0} 经验买断 1 级。
 Needs {0} class levels (you have {1}; racial hit dice don't count).	需要 {0} 个职业等级（你有 {1}；种族生命骰不算）。
-It costs {0} XP: more than you can spare.	需要 {0} 经验，你的经验不够。
 Nothing to buy off.	没有可买断的等级调整。
-Pay experience to lower your level adjustment, as Unearthed Arcana allows. Yours now: {0}; bought off {1} so far.	照《破译奥秘》花经验降低等级调整。你现在：{0}；已买断 {1} 次。
-Your level adjustment drops by 1 and {0} XP is taken.	等级调整减 1，扣除 {0} 经验。
-Your level does not drop, but you have to earn that experience again before your next level.	等级不会掉，但要把这些经验重新赚回来才能升下一级。
 Class levels: {0} (needed {1}; racial hit dice don't count).	职业等级：{0}（需要 {1}；种族生命骰不算）。
 Buy off	买断
 At will.	随意使用。
@@ -10164,3 +10159,47 @@ Used as a supernatural ability.	以超自然能力方式使用。
 DC+{0}	DC+{0}
 Law of Resistance: spoken successfully {0} times today, so its DC is {1} higher (until you rest).	抵抗法则：今天已成功念诵 {0} 次，DC 提高 {1}（休息后重置）。
 Something it needs isn't in the game yet.	它需要的东西游戏里还没有。
+You may buy off 1 now.	现在可以买断 1 级。
+No experience is taken: only your level adjustment drops. Yours now: {0}; bought off {1} so far.	不扣经验，只降低等级调整。你现在：{0}；已买断 {1} 次。
+Your level adjustment drops by 1. No experience is taken.	等级调整减 1，不扣经验。
+All sizes	全部体型
+All types	全部类型
+Attacks: {0}	攻击：{0}
+Click a creature you can see to remember its shape.	点一个看得到的生物，记下它的形态。
+Every ritual of this weapon is done.	这件武器的仪式都已完成。
+Forget	忘记
+Forget this shape?	忘记这个形态？
+Gear melds into the new form	装备融入新形态
+HD {0}	{0} 生命骰
+Learn a creature…	记下生物…
+Next: {0}, {1} gold.	下一步：{0}，{1} 金币。
+Now: {0} ({1})	目前：{0}（{1}）
+Off: what you wear stays on, if the new form can wear it.	关掉：身上装备保留（新形态穿得上的话）。
+Pay {0} gold to perform the ritual and wake more of the weapon's powers?	花 {0} 金币举行仪式，唤醒武器更多力量？
+Perform the ritual	举行仪式
+Price: {0} gold	价格：{0} 金币
+Quick slots: pick a form, then click a slot to put it there; right-click a slot to clear it.	快捷格：先选形态，再点格子放进去；右键清掉格子。
+Reply to {0}	回复 {0}
+Rune circle	符文环
+Special: {0}	特殊：{0}
+Take up this weapon	拿取这件武器
+Take up {0} for {1} gold? A character has one legacy item at most.	花 {1} 金币拿取{0}？每个角色最多只能有一件传古物品。
+Turn back	变回原形
+You have no way to change your shape.	你没有可以变形的能力。
+Your legacy weapon: {0}	你的传古武器：{0}
+Your message (25 words at most)	你的讯息（最多 25 字）
+unlimited	不限次数
+until you turn back	直到变回
+{0} leaves your list; learn it again from a creature you see.	{0}会从清单移除；之后可从看得到的生物重新记下。
+{0} min left	剩 {0} 分钟
+{0}/{1} left	剩 {0}/{1}
+Least ritual	初级仪式
+Lesser ritual	次级仪式
+Greater ritual	高级仪式
+Natural AC	天生防御
+STR	力量
+DEX	敏捷
+CON	体质
+No forms yet.	还没有形态。
+No one stands in another word circle.	没有人站在另一个话语之环里。
+No creature in reach.	射程内没有生物。
