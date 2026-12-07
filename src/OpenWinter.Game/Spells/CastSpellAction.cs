@@ -34,6 +34,11 @@ public sealed partial class CastSpellAction : GameAction
     /// payment, voice, the plane's magic, whatever disturbs casting. A script's cheat cast (<see cref="Cheat"/>) is not this.
     /// </summary>
     public bool Free;
+    /// <summary>
+    /// A spell-like ability that no feat or slot stands for (an item's legacy ability, request 694): nothing is asked for it as for a
+    /// spell, and its metamagic is <see cref="SlotlessMeta"/>. Set together with <see cref="Cheat"/> and <see cref="CasterLevel"/>.
+    /// </summary>
+    public bool SpellLikeAbility;
     /// <summary>The release step of a PRC spellbook cast: instant, and left out of the player's action queue display.</summary>
     public bool BookRelease;
     const int CheatCasterLevel = 10;
@@ -527,7 +532,7 @@ public sealed partial class CastSpellAction : GameAction
             LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
             if (LongLeft <= 0) return false;
             // A grappled caster can't begin it at all (request 144): StartCast refuses it, unspent.
-            if (owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
+            if (owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, SpellLikeAbility || _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
             // The spell is committed from here: breaking off loses it.
             if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
             Spend(world, owner);
@@ -583,7 +588,7 @@ public sealed partial class CastSpellAction : GameAction
 
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
     bool Has(World world, GameObject owner, int meta) =>
-        (((_slot?.Meta ?? (StolenId > 0 ? SlotlessMeta : NwRules.MetaNone)) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
+        (((_slot?.Meta ?? (StolenId > 0 || SpellLikeAbility ? SlotlessMeta : NwRules.MetaNone)) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
 
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
@@ -621,7 +626,7 @@ public sealed partial class CastSpellAction : GameAction
         else Face(world, owner, AimPoint(world));
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
-        int meta = _slot?.Meta ?? (StolenId > 0 ? SlotlessMeta : NwRules.MetaNone);   // a stolen spell keeps the metamagic it was prepared with
+        int meta = _slot?.Meta ?? (StolenId > 0 || SpellLikeAbility ? SlotlessMeta : NwRules.MetaNone);   // a stolen spell keeps the metamagic it was prepared with
         _noQuicken = QuickSpent(world, owner);
         // what this cast mustn't take counts as already there, so a Sudden ability isn't used up on it
         int held = Held(world);
@@ -673,7 +678,7 @@ public sealed partial class CastSpellAction : GameAction
             casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell) + thematic);   // request 402: fork_spellcl
         }
         // request 408: a spell-like ability (an ability entry, or a feat's innate cast no class slot pays for) at its own caster level
-        bool spellLike = owner is Creature && !IsItem && !IsPower && !Copy && (_slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0 && cls == NwRules.ClassInvalid);
+        bool spellLike = owner is Creature && !IsItem && !IsPower && !Copy && (SpellLikeAbility || _slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0 && cls == NwRules.ClassInvalid);
         if (spellLike && CasterLevel < 0 && Rules.ForkSpellLikeAbility.CasterLevel(world, (Creature)owner) is >= 0 and var slaLevel) casterLevel = slaLevel;
         _info = new SpellCastInfo
         {
@@ -864,11 +869,11 @@ public sealed partial class CastSpellAction : GameAction
         if (!Free && StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !Free && !IsItem && owner is Creature pre && _info != null
-            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
+            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, SpellLikeAbility || _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
             return Lose(world, owner, preWhy, spend: preWhy is not ("grappledslow" or "components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            if (!Free) Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
+            if (!Free) Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, SpellLikeAbility || _slot?.Kind is SlotKind.Ability or SlotKind.Power);
             _info.PreCastDone = true;
         }
         Spend(world, owner);

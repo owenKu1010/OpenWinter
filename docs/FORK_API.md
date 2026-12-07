@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
+| 517 | 需求 694（传古物品能力，《传古武器》）：引擎知道一件传古物品有哪些能力（表 `fork_legacy_item` 或物品本地 `OW_LEG_*`），类法术能力可启动、常驻能力自动套上、每日次数休息回满；传古斗士的次级／高级仪式免金币、替换能力、额外次数；`legacy-open` 加 `abilities`，新请求 `legacy-use`、`legacy-swap-list`、`legacy-swap`、`legacy-extra`；事件 `OW_ON_LEGACY`。 |
 | 516 | 修正：`cheat-cast`（与 `cheat-know` 的契灵）不再被材料成分、法器、付费、声音、位面魔法特性或干扰施法挡下；`cheat-list` 把 PRC8 灵能异能归回灵能组。需求 687 K、L：请求 `cheat-systems`、`cheat-know`、`cheat-forget`；`cheat-list` 加灵能异能、祈唤、招式、契灵、言灵、秘术、符文疤、传奇法术、语言九种清单；`cheat-restore` 另回满每周次数、PRC8 灵能点与传奇法术位、灵能专注、伙伴与从属。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3365,6 +3366,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LAPSE_SEEN_` | 引擎自己写（后接职业行号）：这次堕落已经处理过（伙伴离开、已告知玩家）；脚本只读 |
 | `fork_legacy_ability` | 2da 表：自制传古物品的能力清单 A–I（《传古武器》第 4 章），传古物品发掘页读 |
 | `fork_legacy_cost` | 2da 表：自制传古物品的个人代价表 4-1～4-10 与三个仪式的价钱，传古物品发掘页读 |
+| `fork_legacy_item` | 2da 表：固定传古物品的能力，一行一项（ItemTag、LegacyLevel 角色生命骰门槛、Ability＝`fork_legacy_ability` 行号），见「传古能力」 |
+| `OW_LEG_N` `OW_LEG_A` `OW_LEG_L` `OW_LEG_P` | 物品整数（自制传古物品）：能力数；第 i 项（1 起）的能力行、解锁角色等级、制作时选的东西（技能／属性／能量种类，`OW_LEG_P<i>`） |
+| `OW_LEG_SWAP` `OW_LEG_EXTRA` `OW_LEG_USED` `OW_LEG_HOLDER` | 物品上记持有者的变动（引擎写，脚本只读）：第 i 项换成的能力行＋1、多一次、本日已用；`OW_LEG_HOLDER` 字符串是这些变动属于谁，换人从原样开始 |
+| `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
+| `OW_ON_LEGACY` | 事件：启动一项 `Kind`＝SCRIPT 的传古能力（ROW 能力行、CODE 即 Param1、TARGET 目标对象） |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
@@ -4452,3 +4458,11 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 推撞：`Movement.Push(world, 生物, 方向, 米, out 阻挡物)` 回实际移动距离；阻挡物是门、墙或别的放置物、生物，地形本身为 null。
 - 传讯链接：`ForkMessageLink.Relay(world, 说话者, 文字, 前缀, accepts)`；`accepts(对方)` 回 false 就不送给他，反弹效果在回调里做。
 系统开关 `EPICSPELLS`（默认开）。开着时手册的传奇法术页由引擎做（`ForkEpicSpells`，《传奇等级手册》p.71）：有传奇施法专长（4073）、会法术要的全部种子（`epicspellseeds.2da`），付金币（难度×9000）、经验（金币÷25）与时间（每 5 万金币 1 天，进位）就研发成功，不掷骰、不需要法术书。开关 `PRC_EPIC_GOLD_MULTIPLIER`、`PRC_EPIC_XP_FRACTION`、`PRC_EPIC_CONVO_LEARNING_DISABLE` 照用。已知法术（`EpicSpellKnown_<行>`）、种子（`EpicSeedKnown_<行>`）、放射选单专长（皮肤上的额外专长，最多 7 个）、名额都存在 PRC8 原来的地方，施放照旧走 `ss_ep_*` 脚本。请求 `epic-state`、`epic-develop { spell }`、`epic-radial { spell, on }`、`epic-release`，回应见 `NOTIFY.md`。
+
+## 传古能力（需求 694）
+
+《传古武器》。物品有哪些能力：先看物品本地 `OW_LEG_N`／`OW_LEG_A<i>`／`OW_LEG_L<i>`，没有就按物品 Tag 查 `fork_legacy_item`。能力本身在 `fork_legacy_ability`（Label、Name、List、Kind、Param1、Param2、UsesPerDay、CL、DC、Desc、Prop）。一项能力在角色生命骰到了 LegacyLevel、且做过那一阶的仪式（专长 5300–5302；10 级及以下初级、16 级及以下次级、以上高级）后生效。
+- `Kind`：SPELL（Param1＝spells.2da 的 Label；UsesPerDay `****` 常驻、0 随意；类法术能力，DC 取表值与 10＋环级＋魅力调整中高的；Param2 `self`／`self_swift`／`maximized`／`once_ever`）、PROP（enh_weapon、enh_armor、deflect、save_resist、skill、ability、energy_resist、immune_poison、save_mind）、FEAT（给专长）、SCRIPT（发 `OW_ON_LEGACY`）、PRC（PRC8 脚本自己给：只列出、计次、加次数，被换掉时挡掉专长或拿掉 `Prop` 那条属性）。
+- 传古斗士（职业标签 LegacyChampion）：专长 27856／27857＝次级／高级仪式不收金币；27859＝2、5、10 级各可把一项能力永久换成同阶列表 A／D／G 里的一项；27507＝3、6、9 级各给一项每日能力多 1 次。高阶的名额可以用在低阶上。
+- 请求：`legacy-open` 回应多 `abilities[{ i,row,name,level,tier,unlocked,uses,max,list,kind,desc,swapped,extra,canSwap,canAdd }]`（max −1 常驻、0 随意）；`legacy-use { i, target?, pos? }`（要穿戴着）；`legacy-swap-list { i }` 回通知 `legacy-swap-list { i, rows[{row,name,kind,uses,desc}] }`；`legacy-swap { i, row }`；`legacy-extra { i }`。做成了回新的 `legacy-open`，做不成回一行讯息。
+- 还没做：`wizardry`、`dr_ranged` 两种 PROP 代号；换掉 PRC8 常驻属性只清传古物品和生物皮上的（弹药、项链格上的不清），PRC8 用复合加值叠出来的差额不补回。客户端的传古页还没有能力栏。
