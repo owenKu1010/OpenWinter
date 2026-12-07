@@ -235,6 +235,23 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void BookVersionsOfReadyMadeSpellsRun()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        foreach (var label in new[] { "HELBALL", "RUIN", "GR_RUIN", "MORI", "ANBLAST", "ANBLIZZ", "MASSPEN", "NAILSKY", "PESTIL", "RAINFIR" })
+            Assert.True(ForkEpicReadyMade.Has(label));
+        ForkEpicReadyMade.Run(w, pc, "EP_M_AR", pc, pc.Location);
+        ForkEpicReadyMade.Run(w, pc, "EP_SP_R", pc, pc.Location);
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicReadyMade.EffectTag));
+        ForkEpicReadyMade.Run(w, pc, "MUMDUST", pc, pc.Location);
+        Assert.Equal(2, OpenWinter.Game.Society.AssociateService.AllAssociates(w, pc).Count(a => a.Tag == ForkEpicReadyMade.MinionTag));
+        var victim = w.Creatures.FromBlueprint("nw_skeleton")!;
+        w.AddToArea(victim, pc.Area!, pc.Position, 0);
+        foreach (var label in new[] { "NAILSKY", "PESTIL", "RAINFIR", "RUIN", "MORI", "MASSPEN", "ANBLAST", "HELBALL" })
+            ForkEpicReadyMade.Run(w, pc, label, victim, victim.Location);
+    }
+
+    [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {
         var (f, w, pc) = Setup(); using var _ = f;
