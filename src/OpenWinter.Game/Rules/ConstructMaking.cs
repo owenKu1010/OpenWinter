@@ -139,7 +139,7 @@ public static class ConstructMaking
     static readonly Dictionary<string, string> MissingNames = new()
     {
         ["mending"] = "修复术", ["wish"] = "祈愿术", ["spiderclimb"] = "蛛行术", ["illusoryscript"] = "迷幻手稿", ["arcanelock"] = "秘法锁",
-        ["alarm"] = "警报术", ["flameblade"] = "焰刃术", ["mindseed"] = "心灵种子", ["shambler"] = "蹒跚丘召唤术", ["permanency"] = "永久术",
+        ["alarm"] = "警报术", ["flameblade"] = "焰刃术", ["mindseed"] = "心智魔种", ["shambler"] = "蹒跚丘召唤术", ["permanency"] = "永久术",
     };
 
     public static string MissingName(string name) => MissingNames.GetValueOrDefault(name, name);
