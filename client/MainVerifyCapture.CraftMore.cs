@@ -259,8 +259,8 @@ public partial class Main
             var entry = MundaneDragoncraft.Find(world, MundaneDragoncraft.Elixir);
             var spells = world.Resources.TwoDA("spells");
             string Ready(int s) => string.Join("", maker.SpellAbilities.Where(a => a.Spell == s).Select(a => a.Ready ? "+" : "-"));
-            // gold is tried twice: the spell it gives, then the first of that spell's forms
-            foreach (var (kind, spell, form) in new[] { ("red", 21502, false), ("green", 2753, false), ("green", 2753, false), ("green", 2753, false), ("gold", 130, true), ("gold", 130, false) })
+            // gold's power has forms: they are picked from the radial menu, as a player would (interface 773)
+            foreach (var (kind, spell, form) in new[] { ("red", 21502, false), ("green", 2753, false), ("green", 2753, false), ("green", 2753, false), ("gold", 130, true) })
             {
                 if (entry == null) break;
                 await Wait(7.0);
@@ -282,7 +282,24 @@ public partial class Main
                 var hadM = maker.Effects.Cast<object>().ToHashSet();
                 int hp = target.CurrentHitPoints, powers = ForkTempSpellLike.Count(world, maker);
                 GD.Print($"[verify] craftmore power {kind}: spell {spell} '{spells.Get(spell, "Label")}' script {spells.Get(cast, "ImpactScript")}, choices {string.Join(",", subs)}, powers {powers}, casting {cast}, ready {Ready(spell)}");
-                _session.Request("cast-spell", new { spell = cast, target = spell == 130 ? maker.Id : target.Id });
+                if (!form) _session.Request("cast-spell", new { spell = cast, target = target.Id });
+                else if (_session.Objects.TryGetValue(maker.Id, out var self))
+                {
+                    var radial = Inventory.Radial!;
+                    string Name(int s) => world.Resources.TlkString((uint)spells.GetInt(s, "Name", 0));
+                    foreach (var notice in GetTree().Root.FindChildren("Home*Notice*", "", true, false)) notice.QueueFree();
+                    radial.Open(self, GetViewport().GetVisibleRect().Size / 2);
+                    await Wait(1.5);
+                    foreach (var step in new[] { "Cast Spell", "Spellcasting Abilities", Name(spell), Name(cast) })
+                    {
+                        GD.Print($"[verify] craftmore forms ring: {string.Join(" / ", radial.Labels)}");
+                        if (step == Name(cast)) await Shot(dir, "craftmore_forms");
+                        bool chosen = radial.Choose(step);
+                        GD.Print($"[verify] craftmore forms choose '{step}': {chosen}");
+                        if (!chosen) break;
+                        await Wait(1.0);
+                    }
+                }
                 await Wait(1.5);
                 if (kind == "red") await Shot(dir, "craftmore_power_" + kind);
                 await Wait(5.0);
