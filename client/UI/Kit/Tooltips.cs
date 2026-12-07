@@ -59,14 +59,16 @@ public static class Tip
         }
         if (!string.IsNullOrEmpty(footer))
         {
-            var f = Ui.Text(footer, Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
+            var f = Ui.Text(footer, Ui.TextStyle.Caption, UiSkin.Active == UiSkin.Original ? Palette.AccentDim.Lightened(0.3f) : Palette.Accent);
             f.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             f.CustomMinimumSize = new Vector2(width, 0);
             box.AddChild(f);
         }
         // Its own opaque card, so whatever is behind the tooltip never shows through the text.
+        // In the handbook and stone skins it is the surface's own page colour, so the text colours above stay readable
+        // (paper with ink inside windows, indigo with paper text on the HUD).
         var card = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        card.AddThemeStyleboxOverride("panel", Styles.Box(new Color("0d0f14"), 6, null, 0, 2, 2));
+        card.AddThemeStyleboxOverride("panel", Styles.Box(UiSkin.Active == UiSkin.Original ? new Color("0d0f14") : Palette.Bg1, 6, null, 0, 2, 2));
         card.AddChild(box);
         return card;
     }
