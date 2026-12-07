@@ -10951,3 +10951,30 @@ Each step: one spell level more	每级多 1 环
 Each step: CR +1	每级 CR +1
 Shadow	阴影
 Vampire	吸血鬼
+Dismiss my epic effects	解除我的传奇效果
+Ends your epic spells that were made dismissible.	结束你那些设为可解除的传奇法术。
+Kinetic Control: lets the force it has stored out on a creature within reach.	动能掌控：把储存的力量释放到触及范围内的一个生物身上。
+Let the stored force out	释放储存的力量
+No stored force to let out, or no creature in reach.	没有储存的力量可释放，或范围内没有生物。
+Played in part	部分实现
+The game acts it out only in part (a stand-in creature, a lesser effect): it needs the "Epic spells with stand-ins" rule on.	游戏只能部分实现它（以替身生物或较弱效果代替）：需要开启「替身版传奇法术」规则。
+The stored force strikes for {0} damage.	储存的力量造成 {0} 点伤害。
+You have no dismissible epic effect running.	你没有正在生效、可解除的传奇效果。
+{0} epic effects dismissed.	已解除 {0} 个传奇效果。
+Each step: one spell level more (up to 8)	每级多 1 环（最多 8 级）
+Each step: 1 more point of that energy absorbed	每级多吸收 1 点该能量伤害
+Each step: one more attack turned	每级多反射 1 次攻击
+Each step: one spell level more (up to 9)	每级多 1 环（最多 9 级）
+Each step: one more image	每级多 1 个幻影
+One kind of creature	一类生物
+Melee attacks	近战攻击
+Ranged attacks	远程攻击
+Torch	火把
+Longsword	长剑
+Dagger	匕首
+Bow	弓
+Understood in any tongue (+4)	任何语言皆能理解（+4）
+With sound (+2)	附带声音（+2）
+No spoken words (+2)	无需言语（+2）
+No gestures (+2)	无需姿势（+2）
+A day more of casting (−2 each)	施法多花一天（每次 −2）

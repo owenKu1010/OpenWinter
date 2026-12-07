@@ -17,7 +17,7 @@ public partial class EpicWindow
     public sealed record DesignSeed(int Seed, string Name, int Dc, bool Known);
     public sealed record OwnSpell(int Slot, int Dc, JsonElement Design);
     /// <summary>A ready-made spell of the book the game lacked (A4 aeefe1df): developed as {name, book, parts: []}; known = all its seeds.</summary>
-    public sealed record BookSpell(string Book, string Name, int Dc, int Xp, bool Personal, bool Known);
+    public sealed record BookSpell(string Book, string Name, int Dc, int Xp, bool Personal, bool Known, bool StandIn = false);
 
     /// <summary>Who to aim a cast at (Main hands the world's click-to-target over).</summary>
     public Interaction? Interaction;
@@ -56,18 +56,34 @@ public partial class EpicWindow
         [15] = ([], "", ["drain", "levels"]),
         [16] = ([], "", []),
         [22] = (["death", "levels"], "Each step: +80 HD (death) or +1d4 negative levels", []),
-        [27] = (["physical", "acid", "cold", "electrical", "fire", "sonic"], "Each step: 1 more point absorbed", ["all"]),
+        [27] = (["physical", "acid", "cold", "electrical", "fire", "sonic", "magic", "creature"], "Each step: 1 more point absorbed", ["all"]),
         // A4 zh-epicrest addab3a6: the other ten seeds the engine can act out
         [1] = (["skeleton", "zombie", "ghoul", "shadow", "ghast", "wight", "wraith", "mummy", "spectre", "mohrg", "vampire"], "Each step: +2 HD raised and controlled", []),
         [2] = ([], "", []),
         [4] = (["", "other"], "Each step: +2 HD banished", []),
         [5] = (["charm", "dominate"], "", []),
         [13] = ([], "Each step: one more thing learned", []),
-        [19] = (["spells"], "Each step: one spell level more", []),
+        [19] = (["spells", "melee", "ranged"], "Each step: one spell level more", []),
         [20] = ([], "", []),
         [23] = ([], "Each step: CR +1", []),
         [25] = (["chicken", "penguin", "cow"], "", []),
         [26] = (["", "timestop"], "", []),
+        // A4 zh-epicrest 5ed5e7cb: conjure, contact and delude
+        [7] = (["torch", "longsword", "dagger", "shield", "armor", "bow", "arrows"], "", []),
+        [8] = ([], "Each step: +1", ["tongues"]),
+        [9] = ([], "Each step: one more image", ["sound"]),
+    };
+
+    /// <summary>What a step adds where it hangs on the way chosen (ward, reflect); "" where the way takes no steps.</summary>
+    static string StepText(int seed, string choice, string plain) => (seed, choice) switch
+    {
+        (27, "magic") => "Each step: one spell level more (up to 8)",
+        (27, "creature") => "",
+        (27, "physical" or "") => plain,
+        (27, _) => "Each step: 1 more point of that energy absorbed",
+        (19, "melee" or "ranged") => "Each step: one more attack turned",
+        (19, _) => "Each step: one spell level more (up to 9)",
+        _ => plain,
     };
 
     static string Way(string code) => code switch
@@ -84,12 +100,15 @@ public partial class EpicWindow
         "wraith" => "Wraith", "mummy" => "Mummy", "spectre" => "Spectre", "mohrg" => "Mohrg", "vampire" => "Vampire",
         "other" => "Any creature (+20)", "charm" => "Charm", "dominate" => "Dominate (+10)", "spells" => "Spells",
         "chicken" => "Chicken", "penguin" => "Penguin", "cow" => "Cow", "timestop" => "Time stop (+8)",
+        "magic" => "Spells", "creature" => "One kind of creature", "melee" => "Melee attacks", "ranged" => "Ranged attacks",
+        "torch" => "Torch", "longsword" => "Longsword", "dagger" => "Dagger", "shield" => "Shield", "bow" => "Bow", "arrows" => "Arrows",
+        "tongues" => "Understood in any tongue (+4)", "sound" => "With sound (+2)",
         _ => code,
     };
 
     static string WayText(string code) => code.StartsWith("resist-") ? UiLanguage.F("Resist {0}", UiLanguage.T(Way(code[7..]))) : UiLanguage.T(Way(code));
     /// <summary>A seed's way in a list; the empty way is the seed's plain use.</summary>
-    static string ChoiceText(int seed, string code) => code.Length > 0 ? WayText(code)
+    static string ChoiceText(int seed, string code) => seed == 7 && code == "armor" ? UiLanguage.T("Armour") : code.Length > 0 ? WayText(code)
         : UiLanguage.T(seed switch { 4 => "Outsiders only", 26 => "To the target", _ => "Plain" });
     static string OptionText(int seed, string code) => seed == 15 && code == "levels" ? UiLanguage.T("Restore lost levels") : WayText(code);
 
@@ -109,11 +128,14 @@ public partial class EpicWindow
         ("spellResistance", "+1 against spell resistance (+2 each)", 50, false, false),
         ("dispelCheck", "+1 against dispelling (+2 each)", 50, false, false),
         ("dieUp", "Damage die one size up (+10 each)", 3, false, false),
+        ("noVerbal", "No spoken words (+2)", 1, true, false),
+        ("noSomatic", "No gestures (+2)", 1, true, false),
         ("backlash", "Backlash: 1d6 damage to you (−1 each)", 200, false, true),
         ("burnXp", "Burn 100 XP when cast (−1 each)", 200, false, true),
         ("slowerMinutes", "Cast a minute slower (−2 each)", 10, false, true),
         ("personal", "Only on yourself (−2)", 1, true, true),
         ("dieDown", "Damage die one size down (−5)", 1, false, true),
+        ("days", "A day more of casting (−2 each)", 30, false, true),
     ];
     static readonly string[] Areas = ["", "bolt", "cylinder", "cone", "radius"];
     static string AreaText(string a) => UiLanguage.T(a switch { "bolt" => "Bolt", "cylinder" => "Cylinder", "cone" => "Cone", "radius" => "Radius", _ => "Targeted (no area)" });
@@ -143,7 +165,7 @@ public partial class EpicWindow
                 ? ds.EnumerateArray().Select(x => new OwnSpell(PI(x, "slot"), PI(x, "dc"), Prop(x, "design")?.Clone() ?? default)).ToList() : [];
             _ownMax = PI(r, "max") is > 0 and var mx ? mx : 20;
             _books = Prop(r, "books") is { ValueKind: JsonValueKind.Array } bs
-                ? bs.EnumerateArray().Select(x => new BookSpell(PS(x, "book"), PS(x, "name"), PI(x, "dc"), PI(x, "xp"), PB(x, "personal"), PB(x, "known"))).Where(b => b.Book.Length > 0).ToList() : [];
+                ? bs.EnumerateArray().Select(x => new BookSpell(PS(x, "book"), PS(x, "name"), PI(x, "dc"), PI(x, "xp"), PB(x, "personal"), PB(x, "known"), PB(x, "standIn"))).Where(b => b.Book.Length > 0).ToList() : [];
             if (_ownSel >= 0 && !_own.Any(o => o.Slot == _ownSel)) _ownSel = -1;
             if (Visible && _page == DesignsPage) Fill();
             return true;
@@ -160,8 +182,15 @@ public partial class EpicWindow
                 ShowPrice();
                 return true;
             }
-            _message.Text = text.Length > 0 ? UiLanguage.T(text) : UiLanguage.T(code == 0 ? (op == "cast" ? "The spell is cast." : "Done.") : "That can't be done now.");
-            _message.AddThemeColorOverride("font_color", code == 0 ? Palette.Success : Palette.Danger);
+            int n = PI(r, "slot");
+            _message.Text = op switch
+            {
+                "dismiss" => n > 0 ? UiLanguage.F("{0} epic effects dismissed.", n) : UiLanguage.T("You have no dismissible epic effect running."),
+                "discharge" => n > 0 ? UiLanguage.F("The stored force strikes for {0} damage.", n) : UiLanguage.T("No stored force to let out, or no creature in reach."),
+                _ => text.Length > 0 ? UiLanguage.T(text) : UiLanguage.T(code == 0 ? (op == "cast" ? "The spell is cast." : "Done.") : "That can't be done now."),
+            };
+            bool good = code == 0 && (op is not ("dismiss" or "discharge") || n > 0);
+            _message.AddThemeColorOverride("font_color", good ? Palette.Success : op is "dismiss" or "discharge" ? Palette.TextSecondary : Palette.Danger);
             if (code == 0 && op == "develop") { _bookSel = null; _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; _session.Request("epic-state", new { }); }   // gold and XP spent
             if (code == 0 && op == "forget") _ownSel = -1;
             // the slot is spent and XP burnt when the casting ends: ask again then (ForkEpicCasting.CastingSeconds)
@@ -183,6 +212,15 @@ public partial class EpicWindow
         _counts.Clear(); _flags.Clear(); _area = ""; _price = null;
         Fill();
         AskPrice();
+    }
+    internal void VerifyMultiDraft(string name, (int Seed, string Choice, int Extra)[] parts, params string[] flags)
+    {
+        _ownSel = -1; _bookSel = null;
+        _draftName = name;
+        _draft = parts.Select(p => new DraftPart { Seed = p.Seed, Choice = p.Choice, Extra = p.Extra }).ToList();
+        _counts.Clear(); _flags.Clear(); _area = ""; _price = null;
+        foreach (var f in flags) { if (FactorList.Any(x => x.Key == f && x.Flag)) _flags.Add(f); else _counts[f] = 1; }
+        Fill();
     }
     internal void VerifyBook(string book) { _bookSel = book; _price = null; Fill(); }
     internal void VerifyDevelop() => _session.Request("epic-design-develop", new { design = DraftJson() });
@@ -282,6 +320,16 @@ public partial class EpicWindow
         forget.Name = "EpicOwnForget";
         row.AddChild(forget);
         _detail.AddChild(row);
+        var more = Ui.HBox(Palette.Space2);
+        var dismiss = Ui.Ghost(UiLanguage.T("Dismiss my epic effects"), () => { _message.Text = ""; _session.Request("epic-dismiss", new { }); });
+        dismiss.Name = "EpicDismiss";
+        dismiss.TooltipText = UiLanguage.T("Ends your epic spells that were made dismissible.");
+        more.AddChild(dismiss);
+        var discharge = Ui.Ghost(UiLanguage.T("Let the stored force out"), Discharge);
+        discharge.Name = "EpicDischarge";
+        discharge.TooltipText = UiLanguage.T("Kinetic Control: lets the force it has stored out on a creature within reach.");
+        more.AddChild(discharge);
+        _detail.AddChild(more);
         _detail.AddChild(Ui.Text(UiLanguage.T("Casting takes a minute unless a factor changes it; taking damage meanwhile needs Concentration. It uses an epic spell slot."), Ui.TextStyle.Caption, Palette.TextMuted));
     }
 
@@ -306,7 +354,9 @@ public partial class EpicWindow
         chips.AddThemeConstantOverride("h_separation", 6);
         if (b.Xp > 0) chips.AddChild(Chip.Create(UiLanguage.F("{0} XP to cast", b.Xp), Palette.Xp));
         if (b.Personal) chips.AddChild(Chip.Create(UiLanguage.T("Only on yourself"), Palette.TextSecondary));
+        if (b.StandIn) chips.AddChild(Chip.Create(UiLanguage.T("Played in part"), Palette.Warning));
         if (chips.GetChildCount() > 0) _detail.AddChild(chips);
+        if (b.StandIn) _detail.AddChild(Ui.Text(UiLanguage.T("The game acts it out only in part (a stand-in creature, a lesser effect): it needs the \"Epic spells with stand-ins\" rule on."), Ui.TextStyle.Caption, Palette.TextMuted));
         // a seed not known: the price below says so (the engine's own sentence)
         if (_own.Any(o => PS(o.Design, "book") == b.Book)) _detail.AddChild(Ui.Text(UiLanguage.T("You have developed it: it is among your spells."), Ui.TextStyle.Caption, Palette.Success));
         _priceBox = Ui.VBox(Palette.Space1);
@@ -327,6 +377,19 @@ public partial class EpicWindow
         {
             Interaction.Targeting = null;
             if (target != null) _session.Request("epic-cast", new { slot, target = target.ObjectId });
+            Visible = true;
+        };
+    }
+
+    void Discharge()
+    {
+        _message.Text = "";
+        if (Interaction == null) return;
+        Visible = false;
+        Interaction.Targeting = (target, _) =>
+        {
+            Interaction.Targeting = null;
+            if (target != null) _session.Request("epic-discharge", new { target = target.ObjectId });
             Visible = true;
         };
     }
@@ -464,12 +527,13 @@ public partial class EpicWindow
                 way.AddItem(ChoiceText(p.Seed, spec.Choices[i]));
                 if (spec.Choices[i] == p.Choice) way.Select(i);
             }
-            way.ItemSelected += i => { p.Choice = spec.Choices[(int)i]; AskPrice(); };
+            way.ItemSelected += i => { p.Choice = spec.Choices[(int)i]; if (p.Seed is 19 or 27) { p.Extra = 0; Fill(); } AskPrice(); };
             line.AddChild(way);
         }
-        if (spec.Step.Length > 0)
+        string step = StepText(p.Seed, p.Choice, spec.Step);
+        if (step.Length > 0)
         {
-            var steps = new SpinBox { MinValue = 0, MaxValue = 500, Value = p.Extra, Name = $"EpicDesignSteps{index}", TooltipText = UiLanguage.T(spec.Step) };
+            var steps = new SpinBox { MinValue = 0, MaxValue = 500, Value = p.Extra, Name = $"EpicDesignSteps{index}", TooltipText = UiLanguage.T(step) };
             steps.ValueChanged += v => { p.Extra = (int)v; AskPrice(); };
             line.AddChild(Ui.Text(UiLanguage.T("Steps up"), Ui.TextStyle.Caption, Palette.TextSecondary));
             line.AddChild(steps);
@@ -482,7 +546,7 @@ public partial class EpicWindow
             line.AddChild(c);
         }
         if (line.GetChildCount() > 0) box.AddChild(line);
-        if (spec.Step.Length > 0) box.AddChild(Ui.Text(UiLanguage.T(spec.Step), Ui.TextStyle.Caption, Palette.TextMuted));
+        if (step.Length > 0) box.AddChild(Ui.Text(UiLanguage.T(step), Ui.TextStyle.Caption, Palette.TextMuted));
         return box;
     }
 
