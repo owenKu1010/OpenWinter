@@ -234,7 +234,7 @@ static class EnchantRequests
     {
         var w = r.World;
         var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
-            .Select(x => new { code = x.Code, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code) }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
     }
 
@@ -255,6 +255,42 @@ static class EnchantRequests
     static void RelicStart(Request r)
     {
         if (RelicMaking.Begin(r.World, r.Player, r.Str("relic"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ free design of a relic
+
+    static List<RelicDesign.Pick> DesignPicks(Request r) =>
+        r.Str("picks").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.Split(':')).Where(a => a.Length == 2 && int.TryParse(a[0], out _) && int.TryParse(a[1], out _))
+            .Select(a => new RelicDesign.Pick(int.Parse(a[0]), int.Parse(a[1]))).ToList();
+
+    [ClientRequest("relicdesign-open")]
+    static void RelicDesignOpen(Request r)
+    {
+        var w = r.World;
+        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("relicdesign-open", r.Player, new { items, spells }, r.Player);
+    }
+
+    [ClientRequest("relicdesign-quote")]
+    static void RelicDesignQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RelicDesign.Evaluate(w, r.Player, (uint)r.Int("item", 0), r.Int("slot", 0), DesignPicks(r));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = RelicDesign.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("relicdesign-start")]
+    static void RelicDesignStart(Request r)
+    {
+        if (RelicDesign.Begin(r.World, r.Player, (uint)r.Int("item", 0), r.Int("slot", 0), DesignPicks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
     // ------------------------------------------------------------------ contingent spells
