@@ -10,6 +10,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Content\ow_home\*" LogicalName="ow_home/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Content\ow_paradise\*" LogicalName="ow_paradise/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Content\ow_legend\*" LogicalName="ow_legend/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenWinter.Game.Tests" />

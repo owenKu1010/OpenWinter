@@ -83,6 +83,7 @@ public sealed partial class EffectSystem : IWorldSystem
         if (target is Creature sole && effect.Creator != sole.Id && Combat.ForkSoleFoe.Blocks(_world, sole, effect.Creator))
             leaves.RemoveAll(l => l.Type == k.Death || l.Type != k.Damage && Combat.ForkEncase.Hostile(_world, effect, sole));
         if (leaves.Count == 0) return;
+        foreach (var leaf in leaves) ForkMinimizeNext.AdjustValue(_world, leaf, target);   // request 735: the other variable values
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;

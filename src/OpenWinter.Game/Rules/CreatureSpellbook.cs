@@ -683,6 +683,7 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         ForkTransmuteMemory.Rest(c);                        // request 604: the slots made for the day go
+        var noArcane = ForkArcaneBlock.Keep(w, c);          // request 734: nightmare keeps arcane spells from coming back
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();
@@ -691,5 +692,6 @@ public static partial class CreatureRules
         Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
         ForkSpellLikeTable.Rested(w, c);
+        noArcane?.Invoke();
     }
 }

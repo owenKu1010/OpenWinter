@@ -74,8 +74,10 @@ static class EffectFunctions
     [NwFunc("EffectDamage")] static object? Damage(Call c) => Rolled(c, New(c, "DAMAGE", c.I(0), c.I(1), c.I(2)));
     /// <summary>接口 236: damage or healing takes along what the script's dice came to above their minimum.</summary>
     static Effect Rolled(Call c, Effect e) { e.DiceExcess = Rules.ForkMinimizeNext.Take(c.World, c.SelfId); return e; }
+    // request 735: these take only the dice their own value can be made of
+    static Effect RolledValue(Call c, Effect e, int value) { e.DiceExcess = Rules.ForkMinimizeNext.TakeWithin(c.World, c.SelfId, value); return e; }
     [NwFunc("EffectAbilityIncrease")] static object? AbilityInc(Call c) => New(c, "ABILITY_INCREASE", Ability(c.I(0)), c.I(1));
-    [NwFunc("EffectAbilityDecrease")] static object? AbilityDec(Call c) => New(c, "ABILITY_DECREASE", Ability(c.I(0)), c.I(1));
+    [NwFunc("EffectAbilityDecrease")] static object? AbilityDec(Call c) => RolledValue(c, New(c, "ABILITY_DECREASE", Ability(c.I(0)), c.I(1)), c.I(1));
     [NwFunc("EffectDamageResistance")] static object? DamageResist(Call c) => New(c, "DAMAGE_RESISTANCE", c.I(0), c.I(1), c.I(2), c.I(3));
     [NwFunc("EffectResurrection")] static object? Resurrection(Call c) => New(c, "RESURRECTION");
     [NwFunc("EffectSummonCreature")]
@@ -124,7 +126,7 @@ static class EffectFunctions
     [NwFunc("EffectImmunity")] static object? Immunity(Call c) => New(c, "IMMUNITY", c.I(0));
     [NwFunc("EffectDamageImmunityIncrease")] static object? DmgImmInc(Call c) => New(c, "DAMAGE_IMMUNITY_INCREASE", c.I(0), c.I(1));
     [NwFunc("EffectDamageImmunityDecrease")] static object? DmgImmDec(Call c) => New(c, "DAMAGE_IMMUNITY_DECREASE", c.I(0), c.I(1));
-    [NwFunc("EffectTemporaryHitpoints")] static object? TempHp(Call c) => c.I(0) < 0 ? Invalid(c) : New(c, "TEMPORARY_HITPOINTS", c.I(0));
+    [NwFunc("EffectTemporaryHitpoints")] static object? TempHp(Call c) => c.I(0) < 0 ? Invalid(c) : RolledValue(c, New(c, "TEMPORARY_HITPOINTS", c.I(0)), c.I(0));
     [NwFunc("EffectSkillIncrease")] static object? SkillInc(Call c) => ValidSkill(c, c.I(0)) ? SkillChange(c, "SKILL_INCREASE") : Invalid(c);
     [NwFunc("EffectSkillDecrease")] static object? SkillDec(Call c) => ValidSkill(c, c.I(0)) ? SkillChange(c, "SKILL_DECREASE") : Invalid(c);
 
@@ -159,7 +161,7 @@ static class EffectFunctions
     {
         if (c.I(0) > 100) return Blank();
         // The original makes it temporary already (so GetIsEffectValid is TRUE before it is applied).
-        var e = New(c, "NEGATIVELEVEL", c.I(0), c.I(1));
+        var e = RolledValue(c, New(c, "NEGATIVELEVEL", c.I(0), c.I(1)), c.I(0));
         e.DurationType = K(c).Temporary;
         return e;
     }

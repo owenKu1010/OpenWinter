@@ -522,6 +522,9 @@ public static partial class ProgressionRules
             string names = string.Join(", ", any.Select(f => FeatName(w, f)));
             Fail(wanted == 1 ? $"requires one of {names}." : $"requires {wanted} of these feats: {names}.");
         }
+        // request 731: a feat of the tainted asks for corruption or depravity of at least this stage (1 mild .. 3 severe)
+        if (t.GetInt(feat, "ForkReqCorruption", 0) is > 0 and var corrupt && Rules.ForkTaint.Stage(w, after, Rules.ForkTaint.Corruption) < corrupt) Fail($"requires corruption of stage {corrupt}.");
+        if (t.GetInt(feat, "ForkReqDepravity", 0) is > 0 and var depraved && Rules.ForkTaint.Stage(w, after, Rules.ForkTaint.Depravity) < depraved) Fail($"requires depravity of stage {depraved}.");
         DraconicErrors(w, after, feat, have, Fail);
         if (ExclusiveClash(w, feat, have) is >= 0 and var clash) Fail($"can't be taken with {FeatName(w, clash)}: only one of that kind.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })

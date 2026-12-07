@@ -15,6 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// minimum to a running excess of that script's object (<see cref="NoteRoll"/>); EffectDamage and EffectHeal take the
 /// excess with them (<see cref="Effect.DiceExcess"/>) and start it again at 0, and the minimized effect has that much
 /// less (not below 0). Damage made without dice is left alone, and the effect stays.
+/// Request 735 item 2: an Empower the script multiplies in itself takes the excess up by half with it (the empowered minimum), and
+/// ability decreases, negative levels and temporary hit points made from dice are minimized the same way (down to 1).
 /// Request 565 item 8 (the augment of Energy Dampening): OW_EffectMinimizeNext(feet) with feet above 0 minimizes the dice of that spell for every
 /// creature within that many feet of the bearer as it landed on the bearer, not only the bearer; the bearer's own still uses the effect up.
 /// Kept in the effect's fourth string: <see cref="Mark"/>, or <see cref="Mark"/>|feet.
@@ -57,12 +59,50 @@ public static class ForkMinimizeNext
     }
 
     /// <summary>EffectDamage and EffectHeal: the excess the script's dice rolled since the last one, started again at 0.</summary>
-    public static int Take(World w, uint self) => self != GameObject.InvalidId && Of(w).Excess.Remove(self, out int over) ? over : 0;
+    public static int Take(World w, uint self) => self != GameObject.InvalidId && Of(w).Excess.Remove(self, out int over) ? Empowered(w, over) : 0;
+
+    /// <summary>
+    /// The same for an effect that is often not made from dice: only an excess its value can hold is taken (the value is then what
+    /// those dice came to); anything bigger stays for the damage it belongs to.
+    /// </summary>
+    public static int TakeWithin(World w, uint self, int value)
+    {
+        if (self == GameObject.InvalidId || !Of(w).Excess.TryGetValue(self, out int over) || Empowered(w, over) > value - 1) return 0;
+        Of(w).Excess.Remove(self);
+        return Empowered(w, over);
+    }
+
+    // request 735: a script shown Empower adds half to what it rolled, so what the dice stood above their minimum grows by half too
+    static int Empowered(World w, int over) =>
+        (ForkMetaMagic.ScriptMeta(w.System<Spells.SpellSystem>().ImpactMeta) & 1) != 0 ? over + over / 2 : over;
 
     /// <summary>Spell damage or healing landing on <paramref name="target"/>: minimized when the target asked for it, else as it was.</summary>
     public static Effect Adjust(World w, Effect e, GameObject target)
     {
-        if (e.DiceExcess <= 0 || e.SpellId < 0 || e.Ints[0] <= 0 || target is not Creature c) return e;
+        if (e.DiceExcess <= 0 || e.SpellId < 0 || e.Ints[0] <= 0 || target is not Creature c || !Minimizes(w, e, c)) return e;
+        var copy = e.Clone();
+        copy.Ints[0] = Math.Max(0, copy.Ints[0] - e.DiceExcess);
+        copy.DiceExcess = 0;
+        return copy;
+    }
+
+    /// <summary>Request 735 item 2: an ability decrease, negative level or temporary hit points about to be applied, changed in place.</summary>
+    public static void AdjustValue(World w, Effect e, GameObject target)
+    {
+        if (e.DiceExcess <= 0 || e.SpellId < 0 || target is not Creature c) return;
+        var k = EffectConstants.Of(w);
+        int at;
+        if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"]) at = 1;
+        else if (e.Type == NwRules.EffectNegativeLevel || e.Type == k["EFFECT_TYPE_TEMPORARY_HITPOINTS"]) at = 0;
+        else return;
+        if (e.Ints[at] <= 0 || !Minimizes(w, e, c)) return;
+        e.Ints[at] = Math.Max(1, e.Ints[at] - e.DiceExcess);
+        e.DiceExcess = 0;
+    }
+
+    // whether this spell's variable values on this creature count at their minimum (the first one that asks uses the effect up)
+    static bool Minimizes(World w, Effect e, Creature c)
+    {
         var st = Of(w);
         double now = w.Time;
         st.Using.RemoveAll(u => u.Until <= now);
@@ -72,14 +112,11 @@ public static class ForkMinimizeNext
             var k = EffectConstants.Of(w);
             double rule = w.RuleTime;
             var carrier = c.Effects.FirstOrDefault(x => Is(x) && !(x.DurationType == k.Temporary && x.ExpiresAt > 0 && x.ExpiresAt <= rule));
-            if (carrier == null) return e;
+            if (carrier == null) return false;
             w.System<EffectSystem>().Remove(c, carrier);
             st.Using.Add((c.Id, e.Creator, e.SpellId, now + Spells.SpellSystem.ContextSeconds, c.Position, ReachOf(carrier)));
         }
-        var copy = e.Clone();
-        copy.Ints[0] = Math.Max(0, copy.Ints[0] - e.DiceExcess);
-        copy.DiceExcess = 0;
-        return copy;
+        return true;
     }
 
     /// <summary>EffectMinimizeNext (push the feet, 0 for the bearer only; pops OW_YES, then the effect).</summary>

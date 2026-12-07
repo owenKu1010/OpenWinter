@@ -39,6 +39,10 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 535 | 需求 763（只 PnP）：所有模组的传说地点入口：请求 `legend-travel`／`legend-return`／`legend-travel-state`，引擎自带场景与固定试炼（`fork_legendloc` 选填 `Scene`、`Trial`）。见《传说地点通用入口》。 |
+| 534 | 需求 731 第 11 项（只 PnP）：污化（惊骇英雄）：肉体腐败与精神堕落两轨、门槛、24 小时后出症状、净化法术；`OW_GainTaint`／`OW_ReduceTaint`／`OW_TaintPoints`／`OW_TaintStage`；专长表 `ForkReqCorruption`／`ForkReqDepravity`。见《污化》。 |
+| 533 | 需求 735 第 1、2、6 项：`OW_BelieveHazard`（电脑生物绕开它信以为真的危险）；下一个可变效果取最小扩到脚本自己乘的强效、属性伤害、负向等级、临时生命；场景的火 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`，水与燃料会让它熄灭。见《假象、取最小与场景火》。 |
+| 532 | 需求 734 第 2、3 项：`OW_BlockArcaneRest(生物, 游戏小时)`／`OW_ArcaneRestBlocked`（梦魇术：休息照休、奥术不回）；联系物 `OW_ScryConnection(观看者, 目标)`、`OW_ItemConnection`、`OW_SetItemConnection`。见《奥术恢复阻止与联系物》。 |
 | 531 | 需求 744 第 2 项：客户端请求 `why-not`（`what`＝feat／spell／skill／equip／action，`id`、`item`、`slot`、`cost`＝standard／move／full／swift／immediate、`token`）回同名通知 `{what,id,token,reasons:[{key,args,text}]}`；用引擎自己的检查，不改任何状态；AI 城主能力卡 `why_not`。键见下节 |
 | 530 | 需求 733（只 PnP）：`fork_spelllike` 选填 `Rounds`（`1;Swashbuckler:11=2;Swashbuckler:20=3`，最后成立的算），该能力的法术留下的效果最多持续这么多轮；`OW_SUDDEN_META` 免费给的能量替换保留能量种类；新表 `fork_metafast`（Feat、Uses 可写 `3+INT`）：每日这么多次，自发施法加超魔不变成整轮（环位照旧） |
 | 529 | 需求 739：feat.2da 先决新栏 `ForkReqSkillAny`（`49;50;51`）与 `ForkReqSkillAnyRanks`：列出的技能任一达到该级数即可（史诗施法的知识任一 24） |
@@ -895,6 +899,12 @@
 | `OpenWinter.FeatSpeedBonus` | 生物、字符串 | 专长（`fork_feat_speed`）给某种移动动作（Kind：Withdraw、Run、Charge……）的速度加值，单位尺，只 PnP，经典规则回 0。ow_inc 的 `OW_FeatSpeedBonus`（需求 378） |
 | `OpenWinter.FavoredEnemyBonus` | 生物、对象 | 对那个对象的宿敌加值（武器伤害；规则书里每种宿敌各自的，经典规则 1＋游侠等级÷5），不是宿敌取 0。ow_inc 的 `OW_FavoredEnemyBonus`（见“对某个对象的数值”） |
 | `OpenWinter.SkillRankVersus` | 生物、技能、对象 | 含只对那个对象才算的加值（宿敌、种族对种族、只对某生物的效果等）的技能总值，用不了的技能取 -1。ow_inc 的 `OW_SkillRankVersus` |
+| `OpenWinter.BlockArcaneRest` | 生物、游戏小时（-1 只问） | 回剩下的小时。ow_inc 的 `OW_BlockArcaneRest`／`OW_ArcaneRestBlocked`（需求 734） |
+| `OpenWinter.ScryConnection` | 观看者、目标 | 观看者身上最强的联系物种类。ow_inc 的 `OW_ScryConnection`（需求 734） |
+| `OpenWinter.ItemConnection` | 物品、对象、要设的种类（-1 只问） | 物品对那个对象是什么。ow_inc 的 `OW_ItemConnection`／`OW_SetItemConnection`（需求 734） |
+| `OpenWinter.BelieveHazard` | 生物、位置、半径米、秒 | 它信以为真的危险。ow_inc 的 `OW_BelieveHazard`（需求 735） |
+| `OpenWinter.SceneFire` | 物件、动作（-1 问、0 灭、1 点）、燃料秒 | 回剩余秒、是否在烧。ow_inc 的 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`（需求 735） |
+| `OpenWinter.Taint` | 生物、轨道、动作（0 问、1 得、2 减）、点数、豁免 DC 或减法 | 回点数、阶段、变化量。ow_inc 的 `OW_GainTaint` 一组（需求 731） |
 | `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
 | `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
@@ -2181,7 +2191,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 
 - OW_EffectMinimizeNext（尺＝0）：尺大于 0（需求 565 第 8 项，能量抑制增幅）时，同一次施放对带效果者身边这么多尺内的所有生物也取最小（效果仍由带效果者用掉）。不显示图示的效果，单独套用、给期限（到下回合结束＝12 秒）。第一个伤害或治疗落到带效果者身上的法术／异能把它用掉（效果移除），那个法术 12 秒内落到这个生物身上的伤害、治疗都取最小。只算带效果的这个生物，同一法术的其他目标照常。
 - 「可变数值」＝法术脚本掷的骰：脚本每掷一次 d2–d12，超过最小值（骰数）的部分累加在掷骰的物件上；EffectDamage、EffectHeal 造出来时带走累积的这份（`Effect.DiceExcess`）并归零；取最小＝减掉这份，最少 0。没掷骰的伤害不动，效果也留着。
-- 先扣这份，再算引擎做的强效（Empower）、能量操控等；脚本自己乘的强效不会跟着缩。只管伤害与治疗，属性伤害等其他可变数值没管。
+- 先扣这份，再算引擎做的强效（Empower）、能量操控等；版本 533 起：脚本自己乘的强效按强效后的最小值算；属性伤害（EffectAbilityDecrease）、负向等级、临时生命值是骰出来的也一样取最小（最少 1）。
 - 效果第四个字符串：OW_MINIMIZE_NEXT。旧引擎给一个什么都不做的效果。
 
 ### 对某个对象的数值（FavoredEnemyBonus、SkillRankVersus）
@@ -3359,6 +3369,20 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SOUL_BOUND` | 尸体：1＝灵魂困在宝石里（困魂） |
 | `OW_SOUL_GEM` | 尸体：困住灵魂的宝石（局部物件） |
 | `OW_SOUL_WARD` | 宝石：1＝用 OW_SoulBind 困的，宝石上的效果没了就放出 |
+| `OW_BELIEVED_HAZARD` | 生物字符串：它信以为真的危险圆（x｜y｜米｜到期的规则秒），电脑控制时绕开（需求 735） |
+| `OW_FIRE_SCENE` `OW_FIRE_SECONDS` `OW_FIRE_TEMP` | 场景火：引擎在看顾；剩余燃料秒数（没有＝不会烧完）；1＝熄灭时销毁物件（需求 735） |
+| `OW_CORRUPTION` `OW_DEPRAVITY` | 生物：肉体腐败点、精神堕落点（需求 731） |
+| `OW_TAINT_STAGE_` `OW_TAINT_ROW_` `OW_TAINT_SINCE_` | 生物（后接 C 或 D）：已定型的阶段、症状表的行、各阶段达到的日历小时（需求 731） |
+| `OW_TAINT_` | 生物（后接 C 或 D、阶段、`_`、行）：1＝现在有这个症状（需求 731） |
+| `OW_TAINT_LOST` `OW_TAINT_SPELL_` | 生物：越过重度失去角色（1 肉体、2 精神）；后接法术名：今天已受过这个净化法术（需求 731） |
+| `OW_ON_TAINT_SYMPTOM` `OW_ON_TAINT_LOST` | 事件：症状定型（KIND、STAGE、ROW）；越过重度（KIND）（需求 731） |
+| `OW_LEGEND_BACK` `OW_LEGEND_TRIAL` `OW_LEGEND_TRIAL_DAY_` | 角色：从哪里出发；进行中的试炼（地点｜步｜对手）；后接地点：失败是第几天（需求 763） |
+| `OW_LEGEND_SCENE_` `OW_LEGEND_ENTRY` `OW_LEGEND_CHAMPION` | 引擎场景区域的标签前缀；入口路点标签；决斗对手的标签（需求 763） |
+| `OW_LEGEND_TRAVEL` | 模块整数 -1：不许从手册前往传说地点（需求 763） |
+| `OW_ON_FIRE_OUT` | 事件：场景火熄灭（事件资料 CAUSE＝water／fuel／script，需求 735） |
+| `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
+| `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
+| `OW_LINK_` | 物品整数，后接生物的标签／名字：脚本指定的联系物种类（需求 734） |
 | `OW_SOUL_BIND` | 困魂放在宝石上的效果第四个字符串的开头（接竖线、尸体物件号） |
 | `OW_ENERGY_DICE` | 能量伤害骰增减效果第四个字符串的开头（接竖线、骰数、竖线、距离；接口 224） |
 | `OW_FORBID` | 禁类动作效果第四个字符串的开头（接位元，需求 597，`OW_EffectForbidActions`）；脚本别自己写，用函数 |
@@ -4478,6 +4502,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_ai_tools` | Name Label Description Params Level Script | 需求 494：给 AI 城主加工具，不写 C#。一行一个工具：Name（snake_case，不能跟别的工具重名）、Label（主机面板上的名字）、Description（英文，给模型看）、Params（参数，JSON 列表 `[{name,type,description,required,min,max,choices}]`，type 是 string／integer／number／boolean／strings／object；2DA 格子里不能有双引号，请用单引号写，文字里不要有撇号）、Level（1–4，实际不低于 3）、Script（模块脚本，最多 16 字）。AI 呼叫时引擎以出手的玩家（没有就模块）为 OBJECT_SELF 跑这支脚本，参数放在它身上的局部变量，结果与拒绝用两个局部字串回报，跑完都清掉。没有这张表就没有这些工具；表后来才进来也会自动读到。读取与检查见 `Capabilities/ModuleToolsCard.cs`。 |
 | `fork_template` | Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow（选填 SRMax Spread SpreadHit SpreadDC SpreadDelay RacialClass RacialHD Forms FormDR Control Vfx Regen TurnRes Climb Align ForceAlign SetAbility SkillMod NoSkills NatACBySize HitDie HDDrop HDMult FeatsReplace SingleAction SpeedAdd Rend RendStr Madness RemoveDC RegenPerHD RegenMax） | 引擎模板（需求 332，PnP 且替换系统 `TEMPLATES` 选新版；经典规则或选 PRC8 版照 PRC8 的 templates.2da）。Label＝脚本里的名字；Name、Desc＝strref 或直接文字；LA＝等级调整；Kind 1 先天（建角可选）、2 后天、3 事件给。谁能套：Races（`racialtypes` 行，`;`）、Types（生物类型名，`CreatureRules.TypeNames`，`;`）、Excludes（互斥的 Label，`;`），空＝都行；同一个不能套两次。给什么（超自然效果，标签 `OW_TEMPLATE_`＋Label）：Str～Cha 属性调整（可负）、NatAC 天生护甲、DR＋DRBypass（伤害减免与穿透条件，写法同 `OpenWinter.ReductionBypass`：magic、silver+good、-）、Resist（`fire:10;cold:10`，伤害类型名＝DAMAGE_TYPE_ 后半）、Immune（`disease;poison;sleep`，IMMUNITY_TYPE_ 后半；写伤害类型名＝对那种能量 100% 免疫，`fire`）、SR＋SRPerHD（法术抗力＝SR＋SRPerHD×生命骰，SRMax＝上限，升级会跟着更新）；DR、SR、Resist 的数值可依生命骰分段：`值@起始生命骰` 逗号隔开，取已达到的最后一段（`5@4,10@12`：4 骰以下没有、4 起 5、12 起 10；全角＠也认）；Feats（`feat.2da` 行，`;`：特殊能力；天生武器用 `fork_natural` 的 Feat 列接）；Type（`racialtypes` 行：生物改算这一类，写 `OW_CREATURE_TYPE`）；Vfx（`;`：身上一直带着的视觉效果，`visualeffects.2da` 行号，或按头型自动挑的 VFX_ 常数中段，`EYES_RED_FLAME`＝照外观 0–6 与性别挑 `VFX_EYES_RED_FLAME_ELF_FEMALE` 等，半精灵用人类的，找不到就去掉性别、再找不到用中段本身；先找 nwscript 的 VFX_ 常数，没有就找 `visualeffects.2da` 里 Label 等于这个名字的行（包自己的行，例：`ZH_FANGS`＝Label `VFX_ZH_FANGS_ELF_FEMALE` 等）；吸血鬼红眼用这个，獠牙要自己做的特效行）；PrcRow（PRC8 `templates.2da` 的行：旧存档角色身上 PRC 的这个模板搬成这一行，见 `OW_TEMPLATE_PRC_MOVED`）。C# `ForkTemplates`。传染（需求 358，PnP）：带这个模板的生物用 SpreadHit 那种打击打中并造成伤害，目标做强韧豁免，失败就套上 Spread（另一个模板的 Label，如狼人咬人的 LycanAcqWolf）。SpreadHit：natural（缺省，任何天生武器）、bite（穿刺天生武器）、claw（劈砍天生武器）、any（任何近战）、或天生武器物品字符串 OW_NATURAL_KIND 带的字（如 drain）；SpreadDC：难度，「15」或「15+dmg」（加上这一击的伤害，缺省 15）；SpreadDelay：游戏小时，0 或空＝立刻，否则过了这么久才发作（生物字符串 OW_TEMPLATE_PENDING 记着，随存档）。目标本来就能不能拿（种族、互斥、已有）照 CanTake，不行就不传。传下去也发 OW_ON_TEMPLATE 事件。形态（需求 363，PnP）：Forms＝这个模板的生物能进的 fork_form 形态 Label（";" 隔开，几个模板就合起来；没有任何模板写 Forms 就不限）、FormDR＝盖过形态自己 DR 的伤害减免（如 10/silver，先天后天不同）、Control＝盖过形态 Control 的变身难度（0＝免检定）；形态不在 Forms 里 ShiftForm 回 −3。种族生命骰（需求 363，PnP）：RacialClass（classes.2da 行号，如 12 Animal）＋RacialHD（级数）＝套上时给生物加这几级该职业（生命值、攻击、豁免、技能点、专长照职业表，选择自动），玩家也一样；这几级在升级纪录（LvlStatList）里标 OwTemplate＝模板 Label，不算玩家选的：玩家升级要的经验值照总等级（含这几级）算，经验值掉了不会先扣这几级，合法角色检查不拿职业进入规则卡它；拿掉模板时连同每级给的生命值、技能点、专长一起退。升到最高等级为止。等级调整 LA 另算（PRC 的 ECL＝总等级＋LA）。快速医疗（需求 390，PnP）：Regen＝每轮（6 秒）回复的生命点数，整数，`****` 不加；套上时加一个标签 `OW_TEMPLATE_`＋Label 的 REGENERATE 效果，拿掉模板时一起收回；不挡火焰／强酸伤害与陽光、流水、木桩（先略）。驱散抗力（需求 391，PnP）：TurnRes＝整数，驱散亡灵抗力加值（负数＝减），套上加标签 `OW_TEMPLATE_`＋Label 的 `EFFECT_TYPE_TURN_RESISTANCE_INCREASE`（负数用 DECREASE）效果，拿掉一起收回，`GetTurnResistanceHD` 读得到。蛛行（需求 392，PnP）：Climb＝非 0 时套上把生物整数 `OW_CLIMB` 设成这个数（生物本来就有的不动），拿掉模板时只在是模板给的才清掉。阵营先决（需求 393，PnP）：Align＝允许的善恶轴 `Good`／`Neutral`／`Evil`（`;` 分隔，善恶值 ≥70 Good、≤30 Evil、其余 Neutral，同引擎的 `CreatureRules.GoodEvil`），`****`＝不限；生物的善恶轴不在里面，`CanTake`／`Apply` 回 −7（`WrongAlignment`），建角（`CharacterFactory`）也拒绝并给讯息。ForceAlign＝`Good`／`Evil`：套上后把善恶值设成 100／0（法混轴不动），拿掉模板时还原套上前的值（只在善恶值还是被模板设的那个值、也没有别的模板在固定时才还原）。建角资料 `ChargenData` 的 templates 每项多送 `align`（数组）与 `forceAlign`（字串）。经典规则下 templates 改送 PRC8 `templates.2da` 的列表（需求 400，PRC 对话 AddTemplates 同款：MaintainScript 非 `****` 的行），每项 `label`＝行号字串（NewCharacter.Templates 存它）、`prcLabel`、`row`（整数）、`prc`＝true、`name`、`description`、`la`（整数，`****`＝0）、`kind`（Type 栏，1 先天只在 1 级可取、2 后天），races／types／excludes／align 空数组、forceAlign 空串 。需求 533a（不死、后天模板用，只 PnP）：SetAbility（`Con:none;Int:none;Wis:10;Cha:1`：没有这个属性＝按 10、调整值 0，或固定成这个值，效果还能往上加）、SkillMod（`Hide:8;Search:-2`，技能行号或 Label，成模板的超自然效果）、NoSkills 1（技能等级都按 0 算）、NatACBySize（`1=0;2=1;3=2;4=2;5=3;6=6;7=10`，体型号 1 超小以下到 7 超巨型，取不超过它的最大那项，加在 NatAC 上，体型变了跟着变）、HitDie（12：之后每个生命骰都是这个骰，玩家也算：升级计划与合法角色检查都读它；非玩家生物当场重算：HDDrop 1 拿掉玩家职业的生命骰（至少留 1 个，怪物职业的留着）、HDMult 把剩下的乘几倍（僵尸 2），生命值按 d12 的期望值重算，原来的记着、拿掉模板时还原；基础攻击与豁免仍是各职业自己的，原书的（生命骰一半、1/3、1/3、1/2+2）要靠 RacialClass 指到一个怪物职业）、FeatsReplace 1（只剩 Feats 给的专长，其余拿走记着，拿掉模板时还回去）、SingleAction 1（僵尸：每轮只有一次攻击，回合制下一轮一个移动或一个标准动作，冲锋照旧）|
 | `fork_metafast` | Feat Uses | 超魔专家（PHB2，需求 733）：持有 Feat 者每日 Uses 次（数量写法同 fork_spelllike 的 Uses）自发施法加超魔不延长施法时间；休息归零 |
+| `fork_taint` | 选填：Kind（C／D）、Row、Stage、Grants，替换某个污化症状的数值（需求 731） |
 | `fork_rebirth` | Template Days DC Anchor Home | 一个模板的携带者死后怎么复活（需求 533c，只 PnP，`Rules/ForkRebirth.cs`）：Template＝fork_template 的 Label；Days 天数骰子（空＝1d10）；DC 等级检定（1d20＋生命骰，空或 0＝不检定）；Anchor 命匣（掌握它生命的物件）的标签，`{tag}` 换成生物自己的标签（如 `{tag}_phylactery`），空＝不靠物件（幽魂：MM p.147，2d4 天、DC 16）；Home 复活地点的标签，空＝尸体处。生物自己的 OW_REBIRTH_* 变量比这一行优先。只管非玩家生物。巫妖：Days 1d10、Anchor `{tag}_phylactery`；幽魂：Days 2d4、DC 16 |
 | `fork_books` | Book NameStrRef Default | 需求 547：书的清单。Book 书代码（PHB、SPC……），NameStrRef 名字（strref 或文字），Default 1 默认开、0 默认关。P 填 |
 | `fork_templateclass` | Class Template Levels Stage Empty GateLocal GateFrom（选填 Variants） | 需求 549：模板职业（《Savage Progressions》）。Class＝classes.2da 行；Template＝最后一级套的完整模板 Label（可空）；Levels＝最后一级；Stage＝阶段列标签前缀（第 N 级套 `Stage`＋N，如 `LichCls1`，写在 fork_template，Kind 4）；Empty＝1（默认）这职业的级不给生命骰、技能点、专长；GateLocal＋GateFrom＝生物整数必须不小于已有级数才能拿下一级（从第 GateFrom 级起管）。A 填 |。Variants＝可选种类（`;`，如半龙十色 `Black;Blue;…`）：第 N 级套 Stage＋种类＋N，末级套 Template＋种类
@@ -4831,3 +4856,45 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 付不出（没有那一环的法术位、技能点或灵能点不够）就停住并告诉玩家，之后能付了再接着付；停住期间更高级的传古能力不苏醒。
 - 物品被毁（一秒后世界上已没有同一 UUID 的物品）整笔归还；持有者下线带走物品不算。角色不在线时物品被毁不会自动归还。
 - 没做：PRC8 脚本自己算的施法（新版法术书职业）看不到法术位和施法者等级减值；重铸后重新付代价要页面再调 `Begin`。
+
+## 奥术恢复阻止与联系物（需求 734 第 2、3 项）
+
+两套规则都有；经典模式窥视不吃豁免调整（`OW_ScrySaveModifier` 回 0）。
+
+- 梦魇术（PHB：接下来 24 小时无法恢复奥术）：`OW_BlockArcaneRest(目标, 24)`。期间休息照常回生命、神术、类法术能力、异能与专长次数；奥术职业（classes.2da Arcane）用掉的预备法术仍是用掉的，自发施法者用掉的法术位不回。时间按游戏日历的小时算；再次施加取较长的一段；0 解除。记在生物整数 `OW_NO_ARCANE_UNTIL`，随存档。PRC 自带法术书（存在变量里的）不受影响。
+- 联系物（PHB 274 页：肖像或画像 -2、所有物或衣物 -4、身体部分 -10）：
+  - 所有物：生物穿戴过的装备（生物爪牙与皮不算），或带着之后离手的物品（被偷、给人、丢下、卖掉、被拿走），物品字符串 `OW_OWNED_BY` 记最近 8 个这样的生物（按标签与名字认）。以前的旧物品没有纪录。
+  - 画像与身体部分：脚本用 `OW_SetItemConnection(物品, 对象, OW_CONNECTION_LIKENESS／OW_CONNECTION_BODY_PART)` 指定（剪下的头发、指甲、画师画的像等），记在物品整数 `OW_LINK_`＋对象。
+  - `OW_ScryConnection(观看者, 目标)` 回观看者身上与包里最强的一种，接着传给 `OW_ScrySaveModifier(观看者, 目标, 联系)`。
+
+## 假象、取最小与场景火（需求 735 第 1、2、6 项）
+
+- 信以为真的危险（只 PnP）：`OW_BelieveHazard(生物, 地点, 半径米, 秒)`。没有玩家操控的生物寻路绕开那个圆，直走也不踏进去；别人什么都看不到。半径 0 忘掉全部。生物已经站在圆里时那个圆不算。
+  - 把某人认成同伴：用原版 `SetIsTemporaryFriend(那个人, 受骗者, TRUE, 秒)` 加清掉受骗者的动作。
+  - 假的声音：让受骗者 `ActionMoveToLocation` 走过去。
+- 取最小（两套规则）：见《下一个可变效果取最小》。属性伤害等只认走法术脚本的那一份（法术编号 ≥ 0），且脚本掷出的超出部分要能放进那个数值里才算它的。
+- 场景的火：带整数 `OW_FIRE` 的置放物、触发区、不是法术放的区域。
+  - 水系或湿的法术（法术描述符 Water／fork_spelldesc 的 Wet）落点 3 米内的场景火熄灭；法术造的火区不受影响（要解除）。
+  - `OW_LightFire(物件, 燃料秒)` 点起来并交给引擎看顾：0＝不会烧完；再叫一次重新添燃料（脚本想让它一直烧就定时叫）。看顾中的火站在水面上或燃料用完也会熄。
+  - `OW_PutOutFire`、`OW_IsFireBurning`。熄灭时触发事件 `OW_ON_FIRE_OUT`（物件自己，事件资料 CAUSE＝water／fuel／script），物件上的视觉特效移除；物件整数 `OW_FIRE_TEMP`＝1 的直接销毁。置放物本身的燃烧动画由监听事件的脚本关。
+
+## 污化（需求 731 第 11 项）
+
+《惊骇英雄》第四章。只 PnP。两条轨道：0＝肉体腐败（比体质）、1＝精神堕落（比感知）。
+
+- 门槛（表 4-1，按未加值的属性每 4 点一档）：轻度、中度、重度，超过重度即失去角色。邪恶亚种与不死生物不受任何坏处，有效点数＝魅力/2（不死 +1、异界 +2）。
+- 得点 `OW_GainTaint(生物, 轨道, 点数, 豁免DC＝0)`（DC>0 时强韧／意志过了不得）。总点数超过属性调整值时再豁免 DC 15＋总点数：肉体＝恶心／呕吐，精神＝晕眩／震慑 1d4 轮。越过重度：肉体者死亡，两轨都记 `OW_TAINT_LOST` 并发事件（污化仆役、污化狂徒模板由模组或模版线套用）。
+- 某阶段保持 24 游戏小时就定型：每轨掷一次 d10 定行，各阶段取同一行（表 4-2、4-3）。数值类症状引擎直接给加减值；每个症状都设 `OW_TAINT_C|D＋阶段＋_＋行`＝1。`fork_taint.2da`（Kind C|D、Row 1–10、Stage 1–3、Grants）可替换数值；Grants 用 `项=值;…`，项同 `OW_Grant`，另有 `StrSkills` 一类（该属性的全部技能）与 `HPPerHD`。
+- 减点 `OW_ReduceTaint(生物, 轨道, 点数, 方式)`：0 一般治疗（定型的阶段降不下去）、1 赎罪术、2 愿望／奇迹（降一整个阶段，点数忽略）。移除诅咒、移除疾病、医疗术、复原术、高等复原术落在身上时引擎自动按书减点，每种每天一次；赎罪、愿望、奇迹由脚本叫。
+- `OW_TaintPoints`、`OW_TaintStage`（0 无、1 轻、2 中、3 重、4 失去）。专长先决：feat.2da `ForkReqCorruption`、`ForkReqDepravity` 填阶段 1–3。
+- 污化吸收物、善行功业、圣泉、邪恶神职者受罚、侦测邪恶显示：由模组脚本按上面的函数做。
+
+## 传说地点通用入口（需求 763）
+
+只 PnP。模组不用放任何东西。
+
+- 请求 `legend-travel {id}`、`legend-return {}`、`legend-travel-state {id}`（只查）；通知 `legend-travel-state {inside, id, canTravel, why}`。why＝空｜classic｜unknown｜dead｜inside｜combat｜enemies｜forbidden｜not-inside。模块整数 `OW_LEGEND_TRAVEL`＝-1 关闭；出发区域禁传送（`PRC_DISABLE_TELEPORTATION_IN_AREA` 的离开位）或被锚住时 forbidden。
+- 场景：`fork_legendloc` 的 `Scene`（区域 resref，缺省 ow_leg_buss／crown／thief／frog／heward／spire／wyrm／shell／otyugh）；这九个缺省场景引擎自带（模组有同名区域则用模组的）；`Scene` 指的资源不存在时由引擎铺一块空地。入口路点标签 `OW_LEGEND_ENTRY`。返回时回出发点（出发区域不在了回模组入口），场景没人就销毁；跟随者随主人走。
+- 试炼（原本等模组脚本的地点）：`Trial` 欄或内建值，步骤用 `|` 隔开：`skill:技能Label:DC`（没有这个技能时用力量）、`ability:0-5:DC`、`chance:面:坏点`、`fight:champion`（与挑战者同样的对手）、`item:标签`。抵达时自动开始，`legend-loc {action:"trial"}` 重试，失败要过一天。
+- 食腐兽洞穴：`legend-loc {action:"endure"}` 一次熬过剩下的时间（推进游戏日历）。`legend-loc` 通知里 `trial`／`endure` 为真时可显示按钮。
+

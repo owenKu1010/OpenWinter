@@ -782,6 +782,8 @@ public sealed partial class InventorySystem : IWorldSystem
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;
+        // request 734: what is worn (not the creature's own claws and hide) is its garment or possession
+        if (slot < 14 || (bit & (EquipSlot.ExtraRings | EquipSlot.ExtraHands)) != 0) Game.Rules.ForkConnections.Owned(_world, c, item);
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
         Combat.ForkStack.Equipped(_world, c, item, bit);
@@ -974,6 +976,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         Requests.QuickbarRequests.LostPairItem(_world, lostBy, item);
         OpenWinter.Game.Rules.ForkTraces.Lost(_world, lostBy, item);
+        OpenWinter.Game.Rules.ForkConnections.Owned(_world, lostBy, item);   // request 734: it was their possession
         var ctx = new EventContext().Set("LostItem", item.Id).Set("LostBy", lostBy.Id);
         _world.After(0, () => _world.RunEvent(_world.Module, "Mod_OnUnAqreItem", ctx));
     }

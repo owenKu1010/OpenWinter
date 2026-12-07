@@ -715,7 +715,7 @@ public static class ForkHomes
     }
 
     /// <summary>A living hostile creature in the same area within <see cref="EnemyRange"/>.</summary>
-    static bool EnemyNear(World w, Creature c)
+    internal static bool EnemyNear(World w, Creature c)
     {
         if (c.Area is not { } area) return false;
         foreach (var o in area.ObjectsOf<Creature>())
