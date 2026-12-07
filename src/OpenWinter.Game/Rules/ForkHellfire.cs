@@ -83,7 +83,10 @@ public static class ForkHellfire
         > 10 and <= 15 => ForkMetaMagic.EnergyMeta(kind - 10), _ => 0,
     };
 
-    /// <summary>CastSpellAction, as a creature uses a charged item: the metamagic its infusion waits with (and it is spent).</summary>
+    /// <summary>The metamagic of the infusion that is waiting, without spending it.</summary>
+    public static int PendingInfusion(Creature c) => KindMeta(c.Locals.Ints.GetValueOrDefault(InfuseLocal));
+
+    /// <summary>InventorySystem, as a creature uses a charged item: the metamagic its infusion waits with (and it is spent).</summary>
     public static int TakeInfusion(Creature c)
     {
         if (!c.Locals.Ints.Remove(InfuseLocal, out int kind)) return 0;

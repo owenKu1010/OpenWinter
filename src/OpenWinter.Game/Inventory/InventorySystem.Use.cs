@@ -12,7 +12,7 @@ public sealed partial class InventorySystem
     public static int MaxUsesPerDay(int costTable, int costValue) => costTable == 3 && costValue is >= 8 and <= 12 ? costValue - 7 : -1;
 
     /// <summary>Charges a cast-spell property spends per use (iprp_chargecost rows 2..6 = 5..1 charges), 0 otherwise.</summary>
-    static int ChargesPerUse(ItemProperty p) => p.CostTable == 3 && p.CostTableValue is >= 2 and <= 6 ? 7 - p.CostTableValue : 0;
+    internal static int ChargesPerUse(ItemProperty p) => p.CostTable == 3 && p.CostTableValue is >= 2 and <= 6 ? 7 - p.CostTableValue : 0;
 
     /// <summary>
     /// SetItemCharges as the original does it: at most 250; 0 or less leaves the charges alone and destroys

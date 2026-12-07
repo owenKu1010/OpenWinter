@@ -224,12 +224,19 @@ public static class ForkIncantatrix
     /// </summary>
     public static (int Meta, int Charges) TakeTrigger(World w, Creature user, Item item, int spell, int chargesPerUse)
     {
+        var taken = PendingTrigger(w, user, item, spell, chargesPerUse);
+        if (taken.Meta != 0) user.Locals.Ints.Remove(TriggerLocal);
+        return taken;
+    }
+
+    /// <summary><see cref="TakeTrigger"/> without taking it.</summary>
+    public static (int Meta, int Charges) PendingTrigger(World w, Creature user, Item item, int spell, int chargesPerUse)
+    {
         if (!user.Locals.Ints.TryGetValue(TriggerLocal, out int meta) || meta == 0 || !Pnp(w) || chargesPerUse <= 0) return (0, 0);
         int craft = item.BaseItem is MagicWand or EnchantedWand ? CraftWand : item.BaseItem == MagicStaff ? CraftStaff : -1;
         if (craft < 0 || !Has(w, user, craft)) return (0, 0);
         int bit = ForkMetaMagic.Base(meta), extra = ForkMetaMagic.TotalCost(w, user, meta);
         if ((SpellTable.MetaMagicMask(w, spell) & bit) != bit || item.Charges < chargesPerUse + extra) return (0, 0);
-        user.Locals.Ints.Remove(TriggerLocal);
         return (meta, extra);
     }
 

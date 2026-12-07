@@ -65,7 +65,7 @@ public sealed partial class SpellSystem
             var ray = i == 0 ? info : info.Copy();
             var at = Listed(info, i) ?? (split ? next : aimed);
             if (split || rays.Interval <= 0 || i == 0) { Ray(c, ray, item, rays, script, at, later); continue; }
-            float range = SpellTable.Range(_world, info.SpellId);
+            float range = CastRange(c, info);
             _world.After(i * rays.Interval, () =>
             {
                 if (_world.Get(c.Id) is not Creature { IsDestroyed: false, IsDead: false } still || still.Area != at?.Area) return;

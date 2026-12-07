@@ -259,7 +259,7 @@ public sealed partial class SpellSystem
             if (holder.IsDestroyed || !holder.Effects.Any(e => e.Tag == mark)) return;
             _world.System<EffectSystem>().RemoveWhere(holder, e => e.Tag == mark);
             // The spell fails if what was true when it was cast no longer can be: a ranged spell's target out of range.
-            float range = SpellTable.Range(_world, info.SpellId, caster, info.CasterLevel);
+            float range = CastRange(caster, info);
             if (info.Target != GameObject.InvalidId && info.Target != caster.Id && range > SpellTable.TouchRange
                 && (_world.Get(info.Target) is not { IsDestroyed: false } aimed || Vector3.Distance(aimed.Position, from) > range + 1f)) return;
             CastAndRepeat();
@@ -267,6 +267,10 @@ public sealed partial class SpellSystem
     }
 
     long _delays;
+
+    /// <summary>How far this cast reaches: the caster's own range for the spell, doubled by Enlarge Spell.</summary>
+    float CastRange(GameObject caster, SpellCastInfo info) =>
+        SpellTable.Range(_world, info.SpellId, caster, info.CasterLevel) * ((info.MetaMagic & ForkMetaMagic.Enlarge) != 0 ? 2f : 1f);
 
     /// <summary>
     /// A delayed spell shows as a magical effect on its target (on the caster when it is aimed at a place), so Dispel
