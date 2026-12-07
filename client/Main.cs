@@ -473,6 +473,7 @@ public partial class Main : Node3D
         dialog.OpenLegacy = legacy.Open;
         var epic = UI.EpicWindow.Create(_session);   // A4: epic spells (epic-state / develop / radial / release)
         dialog.OpenEpic = epic.Open;
+        epic.Interaction = _interaction;   // A4: cast a spell of one's own on a clicked target
         dialog.OpenSpellbook = () => { if (Spellbook != null && !Spellbook.Visible) Spellbook.Toggle(); };
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);

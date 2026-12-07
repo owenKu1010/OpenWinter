@@ -10356,3 +10356,81 @@ Bit and bridle	马辔与缰绳
 Barding	马甲
 Buy this gear?	买下这件装备？
 {0} is thrown away, no refund.	换下的{0}直接丢弃，不退钱。
+(not learned)	（未学）
+Add a seed	加一个种子
+Base seed	基础种子
+Seed	种子
+Casting takes a minute unless a factor changes it; taking damage meanwhile needs Concentration. It uses an epic spell slot.	施法要 1 分钟（因子可改）；期间受伤要过专注检定。会用掉一个传奇法术位。
+Copy into a new design	复制成新设计
+Design an epic spell	设计传奇法术
+Factors	因子
+Forget {0}?	忘掉{0}？
+Lowering the DC	降低难度
+My spells	自创法术
+My spells {0}/{1}	自创法术 {0}/{1}
+New spell	新法术
+No answer yet: spells of your own need PnP rules with the new epic spell development on.	还没有回应：自创法术要 PnP 规则并开启「新版传奇法术研发」。
+None yet: design one on the right.	还没有：在右边设计一个。
+Resist {0}	抵抗{0}
+Restore lost levels	恢复失去的等级
+Seeds and factors add up to the Spellcraft DC; the DC sets the price (DC × 9,000 gold, 1/25 of that in XP, a day per 50,000 gold).	种子与因子加起来就是法术辨识难度；难度决定花费（难度×9000 金币，经验是金币的 1/25，每 5 万金币 1 天）。
+Steps up	加强级数
+{0} steps up	加强 {0} 级
+Take this seed out	拿掉这个种子
+The gold and experience spent on it don't come back.	研发花掉的金币和经验不会退回。
+The spell's name	法术名称
+Working out the price…	正在计算花费…
+You have no epic spell slot left.	你没有剩余的传奇法术位。
+You know no seed the engine can act out.	你还没有学会任何可用的种子。
+Against every kind of damage	对所有种类的伤害
+Armour bonus	护甲加值
+Attack rolls	攻击检定
+Skill checks	技能检定
+Deflection bonus	偏斜加值
+Dodge bonus	闪避加值
+Electricity	电击
+Epic (DR /epic)	史诗（伤害减免/史诗）
+Lasting	持久
+Physical damage	物理伤害
+Restore drained abilities	恢复永久流失的属性
+Backlash: 1d6 damage to you (−1 each)	反噬：自己受 1d6 伤害（每次 −1）
+Burn 100 XP when cast (−1 each)	施放时燃烧 100 经验（每次 −1）
+Cast a minute slower (−2 each)	施法多 1 分钟（每次 −2）
+Cast a round faster (+2 each)	施法快 1 轮（每次 +2）
+Cast as one action (+20)	一个动作施放（+20）
+Quickened (+28)	瞬发（+28）
+Damage die one size down (−5)	伤害骰降一级（−5）
+Damage die one size up (+10 each)	伤害骰升一级（每次 +10）
+Dismissible (+2)	可解除（+2）
+Double the area (+4 each)	范围加倍（每次 +4）
+Double the duration (+2 each)	持续时间加倍（每次 +2）
+Double the range (+2 each)	距离加倍（每次 +2）
+One more target (+10 each)	多一个目标（每次 +10）
+Only on yourself (−2)	只能对自己（−2）
+Permanent (DC ×5)	永久（难度×5）
+Save DC +1 (+2 each)	豁免难度 +1（每次 +2）
++1 against spell resistance (+2 each)	穿透法术抗力 +1（每次 +2）
++1 against dispelling (+2 each)	抗驱散 +1（每次 +2）
+Each step: +1	每级 +1
+Each step: +1 AC	每级 +1 AC
+Each step: +1 to the dispel check	每级驱散检定 +1
+Each step: +1d6 damage	每级 +1d6 伤害
+Each step: +80 HD (death) or +1d4 negative levels	每级 +80 HD（死亡）或 +1d4 负向等级
+Each step: 1 more point absorbed	每级多吸收 1 点
+Each step: a further −1	每级再 −1
+Bolt	射线
+Cone	锥形
+Cylinder	圆柱
+Radius	半径
+Targeted (no area)	指定目标（无范围）
+Cast (pick a target)	施放（选目标）
+The spell is cast.	法术已施放。
+Casting it would cost you a level.	施放它会让你掉级。
+Give the spell a name and at least one seed.	给法术取个名字，至少放一个种子。
+That is no target for this spell.	这不是这个法术的有效目标。
+The engine cannot act out one of those seeds yet.	其中有种子目前还做不出效果。
+The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要知识 24 级。
+Those factors don't go together.	这些因子不能这样组合。
+You are already casting.	你已经在施法了。
+You can keep no more spells of your own.	自创法术已满，不能再多。
+You have no such spell.	你没有这个法术。
