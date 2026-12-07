@@ -8896,3 +8896,19 @@ You don't have the feat to make this kind of item.	你没有制作这类物品�
 This relic can't be made yet.	这件圣物暂时还不能制作。
 There are already as many of this relic as there can be.	这件圣物在世上的数量已达上限。
 A relic can't be improved for now.	圣物暂时不能改良。
+Design a relic	设计圣物
+Make one of your own items a relic of your god, with spells used a few times a day	把你自己的一件物品制成你神祇的圣物，带有每天使用数次的法术
+Designed relic	自创圣物
+Your item	你的物品
+Slot of the relic	圣物的槽位环数
+You carry nothing to make a relic of.	你身上没有能制成圣物的物品。
+You have no spell ready to put in.	你没有可放入的法术。
+{0} a day	每天{0}次
+Slot {0} (spells add up to {1})	{0}环槽（法术环数×次数合计至多{1}）
+That item can't be made a relic.	那件物品不能制成圣物。
+You have no god to make a relic for.	你没有可为之制作圣物的神祇。
+A relic's slot has to be from 5 to 8.	圣物的槽位环数必须是5到8环。
+Choose at least one spell.	请至少选择一个法术。
+A spell can be chosen once.	每个法术只能选一次。
+You can't cast a spell you chose.	你选的法术中有你不能施放的。
+A spell you chose can't be put into an item.	你选的法术中有不能放入物品的。

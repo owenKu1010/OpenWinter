@@ -512,4 +512,13 @@ public class ItemEnchantingTests
         Assert.Equal(0, RelicMaking.InWorld(w, "HelmPurplePlume"));
         Assert.Empty(RelicMaking.All(w));
     }
+
+    [Fact]
+    public void ADesignedRelicHasABudgetOfHalfTheSlotSquared()
+    {
+        Assert.Equal(new[] { 12, 18, 24, 32 }, new[] { 5, 6, 7, 8 }.Select(RelicDesign.Budget).ToArray());
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("The item has to be yours.", RelicDesign.Evaluate(w, maker, 0, 5, [new RelicDesign.Pick(1, 1)]).Problems);
+    }
 }

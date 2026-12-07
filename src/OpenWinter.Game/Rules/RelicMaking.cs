@@ -46,7 +46,7 @@ public static class RelicMaking
         !string.IsNullOrWhiteSpace(c.Deity) && cell.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Any(n => string.Equals(n, c.Deity.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    static bool HasSanctify(World w, Creature maker)
+    internal static bool HasSanctify(World w, Creature maker)
     {
         int row = w.Resources.TwoDA("feat").Find("LABEL", FeatLabel);
         return row >= 0 && CreatureRules.HasFeat(w, maker, row);
