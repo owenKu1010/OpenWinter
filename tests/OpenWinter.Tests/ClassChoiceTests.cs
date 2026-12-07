@@ -42,6 +42,8 @@ public class ClassChoiceTests
         var t = JsonSerializer.SerializeToElement(ClassChoice.Of(w, c, TemplateClass));
         Assert.Equal("template", t.GetProperty("kind").GetString());
         Assert.Equal(["Black", "Blue"], t.GetProperty("options").EnumerateArray().Select(x => x.GetString()).ToArray());
+        // request 635: the screen shows names, the tags are what is sent back
+        Assert.Equal(new[] { "黑龙", "蓝龙" }, t.GetProperty("names").EnumerateArray().Select(n => n.GetString()!).ToArray());
         Assert.False(ClassChoice.Pick(w, c, TemplateClass, "template", "Pink", "", ""));
         Assert.True(ClassChoice.Pick(w, c, TemplateClass, "template", "Blue", "", ""));
         Assert.Null(ClassChoice.Of(w, c, TemplateClass));
