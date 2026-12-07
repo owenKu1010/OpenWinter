@@ -63,7 +63,7 @@ public sealed partial class SpellSystem
         {
             bool split = i >= count, later = i > 0;
             var ray = i == 0 ? info : info.Copy();
-            var at = split ? next : aimed;
+            var at = Listed(info, i) ?? (split ? next : aimed);
             if (split || rays.Interval <= 0 || i == 0) { Ray(c, ray, item, rays, script, at, later); continue; }
             float range = SpellTable.Range(_world, info.SpellId);
             _world.After(i * rays.Interval, () =>
@@ -78,10 +78,20 @@ public sealed partial class SpellSystem
         }
     }
 
+    // The caster aimed the later rays (PnP): ray i (from 1) goes to the (i-1)-th listed target, or the first one (PHB p.274: within 30 ft of each other).
+    GameObject? Listed(SpellCastInfo info, int i)
+    {
+        if (i <= 0 || info.ExtraTargets == null) return null;
+        uint id = Rules.ForkCastTargets.Pick(_world, new ForkCasts.Cast { Target = info.Target, Targets = info.ExtraTargets.ToArray() }, i - 1, 30);
+        return _world.Get(id);
+    }
+
     void Ray(Creature c, SpellCastInfo info, Item? item, ForkRays.Rays rays, string? script, GameObject? at, bool later)
     {
-        // A target the spell's first rays killed needs no more of them: the others go to the next one within 30 feet.
-        if (later && at is Creature { IsDead: true } dead && SpellTable.Hostile(_world, info.SpellId))
+        // A target the spell's first rays killed needs no more of them: the others go to the next one within 30 feet,
+        // unless the caster named the targets (a dead one is then the first target again, and a dead first target takes no ray).
+        if (later && info.ExtraTargets != null && at is Creature { IsDead: true }) return;
+        if (later && info.ExtraTargets == null && at is Creature { IsDead: true } dead && SpellTable.Hostile(_world, info.SpellId))
         {
             var copy = info.Copy();
             copy.Target = dead.Id;

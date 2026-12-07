@@ -747,6 +747,40 @@ public class ForkIncantatrixTests
         Assert.Equal((atFirst, 1), (first.Locals.Ints.GetValueOrDefault("zz_rays"), first.Locals.Ints.GetValueOrDefault("zz_whole")));
     }
 
+    /// <summary>A caster who named the targets (PnP): ray n goes to the n-th listed one, or to the first where the list ran out or the one named is more than 30 feet from it.</summary>
+    [DataFact]
+    public void ARaySpellFiresItsLaterRaysAtTheTargetsTheCasterNamed()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        RayTable(w, $"0  {Fireball} **** 3 4 3 **** zz_ray ****\n");
+        RayScript(w, "zz_ray", "void main() { object t = GetSpellTargetObject(); SetLocalInt(t, \"zz_rays\", GetLocalInt(t, \"zz_rays\") + 1); }");
+        GameObject Goblin(float x)
+        {
+            var g = w.Creatures.FromBlueprint("nw_goblina")!;
+            w.AddToArea(g, pc.Area!, pc.Position + new Vector3(6 + x, 0, 0), 0);
+            return g;
+        }
+        var first = Goblin(0); var near = Goblin(2); var next = Goblin(4); var far = Goblin(15);
+        int Rays(GameObject g) => g.Locals.Ints.GetValueOrDefault("zz_rays");
+        void Cast(params uint[]? named)
+        {
+            foreach (var g in new[] { first, near, next, far }) g.Locals.Ints.Remove("zz_rays");
+            w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
+            {
+                SpellId = Fireball, CasterLevel = 20, Target = first.Id, TargetLocation = first.Location, ClassType = Wizard, SpellLevel = 3,
+                ExtraTargets = named?.ToList(),
+            });
+        }
+        Cast(near.Id, next.Id);
+        Assert.Equal(new[] { 1, 1, 1, 0 }, new[] { Rays(first), Rays(near), Rays(next), Rays(far) });
+        Cast(near.Id);                                                            // Esc for the last: the first target takes it
+        Assert.Equal(new[] { 2, 1, 0, 0 }, new[] { Rays(first), Rays(near), Rays(next), Rays(far) });
+        Cast(far.Id, next.Id);                                                    // 49 feet away: back to the first target
+        Assert.Equal(new[] { 2, 0, 1, 0 }, new[] { Rays(first), Rays(near), Rays(next), Rays(far) });
+        Cast(null);                                                               // no list: all at the target
+        Assert.Equal(3, Rays(first));
+    }
+
     [DataFact]
     public void ARaySpellWhoseScriptRollsNoTouchAttackGetsOneAndOneARoundComesOneARound()
     {
