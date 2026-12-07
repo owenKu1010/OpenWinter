@@ -1055,6 +1055,7 @@ public sealed partial class CastSpellAction : GameAction
             Rules.ForkTemplates.MagicUndoes(world, caster, Spell, cast.Target, cast.CasterLevel);   // request 767
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
+            if (caster is Creature rider) Rules.ForkMountShare.Share(world, rider, cast, Spell, FeatId);   // request 737
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);

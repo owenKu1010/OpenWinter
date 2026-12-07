@@ -177,7 +177,8 @@ public static class ForkCompanion
             return w.Get(id) is Creature named && Touching(named) ? named : null;
         return w.AllObjects.OfType<Creature>()
             .Where(x => x.Master == caster.Id && x.AssociateType is NwRules.AssociateFamiliar or NwRules.AssociateCompanion && Touching(x))
-            .OrderByDescending(x => x.AssociateType == NwRules.AssociateFamiliar).FirstOrDefault();
+            .OrderByDescending(x => x.AssociateType == NwRules.AssociateFamiliar).FirstOrDefault()
+            ?? (Rules.ForkMountShare.MountOf(w, caster) is { } mount && Rules.ForkMountShare.Together(w, caster, mount) ? mount : null);   // request 737
     }
 
     /// <summary>
@@ -261,6 +262,10 @@ public static class ForkCompanion
         if (Rules.ForkPsicrystal.MasterOf(w, dragon) is { } owner && owner.Id == id)    // a psicrystal: adjacent
         {
             if (Rules.ForkPsicrystal.Adjacent(dragon, owner)) return;
+        }
+        else if (Rules.ForkMountShare.MasterOf(w, dragon) is { } rider && rider.Id == id)    // request 737: a special mount
+        {
+            if (Rules.ForkMountShare.Together(w, rider, dragon)) return;
         }
         else
         {
