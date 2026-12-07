@@ -708,7 +708,7 @@ public static partial class CreatureRules
         if (save < 1 || save > 3) return 0;
         if (o is not Creature c) return StaticSave(o, save);
         EnsureInit(w, c);
-        int total = BaseSave(w, c, save) + AbilityModifier(w, c, SaveAbility[save]);
+        int total = BaseSave(w, c, save) + AbilityModifier(w, c, ForkTemplates.SaveAbilityOf(w, c, save) is >= 0 and var instead ? instead : SaveAbility[save]);   // request 696
         total += save switch { NwRules.SaveFort => c.FortBonus, NwRules.SaveReflex => c.RefBonus, _ => c.WillBonus };
         total += FeatSaveBonus(w, c, save, NwRules.SaveTypeAll) + UnearthlyGrace(w, c);
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
@@ -1334,6 +1334,7 @@ public static partial class CreatureRules
             if (c.Overrides.SpellResistanceEffects == CreatureOverrides.EffectStamp(c, CreatureOverrides.IsSpellResistanceEffect)) best = Math.Max(best, set);
             else c.Overrides.SpellResistance = null;
         }
+        best = ForkTemplates.AdjustSpellResistance(w, c, best);   // request 696: SRAdd, SRMin
         return Math.Max(0, best - dec);
     }
 
