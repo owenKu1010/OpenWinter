@@ -96,7 +96,7 @@ public static class ForkClassRules
         int count = 0, levels = 0;
         foreach (var cls in c.Classes.Select(x => x.Class).Distinct())
         {
-            int level = CreatureRules.ClassLevel(c, cls);
+            int level = CreatureRules.EffectiveClassLevel(c, cls);
             var t = CreatureRules.ClassTable(w, cls, "FeatsTable");
             for (int i = 0; i < t.RowCount; i++)
             {
@@ -249,7 +249,7 @@ public static class ForkClassRules
             // Tabletop rules: a companion's row resists what the bonded dragon breathes, whatever element was picked.
             int type = table.GetInt(i, "Companion", 0) == 1 && Pnp(w) ? ForkCompanion.BreathType(c) : table.GetInt(i, "Type", 0);
             if ((type & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
-                && CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
+                && CreatureRules.EffectiveClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
                 && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Amount", 0);
         }
         return best;
@@ -284,7 +284,7 @@ public static class ForkClassRules
         var table = w.Resources.TwoDA("fork_levelUses");
         for (int i = 0; i < table.RowCount; i++)
             if (table.GetInt(i, "Feat", -1) == feat)
-                return (CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
+                return (CreatureRules.EffectiveClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
         return uses;
     }
 

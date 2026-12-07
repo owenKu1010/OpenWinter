@@ -234,6 +234,7 @@ public static partial class ProgressionRules
             {
                 case "FEAT": Yes(HasPrerequisiteFeat(w, c, i1), NeedsFeat(w, i1), FeatName(w, i1)); break;
                 case "SKILL": Amount(i2, CreatureRules.SkillRankBase(c, i1), NeedsSkill(w, i1, i2), SkillName(w, i1)); break;
+                case "CHARLEVEL": Amount(i1, c.TotalLevel, $"Requires character level {i1}."); break;   // request 693
                 case "BAB": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), NeedsAttack(i1)); break;
                 case "VAR":
                 {

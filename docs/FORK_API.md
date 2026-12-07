@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 461 | 需求 693：进阶职业提升原有职业的职业能力（传古斗士，两套规则）。classes.2da 新列 `ForkClassAdvance`＝本职业哪些等级提升（如 `2,3,4,5,6,8,9,10`）；每级选一个原有职业（`LevelChoice` `classAdvance`，计划里 `classAdvance` {choices, chosen}；NPC 取等级最高的），记在升级纪录里（掉级自动收回）。该职业的专长表、奖励专长、驱散、fork_* 表等按“有效等级”算；生命骰、BAB、豁免、技能点、`GetLevelByClass` 不变；施法仍走 `ForkCastAdvance`，跟同一个选择。脚本 `OW_GetEffectiveClassLevel(生物, 职业)`。先决条件新类型 `CHARLEVEL`（ReqParam1＝最低角色等级）。 |
 | 460 | 需求 691：旋风盔甲。`fork_elembound` 选填列 `WhirlRounds`、`WhirlUses`（每日）、`WhirlSize`（空＝4 大型：DC 16、2d6）。脚本 `OW_ElemWhirl(生物)`、客户端请求 `elem-whirl`：穿戴者化为旋风（照 MM 风元素旋风，不占生物自己的 `OW_WHIRLWIND`、不设 10 分钟冷却）；持续中再用一次提前结束，脱下盔甲也结束。返回今天剩余次数，不能用返回 -1。 |
 | 459 | 需求 690：祈愿术的附魔模式（PHB p.302）。脚本 `OW_WishEnchant(玩家, 施法者等级=0)` 打开一次附魔页：免制作专长、先决法术、金币和天数，经验＝平常的两倍＋5000（不能掉级），物品施法者等级＝祈愿施法者等级；加值上限等其余限制照旧。页面可“凭空造”一件可附魔的普通物品（武器、盔甲、盾、戒指、穿戴物；一次一件，没用就随祈愿消失）。请求 `wish-conjure` {baseItem}、`wish-close`；通知 `enchant-pick` 多 `wish`、`blanks`:[{baseItem,resref,name}]，`enchant-item` 多 `wish`。 |
 | 458 | 需求 688：法术专旨外观改为分三段自选，取代 457 的单一主题与 OW_SPELL_THEME。表 `fork_spellfx`（`Slot`＝CAST／PROJ／IMPACT，`Label Name Head Hand Ground CastHand Model Sound Vfx`）；`fork_spelltheme` 改为预设组（`Label Name Cast Proj Impact`）。CAST 换施法手势特效（释放手势只换 `vca_out*`），PROJ 换飞行物模型与声音（脚本用特效画的飞弹只换模型），IMPACT 在目标或落点多放一次特效；物品、灵能、专长施放不套。请求 `thematic-set` {slot:cast/proj/impact, row} 或 {theme}（-1 原样）；通知 `thematic-state` 的 `parts`:[{slot, chosen, options:[{row,name,head,hand,ground,castHand,model,sound,vfx}]}]、`themes`:[{row,name,cast,proj,impact}]。通知 `vfx` 多一个 `projModel`。 |
@@ -550,6 +551,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.EffectiveClassLevel` | 压入生物、职业行号；弹出职业能力用的有效等级（461） |
 | `OpenWinter.ElemWhirl` | 压入生物；弹出剩余次数或 -1（460） |
 | `OpenWinter.WishEnchant` | 压入玩家、施法者等级；弹出 1 表示页面已开（459） |
 | `OpenWinter.RuneCircleUse` | 压入生物、能力名、目标、文字；弹出空串或原因（453） |

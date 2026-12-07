@@ -7695,6 +7695,15 @@ int OW_ElemFlare(object oCreature)
     return NWNXPopInt();
 }
 
+// Request 693: the level oCreature's features of class nClass go by (GetLevelByClass plus what a Legacy Champion gave it).
+int OW_GetEffectiveClassLevel(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "EffectiveClassLevel");
+    return NWNXPopInt();
+}
+
 // Request 691: whirlwind armour: oCreature becomes a whirlwind (again while it lasts: ends it). Uses left today, -1 can't.
 int OW_ElemWhirl(object oCreature)
 {
