@@ -180,9 +180,7 @@ public sealed class ForkWindSystem : IWorldSystem
         Say(c, "The tornado hurls you out!");
         var away = new Vector2(c.Position.X - from.X, c.Position.Y - from.Y);
         if (away.LengthSquared() > 0.0001f) Blow(c, 3f, Vector2.Normalize(away));
-        if (_world.System<ForkFlight>().Catch(c, WhirlHeight)) return;
-        int dice = ForkFlight.FallDice(WhirlHeight, false);
-        if (dice > 0 && !c.IsDead) HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, 6) }, 0);
+        if (!c.IsDead) ForkFall.Fall(_world, c, WhirlHeight, FallSource.Push, roll: Dice.Roll);   // request 541: a friend aloft may catch it (ForkFall.Absorb)
     }
 
     void Say(Creature c, string text) => _world.Output?.SendMessage(c, text);
