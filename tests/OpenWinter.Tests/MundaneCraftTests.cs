@@ -224,6 +224,24 @@ public class MundaneCraftTests
     }
 
     [Fact]
+    public void Prc8sSwitchesTurnCraftingOffAndScaleTheMaterials()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 1000;
+        var plain = MundaneCraft.Evaluate(w, maker, "item:1", "", false, false);
+        w.Module.Locals.Ints[ForkCraftSwitches.Scale] = 200;
+        Assert.Equal(plain.RawGp * 2, MundaneCraft.Evaluate(w, maker, "item:1", "", false, false).RawGp);
+        Assert.Null(ForkCraftSwitches.Refusal(w, maker));
+        maker.Area!.Locals.Ints[ForkCraftSwitches.AreaDisable] = 1;
+        Assert.Contains("Crafting is turned off in this area.", MundaneCraft.Evaluate(w, maker, "item:1", "", false, false).Problems);
+        w.Module.Locals.Ints[ForkCraftSwitches.Invert] = 1;   // only marked areas craft
+        Assert.Null(ForkCraftSwitches.Refusal(w, maker));
+        w.Module.Locals.Ints[ForkCraftSwitches.Disable] = 1;
+        Assert.Contains("Crafting is turned off.", MundaneCraft.Evaluate(w, maker, "item:1", "", false, false).Problems);
+        Assert.False(MundaneCraft.Begin(w, maker, "item:1", "", false, false));
+    }
+
+    [Fact]
     public void PlainAccessoriesAreDc12ItemsMadeWithTheGeneralCraftSkill()
     {
         var w = Make();
