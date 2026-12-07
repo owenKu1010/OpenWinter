@@ -3494,6 +3494,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EPIC_UNDEAD` | 自创传奇法术的死灵种子召起的亡灵随从的标签（Tag），用来数现有的随从。 |
 | `OW_EPIC_BOOK` | 现成传奇法术照原书效果时用的效果标签。 |
 | `OW_EPIC_BOOK_MINION` | 现成传奇法术召来的随从的标签（Tag）。 |
+| `OW_EPIC_SAFETIME` | 传奇法术「避险时流」等着触发的效果标签（Tag）。 |
+| `OW_EPIC_SAFE` | 「避险时流」触发后那一轮不受伤害的效果标签。 |
+| `OW_EPIC_PERIPETY` | 「矢返」的效果标签，同名生物整数是还能反弹的次数。 |
+| `OW_EPIC_KINETIC` | 「动能掌控」的效果标签，同名生物整数是已吸存的伤害。 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |

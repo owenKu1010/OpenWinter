@@ -275,6 +275,26 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void SpellsThatWaitOnABlow()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var foe = w.Creatures.FromBlueprint("nw_skeleton")!;
+        w.AddToArea(foe, pc.Area!, pc.Position, 0);
+        Dictionary<int, int> Hit(int amount, bool ranged, bool combat) =>
+            ForkEpicShields.Filter(w, pc, foe.Id, new() { [2] = amount }, ranged, combat);
+        ForkEpicShields.Raise(w, pc, ForkEpicShields.Kinetic, 100, pc.Id);
+        Assert.Equal(10, Hit(30, false, true)[2]);                       // 20 of a blow is held
+        Assert.Equal(20, pc.Locals.Ints[ForkEpicShields.Kinetic]);
+        ForkEpicShields.Raise(w, pc, ForkEpicShields.Peripety, 100, pc.Id);
+        Assert.Empty(Hit(3, true, true));
+        Assert.Equal(ForkEpicShields.Reflections - 1, pc.Locals.Ints[ForkEpicShields.Peripety]);
+        ForkEpicShields.Raise(w, pc, ForkEpicShields.SafeTime, 0, pc.Id);
+        Assert.Empty(Hit(60, false, false));
+        Assert.Empty(Hit(5, false, false));                              // still out of time
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkEpicShields.SafeTime);
+    }
+
+    [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {
         var (f, w, pc) = Setup(); using var _ = f;

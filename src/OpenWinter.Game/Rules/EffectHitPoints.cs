@@ -210,6 +210,7 @@ public static class HitPoints
             dealt = new Dictionary<int, int>(dealt);
             ForkAreaShields.Absorb(world, target, damager, dealt);
         }
+        if (target is Creature epicTarget) dealt = ForkEpicShields.Filter(world, epicTarget, damager, dealt, ranged, combat);   // epic spells that wait on a blow
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
