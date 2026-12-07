@@ -110,6 +110,8 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 392 | J3 75a12d7b（需求 679）：fork_handbook.2da 的手册卡跑自己的脚本（handbook-card），列在 rules-info。 |
+| 391 | J3 24883f39（需求 680）：双手握的单手武器力量×1.5；轻型与单手按武器尺寸判定。 |
 | 390 | J3 2c53dd09（需求 677 C、G）：墙体结束与试开门事件、带阻挡物的推撞、转述前缀与拒绝、致死法术。 |
 | 389 | J3 b5712209：Request 676: psionic seals on doors and chests; the greater ice heart's cold and winter at dusk |
 | 388 | J3 a0797f04：Request 677 B: an effect that lowers every damage reduction (OW_LOWERDR:n) |
@@ -131,6 +133,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 358 | 需求 684（焰刃术，PHB；只 PnP）：物品整数 `OW_TOUCH_WEAPON`＝1 的近战武器按接触攻击命中，只造成物品字符串 `OW_TOUCH_DMG` 写的能量伤害（`fire:1d8+5`，`;` 分隔多项；上限由脚本先算好），没有武器基本伤害与力量加值；重击照倍数、偷袭照加。 |
 | 357 | 需求 672 补三处（Savage Progressions 吸血鬼分级）：`Weakness` 可写 `sun:3`、`water:5`（几轮毁灭；流水每轮失 1/N）；`BloodDrain` 可写 `1:damage:temp1`（属性伤害而非吸取、改得临时生命）；`SpawnMax` 的 `1HD`／`2HD` 改成衍体生命骰总和不超过自身的几倍。 |
 | 356 | 需求 682：客户端请求 `spellbook-reset {class}`（清空一个职业的 PRC 新法术书，-1＝全部；结果 0 成功 1 战斗中 2 没有这本书 3 忙），`action:"offer"`／`"learn"` 不升级重选缺的已知法术与高阶学习；今天剩下的施法次数保留。两套规则都开。 |
 | 355 | ①修正：原生法术处理器的 `Burst` 现在是球形、`Cone` 是从施法者指向目标的锥形（之前常数写反，球形抓不到人）。②需求 677 I：原生魔能祈唤开着时，`fork_invocation` 里 `PrcSpell`＝**** 的行（`Class`、`Grade`、`Spell`）列进可学／可换清单，记在职业的已知法术里，不需要 PRC 专长；选填 `Pending`＝1 暂不让学。 |
@@ -3351,6 +3354,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_COMMAND_PENALTY` | 效果标签：次级指使术的属性减值（引擎用） |
 | `OW_ON_COMMAND` | NWNX 事件：下指令前后（数据 KIND TEXT BY，可跳过） |
 | `OW_ON_COMMAND_END` | NWNX 事件：指令结束（数据 KIND TEXT BY） |
+| `OW_TOUCH_WEAPON` | 物品，整数：1＝能量刃，接触攻击、只造成 `OW_TOUCH_DMG`（需求 684） |
+| `OW_TOUCH_DMG` | 物品，字符串：`fire:1d8+5`，`;` 分隔多项 |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
