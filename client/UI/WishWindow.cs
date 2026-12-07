@@ -15,7 +15,7 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class WishWindow : UiTheme.Window
 {
-    public const string PickKind = "wish-pick", AnswerRequest = "wish-answer";
+    public const string PickKind = "wish-pick", DoneKind = "wish-done", AnswerRequest = "wish-answer";
 
     public sealed record Choice(int Spell, int Level, string Range, string Targets);
 
@@ -86,6 +86,13 @@ public partial class WishWindow : UiTheme.Window
 
     void OnNotify(NotifyMessage m)
     {
+        if (m.Kind == DoneKind)
+        {
+            // The wish came true: the window goes without a cancel.
+            using var d = JsonDocument.Parse(m.Json);
+            if (d.RootElement.TryGetProperty("id", out var i) && i.TryGetInt32(out var id) && id == _id) { _id = 0; Visible = false; }
+            return;
+        }
         if (m.Kind != PickKind) return;
         using var doc = JsonDocument.Parse(m.Json);
         Receive(Parse(doc.RootElement));
