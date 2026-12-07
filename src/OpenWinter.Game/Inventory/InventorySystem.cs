@@ -639,7 +639,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// The name "Acquired Item" / "Lost Item" give: an unidentified item's is its base item's ("Acquired Item: Magic
     /// Wand" for an unidentified wand of Lesser Summoning, visual scenes castlines3 and castlines4).
     /// </summary>
-    string FeedbackName(Item item) =>
+    internal string FeedbackName(Item item) =>
         !item.Identified && _world.Resources.TwoDA("baseitems").GetInt(item.BaseItem, "Name", -1) is >= 0 and var strref
             && _world.TlkStringOverridden(strref) is { Length: > 0 } baseName
             ? baseName : item.Name.Resolve(_world.Resources.Talk);

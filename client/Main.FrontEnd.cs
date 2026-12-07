@@ -159,6 +159,7 @@ public partial class Main
     {
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         menu.QueueFree();
+        UI.Kit.Palette.Base = UI.Kit.Surface.Window;   // the game's windows are pages again (the menu leaves the tree only at the frame's end)
         try { StartGame(); }
         catch (Exception e)
         {

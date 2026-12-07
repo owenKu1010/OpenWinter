@@ -49,6 +49,7 @@ public partial class QuestTracker : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Ui.Glass(this, Styles.Hud(10, Palette.Radius), 0.75f);
         MouseFilter = MouseFilterEnum.Stop;
         TooltipText = UiLanguage.T("Quest tracker (click a quest to open the journal, J)");
@@ -98,6 +99,7 @@ public partial class QuestTracker : PanelContainer
 
     static Button Small(string text, string tip, Action pressed)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var b = new Button
         {
             Text = text, Flat = true, TooltipText = tip, FocusMode = FocusModeEnum.None,
@@ -207,6 +209,7 @@ public partial class QuestTracker : PanelContainer
 
     void Refresh()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (!IsInsideTree()) return;
         bool collapsed = TrackerSettings.Collapsed;
         _chevron.Text = collapsed ? "▸" : "▾";
@@ -244,6 +247,7 @@ public partial class QuestTracker : PanelContainer
     /// </summary>
     Control QuestRow(Quest q, bool tracked, bool showToggle)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var card = new TipPanel { MouseFilter = MouseFilterEnum.Stop };
         var normal = Styles.Box(new Color(1, 1, 1, 0.04f), Palette.RadiusSmall, Palette.Line with { A = 0.5f }, 1, 6, 4);
         card.AddThemeStyleboxOverride("panel", normal);

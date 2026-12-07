@@ -283,6 +283,9 @@ int OW_GrappleBreath(object oCreature, int nDC = 0);
 
 // Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
 int OW_SuppressItem(object oItem, float fSeconds);
+// Quenches only an item's fire (request 748: fire damage, spells with the Fire descriptor) for fSeconds (quench: 1d4 hours; the Will save is
+// the script's); 0.0 gives it back. Returns how many of its properties are fire, -1 not an item.
+int OW_QuenchItem(object oItem, float fSeconds);
 
 // Manyshot (PHB p.97): oShooter looses nArrows (2-4, capped by base attack) within 30 feet in one standard action.
 // bSeparate FALSE: all at oTarget1 on one roll, precision damage and criticals only for the first. TRUE (Greater Manyshot):
@@ -3274,6 +3277,10 @@ effect OW_EffectRerollOnce(int nKinds);
 effect OW_EffectBonusOnce(int nBonus, int nKinds);
 // Add to nKinds of OW_EffectBonusOnce: use it on the next covered roll whatever the result (default: only on one it turns into a success).
 const int OW_ONCE_ALWAYS = 32;
+// Add to nKinds (request 747, guidance): never used by itself; the bearer declares it before a roll (the button on its status row, or
+// OW_DeclareBonusOnce: 1 declare, 0 take back; returns the bonus, 0 none held), then it goes to the next covered roll.
+const int OW_ONCE_DECLARE = 256;
+int OW_DeclareBonusOnce(object oCreature, int bOn = TRUE);
 
 // For a roll a script makes itself (an ability check) that failed: OW_YES when a reroll covering nKind is on
 // oCreature; it is spent, roll again.
@@ -3331,7 +3338,8 @@ object OW_AstralMember(object oLeader, int nIndex);
 string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJECT_INVALID, string sMessage = "");
 // Request 690: opens oPC's enchanting page for one wish (no feat, spells, gold or days; twice the experience and 5000 more).
 // nCasterLevel 0: the running spell's. Don't charge the spell's experience yourself. TRUE when it opened.
-int OW_WishEnchant(object oPC, int nCasterLevel = 0);
+int OW_WishEnchant(object oPC, int nCasterLevel = 0, int bBasePaid = FALSE);
+// (request 747) bBasePaid TRUE: the 5000 was paid already (a scroll of wish), so only twice the work's experience is taken.
 // Request 657: changing shape by a fork_shiftprofile row ("wild", "changeshape" ...) into a creature blueprint, for fSeconds
 // (0: until changed back). nKeepGear chooses for a profile whose gear is chosen. 0 done, 1 not the new system or classic,
 // 2 no such blueprint, 3 no such profile, 4 refused, 5 an OW_ON_SHIFT_BEFORE script skipped it.
@@ -8785,11 +8793,12 @@ string OW_RuneCircleUse(object oCreature, string sAbility, object oTarget = OBJE
     return NWNXPopString();
 }
 
-int OW_WishEnchant(object oPC, int nCasterLevel = 0)
+int OW_WishEnchant(object oPC, int nCasterLevel = 0, int bBasePaid = FALSE)
 {
     NWNXPushObject(oPC);
     NWNXPushInt(nCasterLevel);
-    NWNXCall("NWNX_OpenWinter", "WishEnchant");
+    if (bBasePaid) NWNXCall("NWNX_OpenWinter", "WishEnchantPaid");
+    else NWNXCall("NWNX_OpenWinter", "WishEnchant");
     return NWNXPopInt();
 }
 
@@ -9118,5 +9127,21 @@ int OW_SpendPreparedAsk(object oPlayer, string sTitle, string sCallback, int nCl
     NWNXPushString(sTitle);
     NWNXPushString(sCallback);
     NWNXCall("NWNX_OpenWinter", "SpendPreparedAsk");
+    return NWNXPopInt();
+}
+
+int OW_DeclareBonusOnce(object oCreature, int bOn = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "DeclareBonusOnce");
+    return NWNXPopInt();
+}
+
+int OW_QuenchItem(object oItem, float fSeconds)
+{
+    NWNXPushObject(oItem);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "QuenchItem");
     return NWNXPopInt();
 }

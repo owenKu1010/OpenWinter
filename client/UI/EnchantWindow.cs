@@ -97,6 +97,7 @@ public partial class EnchantWindow : Control
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
             case "legacyforge-open": using (var d = JsonDocument.Parse(m.Json)) ShowLegacyForge(d.RootElement); break;
             case "legacyforge-quote": using (var d = JsonDocument.Parse(m.Json)) LegacyQuoted(d.RootElement); break;
+            case "legacyforge-specials": using (var d = JsonDocument.Parse(m.Json)) LegacySpecials(d.RootElement); break;
             case "legacyforge-done": using (var d = JsonDocument.Parse(m.Json)) LegacyDone(d.RootElement); break;
             case "bind-open": using (var d = JsonDocument.Parse(m.Json)) ShowBind(d.RootElement); break;
             case "glyph-open": using (var d = JsonDocument.Parse(m.Json)) ShowGlyph(d.RootElement); break;

@@ -18,6 +18,7 @@ public static class ForkFormCasting
     /// <summary>"verbal", "somatic" or "material" for the first component the spell needs and the creature lacks; else null.</summary>
     public static string? Lacking(World w, Creature c, int spell, int meta)
     {
+        if (ForkForms.Switches(w, spell)) return null;   // request 742: changing shape asks nothing of the shape
         var l = c.Locals.Ints;
         // Request 657: a wild shape can't speak or gesture, unless the caster has Natural Spell (PHB p.98).
         if (c.PolymorphForm?.Shift is { NoSpeech: true } && !CreatureRules.HasFeat(w, c, ForkShift.NaturalSpell, ignoreUses: true))

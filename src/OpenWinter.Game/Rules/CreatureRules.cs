@@ -907,7 +907,7 @@ public static partial class CreatureRules
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var capShield) && ForkShield.MaxDex(w, capShield) is var shieldCap and >= 0)
             dex = Math.Min(dex, ForkMithral.MaxDex(w, capShield, shieldCap));
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
-        p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
+        p.Size = poly == null || c.Locals.Ints.ContainsKey(ForkSizeChange.FormShiftLocal) ? SizeACModifier(w, c.Size) : 0;   // request 742: a form that changes the size
 
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
         int[] best = new int[5], worst = new int[5];
@@ -1026,7 +1026,7 @@ public static partial class CreatureRules
         2 => Ruleset.Int(w, "CREATURE_SIZE_SMALL_AC_BONUS", 1),
         4 => Ruleset.Int(w, "CREATURE_SIZE_LARGE_AC_PENALTY", -1),
         5 => Ruleset.Int(w, "CREATURE_SIZE_HUGE_AC_PENALTY", -2),
-        _ => w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD"),
+        _ => w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD", size >= 7 ? -8 : size == 6 ? -4 : 0),   // PHB table 8-1
     };
 
     // ------------------------------------------------------------------ hit points

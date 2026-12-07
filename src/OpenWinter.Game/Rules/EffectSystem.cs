@@ -1110,6 +1110,7 @@ public sealed partial class EffectSystem : IWorldSystem
         aoe.Scripts["OnObjExit"] = e.Strings[2].Length > 0 ? e.Strings[2] : table.Get(row, "ONEXIT");
         aoe.Scripts["OnUserDefined"] = "";
         ForkAreaShapes.Apply(_world, e, aoe);   // 接口 140: a size the script gave
+        ForkMetaMagic.ApplyReach(e, aoe);       // Sculpt and Widen Spell, for the area's own searches
         ForkHiddenAreas.Apply(_world, e, aoe);  // 接口 142: found only by searching
         ForkAreaShields.Apply(e, aoe);          // 接口 153: a shared pool against damage from outside
         ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie

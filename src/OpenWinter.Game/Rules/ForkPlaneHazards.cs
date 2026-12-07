@@ -20,7 +20,9 @@ namespace OpenWinter.Game.Rules;
 /// <item>Special "trap" (Hades, Elysium): a creature that is not an outsider makes a Will save each week it stays, DC 10 +
 /// the weeks it has been there in a row; failing, it is bound to the plane (local string OW_PLANE_TRAPPED = the plane) and
 /// can't leave it by its own will: plane travel led by it goes nowhere, and it stays behind when its party goes. Only
-/// wish or miracle frees it; a script does so by deleting the local. Leaving the plane starts the count again.</item>
+/// wish or miracle frees it: cast on the creature, or on oneself (<see cref="Cast"/>); or bought as a spellcasting
+/// service from a placeable with the local int OW_PLANE_UNBIND (<see cref="ForkPlanePortals"/>), so a lone character
+/// has a way without a DM; a script does so by deleting the local. Leaving the plane starts the count again.</item>
 /// <item>Outlands: the area's local int OW_PLANE_SPIRE_MILES is how far it is from the Spire. Closer in, spells of a level
 /// and up are hindered (Spellcraft DC 35 or they fail), and nearer still restricted (they fail); within 500 miles nobody
 /// reaches the Astral Plane. See <see cref="Hindered"/> and <see cref="Restricted"/>.</item>
@@ -88,6 +90,16 @@ public sealed class ForkPlaneHazards(World world)
         foreach (string key in new[] { TrappedLocal, TrapPlaneLocal })
             if (c.Locals.Strings.Remove(key)) c.Locals.Touch(key);
         if (c.Locals.Ints.Remove(TrapHoursLocal)) c.Locals.Touch(TrapHoursLocal);
+    }
+
+    /// <summary>A spell being cast: wish or miracle frees the bound creature it is cast on, else the bound caster.</summary>
+    public static void Cast(World w, Creature caster, int spell, GameObject? target)
+    {
+        if (!ForkSigil.IsWish(w, spell)) return;
+        var who = target is Creature t && TrappedOn(t) != null ? t : caster;
+        if (TrappedOn(who) == null) return;
+        Free(who);
+        if (who.IsPC) w.Output?.SendMessage(who, "The plane's hold on you is broken: you remember who you were.");
     }
 
     /// <summary>Miles from the Spire where the area is, or 0 when it doesn't say.</summary>

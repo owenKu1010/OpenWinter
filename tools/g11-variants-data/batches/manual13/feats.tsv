@@ -14,3 +14,8 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28872	Favored Environment Mountain	偏好环境：山地	偏好自然环境巡林客：身处山地时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
 28873	Favored Environment Plains	偏好环境：平原	偏好自然环境巡林客：身处平原时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
 28874	Favored Environment Underground	偏好环境：地下	偏好自然环境巡林客：身处地下时躲藏、聆听、潜行、侦察、生存与知识(地城)检定+2	MARKER		
+28890	Arcane Stunt: Blur	奥术特技：朦胧术	奥术特技：以迅捷动作施放朦胧术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28891	Arcane Stunt: Expeditious Retreat	奥术特技：脚底抹油	奥术特技：以迅捷动作施放脚底抹油，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28892	Arcane Stunt: Feather Fall	奥术特技：羽落术	奥术特技：以迅捷动作施放羽落术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28893	Arcane Stunt: Jump	奥术特技：跳跃术	奥术特技：以迅捷动作施放跳跃术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28894	Arcane Stunt: Spider Climb	奥术特技：蛛行术	奥术特技：以迅捷动作施放蛛行术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		

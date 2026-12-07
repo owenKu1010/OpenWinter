@@ -113,7 +113,8 @@ public partial class StatusStrip : HFlowContainer
 
     public override void _Ready()
     {
-        Theme = GameTheme.Theme;
+        using var hudSurface = Palette.On(Surface.Hud);
+        Theme = GameTheme.HudTheme;
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("h_separation", Palette.Space2);
         AddThemeConstantOverride("v_separation", Palette.Space2);
@@ -154,6 +155,7 @@ public partial class StatusStrip : HFlowContainer
 
     void Rebuild()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         _timers.Clear();
         foreach (var child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
         foreach (var r in _rows.Where(r => r.Group.Length == 0)) AddChild(Chip(r));
@@ -164,6 +166,7 @@ public partial class StatusStrip : HFlowContainer
 
     Control Chip(StatusEntry r)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, TooltipText = Tooltip(r) };
         var box = Styles.Hud(6, Palette.Radius);
         box.BorderColor = Tint(r.Severity);

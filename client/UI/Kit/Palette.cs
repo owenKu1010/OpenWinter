@@ -3,62 +3,97 @@ using Godot;
 namespace OpenWinter.Client.UI.Kit;
 
 /// <summary>
-/// Design tokens: every colour, size and spacing the interface uses. Obsidian panels with brass
-/// accents; text in three strengths; semantic colours for health, mana, attitude and rarity.
+/// Design tokens: every colour, size and spacing the interface uses. The colours come from the active
+/// <see cref="UiSkin"/> (Options → Interface → Interface skin) and the current <see cref="Surface"/>:
+/// panels, one accent, text in three strengths, semantic colours for health, mana, attitude and rarity.
 /// </summary>
 public static class Palette
 {
+    /// <summary>The colours of the active skin on the current surface (see <see cref="On"/>).</summary>
+    static SkinColors C => UiSkin.Active.For(Current);
+
+    [ThreadStatic] static Surface? _scope;
+
+    /// <summary>
+    /// The surface outside any <see cref="On"/> scope: window pages in game; the HUD surface while the main menu is up
+    /// (the front end is drawn straight over its 3D scene, so its screens and windows are the dark table, not paper).
+    /// </summary>
+    public static Surface Base = Surface.Window;
+
+    /// <summary>The surface colours are being read for.</summary>
+    public static Surface Current => _scope ?? Base;
+
+    /// <summary>
+    /// Reads colours for <paramref name="surface"/> until disposed: <c>using var _ = Palette.On(Surface.Hud);</c>
+    /// at the top of HUD code that builds or recolours controls. Nests; disposing restores the previous surface.
+    /// </summary>
+    public static SurfaceScope On(Surface surface)
+    {
+        var scope = new SurfaceScope(_scope);
+        _scope = surface;
+        return scope;
+    }
+
+    public readonly struct SurfaceScope : IDisposable
+    {
+        readonly Surface? _previous;
+        internal SurfaceScope(Surface? previous) => _previous = previous;
+        public void Dispose() => _scope = _previous;
+    }
+
     // Surfaces, darkest to lightest.
-    public static readonly Color Bg0 = new("0a0b0fef");
-    public static readonly Color Bg1 = new("111319");
-    public static readonly Color Bg2 = new("181b23");
-    public static readonly Color Bg3 = new("222632");
-    public static readonly Color Bg4 = new("2c3140");
-    public static readonly Color Scrim = new(0, 0, 0, 0.55f);
+    public static Color Bg0 => C.Bg0;
+    public static Color Bg1 => C.Bg1;
+    public static Color Bg2 => C.Bg2;
+    public static Color Bg3 => C.Bg3;
+    public static Color Bg4 => C.Bg4;
+    public static Color Scrim => C.Scrim;
 
     // Lines.
-    public static readonly Color Line = new(1, 1, 1, 0.07f);
-    public static readonly Color LineStrong = new(1, 1, 1, 0.14f);
+    public static Color Line => C.Line;
+    public static Color LineStrong => C.LineStrong;
 
-    // Brass accent.
-    public static readonly Color Accent = new("d4a657");
-    public static readonly Color AccentBright = new("f2cf86");
-    public static readonly Color AccentDim = new("8c6c36");
-    public static readonly Color AccentGlow = new(0.83f, 0.65f, 0.34f, 0.18f);
+    // Accent (the skin's one strong colour: brass, d20 red or torch orange).
+    public static Color Accent => C.Accent;
+    public static Color AccentBright => C.AccentBright;
+    public static Color AccentDim => C.AccentDim;
+    public static Color AccentGlow => C.AccentGlow;
+    /// <summary>The skin's secondary colour: dividers, tabs, secondary buttons.</summary>
+    public static Color Secondary => C.Secondary;
 
     // Text.
-    public static readonly Color Text = new("ece7dc");
-    public static readonly Color TextSecondary = new("aba596");
-    public static readonly Color TextMuted = new("6f6b63");
-    public static readonly Color TextOnAccent = new("1a1408");
+    public static Color Text => C.Text;
+    public static Color TextSecondary => C.TextSecondary;
+    public static Color TextMuted => C.TextMuted;
+    public static Color TextOnAccent => C.TextOnAccent;
 
     // Semantic.
-    public static readonly Color Health = new("c8463c");
-    public static readonly Color HealthBright = new("e8685a");
-    public static readonly Color HealthTrail = new("f0c89a");
-    public static readonly Color TempHealth = new("6fa8dc");
-    public static readonly Color Mana = new("4a8fd8");
-    public static readonly Color Xp = new("b48cf0");
-    public static readonly Color Success = new("6fbf73");
-    public static readonly Color Warning = new("e0a040");
-    public static readonly Color Danger = new("e05a4f");
-    public static readonly Color Info = new("7fb0e8");
-    public static readonly Color Hostile = new("e05a4f");
-    public static readonly Color Friendly = new("6fbf73");
-    public static readonly Color Neutral = new("e0c060");
-    public static readonly Color Magic = new("8fb4ff");
-    public static readonly Color Plot = new("e7a6ff");
+    public static Color Health => C.Health;
+    public static Color HealthBright => C.HealthBright;
+    public static Color HealthTrail => C.HealthTrail;
+    public static Color TempHealth => C.TempHealth;
+    public static Color Mana => C.Mana;
+    public static Color Xp => C.Xp;
+    public static Color Success => C.Success;
+    public static Color Warning => C.Warning;
+    public static Color Danger => C.Danger;
+    public static Color Info => C.Info;
+    public static Color Hostile => C.Hostile;
+    public static Color Friendly => C.Friendly;
+    public static Color Neutral => C.Neutral;
+    public static Color Magic => C.Magic;
+    public static Color Plot => C.Plot;
     /// <summary>Living flesh: the graft panel's one accent (where a graft sits on the body).</summary>
-    public static readonly Color Flesh = new("c8606f");
+    public static Color Flesh => C.Flesh;
 
     // Chat channels.
-    public static readonly Color ChatTalk = new("ece7dc");
-    public static readonly Color ChatShout = new("f0c060");
-    public static readonly Color ChatWhisper = new("a8a8cc");
-    public static readonly Color ChatServer = new("b0e0b0");
-    public static readonly Color ChatParty = new("80c0ff");
-    public static readonly Color ChatDm = new("e090ff");
-    public static readonly Color ChatTell = new("6fe0d0");
+    public static Color ChatTalk => C.ChatTalk;
+    public static Color ChatShout => C.ChatShout;
+    public static Color ChatWhisper => C.ChatWhisper;
+    public static Color ChatServer => C.ChatServer;
+    public static Color ChatParty => C.ChatParty;
+    public static Color ChatDm => C.ChatDm;
+    public static Color ChatTell => C.ChatTell;
 
     // Metrics.
     public const int Radius = 10, RadiusSmall = 6, RadiusLarge = 14;

@@ -3,7 +3,7 @@ const string ZH_TAG = "ZH_G11_FLAMEWREATH";
 
 void ZhShield(object oMe, int nDice)
 {
-    ApplyEffectToObject(DURATION_TYPE_TEMPORARY, TagEffect(SupernaturalEffect(EffectDamageShield(0, nDice, DAMAGE_TYPE_FIRE)), ZH_TAG), oMe, 120.0);
+    ApplyEffectToObject(DURATION_TYPE_TEMPORARY, TagEffect(SupernaturalEffect(EffectDamageShield(0, nDice, DAMAGE_TYPE_FIRE)), ZH_TAG + ";NOREACH"), oMe, 120.0);
 }
 
 void main()
@@ -13,7 +13,7 @@ void main()
     effect e = GetFirstEffect(oMe);
     while (GetIsEffectValid(e))
     {
-        if (GetEffectTag(e) == ZH_TAG) { RemoveEffect(oMe, e); bOn = TRUE; }
+        if (FindSubString(GetEffectTag(e), ZH_TAG) == 0) { RemoveEffect(oMe, e); bOn = TRUE; }
         e = GetNextEffect(oMe);
     }
     if (bOn) { SendMessageToPC(oMe, "炼狱火环熄灭了。"); return; }

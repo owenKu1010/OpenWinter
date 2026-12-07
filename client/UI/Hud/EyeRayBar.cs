@@ -65,6 +65,7 @@ public partial class EyeRayBar : Control
 
     public override void _Draw()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         for (int i = 0; i < _eyes.Length; i++)
         {
             var eye = _eyes[i];

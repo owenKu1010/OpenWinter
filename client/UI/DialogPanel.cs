@@ -66,6 +66,7 @@ public partial class DialogPanel : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -129,6 +130,7 @@ public partial class DialogPanel : Control
 
     Control BuildPortrait()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var frame = new PanelContainer { CustomMinimumSize = new Vector2(124, 194), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
         frame.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.Radius, Palette.AccentDim, 1, 4, 4, shadow: 18, shadowAlpha: 0.65f));
         var stack = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
@@ -176,6 +178,7 @@ public partial class DialogPanel : Control
 
     void Layout()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         float width = Math.Min(ContentWidth, Size.X - 64);
         _content.CustomMinimumSize = new Vector2(width, 0);
         _content.OffsetLeft = -width / 2;
@@ -207,6 +210,7 @@ public partial class DialogPanel : Control
 
     public void ShowStep(DialogMessage m)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         _step = m.Ended ? null : m;
         if (m.Ended) { EndConversation(); return; }
         bool opening = !Visible;
@@ -286,6 +290,7 @@ public partial class DialogPanel : Control
 
     void BuildReplies(DialogMessage m)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         foreach (var c in _replies.GetChildren()) { _replies.RemoveChild(c); c.QueueFree(); }
         _indexes.Clear();
         int n = 1;
@@ -372,6 +377,7 @@ public partial class DialogPanel : Control
     /// <summary>The server marks action/check/highlight spans with [[action]] ... [[/]]; the rest is escaped text.</summary>
     internal static string Markup(string text)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var sb = new System.Text.StringBuilder();
         int at = 0;
         text = text.Trim();
@@ -416,6 +422,7 @@ public partial class DialogPanel : Control
     /// <summary>Colour for a reply tag: social skills brass, abilities and magic blue, violence red, the rest grey.</summary>
     static Color TagColor(string tag)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var t = tag.ToLowerInvariant();
         bool Has(params string[] words) => words.Any(t.Contains);
         if (Has("persuade", "bluff", "lie", "intimidate", "appraise", "lore", "taunt", "perform", "diplomacy", "sense motive", "seduce", "flirt", "bribe", "gold"))
@@ -442,6 +449,7 @@ public partial class DialogPanel : Control
 
         public override void _Ready()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             MouseFilter = MouseFilterEnum.Stop;
             MouseDefaultCursorShape = CursorShape.PointingHand;
             var (kind, tag, text) = ParseReply(_raw);
@@ -496,6 +504,7 @@ public partial class DialogPanel : Control
 
         void Recolor()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             var normal = _kind switch
             {
                 ReplyKind.Continue => Palette.Accent,
@@ -518,6 +527,7 @@ public partial class DialogPanel : Control
 
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             if (_glow <= 0.001f) return;
             float g = Math.Min(1, _glow);
             var s = Size;

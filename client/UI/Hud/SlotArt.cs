@@ -13,6 +13,7 @@ public static class SlotArt
     /// </summary>
     public static void DrawIcon(CanvasItem ci, ClientContent? content, SlotLook look, Rect2 rect, Color modulate, Color? glyphTint = null)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (look.SecondaryIcons.Length > 0 && content != null)
         {
             DrawPair(ci, content, look, rect, modulate);
@@ -85,6 +86,7 @@ public static class SlotArt
     /// <summary>A number in the bottom-right corner (uses left, stack), outlined so it reads over any icon.</summary>
     public static void DrawBadge(CanvasItem ci, string text, Rect2 rect, Color? color = null, int size = 12)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var font = Fonts.UiBold;
         var ts = font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
         var pos = rect.End - new Vector2(ts.X + 3, 3);

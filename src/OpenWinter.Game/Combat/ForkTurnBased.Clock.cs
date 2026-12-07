@@ -11,7 +11,8 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public sealed partial class ForkTurnBased
 {
-    /// <summary>Friends this near a combatant are in the fight with it (metres; 100 ft, the distance of an encounter in the open).</summary>
+    /// <summary>Friends this near a combatant, and enemies this near that perceive it or that it perceives, are in the fight
+    /// with it (metres; 100 ft, the distance of an encounter in the open).</summary>
     public const float AllyRange = 30f;
 
     /// <summary><see cref="World.RuleTime"/> when the encounter began.</summary>
@@ -39,8 +40,9 @@ public sealed partial class ForkTurnBased
 
     /// <summary>
     /// Who fights when <paramref name="a"/> turns on <paramref name="b"/>: the two of them, then, of the living creatures in the
-    /// area, every enemy of one already in that it or the other perceives, and every friend within <see cref="AllyRange"/> of
-    /// one already in. Neutral bystanders stay out. Aware (it acts in a surprise round, SRD "Surprise"): the one that starts
+    /// area, every enemy of one already in that it or the other perceives within <see cref="AllyRange"/>, and every friend
+    /// within that distance of one already in. Neutral bystanders stay out. (Perceiving alone reached across a whole area:
+    /// a creature heard sixty metres off, or one that heard it, came into the fight, and the friends of that one after it.) Aware (it acts in a surprise round, SRD "Surprise"): the one that starts
     /// it, and whoever sees or hears an enemy among the combatants.
     /// </summary>
     public List<(Creature Creature, bool Aware)> Gather(Creature a, Creature b)
@@ -57,8 +59,8 @@ public sealed partial class ForkTurnBased
             grew = false;
             foreach (var c in pool.ToList())
             {
-                bool joins = inFight.Any(m => Enemies(c, m) ? Perceives(c, m) || Perceives(m, c)
-                    : factions.IsFriend(c, m) && System.Numerics.Vector3.Distance(c.Position, m.Position) <= AllyRange);
+                bool joins = inFight.Any(m => System.Numerics.Vector3.Distance(c.Position, m.Position) <= AllyRange
+                    && (Enemies(c, m) ? Perceives(c, m) || Perceives(m, c) : factions.IsFriend(c, m)));
                 if (!joins) continue;
                 pool.Remove(c);
                 inFight.Add(c);

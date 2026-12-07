@@ -291,8 +291,10 @@ public sealed partial class CombatSystem
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
+                OpenWinter.Game.Rules.ForkLuckFeats.Blow = o;   // request 743-3
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
                     unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits, alreadyNonlethal: soft != null);
+                OpenWinter.Game.Rules.ForkLuckFeats.Blow = null;
                 if (soft != null)
                 {
                     int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
@@ -876,6 +878,9 @@ public sealed partial class CombatSystem
             killed = o.Killed, coupDeGrace = o.CoupDeGrace, offHand = a.OffHand, weapon = a.Weapon?.Id ?? GameObject.InvalidId,
             kind = a.Kind.ToString().ToLowerInvariant(), attackType = a.SpecialAttack, swing = o.Swing,
             feedback = o.Feedback, log,
+            // Request 744: what the attack bonus is made of, and which rules decided it.
+            parts = swingOnly || !a.Attacker.HasPlayer && a.Target is not Creature { HasPlayer: true } ? null : OpenWinter.Game.Rules.ForkStatBreakdown.AttackLines(_world, a),
+            pnp = ForkClassRules.Pnp(_world),
             sounds = AttackSounds(o),
         });
         if (!a.ShowFeedback || swingOnly) return;

@@ -39,6 +39,9 @@ public sealed partial class CombatSystem
         c.Locals.Ints.GetValueOrDefault(FlybyLocal) != 0
         || AddedFeat(ref _flyby, "FlybyAttack", "Flyby", "FLYBY", "FLY_BY", "FlyByAttack") is >= 0 and var f && HasFeat(c, f);
 
+    /// <summary>Request 744: how many attacks of opportunity the creature has made this round.</summary>
+    public int AttacksOfOpportunityMade(Creature c) => TryState(c)?.AttacksOfOpportunity ?? 0;
+
     /// <summary>Attacks of opportunity a creature may make per round (Combat Reflexes: one more for each point of Dexterity bonus, under tabletop rules).</summary>
     public int MaxAttacksOfOpportunity(Creature c)
     {

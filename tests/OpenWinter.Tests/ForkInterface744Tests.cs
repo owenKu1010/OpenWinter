@@ -1,0 +1,86 @@
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using Xunit;
+using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Request 744: the breakdown adds up to what the rules resolve with, and the odds are the die's.</summary>
+public class ForkInterface744Tests
+{
+    [Fact]
+    public void TheLinesAddUpAndTheWeakerBonusOfATypeIsBeaten()
+    {
+        using var s = new Scene();
+        var before = CreatureRules.ArmorClass(s.W, s.Pc).Total;
+        var big = new Effect { Type = NwRules.EffectAcIncrease, UniqueId = 7001, Tag = "big", Ints = { [0] = 4, [1] = NwRules.AcDeflection } };
+        var small = new Effect { Type = NwRules.EffectAcIncrease, UniqueId = 7002, Tag = "small", Ints = { [0] = 2, [1] = NwRules.AcDeflection } };
+        s.Pc.Effects.Add(small);
+        s.Pc.Effects.Add(big);
+
+        var ac = ForkStatBreakdown.Breakdown(s.W, s.Pc, "ac")!;
+        Assert.Equal(CreatureRules.ArmorClass(s.W, s.Pc).Total, ac.Total);
+        Assert.Equal(before + 4, ac.Total);
+        Assert.Equal(ac.Total, ac.Parts.Sum(p => p.Counted));
+        Assert.Equal(4, ac.Parts.Single(p => p.Source == "big").Counted);
+        Assert.True(ac.Parts.Single(p => p.Source == "small").Overridden);
+        Assert.Equal(new[] { small, big }, s.Pc.Effects.ToArray());   // put back as they were
+
+        foreach (var stat in new[] { "touch", "flatfooted", "attack", "fort", "reflex", "will", "sr", "initiative", "skill:0" })
+        {
+            var b = ForkStatBreakdown.Breakdown(s.W, s.Pc, stat)!;
+            Assert.Equal(ForkStatBreakdown.Total(s.W, s.Pc, stat), b.Total);
+            Assert.Equal(b.Total, b.Parts.Sum(p => p.Counted));
+        }
+        Assert.Null(ForkStatBreakdown.Breakdown(s.W, s.Pc, "luck"));
+    }
+
+    [Fact]
+    public void OddsAreTheDies()
+    {
+        var o = ForkStatBreakdown.Odds("attack", 5, 15, natural: true);
+        Assert.Equal(10, o.Need);
+        Assert.Equal(11 / 20.0, o.Chance, 6);
+        Assert.Equal(1 / 20.0, ForkStatBreakdown.Odds("attack", 0, 40, natural: true).Chance, 6);
+        Assert.Equal(19 / 20.0, ForkStatBreakdown.Odds("save", 40, 10, natural: true).Chance, 6);
+        Assert.Equal(0, ForkStatBreakdown.Odds("skill", 0, 40, natural: false).Chance, 6);
+        Assert.Equal(11 / 20.0 / 2, ForkStatBreakdown.Odds("attack", 5, 15, natural: true, concealment: 50).Chance, 6);
+        Assert.Equal(0.5, ForkStatBreakdown.OpposedOdds(3, 3).Chance, 6);
+        Assert.True(ForkStatBreakdown.OpposedOdds(8, 3).Chance > 0.7);
+    }
+
+    [Fact]
+    public void AnAttackPreviewUsesTheRulesNumbers()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var rules = (CreatureCombatRules)s.W.System<CombatSystem>().Rules;
+        var odds = ForkStatBreakdown.AttackOdds(s.W, s.Pc, foe)!;
+        var a = rules.Context(s.Pc, foe, s.Pc.Equipment.GetValueOrDefault(OpenWinter.Game.Objects.EquipSlot.RightHand), false, new FixedDice(false));
+        Assert.Equal(rules.ArmorClass(a), odds.Against);
+        Assert.InRange(odds.Chance, 0.0, 0.95);
+    }
+
+    [Fact]
+    public void LoadsFollowTheBooksTable()
+    {
+        Assert.Equal((33, 66, 100), ForkStatBreakdown.Loads(10, 3));
+        Assert.Equal((100, 200, 300), ForkStatBreakdown.Loads(18, 3));
+        Assert.Equal((133, 266, 400), ForkStatBreakdown.Loads(20, 3));
+        Assert.Equal((266, 532, 800), ForkStatBreakdown.Loads(20, 4));
+        Assert.Equal((532, 1064, 1600), ForkStatBreakdown.Loads(30, 3));
+    }
+
+    [Fact]
+    public void TheSheetsWeaponsCarryDiceAndParts()   // request 749
+    {
+        using var s = new Scene();
+        var weapons = typeof(OpenWinter.Game.Requests.CharacterRequests).GetMethod("Weapons", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(weapons.Invoke(null, [s.W, s.Pc]));
+        var main = json.GetProperty("main");
+        Assert.Matches(@"^\d+d\d+$", main.GetProperty("dice").GetString()!);
+        int added = main.GetProperty("parts").EnumerateArray().Sum(p => p.GetProperty("amount").GetInt32());
+        Assert.Equal(main.GetProperty("min").GetInt32(), Math.Max(1, main.GetProperty("diceMin").GetInt32() + added));
+    }
+}

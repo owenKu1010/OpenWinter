@@ -166,7 +166,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29028	Decisive Strike	乾坤一击	整轮动作：徒手或用武僧武器攻击一次，攻击-2（5级-1，9级无减值）；命中则伤害加倍，下一轮前的其他伤害也加倍。震慑拳DC+2与11级的两次攻击尚未实作。	MARKER		
 29029	Shield of Blades	剑刃之盾	游荡剑客变体：剑刃之盾（PHB2），5 级	MARKER		
 29030	Spontaneous Domain Casting	自发领域法术	牧师变体：自发领域法术（PHB2）	MARKER		
-29031	Fiendish Flamewreath	炼狱火环	超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长武器同样会受伤（尚未区分）。	MARKER		
+29031	Fiendish Flamewreath	炼狱火环	超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长触及武器打你的不受伤。	MARKER		
 29032	Dark Companion	黑暗伙伴	魔剑客变体：黑暗伙伴（PHB2），4 级	MARKER		
 29033	Deity's Favor	神之惠	天佑者变体：神之惠（PHB2），3 级	MARKER		
 29034	Trap Killer	陷阱杀手	野蛮人变体：陷阱杀手（DScape），3 级	MARKER		
@@ -280,6 +280,11 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28872	Favored Environment Mountain	偏好环境：山地	偏好自然环境巡林客：身处山地时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
 28873	Favored Environment Plains	偏好环境：平原	偏好自然环境巡林客：身处平原时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
 28874	Favored Environment Underground	偏好环境：地下	偏好自然环境巡林客：身处地下时躲藏、聆听、潜行、侦察、生存与知识(地城)检定+2	MARKER		
+28890	Arcane Stunt: Blur	奥术特技：朦胧术	奥术特技：以迅捷动作施放朦胧术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28891	Arcane Stunt: Expeditious Retreat	奥术特技：脚底抹油	奥术特技：以迅捷动作施放脚底抹油，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28892	Arcane Stunt: Feather Fall	奥术特技：羽落术	奥术特技：以迅捷动作施放羽落术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28893	Arcane Stunt: Jump	奥术特技：跳跃术	奥术特技：以迅捷动作施放跳跃术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
+28894	Arcane Stunt: Spider Climb	奥术特技：蛛行术	奥术特技：以迅捷动作施放蛛行术，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。	MARKER		
 28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
 28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
 28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		

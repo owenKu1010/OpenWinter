@@ -15,9 +15,11 @@ public class SculptedAreaTests
     const float Feet = .3048f;
     static readonly Vector3 Caster = new(30, 15, 0), Aim = new(40, 15, 0);
 
+    static World _world = null!;
+
     static AreaOfEffect Cast(int meta)
     {
-        var w = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
+        var w = _world = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
         w.Register(w.Module);
         var area = new OpenWinter.Game.Areas.AreaLoader(w).Load("m0q1b");
         w.Areas.Add(area);
@@ -30,7 +32,32 @@ public class SculptedAreaTests
         var spells = w.System<SpellSystem>();
         spells.ImpactMeta = meta;
         w.System<EffectSystem>().ApplyAtLocation(e, k.Temporary, new Location(area.Id, Aim, 0), 60);
+        spells.ImpactMeta = 0;
         return area.Objects.OfType<AreaOfEffect>().Last();
+    }
+
+    /// <summary>What the area's own script finds when it looks 5 m round itself, with a creature standing at each spot.</summary>
+    static bool[] Search(AreaOfEffect a, params Vector3[] spots)
+    {
+        var w = _world;
+        var there = spots.Select(p => { var c = new Creature(); w.Register(c); w.AddToArea(c, a.Area!, p, 0, exact: true); return c.Id; }).ToArray();
+        var list = typeof(World).Assembly.GetType("OpenWinter.Game.Scripting.Functions.ObjectFunctions")!
+            .GetMethod("ShapeList", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var found = (List<uint>)list.Invoke(null, [w, a, 4, 5f, new Location(a.Area!.Id, a.Position, 0), 1, Vector3.Zero])!;
+        return there.Select(found.Contains).ToArray();
+    }
+
+    [DataFact]
+    public void TheAreasOwnSearchFollowsTheSculptedShape() =>
+        Assert.Equal(new[] { true, false }, Search(Cast(ForkMetaMagic.SculptMeta(5)), new Vector3(64, 15, 0), new Vector3(52, 18, 0)));
+
+    [DataFact]
+    public void TheAreasOwnSearchIsWidened()
+    {
+        var a = Cast(0);
+        ForkMetaMagic.WidenArea(a);
+        Assert.Equal(10f, a.Radius);
+        Assert.Equal(new[] { true, false }, Search(a, new Vector3(48, 15, 0), new Vector3(51, 15, 0)));
     }
 
     static bool In(AreaOfEffect a, float x, float y) => a.Contains(new Vector3(x, y, 0));

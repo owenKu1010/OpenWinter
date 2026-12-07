@@ -1,17 +1,45 @@
 2DA V2.0
 
-  Spell Uses CL Variant Req Per AtWill Swift
-0 146 1 Paladin CurseBreaker Paladin:6 week **** ****
-1 146 1 Paladin CurseBreaker Paladin:9 week **** ****
-2 146 1 Paladin CurseBreaker Paladin:12 week **** ****
-3 146 1 Paladin CurseBreaker Paladin:15 week **** ****
-4 146 1 Paladin CurseBreaker Paladin:18 week **** ****
-5 21773 **** **** Shapeshift Druid:1 **** 1 1
-6 21774 **** **** Shapeshift Druid:5 **** 1 1
-7 21775 **** **** Shapeshift Druid:8 **** 1 1
-8 21776 **** **** Shapeshift Druid:12 **** 1 1
-9 21777 **** **** Shapeshift Druid:16 **** 1 1
-10 21778 **** **** Shapeshift Druid:16 **** 1 1
-11 21779 **** **** Shapeshift Druid:16 **** 1 1
-12 21780 **** **** Shapeshift Druid:16 **** 1 1
-13 21781 **** **** Shapeshift Druid:1 **** 1 1
+  Spell Uses CL Variant Req Per AtWill Swift Pool Feat Rounds
+0 146 1 Paladin CurseBreaker Paladin:6 week **** **** **** **** ****
+1 146 1 Paladin CurseBreaker Paladin:9 week **** **** **** **** ****
+2 146 1 Paladin CurseBreaker Paladin:12 week **** **** **** **** ****
+3 146 1 Paladin CurseBreaker Paladin:15 week **** **** **** **** ****
+4 146 1 Paladin CurseBreaker Paladin:18 week **** **** **** **** ****
+5 21773 **** **** Shapeshift Druid:1 **** 1 1 **** **** ****
+6 21774 **** **** Shapeshift Druid:5 **** 1 1 **** **** ****
+7 21775 **** **** Shapeshift Druid:8 **** 1 1 **** **** ****
+8 21776 **** **** Shapeshift Druid:12 **** 1 1 **** **** ****
+9 21777 **** **** Shapeshift Druid:16 **** 1 1 **** **** ****
+10 21778 **** **** Shapeshift Druid:16 **** 1 1 **** **** ****
+11 21779 **** **** Shapeshift Druid:16 **** 1 1 **** **** ****
+12 21780 **** **** Shapeshift Druid:16 **** 1 1 **** **** ****
+13 21781 **** **** Shapeshift Druid:1 **** 1 1 **** **** ****
+14 21782 1 Paladin VariantPaladin Paladin:11 **** **** **** g11_divinemight **** ****
+15 21783 1 Paladin VariantPaladin Paladin:11 **** **** **** g11_divinemight **** ****
+16 21784 1 Paladin VariantPaladin Paladin:11 **** **** **** g11_divinemight **** ****
+17 21785 1 Ranger VariantRanger Ranger:11 **** **** **** g11_natureblessing **** ****
+18 21786 1 Ranger VariantRanger Ranger:11 **** **** **** g11_natureblessing **** ****
+19 21787 1 Ranger VariantRanger Ranger:11 **** **** **** g11_natureblessing **** ****
+20 21788 1 Wizard AbjurerEnergyWard Wizard:1 **** **** **** g11_energyward **** ****
+21 21789 1 Wizard AbjurerEnergyWard Wizard:1 **** **** **** g11_energyward **** ****
+22 21790 1 Wizard AbjurerEnergyWard Wizard:1 **** **** **** g11_energyward **** ****
+23 21791 1 Wizard AbjurerEnergyWard Wizard:1 **** **** **** g11_energyward **** ****
+24 21792 1 Wizard AbjurerEnergyWard Wizard:1 **** **** **** g11_energyward **** ****
+25 538 1 Paladin/2 VariantPaladin Paladin:16 **** **** **** **** **** ****
+26 126 1 Ranger/2 VariantRanger Ranger:13 **** **** **** g11_healtouch **** ****
+27 147 1 Ranger/2 VariantRanger Ranger:13 **** **** **** g11_healtouch **** ****
+28 62 1 Ranger/2 VariantRanger Ranger:16 **** **** **** **** **** ****
+29 21813 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+30 21814 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+31 21815 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+32 21816 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+33 21817 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+34 21818 1+Wizard/5 Wizard TransmuterAugmentAttribute Wizard:1 **** **** **** g11_augment **** ****
+35 21819 1+Wizard/5 Wizard DivinerForeknowledge Wizard:1 **** **** **** g11_prescience **** ****
+36 21820 1+Paladin/11+Paladin/18 Paladin StandFast Paladin:5 **** **** **** g11_standdef **** ****
+37 3208 1+INT 60 ArcaneStunt **** **** **** 1 g11_stunt 28890 1;60:11=2;60:20=3
+38 456 1+INT 60 ArcaneStunt **** **** **** 1 g11_stunt 28891 1;60:11=2;60:20=3
+39 20278 1+INT 60 ArcaneStunt **** **** **** 1 g11_stunt 28892 1;60:11=2;60:20=3
+40 2070 1+INT 60 ArcaneStunt **** **** **** 1 g11_stunt 28893 1;60:11=2;60:20=3
+41 20473 1+INT 60 ArcaneStunt **** **** **** 1 g11_stunt 28894 1;60:11=2;60:20=3

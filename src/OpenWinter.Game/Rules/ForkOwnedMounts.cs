@@ -133,6 +133,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         mounts.Add(record);
         Prepare(w, owner, body, record);
         Place(w, owner, body, record);
+        Healthy(w, body);
         Save(w, owner, mounts);
         return record.Id;
     }
@@ -179,7 +180,8 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         bool follows = !mounts.Any(m => !m.Stabled);
         mounts.Add(record);
         Prepare(w, owner, body, record);
-        if (follows && owner.Area != null) Place(w, owner, body, record);
+        Healthy(w, body);
+        if (follows && owner.Area != null) { Place(w, owner, body, record); Healthy(w, body); }
         else
         {
             record.Stabled = true; record.StabledMs = w.Clock.TotalMs;
@@ -264,6 +266,14 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         ("ScriptAttacked", "nw_ch_ac5"), ("ScriptDamaged", "nw_ch_ac6"), ("ScriptDisturbed", "nw_ch_ac8"), ("ScriptSpawn", "nw_ch_ac9"),
         ("ScriptRested", "nw_ch_aca"), ("ScriptSpellAt", "nw_ch_acb"), ("ScriptUserDefine", "nw_ch_acd"), ("ScriptOnBlocked", "nw_ch_ace"),
     ];
+
+    /// <summary>A mount just got is unhurt: a blueprint's stored hit points can be other than what the rules give it.</summary>
+    static void Healthy(World w, Creature body)
+    {
+        CreatureRules.SyncHitPoints(w, body);
+        body.CurrentHitPoints = body.MaxHitPoints;
+        w.MarkChanged(body);
+    }
 
     static void Prepare(World w, Creature owner, Creature body, Mount record)
     {

@@ -32,7 +32,7 @@ void main()
     if (sKind == "PRED")      sForm = nLevel >= 4 ? "zh_shape_pred4" : "zh_shape_pred";
     else if (sKind == "AIR")  { sForm = nLevel >= 7 ? "zh_shape_air7" : "zh_shape_air"; nRef = 2; }
     else if (sKind == "BEAST") { sForm = nLevel >= 10 ? "zh_shape_beast10" : "zh_shape_beast"; nFort = 4; }
-    else if (sKind == "TREE") { sForm = "zh_shape_tree"; nFort = 4; nWill = 4; }
+    else if (sKind == "TREE") { sForm = nLevel >= 14 ? "zh_shape_tree14" : "zh_shape_tree"; nFort = 4; nWill = 4; }
     else
     {
         string sElem = sKind == "EAIR" ? "air" : sKind == "EEARTH" ? "earth" : sKind == "EFIRE" ? "fire" : "water";

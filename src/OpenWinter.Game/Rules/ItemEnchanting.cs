@@ -108,6 +108,7 @@ public static class ItemEnchanting
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
         if (item.Locals.Strings.GetValueOrDefault(RelicMaking.RelicLocal) is { Length: > 0 }) why.Add("A relic can't be improved for now.");
         if (item.Locals.Ints.GetValueOrDefault(LegacyAbilities.CountLocal) > 0) why.Add("A legacy item can't be enchanted.");
+        if (LegacyDiscovery.IsRemains(item)) why.Add("Those are the remains of a legacy item.");
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) why.Add("A ruined item can't be enchanted.");
         if (added.Count == 0) { why.Add("Choose at least one ability to add."); return new Plan(kind, 0, 0, default, 0, 0, none, none, why); }
 
@@ -120,7 +121,7 @@ public static class ItemEnchanting
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
         // Request 690: a wish takes experience only, twice the work's and 5,000 more, and no time.
         int wish = ForkWishEnchant.Level(maker);
-        if (wish > 0) q = q with { Gold = 0, Days = 0, Xp = q.Xp * 2 + ForkWishEnchant.Experience };
+        if (wish > 0) q = q with { Gold = 0, Days = 0, Xp = q.Xp * 2 + ForkWishEnchant.Base(maker) };
         if (after.NeedsEnhancement && !before.NeedsEnhancement) why.Add("These abilities need an enhancement bonus on the item first.");
         if (after.OverLimit && !before.OverLimit) why.Add("The abilities add up to more than +10.");
         if (after.Unpriced.Count > before.Unpriced.Count) why.Add("Some of these abilities have no price in the book and can't be made.");

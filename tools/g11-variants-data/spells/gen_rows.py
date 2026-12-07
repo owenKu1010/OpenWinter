@@ -9,7 +9,7 @@ BASE = int(sys.argv[1])
 # 专长, 脚本, 射程, 目标, 敌对, 动作, 每日次数（0＝不限）, 名称, 说明
 S = [
     (29062, 'zh_g11_healpool', 'T', '0x03', 0, 'Standard', 0, '医疗之池', '类法术能力：接触治疗，从医疗之池扣点（活物只扣缺的生命值；对不死生物是正能量伤害）。'),
-    (29031, 'zh_g11_flame', 'P', '0x01', 0, 'Free', 1, '炼狱火环', '超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长武器同样会受伤（尚未区分）。'),
+    (29031, 'zh_g11_flame', 'P', '0x01', 0, 'Free', 1, '炼狱火环', '超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长触及武器打你的不受伤。'),
     (28520, 'zh_g11_aligned', 'P', '0x01', 0, 'Free', 0, '阵营打击', '超自然能力，自由动作：武器在穿透伤害减免时视为你的一种阵营。每用一次换到下一种，最后一次关闭。'),
     (29023, 'zh_g11_elusive', 'T', '0x02', 1, 'FullRound', 0, '躲闪攻击', '整轮动作：以最高攻击加值攻击一次，到下一轮前闪避AC+2（11级+4，16级+6）。'),
     (29025, 'zh_g11_overpwr', 'T', '0x02', 1, 'FullRound', 0, '会心一击', '整轮动作：以最高攻击加值攻击一次；这一击与下一轮前的其他攻击伤害加倍。'),
@@ -73,6 +73,27 @@ def main():
         out[row] = c
         tlk += [(row, 'name', name), (row, 'desc', desc)]
         act.append(('****', row, '****', 'Swift', '****', '****'))
+    # 无专长、fork_spelllike 给的能力（pool_spells.py，行号固定）
+    import pool_spells
+    for row, script, rng, tt, cost, suffix, name, desc in pool_spells.spell_rows():
+        assert row not in out, row
+        c = dict(shape)
+        c.update(Label='ZH_G11_' + suffix, Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', ImpactScript=script,
+                 HostileSetting='0', Range=rng, TargetType=tt, FeatID='****', School='T')
+        out[row] = c
+        tlk += [(row, 'name', name), (row, 'desc', desc)]
+        act.append(('****', row, '****', cost, '****', '****'))
+    # 有专长、固定行号（pool_spells.FIXED）
+    for row, fid, script, rng, tt, hostile, cost, uses, name, desc in pool_spells.FIXED:
+        assert row not in out, row
+        c = dict(out[BASE])
+        c.update(Label='ZH_G11_%d' % fid, Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', ImpactScript=script,
+                 HostileSetting=str(hostile), Range=rng, TargetType=tt, FeatID=str(fid), School='G')
+        out[row] = c
+        tlk += [(row, 'name', name), (row, 'desc', desc)]
+        feat += [(fid, 'SPELLID', row), (fid, 'TARGETSELF', 1 if tt == '0x01' else 0), (fid, 'TOOLSCATEGORIES', 6)]
+        if uses: feat.append((fid, 'USESPERDAY', uses))
+        act.append(('****', row, '****', cost, '****', '****'))
     json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
                            ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):

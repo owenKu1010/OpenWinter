@@ -259,13 +259,16 @@ public sealed partial class ScriptHost : IScriptEngine
         if (s.Swap is { } swap) CurrentEvent.Set(SwapKey, swap);
         if (s.Cast is { } cast) CurrentEvent.Set(CastKey, cast);
         _depth++;
+        var spells = World.System<Spells.SpellSystem>();
+        int impact = spells.ImpactMeta;
+        if (s.ReachMeta != 0) spells.ImpactMeta = s.ReachMeta;   // a later quake or blast reaches as far as the first
         try { VM.Run(s, self); }
         catch (ScriptException e)
         {
             ReportError(s.ScriptName, self, e.Message);
             if (e.AbortsCallers && _depth > 1) throw;
         }
-        finally { _depth--; _events.Pop(); }
+        finally { spells.ImpactMeta = impact; _depth--; _events.Pop(); }
     }
 
     /// <summary>Logs an aborted script in the original's format ("Script error: name OID: ..., Tag: ..., ERROR: ...").</summary>

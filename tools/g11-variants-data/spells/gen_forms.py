@@ -55,26 +55,30 @@ def natural_rows():
 
 
 NATURAL_COLS = ['Label', 'BaseItem', 'Count', 'NumDice', 'Die', 'Secondary', 'Armed', 'SizeScale']
-FORM_COLS = ['Label', 'Mode', 'Poly', 'Str', 'NatAC', 'DR', 'DRBypass', 'Feats', 'Natural', 'Specials', 'Cast', 'Gear', 'Rest', 'Speed', 'Variant', 'Req']
+FORM_COLS = ['Label', 'Mode', 'Poly', 'Str', 'NatAC', 'DR', 'DRBypass', 'Feats', 'Natural', 'Specials', 'Cast', 'Gear', 'Rest', 'SpeedFeet', 'SizeStep', 'Spell', 'Variant', 'Req']
 
 
 def form_rows():
-    out = []
+    # 门牌列：永远不合格（HD:99），只为让这些法术能在变形中施用（需求 742）；引擎施法后按首个同 Spell 的列切换会得到“不合格”而不动作，
+    # 真正的变化由 zh_g11_shape 做。必须排在所有形态列前面。
+    out = [('zh_shape_gate%d' % i, 'keep') + ('****',) * 13 + (SPELL_BASE + i, 'Shapeshift', 'HD:99') for i in range(len(SPELLS))]
 
-    def add(label, key, strength, ac, natural, level, speed='****', feats='****', specials='****', dr='****', bypass='****'):
+    def add(label, key, strength, ac, natural, level, speed='****', size='****', feats='****', specials='****', dr='****', bypass='****'):
         poly = POLY_BASE + [k for k, *_ in POLY].index(key)
-        out.append((label, 'poly', poly, strength, ac, dr, bypass, feats, natural, specials, CAST, 'away', 'stay', speed, 'Shapeshift', 'Druid:%d' % level))
+        out.append((label, 'poly', poly, strength, ac, dr, bypass, feats, natural, specials, CAST, 'away', 'stay', speed, size, '****', 'Shapeshift', 'Druid:%d' % level))
 
-    add('zh_shape_pred', 'PRED', 4, 4, 'zh_shape_bite6', 1, 167)
-    add('zh_shape_pred4', 'PRED', 4, 4, 'zh_shape_bite6', 4, 167, feats=392)
+    add('zh_shape_pred', 'PRED', 4, 4, 'zh_shape_bite6', 1, 50)
+    add('zh_shape_pred4', 'PRED', 4, 4, 'zh_shape_bite6', 4, 50, feats=392)
     add('zh_shape_air', 'AIR', 2, 2, 'zh_shape_talon6', 5, specials='OW_FLY_SPEED=40;OW_FLY_MAN=4')
     add('zh_shape_air7', 'AIR', 2, 2, 'zh_shape_talon6', 7, specials='OW_FLY_SPEED=40;OW_FLY_MAN=4;OW_FLYBY=1')
-    add('zh_shape_beast', 'BEAST', 8, 8, 'zh_shape_bite8;zh_shape_claw6', 8, 133)
-    add('zh_shape_beast10', 'BEAST', 8, 8, 'zh_shape_bite8;zh_shape_claw6', 10, 133, feats=292)
-    add('zh_shape_tree', 'TREE', 12, 12, 'zh_shape_slam8', 12, 67, dr=5, bypass='slashing')
+    add('zh_shape_beast', 'BEAST', 8, 8, 'zh_shape_bite8;zh_shape_claw6', 8, 40, 1, specials='OW_REACH=5')
+    add('zh_shape_beast10', 'BEAST', 8, 8, 'zh_shape_bite8;zh_shape_claw6', 10, 40, 1, feats=292, specials='OW_REACH=5')
+    add('zh_shape_tree', 'TREE', 12, 12, 'zh_shape_slam8', 12, 20, 1, dr=5, bypass='slashing')
+    add('zh_shape_tree14', 'TREE', 12, 12, 'zh_shape_slam8', 14, 20, 1, dr=5, bypass='slashing', specials='OW_HAS_ImprovedOverrun=1')
     for key, elem in (('EAIR', 'air'), ('EEARTH', 'earth'), ('EFIRE', 'fire'), ('EWATER', 'water')):
-        add('zh_shape_' + elem, key, 16, 16, 'zh_shape_slam12', 16)
-        add('zh_shape18_' + elem, key, 16, 16, 'zh_shape_slam12', 18, feats=391)
+        add('zh_shape_' + elem, key, 16, 16, 'zh_shape_slam12', 16, size=2)
+        add('zh_shape18_' + elem, key, 16, 16, 'zh_shape_slam12', 18, size=2, feats=391)
+    assert all(len(r) == len(FORM_COLS) for r in out)
     return out
 
 

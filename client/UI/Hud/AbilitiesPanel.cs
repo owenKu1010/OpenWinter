@@ -31,6 +31,7 @@ public partial class AbilitiesPanel : UiTheme.Window
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         (_book, _user) = AbilityServices.For(Session, Casting);
         _user.ToggleAbilitiesWindow = Toggle;
         _filter = new LineEdit { PlaceholderText = "Search abilities", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(180, 0) };
@@ -79,6 +80,7 @@ public partial class AbilitiesPanel : UiTheme.Window
         bool Match(string name) => f.Length == 0 || name.Contains(f, StringComparison.OrdinalIgnoreCase);
         void Section(string title, IEnumerable<BarSlot> slots)
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             var tiles = slots.Select(s => (s, look: _user.Look(s))).Where(x => Match(x.look.Name)).ToList();
             if (tiles.Count == 0) return;
             _list.AddChild(Ui.Section(title));
@@ -123,6 +125,7 @@ public partial class AbilitiesPanel : UiTheme.Window
 
         public override void _Ready()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             CustomMinimumSize = new Vector2(84, 92);
             MouseFilter = MouseFilterEnum.Stop;
             TooltipText = "tile";
@@ -132,6 +135,7 @@ public partial class AbilitiesPanel : UiTheme.Window
 
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             var look = User.Look(Slot);
             var slot = new Rect2(new Vector2((Size.X - 52) / 2, 2), new Vector2(52, 52));
             if (look.Toggled)

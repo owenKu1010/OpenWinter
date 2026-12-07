@@ -117,21 +117,21 @@ TrapSpecialist	ALT	7	FULL
 UrbanTracker	ALT	7	FULL	
 ChargingSmite	ALT	6	PART	
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
-SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
+SpontaneousRejuvenation	ALT	3	FULL	
 Shapeshift	ALT	3	PART	
 ElusiveAttack	ALT	4	FULL	
-Counterattack	ALT	4	NONE	29024(反击（战士）)
+Counterattack	ALT	4	FULL	
 OverpoweringAttack	ALT	4	FULL	
 AdrenalineBoost	ALT	59	PART	
 EclecticLearning	ALT	62	PART	
-DecisiveStrike	ALT	5	PART	
+DecisiveStrike	ALT	5	FULL	
 ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
 FiendishFlamewreath	ALT	112	PART	
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
-DeitysFavor	ALT	225	NONE	29033(神之惠)
+DeitysFavor	ALT	225	FULL	
 TrapKiller	ALT	0	PART	
-MimicrySong	ALT	1	NONE	29035(拟声歌曲)
+MimicrySong	ALT	1	FULL	
 DivineRestoration	ALT	2	FULL	
 UnderdarkWalker	ALT	3	NONE	29037(地底行者)
 DungeonCrasher	ALT	4	PART	29038(地城横行者)
@@ -167,7 +167,7 @@ TotemManifestLion	ALT	0	FULL
 TotemManifestWolf	ALT	0	FULL	
 ViewSpiritWorld	ALT	0	FULL	
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
-HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
+HymnOfFortification	ALT	1	FULL	
 PoolOfHealing	ALT	2	FULL	
 ArmorOfGod	ALT	4	FULL	
 Resolute	ALT	4	FULL	
@@ -181,8 +181,8 @@ FriendsEvasion	ALT	8	FULL
 HolyStalker	ALT	8	FULL	
 DomainAccess	ALT	9	PART	29073(领域使用)
 SpontaneousDivination	ALT	10	FULL	
-VariantPaladin	ALT	6	NONE	29075(变体圣武士（无施法）)
-VariantRanger	ALT	7	NONE	29076(变体游侠（无施法）)
+VariantPaladin	ALT	6	PART	
+VariantRanger	ALT	7	PART	
 SpellSenseBarbarian	ALT	0	PART	
 SpellSenseRogue	ALT	8	PART	
 DivineCounterspellCleric	ALT	2	NONE	29078(神圣反咒(Su))
@@ -212,13 +212,13 @@ DrakkenFamiliarDuskblade	ALT	62	NONE	29096(龙化魔宠)
 DrakkenFamiliarSorcerer	ALT	9	NONE	29096(龙化魔宠)
 DrakkenFamiliarWizard	ALT	10	NONE	29096(龙化魔宠)
 FavoredOfDragonGod	ALT	225	NONE	29097(巴哈姆特／提亚马特的宠爱)
-InspireAwe	ALT	1	NONE	29098(四面楚歌)
+InspireAwe	ALT	1	FULL	
 PhynxkinCompanionDruid	ALT	3	PART	29099(猫龙搭档)
 PhynxkinCompanionRanger	ALT	7	PART	29099(猫龙搭档)
 CityShape	ALT	3	NONE	29100(城市化身)
 CrowdWalkerDruid	ALT	3	PART	
 CrowdWalkerRanger	ALT	7	PART	
-Ferocity	ALT	0	NONE	29102(凶暴)
+Ferocity	ALT	0	PART	
 GoToGroundDruid	ALT	3	NONE	29103(低调立场)
 GoToGroundScout	ALT	63	NONE	29103(低调立场)
 HiddenStalkerRanger	ALT	7	PART	
@@ -226,7 +226,7 @@ HiddenStalkerScout	ALT	63	PART
 Riposte	ALT	63	PART	
 RivalOrganization	ALT	7	NONE	29106(敌对组织)
 RoofDweller	ALT	0	NONE	29107(顶上居民)
-StandFast	ALT	6	PART	
+StandFast	ALT	6	FULL	
 StreetFighter	ALT	0	NONE	29109(街头战士)
 VoiceOfTheCityDruid	ALT	3	NONE	29110(城市之声)
 VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)
@@ -236,7 +236,7 @@ AquaticWoodlandStrideRanger	ALT	7	NONE	29115(水域穿林)
 WaterWalking	ALT	5	PART	
 Antiquarian	ALT	8	NONE	29117(古物收藏)
 SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
-ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
+ArcaneStunt	ALT	60	FULL	
 SwiftAndDeadly	ALT	60	FULL	
 VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
 Breathstealer	ALT	8	FULL	
@@ -273,16 +273,16 @@ UncannyBravery	ALT	0	NONE	28530(英勇过人)
 WastelandFamiliar	ALT	9	NONE	28531(废土魔宠)
 AquaticFamiliar	ALT	9	NONE	28532(水生魔宠)
 PolarFamiliar	ALT	9	NONE	28533(极地魔宠)
-AbjurerEnergyWard	ALT	10	NONE	28513(防护专精：能量守护)
+AbjurerEnergyWard	ALT	10	FULL	
 AbjurerProtectiveAura	ALT	10	NONE	28534(防护专精：保护灵光)
-DivinerForeknowledge	ALT	10	NONE	28535(预言专精：预知)
+DivinerForeknowledge	ALT	10	FULL	
 EnchanterLastingCharm	ALT	10	NONE	28536(惑控专精：持久惑控)
 EvokerEnergySubstitution	ALT	10	NONE	28537(塑能专精：能量转化)
 EvokerOvercomeResistance	ALT	10	NONE	28538(塑能专精：克服抗力)
-TransmuterAugmentAttribute	ALT	10	NONE	28539(变化专精：提升属性)
+TransmuterAugmentAttribute	ALT	10	FULL	
 TransmuterSpellSwap	ALT	10	PART	
 LoreSong	ALT	1	NONE	28541(学识之歌)
-MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
+MetamagicSpecialist	ALT	9	FULL	
 IntuitiveMagic	ALT	10	NONE	28543(直觉魔法)
 AnimateObject	ALT	3	NONE	28544(城市之魂：活化物品)
 PaladinOfSlaughter	ALT	6	NONE	28514(邪恶灵光)

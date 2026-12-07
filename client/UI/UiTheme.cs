@@ -88,6 +88,9 @@ public static partial class UiTheme
             outer.AddThemeConstantOverride("separation", 0);
             w.AddChild(outer);
 
+            // 冒险者手册：标题栏是一条深靛布带（HUD 表面的颜色），下面才是角色纸内页。
+            bool band = UiSkin.Active == UiSkin.Handbook;
+            using var surface = Palette.On(band ? Surface.Hud : Palette.Current);
             var bar = Ui.HBox(10);
             bar.MouseFilter = MouseFilterEnum.Pass;
             var iconName = icon ?? TitleIcons.GetValueOrDefault(title, "");
@@ -110,8 +113,21 @@ public static partial class UiTheme
             // 标题栏自己接收拖动；窗口本体设为 Ignore 后，空白处的点击会落到地面
             header.MouseFilter = MouseFilterEnum.Stop;
             header.GuiInput += w.OnHeaderInput;
-            outer.AddChild(header);
-            outer.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.Both, CustomMinimumSize = new Vector2(0, 1) });
+            if (band)
+            {
+                var strip = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+                var stripBox = Styles.Box(Palette.Bg1, 0, null, 0, 0, 0);
+                strip.AddThemeStyleboxOverride("panel", stripBox);
+                strip.AddChild(header);
+                outer.AddChild(strip);
+                outer.AddChild(new ColorRect { Color = Palette.Accent, CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
+            }
+            else
+            {
+                outer.AddChild(header);
+                outer.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.Both, CustomMinimumSize = new Vector2(0, 1) });
+            }
+            surface.Dispose();
 
             w.Body = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
             w.Body.AddThemeConstantOverride("separation", 10);

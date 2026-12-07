@@ -50,6 +50,31 @@ public static partial class ForkMetaMagic
         _ => null,
     };
 
+    /// <summary>What of a cast's metamagic changes where it reaches: Widen Spell and the sculpted shape.</summary>
+    public static int ReachBits(int meta) => (meta & Widen) | (SculptShape(meta) != 0 ? meta & (Sculpt | (7 << SculptShift)) : 0);
+
+    /// <summary>The mark that keeps <see cref="Objects.AreaOfEffect.ReachMeta"/> with a placed area's effect (saved games).</summary>
+    internal const string ReachMark = "OW_META:";
+
+    /// <summary>Gives a new area what its effect remembers; one placed again from a save is widened again.</summary>
+    internal static void ApplyReach(Effect e, AreaOfEffect aoe)
+    {
+        if (!int.TryParse(ForkAreaShapes.Token(e, ReachMark), out int meta)) return;
+        aoe.ReachMeta = meta;
+        if ((meta & Widen) != 0 && (meta & WidenSaved) != 0) { aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2; }
+    }
+
+    /// <summary>In the mark only: the widening happened after the area was made, so placing it again must repeat it.</summary>
+    const int WidenSaved = 1;
+
+    /// <summary>Widen Spell on an area the cast made: twice as big, now and when the game is loaded again.</summary>
+    public static void WidenArea(AreaOfEffect aoe)
+    {
+        aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2;
+        aoe.ReachMeta |= Widen;
+        if (aoe.PlacedBy is { } e) ForkAreaShapes.SetToken(e, ReachMark, (aoe.ReachMeta | WidenSaved).ToString());
+    }
+
     const float LineWidth = 3f, ConeCell = 1f;   // the line is 1.5 m to each side of its axis, as ShapeTest has it
 
     /// <summary>
@@ -65,6 +90,7 @@ public static partial class ForkMetaMagic
         string drawn = w.Resources.TwoDA("vfx_persistent").Get(e.Ints[0], "SHAPE");
         if (drawn.Length > 0 && char.ToUpperInvariant(drawn[0]) != 'C') return;
         float size = cut.Size;
+        ForkAreaShapes.SetToken(e, ReachMark, (spells.ImpactMeta & (Sculpt | (7 << SculptShift))).ToString());
         switch (shape)
         {
             case 1 or 4:

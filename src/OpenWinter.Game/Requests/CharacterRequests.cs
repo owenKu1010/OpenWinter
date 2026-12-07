@@ -214,14 +214,14 @@ public static class CharacterRequests
             if (w.System<CombatSystem>().Rules is not CreatureCombatRules rules) return new { };
             var (_, off, _) = rules.Weapons(c);
             var main = NaturalWeapons.Single(w, rules, c);
-            object Summary(Item? weapon, bool offHand)
+            object Summary(Item? weapon, bool offHand, int penalty = 0)
             {
                 // A context against nobody in particular (no situation: flanking, unseen ...), as the sheet shows it.
                 var s = ForkWeaponEnds.Of(w, rules.Stats(weapon), c.WieldSize, offHand);
                 AttackContext Context(bool highRolls) => new()
                 {
                     World = w, Attacker = c, Target = c, Dice = new FixedDice(highRolls), Weapon = weapon, OffHand = offHand,
-                    Ranged = s.Ranged, Thrown = s.Thrown, CreatureWeapon = s.Creature,
+                    Ranged = s.Ranged, Thrown = s.Thrown, CreatureWeapon = s.Creature, Penalty = penalty,
                 };
                 var low = Context(false);
                 var high = Context(true);
@@ -233,6 +233,7 @@ public static class CharacterRequests
                 int baseType = rules.PhysicalType(low, s);
                 var source = rules.DamageSource(low);
                 int diceLow = rules.WeaponDice(low, s), diceHigh = rules.WeaponDice(high, s);
+                var (diceCount, diceFaces) = rules.WeaponDiceOf(low, s);
                 // The enhancement bonus has a line of its own in the weapon's damage type ("+5 Bludgeoning Damage" for
                 // the Rakshasa's +5 staff), and the Strength part reads as the plain modifier ("+ 3" at Strength 17,
                 // also on that two-handed staff).
@@ -259,12 +260,19 @@ public static class CharacterRequests
                     diceMin = diceLow,
                     diceMax = diceHigh,
                     flat,
+                    dice = diceCount > 0 && diceFaces > 0 ? $"{diceCount}d{diceFaces}" : "",   // request 749
+                    parts = DamageParts(w, rules, c, s, low, high, source, baseType),
                     bonuses = DamageProperties(w, source, enhancement, baseType).Concat(ConditionalDamage(w, c, source, baseType)).ToArray(),
                     threat,
                     mult,
+                    primary = penalty == 0,
+                    conditional = ConditionalParts(w, rules, c, low),
                 };
             }
-            return new { main = Summary(main, false), off = off != null ? Summary(off, true) : null };
+            // Request 749: each natural weapon of the round on its own, with its own penalty and Strength.
+            var naturals = rules.PlanRound(c).Where(p => p.Weapon != null && (rules.Stats(p.Weapon).Creature || NaturalWeapons.CountsAs(p.Weapon)))
+                .GroupBy(p => p.Weapon).Select(g => Summary(g.Key, false, g.First().Penalty)).ToArray();
+            return new { main = Summary(main, false), off = off != null ? Summary(off, true) : null, naturals };
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -294,9 +302,108 @@ public static class CharacterRequests
             if (name.Length == 0) name = types.Get(row, "Label");
             int group = types.GetInt(row, "DamageTypeGroup", -1);
             string color = group < 0 ? "" : $"{groups.GetInt(group, "ColorR", 255):x2}{groups.GetInt(group, "ColorG", 255):x2}{groups.GetInt(group, "ColorB", 255):x2}";
-            list.Add(new { amount, type = name, color });
+            bool enhancing = enhancement > 0 && list.Count == lines.Count(l => l.Bits != 0) - 1;
+            list.Add(new { amount, type = name, color, source = enhancing ? "enhancement" : "item", name = item?.Name.Resolve(w.Resources.Talk) ?? "" });
         }
         return list.ToArray();
+    }
+
+    /// <summary>A number, or the dice that go from <paramref name="least"/> to <paramref name="most"/> ("2d6"), else the range.</summary>
+    static object Range(int least, int most) => least == most ? least : least > 0 && most % least == 0 ? $"{least}d{most / least}" : $"{least}-{most}";
+
+    /// <summary>Request 749: damage a hit adds only when something holds, each with its condition; not in flat, min or max.</summary>
+    static object[] ConditionalParts(World w, CreatureCombatRules rules, Creature c, AttackContext low)
+    {
+        var list = new List<object>();
+        void Add(string source, string name, object amount, string condition) => list.Add(new { source, name, amount, condition });
+        // A blow on one denied Dexterity: the precision dice the attacker would have.
+        var caught = new AttackContext
+        {
+            World = w, Attacker = c, Target = c, Dice = low.Dice, Weapon = low.Weapon, OffHand = low.OffHand,
+            Ranged = low.Ranged, Thrown = low.Thrown, CreatureWeapon = low.CreatureWeapon, TargetDeniedDex = true,
+        };
+        const string Denied = "目标失去敏捷加值或被夹击";
+        if (rules.SneakSituation(caught, out int sneak, out int death))
+        {
+            sneak = ForkSneak.Dice(w, c, sneak, c, low.Ranged);
+            if (sneak > 0) Add("precision", "偷袭", $"{sneak}d6", Denied);
+            if (death > 0) Add("precision", "致命攻击", $"{death}d6", Denied);
+        }
+        foreach (var (count, faces, _) in ForkPrecision.Dice(w, rules, caught)) Add("precision", "精准伤害", $"{count}d{faces}", Denied);
+        foreach (var (feat, name, against) in new[] { (NwRules.FeatSmiteEvil, "破邪斩", "对邪恶目标使用时"), (NwRules.FeatSmiteGood, "破善斩", "对善良目标使用时") })
+            if (CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+            {
+                caught.SpecialFeat = feat;
+                if (rules.SmiteAmount(caught) is > 0 and var smite) Add("class", name, smite, against);
+            }
+        return list.ToArray();
+    }
+
+    /// <summary>
+    /// Request 749: everything added to the weapon's own dice in its physical damage, one line a source, from the functions the
+    /// blow is rolled with; the lines add up to what a hit adds. amount is a number, or a dice string for rolled effects.
+    /// The item's own damage properties are not here (they are in "bonuses").
+    /// </summary>
+    static object[] DamageParts(World w, CreatureCombatRules rules, Creature c, WeaponStats s, AttackContext low, AttackContext high, Item? source, int baseType)
+    {
+        int Added(AttackContext a) => rules.Damage(a, false).ByType.GetValueOrDefault(baseType)
+            - rules.ItemDamageBonuses(source, a, baseType).GetValueOrDefault(baseType) - rules.WeaponDice(a, s);
+        var parts = new List<object>();
+        int listedLow = 0, listedHigh = 0;
+        void Add(string kind, string name, int amount)
+        {
+            if (amount == 0) return;
+            listedLow += amount;
+            listedHigh += amount;
+            parts.Add(new { source = kind, name, amount = (object)amount, type = baseType });
+        }
+        Add("strength", "力量", rules.StrengthDamage(low, s));
+        if (!(s.Ranged && !s.Thrown)) Add("enhancement", source?.Name.Resolve(w.Resources.Talk) is { Length: > 0 } item ? item : "增强", Math.Max(0, rules.Enhancement(low)));
+        Add("feat", "武器专精", rules.SpecializationDamage(c, s));
+        Add("feat", rules.PowerAttackPenalty(low) > 0 ? "猛力攻击" : "战斗模式", rules.ModeDamage(low));
+        Add("class", "宿敌", rules.FavoredEnemyDamage(low));
+
+        // Each damage effect by what the blow loses without it.
+        var effects = c.Effects.ToList();
+        var damaging = effects.Where(e => e.Type is CombatK.EffectDamageIncrease or CombatK.EffectDamageDecrease).ToList();
+        if (damaging.Count > 0)
+            try
+            {
+                c.Effects.RemoveAll(damaging.Contains);
+                int runLow = Added(low), runHigh = Added(high);
+                foreach (var e in damaging)
+                {
+                    c.Effects.Add(e);
+                    int nowLow = Added(low), nowHigh = Added(high), dLow = nowLow - runLow, dHigh = nowHigh - runHigh;
+                    (runLow, runHigh) = (nowLow, nowHigh);
+                    if (dLow == 0 && dHigh == 0) continue;
+                    listedLow += dLow;
+                    listedHigh += dHigh;
+                    object amount = Range(dLow, dHigh);
+                    int strref = e.SpellId >= 0 ? w.Resources.TwoDA("spells").GetInt(e.SpellId, "Name", -1) : -1;
+                    string name = strref >= 0 ? w.Resources.TlkString(unchecked((uint)strref)) : "";
+                    parts.Add(new { source = "effect", name = name.Length > 0 ? name : "效果", amount, type = baseType });
+                }
+            }
+            finally
+            {
+                c.Effects.Clear();
+                c.Effects.AddRange(effects);
+            }
+        int rest = Added(low) - listedLow;
+        if (rest != 0) parts.Add(new { source = "other", name = "其他", amount = (object)rest, type = baseType });
+        // What a blow carries of other damage types, beyond the item's own properties (effects, stances, a natural weapon's energy).
+        var atLow = rules.Damage(low, false).ByType;
+        var atHigh = rules.Damage(high, false).ByType;
+        var ownLow = rules.ItemDamageBonuses(source, low, baseType);
+        var ownHigh = rules.ItemDamageBonuses(source, high, baseType);
+        foreach (var type in atHigh.Keys.Where(t => t != baseType).Order())
+        {
+            int least = atLow.GetValueOrDefault(type) - ownLow.GetValueOrDefault(type), most = atHigh[type] - ownHigh.GetValueOrDefault(type);
+            if (most <= 0) continue;
+            parts.Add(new { source = "other", name = "额外伤害", amount = Range(least, most), type });
+        }
+        return parts.ToArray();
     }
 
     /// <summary>
@@ -335,7 +442,7 @@ public static class CharacterRequests
                 };
                 if (vs == null) continue;
                 var (name, color) = Type(ItemPropertyRules.DamageTypeBits(p.Param1Value));
-                if (name.Length > 0) list.Add(new { amount = costs.Get(p.CostTableValue, "Label"), type = name, color, vs });
+                if (name.Length > 0) list.Add(new { amount = costs.Get(p.CostTableValue, "Label"), type = name, color, vs, source = "item", name = weapon.Name.Resolve(w.Resources.Talk) });
             }
         foreach (var e in c.Effects)
         {
@@ -349,15 +456,10 @@ public static class CharacterRequests
             string vs = e.VersusRace >= 0 ? RaceName(e.VersusRace)
                 : e.VersusGoodEvil == 2 ? "Good" : e.VersusGoodEvil == 3 ? "Evil" : e.VersusLawChaos == 2 ? "Lawful" : e.VersusLawChaos == 3 ? "Chaotic"
                 : restricted ? "Some targets" : "";
-            list.Add(new { amount = costs.Get(e.Ints[0], "Label"), type = name, color, vs });
+            int strref = e.SpellId >= 0 ? w.Resources.TwoDA("spells").GetInt(e.SpellId, "Name", -1) : -1;
+            list.Add(new { amount = costs.Get(e.Ints[0], "Label"), type = name, color, vs, source = "effect", name = strref >= 0 ? w.Resources.TlkString(unchecked((uint)strref)) : "" });
         }
         return list.ToArray();
-    }
-
-    /// <summary>Dice that always roll their lowest or highest face (damage ranges).</summary>
-    sealed class FixedDice(bool high) : IDice
-    {
-        public int Roll(int sides) => high ? Math.Max(1, sides) : 1;
     }
 
     static string Alignment(Creature c)
