@@ -202,6 +202,7 @@ public sealed class TrapSystem : IWorldSystem
         var ctx = new EventContext().Set("Entering", victim.Id).Set("Clicking", victim.Id);
         // A trap that makes an attack roll (tabletop rules; traps.2da ForkAttack or the trap's own OW_TRAP_ATTACK): a miss and its script does not run.
         if (Attack(world, trapObject, victim) == AttackMissed) return;
+        if (Rules.ForkPsiSeal.Fire(world, trapObject, victim)) return;   // 676: a psionic seal casts what it holds
         if (script.Length > 0 && world.Scripts != null) world.Scripts.Run(script, trapObject.Id, ctx);
     }
 

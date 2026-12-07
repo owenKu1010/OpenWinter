@@ -325,4 +325,30 @@ public class ForkMiscApi393Tests
         ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
         Assert.Single(foe.Effects.Where(e => e.Tag == "OW_LOWERDR:5"));
     }
+
+    [DataFact]
+    public void APsionicSealOnAChestGoesOffOnceAndIsGone()
+    {
+        using var s = new Scene();
+        var chest = new Placeable { Tag = "chest" };
+        s.W.Register(chest);
+        s.W.AddToArea(chest, s.Pc.Area!, s.Pc.Position, 0, exact: true, enterEvent: false);
+        Assert.True(ForkPsiSeal.Place(s.W, null, chest, 107, 5));
+        Assert.False(ForkPsiSeal.Place(s.W, null, chest, 107, 5));      // one to an object
+        var foe = s.Foe(1.2f, 0);
+        Assert.True(ForkPsiSeal.Fire(s.W, chest, foe));
+        Assert.False(ForkPsiSeal.Fire(s.W, chest, foe));
+    }
+
+    [DataFact]
+    public void TheGreaterIceHeartFreezesItsBearer()
+    {
+        using var s = new Scene();
+        var heart = s.Make(Longsword);
+        heart.Locals.Strings[ForkIceHeart.SpecialLocal] = ForkIceHeart.Greater;
+        s.Give(s.Pc, EquipSlot.RightHand, heart);
+        int before = s.Pc.CurrentHitPoints;
+        for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
+        Assert.True(s.Pc.CurrentHitPoints < before);
+    }
 }

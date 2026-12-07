@@ -224,6 +224,8 @@ int OW_HiddenBladeDC(object oCreature);
 // Request 653: aboleth glyphs. The plain one holds a spell; the master one is a row of fork_abolethglyph.
 object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCasterLevel);
 object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel);
+// Request 676: a psionic seal on a door or chest. 1 placed, 0 it cannot be.
+int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLevel);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4439,6 +4441,16 @@ object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", "AbolethGlyphMaster");
     return NWNXPopObject();
+}
+
+int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLevel)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nManifesterLevel);
+    NWNXCall("NWNX_OpenWinter", "PsiSealPlace");
+    return NWNXPopInt();
 }
 
 // Request 642: the nearest marked danger (OW_CLIFF feet, OW_FIRE, OW_LAVA) within fMetres, and driving a creature into it.
