@@ -52,7 +52,7 @@ public partial class CheatWindow : UiTheme.Window
 
     public static CheatWindow Create(ClientSession session)
     {
-        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 760), "dice");
+        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 800), "dice");
         w._session = session;
         w.MinSize = new Vector2(660, 440);
         w.MaxSize = new Vector2(1200, 1400);

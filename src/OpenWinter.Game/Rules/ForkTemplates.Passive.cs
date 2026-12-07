@@ -64,6 +64,58 @@ public sealed partial class ForkTemplates
         return false;
     }
 
+    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's natural weapons count as against damage reduction.</summary>
+    public static IEnumerable<string> StrikeAs(World w, Creature c)
+    {
+        foreach (int row in Rows(w, c))
+            foreach (var name in List(Cell(w, row, "StrikeAs"))) yield return name;
+    }
+
+    /// <summary>SaveAbility (request 696; "Will:Cha"): the ability whose modifier a save of that kind (1 Fortitude, 2 Reflex, 3 Will) takes; -1: the usual one.</summary>
+    public static int SaveAbilityOf(World w, Creature c, int save)
+    {
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        foreach (int row in Rows(w, c))
+            foreach (var (name, value) in Pairs(Cell(w, row, "SaveAbility")))
+                if (SaveNumber(name) == save && Array.FindIndex(names, n => n.Equals(value, StringComparison.OrdinalIgnoreCase)) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    static int SaveNumber(string name) => name.ToLowerInvariant() switch { "fort" => NwRules.SaveFort, "ref" => NwRules.SaveReflex, "will" => NwRules.SaveWill, _ => 0 };
+
+    /// <summary>SaveMod's "fort", "ref" and "will" (request 696): a bonus to that save whatever it is against.</summary>
+    static IEnumerable<(int Save, int Amount)> SaveKindMods(World w, int row)
+    {
+        foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
+            if (SaveNumber(name) is > 0 and var save && int.TryParse(value, out int amount) && amount != 0) yield return (save, amount);
+    }
+
+    /// <summary>SRAdd (added to the spell resistance the creature has, if it has any) and SRMin (it is at least that), request 696: the dracolich's +3, at least 16.</summary>
+    public static int AdjustSpellResistance(World w, Creature c, int resistance)
+    {
+        int add = 0, least = 0;
+        foreach (int row in Rows(w, c)) { add += Int(w, row, "SRAdd"); least = Math.Max(least, Int(w, row, "SRMin")); }
+        if (resistance > 0) resistance += add;
+        return Math.Max(resistance, least);
+    }
+
+    /// <summary>SRVsSpells (request 696; "15+HD:12;48;96", spells.2da rows): spell resistance against those spells only (resistance to negative or positive energy). 0: none.</summary>
+    public static int SpellResistanceAgainst(World w, Creature c, int spell)
+    {
+        int best = 0;
+        if (spell < 0) return 0;
+        foreach (int row in Rows(w, c))
+        {
+            var parts = Cell(w, row, "SRVsSpells").Split(':', 2);
+            if (parts.Length != 2 || !List(parts[1]).Any(s => int.TryParse(s, out int id) && id == spell)) continue;
+            int sum = 0;
+            foreach (var term in parts[0].Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                sum += term.Equals("HD", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, c.TotalLevel) : int.TryParse(term, out int n) ? n : 0;
+            best = Math.Max(best, sum);
+        }
+        return best;
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 
@@ -99,7 +151,7 @@ public sealed partial class ForkTemplates
     {
         foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
         {
-            if (!int.TryParse(value, out int amount) || amount == 0 || Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!int.TryParse(value, out int amount) || amount == 0 || SaveNumber(name) > 0 || Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
             if (Constant(k, "SAVING_THROW_TYPE_", name.Equals("mind", StringComparison.OrdinalIgnoreCase) ? "MIND_SPELLS" : name) is { } type) yield return (type, amount);
         }
     }

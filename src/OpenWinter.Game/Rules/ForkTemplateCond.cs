@@ -11,8 +11,8 @@ namespace OpenWinter.Game.Rules;
 /// OW_TCOND_ plus the template's label; when one stops holding the effect goes (looked at about once a second). Columns:
 /// <list type="bullet">
 /// <item>Cond, words with ";" between that must all be true, "!" in front turning a word round: area:NAME (the area's integer NAME is not 0), terrain:NAME (<see cref="Terrain"/>: Forest, Desert...),
-/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area).</item>
-/// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), speed (percent of the movement speed, negative: slower),
+/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area), near:RACE[,FEET].</item>
+/// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), regen (fast healing, points a round), speed (percent of the movement speed, negative: slower),
 /// vuln ("fire:50", damage taken more of in percent), dmg (a number; added to damage), cureblock (no hit points come back from healing while it holds; Param empty).</item>
 /// <item>Need: instead of Cond, "need:NAME" with Period (game hours) and Penalty ("Con:1d4"): every Period hours the creature has not been fed NAME it takes the Penalty,
 /// an ability penalty that stays (cured by restoration, as ability damage is). A script feeds it with <see cref="Fed"/> (OW_TemplateFed); the clock starts when the template does.</item>
@@ -118,8 +118,20 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             "dark" => area.IsUnderground || !area.IsInterior && !world.Clock.IsDay,
             "water" => SavantForm.InWater(world, c),
             "indoors" => area.IsInterior,
+            "near" => Near(c, arg),
             _ => false,
         };
+    }
+
+    /// <summary>near:RACE or near:RACE,FEET (30; a racialtypes.2da row or Label; request 696): another living creature of that race or creature type that near.</summary>
+    bool Near(Creature c, string arg)
+    {
+        var parts = arg.Split(',', StringSplitOptions.TrimEntries);
+        var races = world.Resources.TwoDA("racialtypes");
+        if (!int.TryParse(parts[0], out int race))
+            race = Enumerable.Range(0, races.RowCount).FirstOrDefault(r => races.Get(r, "Label").Equals(parts[0], StringComparison.OrdinalIgnoreCase), -1);
+        float reach = (parts.Length > 1 && int.TryParse(parts[1], out int feet) ? feet : 30) * 0.3048f;
+        return race >= 0 && c.Area!.Objects.OfType<Creature>().Any(o => o != c && !o.IsDead && !o.IsDestroyed && o.IsRace(race) && System.Numerics.Vector3.Distance(o.Position, c.Position) <= reach);
     }
 
     IEnumerable<Effect> Make(EffectConstants k, Creature c, string kind, string param, string tag)
@@ -154,6 +166,11 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             case "save" when int.TryParse(param, out int sv) && sv != 0: yield return New(Sign(sv, "SAVING_THROW_INCREASE", "SAVING_THROW_DECREASE"), NwRules.SaveAll, Math.Abs(sv), NwRules.SaveTypeAll); break;
             case "speed" when int.TryParse(param, out int sp) && sp != 0: yield return New(Sign(sp, "MOVEMENT_SPEED_INCREASE", "MOVEMENT_SPEED_DECREASE"), Math.Abs(sp)); break;
             case "dmg" when int.TryParse(param, out int dm) && dm != 0: yield return New(Sign(dm, "DAMAGE_INCREASE", "DAMAGE_DECREASE"), Math.Abs(dm), CombatK.DamageBludgeoning); break;
+            case "regen" when int.TryParse(param, out int heal) && heal > 0:   // request 696: fast healing while it holds
+                var fast = New("REGENERATE", heal);
+                fast.Floats[0] = World.HeartbeatInterval;
+                yield return fast;
+                break;
             case "vuln":
                 foreach (var pair in param.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
