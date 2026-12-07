@@ -9,6 +9,11 @@ N = '（尚未实作：%s）'
 _G = {}
 
 
+def done(labels):
+    for l in labels.split():
+        _G[l] = ''  # 已实作：英文注释整段删掉
+
+
 def g(labels, zh):
     for l in labels.split():
         _G[l] = N % zh
@@ -16,15 +21,15 @@ def g(labels, zh):
 
 g('PaladinOfTyranny', '邪恶灵光、破善斩、死亡之触、绝望圣光、斥喝不死生物、引发疾病的效果；标准圣武士法术没有移除；守序邪恶戒律与伙伴规则')
 g('BarbarianBard', '良好的强韧与意志豁免和较差的反射豁免、本职技能的变动、从法术表移除安抚情绪、理解语言、侦测密门、抹除、魔法之口、阅读魔法、蛇纹符与召唤怪物，以及文盲惩罚')
-g('UrbanRanger', '察言观色与知识（本地）本职技能、失去知识（自然、地城）与生存、城市追踪规则、迅捷追踪者、半等级野性认同、组织宿敌、动物伙伴的中型体型限制、失去林地行动与伪装、任意地形的躲藏目光，以及自然法术的移除')
-g('PlanarRanger', '知识（位面）与位面语言本职技能、天界与炼狱动物伙伴、改变后的野性认同惩罚，以及对天界与炼狱动物起作用的法术')
+g('UrbanRanger', '迅捷追踪者、半等级野性认同、组织宿敌、动物伙伴的中型体型限制、失去林地行动与伪装、任意地形的躲藏目光，以及自然法术的移除')
+g('PlanarRanger', '位面语言本职技能、天界与炼狱动物伙伴、改变后的野性认同惩罚，以及对天界与炼狱动物起作用的法术')
 g('DruidAvenger', '狂暴次数、健步如飞（受护甲与负重限制）、不疲狂暴，以及野性认同 -4 的惩罚')
 g('HunterDruid', '无甲防御加值、武僧式快速移动、宿敌、追踪与迅捷追踪')
 g('HunterBarbarian', '宿敌、失去不屈意志、不疲狂暴与强力狂暴，以及精通精准射击')
-g('Thug', '每级 4+智力调整值技能点、收集情报与知识（本地）本职技能，以及作为奖励专长的城市追踪')
+g('Thug', '作为奖励专长的城市追踪')
 g('MonkStyleSnake', '6 级奖励能力，以及脱逃大师加值（本游戏没有这个技能）')
 g('MonkStyleWuji MonkStyleFistFoot MonkStyleHiddenEye MonkStyleDestroying MonkStylePassive MonkStyleTiger MonkStyleEternal', '6 级奖励能力')
-g('WildernessRogue', '破译文字、伪造、收集情报、驯服动物、知识（地理、自然）与生存的技能变动，以及额外的特殊能力')
+g('WildernessRogue', '额外的特殊能力（穿林、伪装、躲藏目光）')
 g('RogueBrawler', '战士奖励专长的等级随失去的偷袭骰数（1、3、5……19）而定，而不是随战士等级')
 g('RangerShapechanger', '变为小型与中型动物的野性变形、快速移动，以及失去战斗风格')
 g('DruidNaturalFeatures', '自然特征、它们的叠加规则，以及对动物野性变形的取代')
@@ -34,7 +39,7 @@ g('ConjurerEnhancedSummoning', '解除难度加值')
 g('ConjurerSpontaneousSummoning', '召唤生物 IX 需要 10 环法术位，未覆盖')
 g('DiviningEnhancedAwareness', '鉴定所需的 10 分钟研究时间')
 g('EnchanterCohort', '部属')
-g('EnchanterSocialProficiency', '收集情报没有对应的技能行，未实作')
+done('EnchanterSocialProficiency')
 g('IllusionistChainsOfDisbelief', '质疑规则')
 g('IllusionistShadowShaper', '躲藏的智力加值、隐于众目之下与暗影融合')
 g('IllusionistIllusionMastery', '新幻术法术的法术精通处理')
@@ -47,11 +52,11 @@ g('PrestigePaladin PrestigeRanger PrestigeBard', '整个职业的替换需要在
 g('PaladinHunter', '宿敌的选择与加值')
 g('BardicKnack', '训练技能至少需要 1 点等级，以及禁止 10 点取中')
 g('DungeonSpecialist', '攀爬速度以 30 尺陆地速度为准。攀爬时的轻武器攻击、贴墙时 +2 AC，以及穿中甲、重甲或负重时失去这些能力')
-g('UrbanSense', '知识（本地）检定 +2：本游戏没有这个技能')
+done('UrbanSense')
 g('AquaticFastMovementBarbarian AquaticFastMovementScout AquaticFastMovementMonk', '需要种族游泳速度，以及护甲与负重限制')
 g('FrostfellTerrainMastery', '非冻土的霜落区域，以及穿中甲、重甲或负重时失去加值。选了它会用掉该级的游荡者特殊能力选择')
 g('WastelandBarbarianFeat', '燃烧狂暴、强化耐热、阿瑞索尔的决心、蝎子专攻与自给自足')
-g('CityDwellerBarbarian CityDwellerDruid CityDwellerFighter CityDwellerPaladin CityDwellerRanger', '其余三项交换未实作：收集情报、驯服动物、知识（本地）、知识（自然）与生存在本游戏中都不存在')
+done('CityDwellerBarbarian CityDwellerDruid CityDwellerFighter CityDwellerPaladin CityDwellerRanger')
 g('UrbanTracker', '城市追踪专长的追踪规则')
 g('ChargingSmite', '额外伤害，以及未命中时保留未用的破邪斩')
 g('DistractingAttackRanger', '夹击效果')
@@ -68,7 +73,7 @@ g('SpontaneousDomainCasting', '法术转换')
 g('FiendishFlamewreath', '火焰灵光')
 g('DarkCompanion', '幻影伙伴')
 g('DeitysFavor', '临时生命值')
-g('TrapKiller', '用生存寻找陷阱，以及用攻击检定解除陷阱：本游戏没有生存技能')
+g('TrapKiller', '用攻击检定解除陷阱')
 g('MimicrySong', '吟游歌曲')
 g('DivineRestoration', '自发施法')
 g('UnderdarkWalker', '野兽交流、穿土行走，以及对异怪类法术能力的豁免加值')

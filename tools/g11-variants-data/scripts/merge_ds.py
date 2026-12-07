@@ -4,6 +4,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  ('CityDwellerBarbarian', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('CityDwellerBarbarian', 'SkillDrop'): '27;0;51;39',
+  ('CityDwellerDruid', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('CityDwellerDruid', 'SkillDrop'): '27;0;51;39',
+  ('CityDwellerFighter', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('CityDwellerFighter', 'SkillDrop'): '27;0;51;39',
+  ('CityDwellerPaladin', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('CityDwellerPaladin', 'SkillDrop'): '27;0;51;39',
+  ('CityDwellerRanger', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('CityDwellerRanger', 'SkillDrop'): '27;0;51;39',
+  ('UrbanRanger', 'SkillAdd'): '30;55',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('UrbanRanger', 'SkillDrop'): '51;52;39',
+  ('Thug', 'SkillAdd'): '23;13;40;55',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('WildernessRogue', 'SkillAdd'): '0;27;56;51;39',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('WildernessRogue', 'SkillDrop'): '20;12;46;45;40',
+  ('EnchanterSocialProficiency', 'SkillAdd'): '23;12;24;30;40',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('PlanarRanger', 'SkillAdd'): '58',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
+  ('Thug', 'SkillPoints'): '4',
        ('SubElfRangerL4', 'CompanionAdd'): '63',   # 需求 507（J4 ApiLevel 252）：精灵猎犬（RotW 精灵巡林客 4 级「可以选」，多一个选项；fork_companion 63）
        ('PhynxkinCompanionDruid', 'CompanionRow'): '64', ('PhynxkinCompanionRanger', 'CompanionRow'): '64',   # 猫龙（DrM）取代动物伙伴：固定 fork_companion 第 64 行（A5 的 companions.py）
        # 种族替换等级「取代」的职业特性（原书逐条查过；有对应 fork_vslot 槽的才填）：歌利亚、半兽人、暮精野蛮人，半精灵战士
@@ -180,7 +198,7 @@ def merge(name, key):
     h3, r3 = rd(os.path.join(HERE, 'manual', name + '.2da'))
     h4, r4 = rd(os.path.join(HERE, 'manual2', name + '.2da'))
     h5, r5 = rd(os.path.join(HERE, 'manual3', name + '.2da'))
-    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 12)]
+    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 13)]
     h = list(h1 or h2 or h3 or h4)
     for c in (h2 or []) + (h3 or []) + (h4 or []) + (h5 or []) + [c for hx, _ in EX for c in (hx or [])]:
         if c not in h: h.append(c)
@@ -258,6 +276,18 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'new_classes')); import g11_zh
 _missing = desc_tail_zh.missing([(r[0], r[h.index('Desc')]) for r in rows if not (g11_zh.V.get(r[0]) and g11_zh.V[r[0]][1])])
 assert not _missing, '说明里有英文注释却没有译文（补 desc_tail_zh.py）：%s' % _missing
 for r in rows: r[h.index('Desc')] = desc_tail_zh.apply(r[0], r[h.index('Desc')])
+# 说明随实作更新（工作流 §21）：子串替换，Desc 里空格是 _
+_REPL = {l: [('本职技能四换一：失去骑术，改以翻滚为本职技能。', '本职技能四换四：失去驯服动物、知识（自然）、生存与骑术，改以收集情报、知识（本地）、察言观色与翻滚为本职技能。')] for l in ('CityDwellerBarbarian', 'CityDwellerDruid', 'CityDwellerFighter', 'CityDwellerPaladin', 'CityDwellerRanger')}
+_REPL['EnchanterSocialProficiency'] = [('(收集信息无对应技能)', '、收集情报')]
+_REPL['UrbanSense'] = [('察言观色检定_+2。', '察言观色与知识（本地）检定_各_+2。')]
+_REPL['Thug'] = [('加入唬骗与手上功夫为本职技能。', '加入唬骗、手上功夫、收集情报与知识（本地）为本职技能；每级_4+智力调整值技能点。')]
+_REPL['WildernessRogue'] = [('加入驯养动物(动物共鸣)与骑术为本职技能；', '失去破译文字、伪造、收集情报；加入驯养动物(动物共鸣)、骑术、知识（地理、自然）与生存为本职技能；')]
+_REPL['UrbanRanger'] = [('加入察言观色为本职技能，', '加入察言观色与知识（本地）为本职技能，失去知识（自然、地城）与生存，')]
+_REPL['PlanarRanger'] = [('加入知识(位面)与位面语言为本职技能；', '加入知识(位面)为本职技能（位面语言尚未实作）；')]
+_REPL['SubHalfElfRangerL1'] = [('8級收集信息30分鐘無-5', '8級收集信息30分鐘無-5（尚未实作，待接口_605：收集情报30分钟免罚）')]
+for r in rows:
+    for _o, _n in _REPL.get(r[0], []):
+        if _o.replace(' ', '_') in r[h.index('Desc')]: r[h.index('Desc')] = r[h.index('Desc')].replace(_o.replace(' ', '_'), _n.replace(' ', '_'), 1)
 import pending_if  # 缺引擎能力的变体：说明里「（尚未实作：」改成「（尚未实作，待接口 NNN：」（工作流 §16、§21）
 _pif = pending_if.build_map()
 import csv as _csv
@@ -331,7 +361,7 @@ hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2
 
 # 专长 tsv
 def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()] if os.path.exists(p) else [['']]
-mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 12)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 13)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
 exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
 seen = {}; out = [ds[0]]
 for r in mine[1:] + ds[1:]:
@@ -343,7 +373,7 @@ for r in mine[1:] + ds[1:]:
 open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
 print('merged 完成：专长', len(out) - 1)
 # 批次 manual4..9 的其余效果表：并进 merged/（表头取并集，整行相同不重复）
-for i in range(4, 12):
+for i in range(4, 13):
     d = os.path.join(HERE, 'manual%d' % i)
     if not os.path.isdir(d): continue
     for f in sorted(os.listdir(d)):

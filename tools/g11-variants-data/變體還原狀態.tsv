@@ -58,8 +58,8 @@ SubTieflingIncarnateL7	SUBLEVEL	76	NONE	28857(提夫林魂能师替换等级：�
 ShamanicInvocation	ALT	143	NONE	28858(萨满邪术)
 PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制圣武士：侦测善良);28922(专制圣武士：破善斩);28923(专制圣武士：死亡之触);28924(专制圣武士：绝望圣光);28925(专制圣武士：斥喝不死生物);28926(专制圣武士：引发疾病)
 BarbarianBard	ALT	1	PART	28929(野蛮吟游诗人：文盲)
-UrbanRanger	ALT	7	PART	28930(城市追踪);28931(城市巡林客：迅捷追踪者);28932(城市巡林客：躲藏目光（任意区域）);28934(城市巡林客特性)
-PlanarRanger	ALT	7	NONE	28935(位面巡林客特性)
+UrbanRanger	ALT	7	PART	28931(城市巡林客：迅捷追踪者);28932(城市巡林客：躲藏目光（任意区域）);28934(城市巡林客特性)
+PlanarRanger	ALT	7	PART	28935(位面巡林客特性)
 DruidAvenger	ALT	3	PART	28936(德鲁伊复仇者：狂暴);28937(德鲁伊复仇者：健步如飞);28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
 HunterDruid	ALT	3	NONE	28940(猎手德鲁伊：无甲防御与速度);28941(猎手德鲁伊：追踪);28942(猎手德鲁伊：宿敌)
 HunterBarbarian	ALT	0	PART	28943(猎人野蛮人：宿敌);28944(猎人野蛮人：精通精准射击)
@@ -86,7 +86,7 @@ ConjurerSpontaneousSummoning	ALT	10	PART
 DiviningEnhancedAwareness	ALT	10	PART	
 DiviningBonusFeatList	ALT	10	FULL	
 EnchanterCohort	ALT	10	NONE	28979(部属)
-EnchanterSocialProficiency	ALT	10	PART	
+EnchanterSocialProficiency	ALT	10	FULL	
 EvokerEnergyAffinity	ALT	10	FULL	
 IllusionistChainsOfDisbelief	ALT	10	NONE	28989(连环质疑)
 IllusionistShadowShaper	ALT	10	PART	28990(阴影塑造者：躲藏加智力);28992(阴影塑造者：视线躲藏);28993(阴影塑造者：融入阴影)
@@ -103,16 +103,16 @@ PaladinHunter	ALT	6	NONE	29006(猎手圣武士：宿敌)
 BardicKnack	ALT	1	PART	
 DungeonSpecialist	ALT	63	PART	29012(地城专家贴墙)
 IronConstitution	ALT	3	FULL	
-UrbanSense	ALT	3	PART	
+UrbanSense	ALT	3	FULL	
 AquaticFastMovementBarbarian	ALT	0	PART	
 AquaticFastMovementScout	ALT	63	PART	
 FrostfellTerrainMastery	ALT	8	PART	
 WastelandBarbarianFeat	ALT	0	PART	
-CityDwellerBarbarian	ALT	0	PART	
-CityDwellerDruid	ALT	3	PART	
-CityDwellerFighter	ALT	4	PART	
-CityDwellerPaladin	ALT	6	PART	
-CityDwellerRanger	ALT	7	PART	
+CityDwellerBarbarian	ALT	0	FULL	
+CityDwellerDruid	ALT	3	FULL	
+CityDwellerFighter	ALT	4	FULL	
+CityDwellerPaladin	ALT	6	FULL	
+CityDwellerRanger	ALT	7	FULL	
 TrapSpecialist	ALT	7	FULL	
 UrbanTracker	ALT	7	NONE	28555(城市追踪)
 ChargingSmite	ALT	6	NONE	29019(冲锋痛击)
@@ -130,7 +130,7 @@ SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
 FiendishFlamewreath	ALT	112	NONE	29031(炼狱火环)
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
 DeitysFavor	ALT	225	NONE	29033(神之惠)
-TrapKiller	ALT	0	NONE	29034(陷阱杀手)
+TrapKiller	ALT	0	PART	
 MimicrySong	ALT	1	NONE	29035(拟声歌曲)
 DivineRestoration	ALT	2	NONE	29036(神圣复苏)
 UnderdarkWalker	ALT	3	NONE	29037(地底行者)
@@ -324,7 +324,7 @@ SubHalfElfBardL6	SUBLEVEL	1	PART	28581(命令)
 SubHalfElfBardL8	SUBLEVEL	1	PART	28582(外交之秘)
 SubHalfElfFighterL2	SUBLEVEL	4	PART	28489(短刃)
 SubHalfElfFighterL6	SUBLEVEL	4	PART	28583(困惑嘲弄)
-SubHalfElfRangerL1	SUBLEVEL	7	PART	28584(都市追踪)
+SubHalfElfRangerL1	SUBLEVEL	7	PART	
 SubHalfElfRangerL4	SUBLEVEL	7	PART	28585(街头魔法)
 SubHalfElfRangerL13	SUBLEVEL	7	PART	28586(技能精纯)
 SubHalfOrcBarbarianL2	SUBLEVEL	0	PART	28587(鲁莽重复)
