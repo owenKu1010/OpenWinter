@@ -358,6 +358,10 @@ public static class NaturalWeapons
         var (nDice, die) = fixedDice > 0 ? Scaled(fixedDice / 1000 + extra, fixedDice % 1000, steps) : Scaled(t.GetInt(row, "NumDice", 1) + extra, t.GetInt(row, "Die", 3), steps);
         item = MakeWeapon(w, baseItem, nDice, die, strength, t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1)));
         item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
+        // Request 704: this weapon's own enhancement (attack and damage), keen edge, and what it counts as against damage reduction.
+        if (t.ColumnIndex("Enh") >= 0 && t.GetInt(row, "Enh", 0) is > 0 and var enhance) item.Properties.Add(new ItemProperty { Type = CombatK.IpEnhancement, CostTable = 2, CostTableValue = enhance });
+        if (t.ColumnIndex("Keen") >= 0 && t.GetInt(row, "Keen", 0) == 1) item.Properties.Add(new ItemProperty { Type = CombatK.IpKeen });
+        if (t.ColumnIndex("Bypass") >= 0 && t.Get(row, "Bypass") is { Length: > 0 } counts && counts != "****") item.Locals.Strings[ForkReduction.CountsAsLocal] = counts.Trim();
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "Touch", 0) != 0) item.Locals.Ints[ForkTouchWeapon.Local] = 1;   // request 533b: a lich's touch strikes as a touch attack (MM p.166)
         if (Array.IndexOf(t.Columns, "Relic") >= 0 && t.Get(row, "Relic") is { Length: > 0 } relic && relic != "****") item.Locals.Ints[Rules.ForkRelicEffects.ClawLocal] = 1;

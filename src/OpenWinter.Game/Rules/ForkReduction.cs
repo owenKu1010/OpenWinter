@@ -268,6 +268,7 @@ public static partial class ForkReduction
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
+        if (a.Weapon != null && a.Weapon.Locals.Strings.TryGetValue(CountsAsLocal, out var ofWeapon)) traits |= Named(ofWeapon);   // request 704: fork_natural Bypass
         traits |= CountsAs(a.Attacker) | ForkBonuses.GrantedElements(w, a.Attacker);   // request 423: OW_Grant "Penetration|Element:Fire"
         // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
         if (!CreatureRules.IsFlying(a.Attacker) && List(w).Values.Any(v => v.Bypass.Names(BlowTraits.Grounded))) traits |= BlowTraits.Grounded;
@@ -309,6 +310,16 @@ public static partial class ForkReduction
     /// <summary>Creature string, and the tag prefix of an effect (OW_WEAPON_COUNTS_AS:Evil;Magic): what every blow of the creature counts as against damage reduction (request 396).</summary>
     public const string CountsAsLocal = "OW_WEAPON_COUNTS_AS", CountsAsTag = CountsAsLocal + ":";
 
+    /// <summary>The traits a list of names says (as <see cref="CountsAsLocal"/> reads them).</summary>
+    static BlowTraits Named(string text)
+    {
+        var traits = BlowTraits.None;
+        foreach (var name in text.Split(new[] { ';', ',', '+', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t != BlowTraits.None && t != BlowTraits.Spell && t != BlowTraits.Grounded)
+                traits |= t == BlowTraits.Epic ? BlowTraits.Magic | BlowTraits.Epic : t;
+        return traits;
+    }
+
     /// <summary>
     /// What the creature's weapons count as besides what they are (a "magic circle" aura, a spell like align weapon on the
     /// creature itself): trait names joined by ';' ',' '+' ('|' too): Magic, Epic, Good, Evil, Lawful, Chaotic, Silver, ColdIron,
@@ -318,12 +329,7 @@ public static partial class ForkReduction
     static BlowTraits CountsAs(Creature c)
     {
         var traits = BlowTraits.None;
-        void Read(string text)
-        {
-            foreach (var name in text.Split(new[] { ';', ',', '+', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t != BlowTraits.None && t != BlowTraits.Spell && t != BlowTraits.Grounded)
-                    traits |= t == BlowTraits.Epic ? BlowTraits.Magic | BlowTraits.Epic : t;
-        }
+        void Read(string text) => traits |= Named(text);
         if (c.Locals.Strings.TryGetValue(CountsAsLocal, out var own)) Read(own);
         foreach (var e in c.Effects)
             if (e.Tag.StartsWith(CountsAsTag, StringComparison.Ordinal)) Read(e.Tag[CountsAsTag.Length..]);

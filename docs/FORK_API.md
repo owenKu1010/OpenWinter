@@ -153,6 +153,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 368 | 需求 704：fork_natural 列 `Enh`、`Keen`、`Bypass`（该件天生武器）；fork_template `SkillVs`、`Companion`、`CompanionOffset` |
+| 367 | 需求 703：表 `fork_companionfeat`（Feat、Bonus、CapCharLevel、Kind=ANIMAL）提高动物伙伴的有效德鲁伊等级 |
 | 366 | 需求 701：规则 `PlayerQuickRebirth`（71，缺省关）；开启时玩家角色复生按 fork_rebirth `PCShortHours` 等待 |
 | 365 | 需求 696 第四批：fork_race_choice 模版行 `Count` 可写 `1+HD/4`；生物整数 `OW_TOUCH_REACH`（尺）加长接触法术距离 |
 | 364 | 需求 696 第三批：fork_template `Immune` 可写 `spell:行`；生物整数 `OW_PP_BONUS` 额外灵能点；模版 `BloodDrain` 吸到血时算喂过 `need:blood` |
@@ -4104,6 +4106,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_psibonus` | Class Base Divisor | 接口 102：Class 这个职业给灵能点（奇迹创造者，崇善之书 p.62）：（Base 职业等级＋Class 等级）÷Divisor，灵能术士 2、灵能武士 3；同一 Class 只取最好的一行，不同 Class 相加。只在 PnP 读 |
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
 | `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic Kind SizeScale Dice7 StrHalves Grab Touch；Touch＝1：这件天生武器按接触攻击打，无视护甲，巫妖之触用） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给；SizeScale 1＝NumDice／Die 填中型的，按生物体型沿 3.5 天生攻击伤害阶梯（1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6）每大一级升一阶、每小一级降一阶（不在阶梯上的骰不动；需求 358 K 提的半龙双爪与咬）；Dice7＝七种体型（极小到超巨，CREATURE_SIZE 1 到 7）各自的骰式，用 / 隔开如 1d4/1d6/1d8/2d6/2d8/2d8/4d6（填了就盖过 NumDice／Die／SizeScale，龙表每体型是固定骰不是阶梯；单一值＝每种体型都一样，**** 或 - 空着的那格＝这个体型用 NumDice／Die；需求 409）；StrHalves＝力量调整的份数（半份为单位，1＝半、2＝全、3＝一又二分之一，尾巴拍击是 3；不填＝照攻击种类：主要全额、次要半额、唯一一击一又二分之一）；Grab 1＝这件天生武器的命中才启动擒抱（咬）：该生物只要有任一 fork_natural 行填了 Grab，就只有这些行的命中启动，爪不会（擒抱本身仍由 fork_grab 的列或 OW_GRAB 决定；需求 409）；Kind＝这件天生武器叫什么（如 drain），给生物武器物品标 OW_NATURAL_KIND，fork_template 的 SpreadHit 靠它认（需求 358）；生物武器栏里的生物武器另见「生物武器栏的天生武器：主要、次要、一件打几次」 选填栏 `MaxLevel`（需求 560）：写 Class 的列，职业等级超过它就不算（空＝不限），与 MinLevel 配成区间；同一职业两列（3–8 级 1d6、9 级起 2d6）不会同时成立。 |
+| `fork_companionfeat` | Feat Bonus CapCharLevel Kind | 需求 703（只 PnP）：有该专长的生物，动物伙伴的有效德鲁伊等级加 Bonus；CapCharLevel＝1 加值不超过人物等级（已超过的不降）；Kind 只有 ANIMAL（不算魔宠）。 |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |
