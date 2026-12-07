@@ -174,6 +174,7 @@ public static class HitPoints
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
+        if (combat && target is Creature ally && ForkLuckFeats.Redirect(world, ally, damager, byType)) return 0;   // request 736-4
         ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
         // request 706-2: a damage bonus the one dealing it kept for its next damage roll
         if (damager != target.Id && world.Get(damager) is Creature dealer && byType.FirstOrDefault(x => x.Value > 0) is { Value: > 0 } first
@@ -467,6 +468,14 @@ public static class HitPoints
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
+        // Request 736-4: cheat death (once a day by its row): a blow that would kill leaves the character one short of it, stable.
+        if (target is Creature { IsPC: true } lucky && hp <= DeathThreshold(world, lucky) && ForkLuckFeats.Spend(world, lucky, "cheatdeath"))
+        {
+            Set(lucky, DeathThreshold(world, lucky) + 1);
+            if (before > 0) StartDying(world, lucky);
+            world.System<EffectSystem>().Stabilize(lucky);
+            return;
+        }
         if (target is Creature { IsPC: true } pc && hp > DeathThreshold(world, pc))
         {
             if (before > 0)

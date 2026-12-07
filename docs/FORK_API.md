@@ -32,6 +32,7 @@
 | 680 | 需求 732：3.5 再生（生物 `OW_REGEN`、`OW_REGEN_BYPASS`，只 PnP） |
 | 681 | 需求 734：①`OW_Grant` 项目 `SpellDamageFire`（还有 Acid、Cold、Electrical、Sonic）：该类型的法术伤害每个受术者每次施法多这么多；②下一次命中的一次性脚本 `OW_NEXT_HIT_SCRIPT`、`OW_NEXT_HIT_KIND` |
 | 682 | 需求 735（只 PnP）：③自己握着接触法术（`OW_HOLD_TOUCH`，或把有害的接触法术放在自己身上），下一次徒手、天生武器或视同天生武器（嫁接武器 `OW_ALSO_NATURAL`）的近战命中放出；④不占格的天生攻击 `OW_EXTRA_NATURAL` |
+| 683 | 需求 736（幸运专长，只 PnP）：玩家第一次能用幸运时会问一次（到休息为止），`rankedskill`、`unbelievable`，以及 init、damage、caster、manifester、strengthbreak、sunder、cheatdeath、redirect 的引擎掛点 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3632,6 +3633,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TRACE_PICK_GOODEVIL` | 模块整数（引擎包装写）：`OW_Trace` 读到的行为者当时善恶值（需求 706-12） |
 | `OW_TRACE_PICK_LAWCHAOS` | 同上，守序混乱值 |
 | `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |
+| `OW_UNTIL_REST_LUCKPREF_` | 需求 736：后接掷骰名（skill、init、damage…）。玩家对「到休息为止自动花幸运点」的回答：1 用、2 不用、3 正在问。`OW_LUCK_AUTO`＞0 时一律使用。脚本可直接设 1 或 2 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_MARKS` | 区域字符串（引擎写）：`cheat-mark` 标在区域上的名字，一行一个 |
 | `OW_CHEAT_FIXED` | 区域整数（引擎写）：作弊台为风／尘标记设了 `OW_WEATHER_FIXED`，标记拿掉时一起还原 |
@@ -4221,7 +4223,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand OneHandPenalty OneHandLight LoadHands SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；再乘射手所在处的重力（重 0.5、轻 2，`ForkGravity.RangeFactor`，编号 168），临时投掷的增量也是；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；OneHandPenalty（编号 504，PH p.117 的弩：轻弩 2、重弩 4；只 PnP）＝可以单手射，另一只手可以拿盾、武器或另一把弩；另一只手有东西时每次射击减这个数（两手各一把时再加双武器减值，两个减值相加）；另一只手不空就不能装填（挡下，提示要空出一只手，要自己先放下）；OneHandLight 1＝单手拿时算轻武器（轻弩），没填算单手武器（重弩）；没填 OneHandPenalty 的弩照旧要两手；LoadHands 2＝装填要空出另一只手（有 OneHandPenalty 的本来就这样；投石索 baseitems 61 填 2：单手射、没有减值，PH p.118 装填要两手）；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
 | `fork_weaponprof` | BaseItem Category Feat Also | 武器熟练类别（编号 509，PH p.113–114，只 PnP）：Category 写 Simple、Martial、Exotic（或 1、2、3）；没有对应熟练专长的人用这把武器攻击 −4（只扣攻击，不挡装备）。要的专长缺省是 46 简易、45 军用、44 异种；Feat 填了就改要那个专长；Also 另列几个同样算数的专长（空格或逗号隔开：法师、德鲁伊、僧侣、精灵这类职业／种族的几样武器熟练）。这张表的行盖过 `baseitems.2da` 的 ReqFeat0–4；没列的武器照 ReqFeat（正式资料里是空的，所以不扣）。`fork_weapons.2da` 的武器改读自己那一列 `Prof`（盖过这张表）。经典规则不看这张表。C#：`ForkWeaponProf.Feats` |
-| `fork_luck` | Feat Points Roll Cost Skills PerDay | 需求 702 幸运专长（CS，只 PnP）：每个专长每种用途一行。Points＝这个专长给的每日点数（只写在一行）；Roll＝save、save1、attack、attack1、confirm、enemyattack、enemyconfirm、skill，或只给脚本用的名字；Cost 点数；Skills＝skills.2da 行号 `;` 隔开；PerDay 这一行每天次数。save1／attack1 把天然 1 当 20 |
+| `fork_luck` | Feat Points Roll Cost Skills PerDay | 需求 702 幸运专长（CS，只 PnP）：每个专长每种用途一行。Points＝这个专长给的每日点数（只写在一行）；Roll＝save、save1、attack、attack1、confirm、enemyattack、enemyconfirm、skill、rankedskill（只限有级数的技能）、init、damage（武器伤害）、caster、manifester、strengthbreak、sunder（30 尺内敌人破坏物品得手时让它重掷）、cheatdeath（致死伤害改为离死亡差 1 并稳定，自动）、redirect（邻接盟友被武器击中改由自己承受，多 50%）、unbelievable（有幸运点时最低基本豁免 +2），或只给脚本用的名字（spelldamage、powerdamage、heal、stabilize、luckdomain：骰子在脚本里，脚本用 `OpenWinter.LuckSpend`）；Cost 点数；Skills＝skills.2da 行号 `;` 隔开；PerDay 这一行每天次数。save1／attack1 把天然 1 当 20 |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
 | `fork_natac` | Feat Bonus | 专长给的天生护甲 |
