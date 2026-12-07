@@ -13,6 +13,7 @@ public partial class Toasts : VBoxContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Instance = this;
         AddThemeConstantOverride("separation", 8);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -23,6 +24,7 @@ public partial class Toasts : VBoxContainer
 
     public void Show(string title, string body = "", string icon = "book", Color? accent = null, double seconds = 4)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         foreach (var c in GetChildren())
             if (c is Control old && old.GetMeta("key", "").AsString() == title + body) { RemoveChild(old); old.QueueFree(); }
         var color = accent ?? Palette.Accent;
@@ -71,6 +73,7 @@ public partial class AreaTitle : VBoxContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 6);
         Alignment = AlignmentMode.Center;
@@ -87,6 +90,7 @@ public partial class AreaTitle : VBoxContainer
 
     public void Show(string title, string subtitle)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (title.Length == 0) return;
         _title.Text = title;
         // Long area names shrink to fit the screen.
@@ -126,6 +130,7 @@ public partial class HudMenu : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Instance = this;
         // [ZH] 去掉按钮排背后的深色底框：只保留内边距，不画背景。
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty
@@ -174,6 +179,7 @@ public partial class HudMenu : PanelContainer
     /// <summary>Highlights a button (e.g. Character when a level-up is waiting).</summary>
     public void Attention(string name, bool on)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (_buttons.TryGetValue(name, out var b)) b.AddThemeColorOverride("icon_normal_color", on ? Palette.AccentBright : Palette.TextSecondary);
     }
 }

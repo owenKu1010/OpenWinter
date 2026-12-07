@@ -46,7 +46,7 @@ public partial class Dialogs : Control
         {
             yes.AddThemeStyleboxOverride("normal", Styles.Box(Palette.Danger.Darkened(0.25f), Palette.RadiusSmall, Palette.Danger, 1, 18, 8));
             yes.AddThemeStyleboxOverride("hover", Styles.Box(Palette.Danger, Palette.RadiusSmall, Palette.Danger.Lightened(0.2f), 1, 18, 8));
-            yes.AddThemeColorOverride("font_color", Palette.Text);
+            yes.AddThemeColorOverride("font_color", Styles.IsLight ? Palette.TextOnAccent : Palette.Text);
             yes.AddThemeColorOverride("font_hover_color", Colors.White);
         }
         row.AddChild(yes);

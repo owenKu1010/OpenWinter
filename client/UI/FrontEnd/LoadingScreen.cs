@@ -52,8 +52,9 @@ public partial class LoadingScreen : CanvasLayer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Layer = 64;
-        _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false, Theme = GameTheme.Theme };
+        _root = new Control { MouseFilter = Control.MouseFilterEnum.Stop, Visible = false, Theme = GameTheme.HudTheme };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
         _root.AddChild(new ColorRect { Color = new Color("06070a"), AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -416,6 +417,7 @@ public partial class LoadingScreen : CanvasLayer
         }
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             // 未填充部分不画底框（和旧版一致），只在整条下方垫一层很淡的底
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.28f));
             float w = Size.X * Mathf.Clamp(_shown, 0, 1);
@@ -436,6 +438,7 @@ public partial class LoadingScreen : CanvasLayer
         public override void _Process(double delta) => QueueRedraw();
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             float t = (float)(Time.GetTicksMsec() / 1000.0);
             var c = Size / 2;
             float r = Math.Min(Size.X, Size.Y) / 2 - 1.5f;

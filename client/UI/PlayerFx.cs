@@ -58,6 +58,7 @@ public partial class PlayerFx : CanvasLayer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Layer = 5;
         _strings = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 };
         AddChild(_strings);
@@ -147,6 +148,7 @@ public partial class PlayerFx : CanvasLayer
 
     void OnNotify(NotifyMessage m)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
         bool mine = m.Subject == Session.ControlledId;
@@ -486,6 +488,7 @@ public partial class PlayerFx : CanvasLayer
 
     void PostString(JsonElement d)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         int id = d.GetProperty("id").GetInt32();
         if (_posted.Remove(id, out var old)) old.Label.QueueFree();
         string text = NwnText.Strip(d.GetProperty("text").GetString() ?? "");
@@ -580,6 +583,7 @@ public partial class PlayerFx : CanvasLayer
 
     void FillRow(Container row, bool self)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var content = Session.Content;
         if (content == null) return;
         var assets = Classic.ClassicAssets.For(content);

@@ -30,6 +30,7 @@ public partial class Minimap : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         CustomMinimumSize = new Vector2(200, 204);
         MouseFilter = MouseFilterEnum.Ignore;
         var map = AreaMap.Of(Session);
@@ -150,6 +151,7 @@ public partial class Minimap : Control
 
     void DrawRing()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var c = _ring.Size / 2;
         float r = Diameter / 2;
         // Inner shadow: the map sinks into the bezel.

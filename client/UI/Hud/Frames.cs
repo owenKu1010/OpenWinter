@@ -28,6 +28,7 @@ public partial class PlayerFrame : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         // DragonUI HD 玩家框：BACKGROUND 打底 → 血条/经验填进两个框 → BORDER 压在最上层
         AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         MouseFilter = MouseFilterEnum.Stop;
@@ -115,6 +116,7 @@ public partial class PlayerFrame : PanelContainer
 
     void Refresh()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var self = State.Self;
         Visible = self != null;
         if (self == null) return;
@@ -138,6 +140,7 @@ public partial class PlayerFrame : PanelContainer
 
     public override void _Process(double delta)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (!State.CanLevelUp)
         {
             if (_glow != null) { _glow = null; _badge.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.45f), 10, Palette.AccentDim, 1, 8, 1)); }
@@ -170,6 +173,7 @@ public partial class PartyFrames : VBoxContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         AddThemeConstantOverride("separation", 6);
         MouseFilter = MouseFilterEnum.Ignore;
         State.Changed += Refresh;
@@ -205,6 +209,7 @@ public partial class PartyFrames : VBoxContainer
     /// <summary>把每个队友的效果图标重画一遍（同法术合并，最多 5 个，多的显示 +N）。</summary>
     void ApplyBuffs()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         foreach (var (id, row) in _rows)
         {
             var list = _buffList.GetValueOrDefault(id) ?? new();
@@ -255,6 +260,7 @@ public partial class PartyFrames : VBoxContainer
     /// <summary>每秒把倒计时刷一遍（服务端每秒给一次新值，这里做本地平滑）。</summary>
     public override void _Process(double delta)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (_buffTime.Count == 0) return;
         double elapsed = Time.GetTicksMsec() / 1000.0 - _buffStamp;
         foreach (var (id, timers) in _buffTime)
@@ -293,6 +299,7 @@ public partial class PartyFrames : VBoxContainer
 
     void Refresh()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var layout = string.Join(",", State.Party.Select(p => p.Id));
         if (layout != _layout)
         {
@@ -380,6 +387,7 @@ public partial class TargetFrame : PanelContainer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         Ui.Glass(this, Styles.Hud(8, Palette.Radius));
         MouseFilter = MouseFilterEnum.Ignore;
         CustomMinimumSize = new Vector2(340, 0);
@@ -410,6 +418,7 @@ public partial class TargetFrame : PanelContainer
 
     void Refresh()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var t = State.Target;
         Visible = t != null;
         if (t == null) return;

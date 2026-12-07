@@ -15,6 +15,7 @@ public partial class ConnectionFailureScreen : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (Showing || Connection is not IConnectionStatus { FailureReason: { } reason } net) return;
         Showing = true;
         GD.Print($"[client] connection failed: {reason}");

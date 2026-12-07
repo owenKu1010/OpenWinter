@@ -10,10 +10,11 @@ namespace OpenWinter.Client.UI.Kit;
 public static class Fonts
 {
     static readonly Dictionary<string, FontFile?> Files = new();
-    static readonly Dictionary<(string, int, float), Font> Variants = new();
+    static readonly Dictionary<(string, int, float, bool), Font> Variants = new();
 
-    public static Font Display => Get("Cinzel.ttf", 600, 1.2f);
-    public static Font DisplayBold => Get("Cinzel.ttf", 700, 1.5f);
+    /// <summary>Titles. In skins with serif titles (handbook, stone) Chinese falls back to a Song/serif face, not the sans.</summary>
+    public static Font Display => Get("Cinzel.ttf", 600, 1.2f, UiSkin.Active.SerifTitles);
+    public static Font DisplayBold => Get("Cinzel.ttf", 700, 1.5f, UiSkin.Active.SerifTitles);
     public static Font Ui => Get("Inter.ttf", 440);
     public static Font UiMedium => Get("Inter.ttf", 520);
     public static Font UiBold => Get("Inter.ttf", 650);
@@ -21,9 +22,9 @@ public static class Fonts
     public static Font ReadingBold => Get("EBGaramond.ttf", 620);
     public static Font ReadingItalic => Get("EBGaramond-Italic.ttf", 430);
 
-    static Font Get(string file, int weight, float tracking = 0)
+    static Font Get(string file, int weight, float tracking = 0, bool serifCjk = false)
     {
-        if (Variants.TryGetValue((file, weight, tracking), out var cached)) return cached;
+        if (Variants.TryGetValue((file, weight, tracking, serifCjk), out var cached)) return cached;
         Font result;
         if (LoadFile(file) is { } baseFont)
         {
@@ -31,11 +32,36 @@ public static class Fonts
             var ts = TextServerManager.GetPrimaryInterface();
             v.VariationOpentype = new Godot.Collections.Dictionary { { ts.NameToTag("wght"), weight } };
             if (tracking != 0) v.SpacingGlyph = (int)Math.Round(tracking);
+            // A variation with fallbacks of its own uses those instead of its base font's.
+            if (serifCjk && Override == null) v.Fallbacks = SerifFallbacks(weight);
             result = v;
         }
         else result = ThemeDB.FallbackFont;
-        Variants[(file, weight, tracking)] = result;
+        Variants[(file, weight, tracking, serifCjk)] = result;
         return result;
+    }
+
+    /// <summary>
+    /// Chinese title faces: Source Han Serif SC when it ships in Assets/Fonts (SourceHanSerifSC.otf, a subset,
+    /// OFL), else the system's serif CJK face (SimSun is on every Windows), then the sans for anything missing.
+    /// </summary>
+    static Godot.Collections.Array<Font> SerifFallbacks(int weight)
+    {
+        var list = new Godot.Collections.Array<Font>();
+        if (LoadFile("SourceHanSerifSC.otf", quiet: true) is { } shipped)
+        {
+            var v = new FontVariation { BaseFont = shipped };
+            v.VariationOpentype = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("wght"), weight } };
+            list.Add(v);
+        }
+        list.Add(new SystemFont
+        {
+            FontNames = new[] { "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", "NSimSun", "Songti SC" },
+            FontWeight = weight >= 650 ? 700 : 600,
+        });
+        list.Add(new SystemFont { FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC" } });
+        list.Add(ThemeDB.FallbackFont);
+        return list;
     }
 
     static bool _overrideChecked;
@@ -60,7 +86,7 @@ public static class Fonts
         }
     }
 
-    static FontFile? LoadFile(string file)
+    static FontFile? LoadFile(string file, bool quiet = false)
     {
         if (Override is { } skin) return skin;
         if (Files.TryGetValue(file, out var f)) return f;
@@ -87,7 +113,7 @@ public static class Fonts
             var cjk = new SystemFont { FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC" } };
             font.Fallbacks = new Godot.Collections.Array<Font> { cjk, ThemeDB.FallbackFont };
         }
-        else GD.PrintErr($"[ui] font {file} not found; using the default");
+        else if (!quiet) GD.PrintErr($"[ui] font {file} not found; using the default");
         Files[file] = font;
         return font;
     }

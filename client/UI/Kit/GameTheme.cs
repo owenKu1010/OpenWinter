@@ -9,10 +9,23 @@ namespace OpenWinter.Client.UI.Kit;
 /// </summary>
 public static class GameTheme
 {
-    static Theme? _theme;
+    static Theme? _theme, _hudTheme;
     static bool _installed;
 
-    public static Theme Theme => _theme ??= Build();
+    /// <summary>
+    /// The theme for windows and everything not on the HUD: window pages in game, the HUD surface while the
+    /// main menu is up (<see cref="Palette.Base"/>).
+    /// </summary>
+    public static Theme Theme => Palette.Base == Surface.Hud ? HudTheme : WindowTheme;
+
+    /// <summary>The theme for window pages.</summary>
+    public static Theme WindowTheme => _theme ??= Build(Surface.Window);
+
+    /// <summary>
+    /// The theme for HUD pieces (frames, action bar, chat, minimap): the skin's HUD surface. Same as
+    /// <see cref="Theme"/> in skins whose two surfaces match (original, dungeon stone).
+    /// </summary>
+    public static Theme HudTheme => _hudTheme ??= UiSkin.Active.Hud == UiSkin.Active.Window ? WindowTheme : Build(Surface.Hud);
 
     /// <summary>
     /// 字号变了（选项 → 界面 → 字体大小）：重建主题，并把它换给已经存在的窗口 / 顶层控件。
@@ -22,14 +35,19 @@ public static class GameTheme
     public static void Rebuild(SceneTree? tree)
     {
         var old = _theme;
+        var oldHud = _hudTheme;
         _theme = null;
+        _hudTheme = null;
         var theme = Theme;
+        var hud = HudTheme;
+        var page = WindowTheme;
         if (tree == null) return;
         tree.Root.Theme = theme;
         foreach (var node in tree.Root.FindChildren("*", "", true, false))
         {
-            if (node is Control c && c.Theme == old) c.Theme = theme;
-            else if (node is Window w && w.Theme == old) w.Theme = theme;
+            if (node is Control c && c.Theme != null && (c.Theme == old || c.Theme == oldHud))
+                c.Theme = IsHudPiece(c) || (c.Theme == oldHud && oldHud != old) ? hud : c.Theme == old ? page : theme;
+            else if (node is Window w && w.Theme != null && w.Theme == old) w.Theme = theme;
         }
     }
 
@@ -45,14 +63,20 @@ public static class GameTheme
         _installed = true;
         tree.NodeAdded += node =>
         {
-            if (node is Control c && c.GetParent() is not Control && c.Theme == null) c.Theme = Theme;
+            // HUD pieces (children of the HUD layer that aren't game windows) take the HUD surface's theme.
+            if (node is Control c && c.GetParent() is not Control && c.Theme == null)
+                c.Theme = IsHudPiece(c) ? HudTheme : Theme;
             // Popups (menus, tooltips, dialogs) are windows of their own and don't inherit either.
             else if (node is Window w && w.Theme == null) w.Theme = Theme;
         };
     }
 
-    static Theme Build()
+    /// <summary>A HUD piece: a top-level control on the HUD layer that isn't a game window.</summary>
+    static bool IsHudPiece(Control c) => c.GetParent() is OpenWinter.Client.UI.Hud && c is not OpenWinter.Client.UI.UiTheme.Window;
+
+    static Theme Build(Surface surface)
     {
+        using var _ = Palette.On(surface);
         var t = new Theme { DefaultFont = Fonts.Ui, DefaultFontSize = Palette.FontBody };
         var text = Palette.Text;
 
@@ -96,14 +120,14 @@ public static class GameTheme
         t.SetTypeVariation("GhostButton", "Button");
         ButtonStyles(t, "GhostButton",
             Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 8, 5),
-            Styles.Box(new Color(1, 1, 1, 0.06f), Palette.RadiusSmall, null, 0, 8, 5),
-            Styles.Box(new Color(1, 1, 1, 0.1f), Palette.RadiusSmall, null, 0, 8, 5),
+            Styles.Box(Tint(0.06f), Palette.RadiusSmall, null, 0, 8, 5),
+            Styles.Box(Tint(0.1f), Palette.RadiusSmall, null, 0, 8, 5),
             Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 8, 5),
             Palette.TextSecondary, Palette.AccentBright);
 
         // Menu rows (main menu, game menu): large, left aligned, highlighted bar on hover.
         t.SetTypeVariation("MenuRow", "Button");
-        var menuHover = Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.12f), Palette.RadiusSmall, null, 0, 18, 10);
+        var menuHover = Styles.Box(Palette.Accent with { A = 0.12f }, Palette.RadiusSmall, null, 0, 18, 10);
         menuHover.BorderColor = Palette.Accent;
         menuHover.BorderWidthLeft = 3;
         ButtonStyles(t, "MenuRow",
@@ -114,13 +138,13 @@ public static class GameTheme
         t.SetFontSize("font_size", "MenuRow", Palette.Scaled(19));
 
         // ---- text fields
-        var field = Styles.Box(new Color(0, 0, 0, 0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 10, 7);
-        var fieldFocus = Styles.Box(new Color(0, 0, 0, 0.45f), Palette.RadiusSmall, Palette.Accent, 1, 10, 7);
+        var field = Styles.Box(Shade(0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 10, 7);
+        var fieldFocus = Styles.Box(Shade(0.45f), Palette.RadiusSmall, Palette.Accent, 1, 10, 7);
         foreach (var type in new[] { "LineEdit", "TextEdit" })
         {
             t.SetStylebox("normal", type, field);
             t.SetStylebox("focus", type, fieldFocus);
-            t.SetStylebox("read_only", type, Styles.Box(new Color(0, 0, 0, 0.2f), Palette.RadiusSmall, Palette.Line, 1, 10, 7));
+            t.SetStylebox("read_only", type, Styles.Box(Shade(0.2f), Palette.RadiusSmall, Palette.Line, 1, 10, 7));
             t.SetColor("font_color", type, text);
             t.SetColor("font_placeholder_color", type, Palette.TextMuted);
             t.SetColor("caret_color", type, Palette.AccentBright);
@@ -145,9 +169,9 @@ public static class GameTheme
         // ---- scroll bars: thin, rounded, brighter on hover
         foreach (var type in new[] { "VScrollBar", "HScrollBar" })
         {
-            t.SetStylebox("scroll", type, Styles.Box(new Color(1, 1, 1, 0.03f), 4, null, 0, 3, 3));
-            t.SetStylebox("scroll_focus", type, Styles.Box(new Color(1, 1, 1, 0.03f), 4, null, 0, 3, 3));
-            t.SetStylebox("grabber", type, Styles.Box(new Color(1, 1, 1, 0.16f), 4, null, 0, 3, 3));
+            t.SetStylebox("scroll", type, Styles.Box(Tint(0.03f), 4, null, 0, 3, 3));
+            t.SetStylebox("scroll_focus", type, Styles.Box(Tint(0.03f), 4, null, 0, 3, 3));
+            t.SetStylebox("grabber", type, Styles.Box(Tint(0.16f), 4, null, 0, 3, 3));
             t.SetStylebox("grabber_highlight", type, Styles.Box(Palette.AccentDim, 4, null, 0, 3, 3));
             t.SetStylebox("grabber_pressed", type, Styles.Box(Palette.Accent, 4, null, 0, 3, 3));
             foreach (var icon in new[] { "increment", "decrement", "increment_highlight", "decrement_highlight", "increment_pressed", "decrement_pressed" })
@@ -161,7 +185,7 @@ public static class GameTheme
         var tabIdle = Styles.Box(Colors.Transparent, 0, null, 0, 14, 8);
         tabIdle.BorderColor = Palette.Line;
         tabIdle.BorderWidthBottom = 1;
-        var tabHover = Styles.Box(new Color(1, 1, 1, 0.04f), 0, null, 0, 14, 8);
+        var tabHover = Styles.Box(Tint(0.04f), 0, null, 0, 14, 8);
         tabHover.BorderColor = Palette.AccentDim;
         tabHover.BorderWidthBottom = 1;
         foreach (var type in new[] { "TabContainer", "TabBar" })
@@ -181,7 +205,7 @@ public static class GameTheme
         t.SetStylebox("tabbar_background", "TabContainer", new StyleBoxEmpty());
 
         // ---- popups and dropdowns
-        var popup = Styles.Box(new Color("10121af8"), 8, Palette.LineStrong, 1, 6, 6, shadow: 16);
+        var popup = Styles.Box(UiSkin.Active == UiSkin.Original ? new Color("10121af8") : Palette.Bg1 with { A = 0.98f }, 8, Palette.LineStrong, 1, 6, 6, shadow: 16);
         t.SetStylebox("panel", "PopupMenu", popup);
         t.SetStylebox("hover", "PopupMenu", Styles.Box(Palette.Accent with { A = 0.16f }, 5, null, 0, 8, 4));
         t.SetColor("font_color", "PopupMenu", text);
@@ -205,10 +229,10 @@ public static class GameTheme
         foreach (var type in new[] { "OptionButton", "MenuButton" })
         {
             ButtonStyles(t, type,
-                Styles.Box(new Color(0, 0, 0, 0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 10, 7),
-                Styles.Box(new Color(0, 0, 0, 0.45f), Palette.RadiusSmall, Palette.AccentDim, 1, 10, 7),
-                Styles.Box(new Color(0, 0, 0, 0.45f), Palette.RadiusSmall, Palette.Accent, 1, 10, 7),
-                Styles.Box(new Color(0, 0, 0, 0.2f), Palette.RadiusSmall, Palette.Line, 1, 10, 7),
+                Styles.Box(Shade(0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 10, 7),
+                Styles.Box(Shade(0.45f), Palette.RadiusSmall, Palette.AccentDim, 1, 10, 7),
+                Styles.Box(Shade(0.45f), Palette.RadiusSmall, Palette.Accent, 1, 10, 7),
+                Styles.Box(Shade(0.2f), Palette.RadiusSmall, Palette.Line, 1, 10, 7),
                 text, Palette.AccentBright);
         }
         t.SetIcon("arrow", "OptionButton", Svg(Chevron, 14, Palette.TextSecondary));
@@ -238,21 +262,21 @@ public static class GameTheme
 
         foreach (var type in new[] { "HSlider", "VSlider" })
         {
-            t.SetStylebox("slider", type, Styles.Box(new Color(1, 1, 1, 0.1f), 3, null, 0, 0, 2));
+            t.SetStylebox("slider", type, Styles.Box(Tint(0.1f), 3, null, 0, 0, 2));
             t.SetStylebox("grabber_area", type, Styles.Box(Palette.AccentDim, 3, null, 0, 0, 2));
             t.SetStylebox("grabber_area_highlight", type, Styles.Box(Palette.Accent, 3, null, 0, 0, 2));
             t.SetIcon("grabber", type, Svg(Knob, 18));
             t.SetIcon("grabber_highlight", type, Svg(KnobHover, 18));
             t.SetIcon("grabber_disabled", type, Svg(Knob, 18, new Color(1, 1, 1, 0.4f)));
         }
-        t.SetStylebox("background", "ProgressBar", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 0, 0));
+        t.SetStylebox("background", "ProgressBar", Styles.Box(Shade(0.4f), 4, Palette.Line, 1, 0, 0));
         t.SetStylebox("fill", "ProgressBar", Styles.Box(Palette.Accent, 4, null, 0, 0, 0));
         t.SetColor("font_color", "ProgressBar", text);
 
         // ---- lists and trees
         var listBg = Styles.Inset(6);
         var selected = Styles.Box(Palette.Accent with { A = 0.18f }, 5, Palette.AccentDim, 1, 6, 4);
-        var hovered = Styles.Box(new Color(1, 1, 1, 0.05f), 5, null, 0, 6, 4);
+        var hovered = Styles.Box(Tint(0.05f), 5, null, 0, 6, 4);
         t.SetStylebox("panel", "ItemList", listBg);
         t.SetStylebox("focus", "ItemList", new StyleBoxEmpty());
         t.SetStylebox("selected", "ItemList", selected);
@@ -284,6 +308,12 @@ public static class GameTheme
 
         return t;
     }
+
+    /// <summary>A faint wash that lifts a control off its surface: white on dark surfaces, ink on paper.</summary>
+    static Color Tint(float a) => Styles.IsLight ? Palette.Text with { A = a * 1.2f } : new Color(1, 1, 1, a);
+
+    /// <summary>A recessed fill (fields, tracks): black on dark surfaces, a light ink shade on paper.</summary>
+    static Color Shade(float a) => Styles.IsLight ? Palette.Text with { A = a * 0.22f } : new Color(0, 0, 0, a);
 
     static void Variation(Theme t, string name, string baseType, Font font, int size, Color color)
     {

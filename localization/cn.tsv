@@ -688,6 +688,10 @@ Interface style	界面样式
 Interface scale	界面缩放
 Classic	经典
 Modern	现代
+Interface skin	界面皮肤
+The look of the modern interface: Original is brass on near-black; Adventurer's Handbook prints windows like a character sheet on a deep blue table; Dungeon Stone carves them in slate with torchlight. Windows that are already open take it when they are next opened.	现代界面的外观：“原版”是近黑底配黄铜色；“冒险者手册”把窗口印成摊在深蓝桌布上的角色纸；“地城石刻”是板岩石刻配火把光。已经打开的窗口要重新打开后才换上。
+Adventurer's Handbook	冒险者手册
+Dungeon Stone	地城石刻
 Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.	经典是原版游戏界面（用原版美术绘制）；现代是 OpenWinter 重新设计的界面。下一个菜单或下一局游戏起生效。
 Quality	画质
 Quality preset	画质预设

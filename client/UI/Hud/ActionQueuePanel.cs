@@ -31,6 +31,7 @@ public partial class ActionQueuePanel : HBoxContainer
 
     void Refresh()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         string key = string.Join(',', State.Queue.Select(a => $"{a.Id}:{a.Action}:{a.Icon}"));
         if (key == _shown) return;
         _shown = key;
