@@ -319,6 +319,7 @@ public static partial class CreatureRules
         // A bonded companion's own affairs move on with each rest (Dragonkith's lair troubles).
         if (c.Locals.Objects.ContainsKey(Combat.ForkCompanion.DragonLocal)) w.Scripts?.Run(Combat.ForkCompanion.RestScript, c.Id);
         ForkRaceWords.OnRest(w, c);
+        ForkLegacyCost.Rested(w, c);   // request 760
         w.MarkChanged(c);
     }
 

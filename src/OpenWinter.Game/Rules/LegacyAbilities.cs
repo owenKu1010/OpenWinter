@@ -426,6 +426,13 @@ public static partial class LegacyAbilities
                 _ => Property(w, k["ITEM_PROPERTY_AC_BONUS"], -1, value),
             });
         }
+        // Request 760: an enhancement slot of one's own making that gives a special ability instead.
+        foreach (var e in open.Where(e => e.Ability.Kind == "PROP" && e.Ability.Param1 is "enh_weapon" or "enh_armor"))
+            if (item.Locals.Strings.GetValueOrDefault(LegacyDiscovery.SpecialLocal + e.Index) is { Length: > 0 } spec && ItemEnchanting.Parse(spec) is { } special)
+            {
+                special.Tag = PropertyTag;
+                list.Add(special);
+            }
         foreach (var e in open.Where(e => e.Ability.Kind == "PROP"))
         {
             // what the maker chose with the ability (a skill, an ability score, a kind of energy)

@@ -36,8 +36,8 @@ public static class LegacyDiscovery
     /// <summary>The property of a slot that gives a special ability instead of an enhancement (item local string + slot number).</summary>
     public const string SpecialLocal = "OW_LEG_X";
 
-    /// <summary>False until the engine puts those properties on (interface request: legacy special abilities).</summary>
-    public static readonly bool SpecialsApplied = false;
+    /// <summary>The engine puts those properties on (request 760).</summary>
+    public static readonly bool SpecialsApplied = true;
 
     /// <summary>The abilities that ask which one: the kinds of choice and, for the fixed ones, their names (skills come from skills.2da).</summary>
     public static readonly string[] AbilityNames = ["力量", "敏捷", "体质", "智力", "感知", "魅力"];
