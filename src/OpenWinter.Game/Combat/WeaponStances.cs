@@ -47,7 +47,7 @@ public static class WeaponStances
     /// held out like a one-handed weapon, else it keeps the crossbow stance.
     /// </summary>
     public static Stance For(TwoDA baseItems, int creatureSize, int right, int left, Func<int, bool>? chainAnimated = null,
-        bool monkeyGrip = false, Func<int, bool>? oneHandShooter = null)
+        bool monkeyGrip = false, Func<int, bool>? oneHandShooter = null, Func<int, ForkGunFx.Row?>? gun = null)
     {
         bool Valid(int row) => row >= 0 && row < baseItems.RowCount;
         int Wield(int row) => Valid(row) ? baseItems.GetInt(row, "WeaponWield", 0) : 0;
@@ -67,6 +67,15 @@ public static class WeaponStances
         {
             prefix = Unarmed;
             ready = "nwreadyr";
+        }
+        else if (gun?.Invoke(right) is { } firearm && (firearm.Ready.Length > 0 || firearm.Shot.Length > 0))
+        {
+            // request 631: a firearm holds and fires as its fork_gunfx row says
+            prefix = "";
+            ready = firearm.Ready.Length > 0 ? firearm.Ready : "xbowrdy";
+            shot = firearm.Shot.Length > 0 ? firearm.Shot : "xbowshot";
+            if (firearm.Idle.Length > 0) idle.Add(firearm.Idle);
+            if (firearm.Walk.Length > 0) { walk.Add(firearm.Walk); run.Add(firearm.Walk.Replace("walk_", "run_")); }
         }
         else if (wield == CombatK.WieldBow)
         {
