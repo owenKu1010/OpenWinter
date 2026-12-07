@@ -162,6 +162,26 @@ public static partial class CreatureRules
     /// </summary>
     public static int FeatSaveBonus(World w, Creature c, int saveType) => FeatSaveBonusFor(w, c, saveType, -1);
 
+    static string CasterAlign(OpenWinter.Aurora.Formats.TwoDA t, int row) => t.ColumnIndex("CasterAlign") >= 0 && t.Get(row, "CasterAlign") is var a && a != "****" ? a.Trim() : "";
+
+    /// <summary>
+    /// Request 637 item 3 (Complete Mage p.43, Fiendish heritage): the fork_feat_save rows with a CasterAlign column (Good, Evil, Lawful, Chaotic) add
+    /// their Bonus to any saving throw against what a creature of that alignment does (tabletop rules; SaveType, Spells and School of such a row are ignored).
+    /// </summary>
+    public static int FeatSaveVersus(World w, Creature c, GameObject? versus)
+    {
+        if (versus is not Creature source || !ForkRaceGaps.Tabletop(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_save");
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int align = CasterAlign(t, r).ToLowerInvariant() switch { "good" => NwRules.AlignGood, "evil" => NwRules.AlignEvil, "lawful" => NwRules.AlignLawful, "chaotic" => NwRules.AlignChaotic, _ => 0 };
+            if (align != 0 && t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, c, feat, ignoreUses: true) && Combat.CombatSystem.OfAlignment(source, align))
+                total += t.GetInt(r, "Bonus", 0);
+        }
+        return total;
+    }
+
     /// <summary>The fork_feat_save rows for a kind of saving throw, or (spell 0 or more) the ones for saves against that spell.</summary>
     public static int FeatSaveBonusFor(World w, Creature c, int saveType, int spell)
     {
@@ -174,6 +194,7 @@ public static partial class CreatureRules
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!tabletop && t.GetInt(r, "Pnp", 1) != 0) continue;
+            if (CasterAlign(t, r).Length > 0) continue;   // request 637: those go by who the save is against (FeatSaveVersus)
             // a row is for a kind of saving throw, or else for spells (a list of them, or a school)
             int type = t.GetInt(r, "SaveType", -1);
             if (type >= 0) { if (spell >= 0 || type != saveType) continue; }
@@ -289,7 +310,7 @@ public static partial class CreatureRules
             + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus) + LucidBuffer(w, target, saveType == NwRules.SaveTypeMind) + (saveType == NwRules.SaveTypeMind && target is Creature mastered ? ForkFamiliar.MasterSaveBonus(w, mastered, -1, mindSave: true) : 0) + Combat.AntiPaladinRules.FearSavePenalty(w, target, saveType);
         if (target is Creature warned) bonus += ForkLanguageExtras.TakeSave(w, warned, versus);   // request 349 X1
         if (target is Creature lucky) bonus += ForkOnceBonus.TakeNext(w, lucky, "SAVE", versus);   // request 470 item 6: OW_NEXT_ROLL_BONUS_SAVE, added to the next save and spent
-        if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType);
+        if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType) + FeatSaveVersus(w, saver, versus);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
