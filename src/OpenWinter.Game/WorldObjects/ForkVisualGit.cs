@@ -4,8 +4,10 @@ using OpenWinter.Game.Objects;
 namespace OpenWinter.Game.WorldObjects;
 
 /// <summary>
-/// A placeable's visual transforms in the area file (request 394). The GIT placeable struct carries them as flat
-/// floats of OpenWinter's own (the repository has no record of how NWN:EE names them, so these are ours):
+/// An object's visual transforms in the area file. Modules made for NWN:EE carry them in the object's struct as
+/// VisTransformList (one entry per Scope; each channel a struct whose ValueTo is where it ends up) or, from older
+/// builds, as a VisualTransform struct of plain floats; both are read.
+/// OpenWinter's own flat floats (request 394) win over those, and are what a placeable is written back with:
 /// OwScale (uniform; OBJECT_VISUAL_TRANSFORM_SCALE 10), OwScaleX / OwScaleY / OwScaleZ (per axis, channels 11 to 13),
 /// OwRotateX / OwRotateY / OwRotateZ (degrees, 21 to 23), OwTranslateX / OwTranslateY / OwTranslateZ (metres, 31 to 33).
 /// Only the base scope (0) is kept. A field left out is the channel's default; fields this code does not know stay in
@@ -24,28 +26,73 @@ public static class ForkVisualGit
         (31, "OwTranslateX"), (32, "OwTranslateY"), (33, "OwTranslateZ"),
     ];
 
-    /// <summary>Reads the fields of a GIT or UTP struct into the placeable's base-scope transforms (none when none is set).</summary>
-    public static void Load(Placeable p, GffStruct s)
+    /// <summary>The channels NWN:EE names, besides the three scales.</summary>
+    static readonly (int Transform, string Field)[] Original =
+    [
+        (21, "RotateX"), (22, "RotateY"), (23, "RotateZ"),
+        (31, "TranslateX"), (32, "TranslateY"), (33, "TranslateZ"), (40, "AnimationSpeed"),
+    ];
+
+    /// <summary>The transforms a GIT or UTP struct carries in NWN:EE's own fields: only channels away from their defaults.</summary>
+    static IEnumerable<(int Scope, int Transform, float Value)> FromOriginal(GffStruct s)
     {
+        var entries = s.GetList("VisTransformList").Select(e => ((int)e.GetInt("Scope"), e)).ToList();
+        if (entries.Count == 0 && s.GetStruct("VisualTransform") is { } older) entries.Add((Scope, older));
+        foreach (var (scope, e) in entries)
+        {
+            float Read(string field, float def)
+            {
+                float v = e.GetStruct(field) is { } lerp ? lerp.GetFloat("ValueTo", def) : e.GetFloat(field, def);
+                return float.IsFinite(v) ? v : def;
+            }
+            float x = Read("ScaleX", 1), y = Read("ScaleY", 1), z = Read("ScaleZ", 1);
+            // The same factor on all three axes is the object's scale, as GetObjectVisualTransform reports it.
+            if (x == y && y == z) { if (x != 1) yield return (scope, 10, x); }
+            else
+            {
+                if (x != 1) yield return (scope, ScaleX, x);
+                if (y != 1) yield return (scope, ScaleY, y);
+                if (z != 1) yield return (scope, ScaleZ, z);
+            }
+            foreach (var (transform, field) in Original)
+            {
+                float def = transform == 40 ? 1 : 0, v = Read(field, def);
+                if (v != def) yield return (scope, transform, v);
+            }
+        }
+    }
+
+    /// <summary>Reads the fields of a GIT or UTP struct into the object's transforms (none when none is set).</summary>
+    public static void Load(GameObject o, GffStruct s)
+    {
+        foreach (var (scope, transform, value) in FromOriginal(s)) Keep(o, scope, transform, value);
         foreach (var (transform, field) in Channels)
         {
             if (!s.Has(field)) continue;
             float value = s.GetFloat(field, VisualTransform.Default(transform));
-            if (!float.IsFinite(value) || value == VisualTransform.Default(transform)) continue;
-            p.VisualTransforms ??= new();
-            p.VisualTransforms[(Scope, transform)] = new VisualTransform { From = value, To = value };
+            if (!float.IsFinite(value)) continue;
+            if (value != VisualTransform.Default(transform)) Keep(o, Scope, transform, value);
+            else o.VisualTransforms?.Remove((Scope, transform));
         }
+    }
+
+    static void Keep(GameObject o, int scope, int transform, float value)
+    {
+        o.VisualTransforms ??= new();
+        o.VisualTransforms[(scope, transform)] = new VisualTransform { From = value, To = value };
     }
 
     /// <summary>Writes the placeable's base-scope transforms (where they now are, at the end of any lerp) into its struct.</summary>
     public static void Write(Placeable p, GffStruct s)
     {
+        var original = FromOriginal(s).Where(t => t.Scope == Scope).Select(t => t.Transform).ToHashSet();
         foreach (var (transform, field) in Channels)
         {
             float def = VisualTransform.Default(transform);
             float value = p.VisualTransforms != null && p.VisualTransforms.TryGetValue((Scope, transform), out var vt) ? vt.To : def;
             var f = s.Field(field);
-            if (f == null) { if (value != def) s.SetFloat(field, value); continue; }
+            // A channel the module's own fields set and a script has since put back is written too, or it would return.
+            if (f == null) { if (value != def || original.Contains(transform)) s.SetFloat(field, value); continue; }
             if (f.Type == GffType.Double) f.Value = (double)value;
             else { f.Type = GffType.Float; f.Value = value; }
         }
