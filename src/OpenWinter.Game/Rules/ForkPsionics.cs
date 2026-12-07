@@ -105,12 +105,28 @@ public static class ForkPsionics
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
         int raw = Math.Max(level, lent);
+        // Practiced Manifester (XPH): +4 manifester levels in its class, never past the character's Hit Dice. PRC adds it in
+        // psi_inc_core PracticedManifesting; the engine's own psionics left it out (player report 12-07: psion 6 / ectopic adept 5
+        // / fighter 1 manifested at 10, not 12).
+        if (level > 0) raw += PracticedManifester(w, c, cls, raw);
         // request 452: a pact paid takes levels off, but a manifester stays one
         if (raw > 0 && ForkRaceGaps.Tabletop(w)) raw = Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c));
         if (raw > 0) raw = Math.Max(1, raw - ForkLegacyCost.ManifesterLevel(c));   // 697
         // request 668 (XPH Schism): the second mind manifests six levels lower
         return c.Locals.Ints.GetValueOrDefault(SchismMind) != 0 ? Math.Max(0, raw - 6) : raw;
     }
+
+    /// <summary>PRC's Practiced Manifester feats (prc_feat_const.nss) by class row; both psionics use PRC's class rows.</summary>
+    static readonly Dictionary<int, int> PracticedManifesterFeats = new()
+    {
+        [PrcPsionics.Psion] = 24250, [PrcPsionics.Psywar] = 24251, [PrcPsionics.Wilder] = 24252,
+        [PrcPsionics.Warmind] = 24253, [PrcPsionics.FistOfZuoken] = 24254, [PrcPsionics.PsychicRogue] = 24264,
+    };
+
+    /// <summary>What Practiced Manifester adds to <paramref name="level"/> of <paramref name="cls"/>: the Hit Dice less that level, 0 to 4, with the class's feat.</summary>
+    public static int PracticedManifester(World w, Creature c, int cls, int level) =>
+        PracticedManifesterFeats.TryGetValue(cls, out int feat) && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)
+            ? Math.Clamp(c.TotalLevel - level, 0, 4) : 0;
 
     /// <summary>
     /// Request 668, XPH Schism: while the creature int <see cref="Schism"/> is 1 a second mind manifests one more
