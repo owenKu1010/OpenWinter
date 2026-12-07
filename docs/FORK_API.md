@@ -4498,7 +4498,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 传古专长（第二章），按 feat.2da 的 LABEL 认：`ZH_LegacyChannel`、`ZH_LegacyCurative`、`ZH_LegacyEmpower`、`ZH_LegacyFocus`、`ZH_LegacyMaster`、`ZH_LegacyQuicken`、`ZH_LegacyTransfer`；可重复选的另加带数字的行（`ZH_LegacyCurative2`…），每多一行多指定一项能力。引导：直觉动作用掉一项次数全满的能力，攻击、豁免、技能 +2／+4／+6 一轮（属性检定没有对应效果）。治愈：启动指定能力时回 5／10／25 生命。强效、瞬发：指定能力各每天 3 次。专注：传古能力 DC +1。大师：每天 1 次，1 小时内按高一级算解锁（仪式仍要做过），新解锁的能力次数用完就结束。转移：标准动作碰另一件魔法物品，24 小时内由它的穿戴者用剩下的次数；每天 1 次，做过次级、高级仪式各多 1 次，每次不同能力。专长的先决条件由专长表自己写。
 - 对应请求：`legacy-use` 另收 `empower`、`quicken`；`legacy-feat-pick { i, feat }`、`legacy-channel { i }`、`legacy-master {}`、`legacy-transfer { i, item }`；`legacy-open` 另回 `master`、`masterActive`、`canTransfer`，每项能力回 `lent`（转移来的，i 从 100 起）、`picks`（现在可指定给哪些专长）。
 - PRC8 自己启动的能力（Kind＝PRC）：可以引导，治愈、强效、瞬发、转移碰不到。
-- 还没做：`wizardry`、`dr_ranged` 两种 PROP 代号；换掉 PRC8 常驻属性只清传古物品和生物皮上的（弹药、项链格上的不清），PRC8 用复合加值叠出来的差额不补回。客户端的传古页还没有能力栏。
+- 还没做：`wizardry`、`dr_ranged` 两种 PROP 代号；换掉 PRC8 常驻属性只清传古物品和生物皮上的（弹药、项链格上的不清），PRC8 用复合加值叠出来的差额不补回。客户端传古页的能力栏在 `LegacyWindow.Abilities.cs`；传古转移还没有按钮（`legacy-transfer` 只有服务器端）。
 
 ## 传古个人代价（需求 697）
 
