@@ -297,7 +297,13 @@ public sealed partial class ForkTemplates
 
     /// <summary>A Subtype one of the creature's templates adds.</summary>
     public static bool AddsSubtype(World w, Creature c, string subtype) =>
-        Rows(w, c).Any(row => List(Cell(w, row, "Subtype")).Contains(subtype, StringComparer.OrdinalIgnoreCase));
+        Rows(w, c).Any(row => List(Cell(w, row, "Subtype")).Any(entry =>
+        {
+            // request 780: "Extraplanar@Outsider", the subtype only where the creature's race (or type) is that
+            var parts = entry.Split('@', 2, StringSplitOptions.TrimEntries);
+            return parts[0].Equals(subtype, StringComparison.OrdinalIgnoreCase) && (parts.Length == 1
+                || w.Resources.TwoDA("racialtypes").Get(c.Race, "Label").Equals(parts[1], StringComparison.OrdinalIgnoreCase));
+        }));
 
     /// <summary>AC and Init, as typed bonuses that follow the creature's templates and ability scores.</summary>
     static void SyncBonuses(World w, Creature c)
