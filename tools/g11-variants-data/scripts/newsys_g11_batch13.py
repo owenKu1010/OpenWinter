@@ -120,4 +120,21 @@ wr('fork_feat_grant', ['Feat', 'Item', 'Type', 'Amount', 'Cond'], [
     (28519, 'Str', '', 2, _HP + ';Class:0:20'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:20'),
 ])
 # 614（J3）：图腾显现·狼（CC）生存检定 +2（技能行 39）
-wr('fork_feat_skill', ['Feat', 'Skill', 'Amount'], [(29058, 39, 2)])
+# 复仇者德鲁伊的狂暴次数（Feat Class Level MinLevel Uses；德鲁伊＝职业行 3）
+wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1)])
+
+# ---- UA 偏好自然环境（巡林客）：每种环境一个标记专长，站在该地形时 躲藏5 聆听6 潜行8 侦察17 生存39 与知识自然51（地下用知识地城52）+2 ----
+# 引擎地形没有森林／沙漠的亚种之分：寒带沙漠（冻原）用 Frozen，温带与热带沙漠用 Desert，森林合成一个。Terrain 条件要 zh-api-combat。
+ENV = [(28866, 'Aquatic', '水生'), (28867, 'Frozen', '寒带沙漠(冻原)'), (28868, 'Desert', '温带与热带沙漠'), (28869, 'Forest', '森林'),
+       (28870, 'Hills', '丘陵'), (28871, 'Marsh', '湿地'), (28872, 'Mountain', '山地'), (28873, 'Plains', '平原'), (28874, 'Underground', '地下')]
+wr('fork_feat_skill', ['Feat', 'Skill', 'Amount', 'Cond'], [(29058, 39, 2, '')] + [
+    (f, sk, 2, 'Terrain:' + t) for f, t, _ in ENV for sk in (5, 6, 8, 17, 39, 52 if t == 'Underground' else 51)])
+wr('ow_pick_ran_env', ['FeatIndex'], [(f,) for f, _, _ in ENV])
+# 巡林客的宿敌是 1／5／10／15／20 级的职业奖励专长名额：另开 BONUSFEAT 槽收走，名额改给环境自选
+wr('fork_vslot', ['Class', 'Slot', 'Name', 'Kind', 'Feats', 'Levels'], [(7, 'FE_BONUS', 'FE_BONUS', 'BONUSFEAT', '', '1;5;10;15;20')])
+_fp = os.path.join(OUT, 'feats.tsv')
+_ft = open(_fp, encoding='utf-8').read().splitlines()
+for f, t, zh in ENV:
+    if not any(l.split(chr(9))[0] == str(f) for l in _ft):
+        _ft.append(chr(9).join([str(f), 'Favored Environment ' + t, '偏好环境：' + zh, '偏好自然环境巡林客：身处%s时躲藏、聆听、潜行、侦察、生存与知识(%s)检定+2' % (zh, '地城' if t == 'Underground' else '自然'), 'MARKER', '', '']))
+open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))

@@ -31,7 +31,7 @@ Feat	English	Chinese	Prerequisite	Kind
 28999	Undead Apotheosis IV	亡灵转化 IV	死灵师变体20级：对重击有25%抗力(次级护命盔甲)	MARKER
 29000	Enhanced Undead	增强亡灵	死灵师变体：所造不死生物力量与敏捷 +4 增强加值，每生命骰多2点生命	SUMMON
 29001	Spell Versatility	万用法术	变化师变体5级起：每5级选一个已能施放的法术，永远视为变化系	MARKER
-29002	Favored Environment	偏好自然环境	巡林客变体：以自然环境取代宿敌(1级及每5级选环境，该环境的躲藏、聆听、潜行、侦察、生存与知识 +2，可逐步提升)	MARKER
+29002	Favored Environment	偏好自然环境	巡林客变体：以自然环境取代宿敌(1级及每5级选一种环境，身处其中时躲藏、聆听、潜行、侦察、生存与知识 +2)	MARKER
 29003	Prestige Paladin (class substitution)	进阶圣武士(整职业替代)	进阶圣武士：整个职业替换为15级进阶职业（要有守序善良、基本攻击+4等进入条件）	MARKER
 29004	Prestige Ranger (class substitution)	进阶巡林客(整职业替代)	进阶巡林客：整个职业替换为15级进阶职业	MARKER
 29005	Prestige Bard (class substitution)	进阶诗人(整职业替代)	进阶诗人：整个职业替换为15级进阶职业	MARKER

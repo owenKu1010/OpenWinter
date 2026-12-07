@@ -25,7 +25,7 @@ eff.setdefault('28636', set()).add('A12 fork_inc_feat SHAPE')   # 效果表在�
 feats = {l.split('\t')[0]: l.split('\t')[2] for l in open('merged/feats.tsv', encoding='utf-8').read().splitlines()[1:]}
 h, V = rd('merged/fork_variant.2da')
 if 'Restore' in h: i = h.index('Restore'); h = h[:i]; V = [r[:i] for r in V]
-EXTRA = ['TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal', 'TrapGuard', 'BreakStr', 'WallSlam']
+EXTRA = ['TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds']
 res = {}; rows = []
 for r in V:
     v = dict(zip(h, r))
