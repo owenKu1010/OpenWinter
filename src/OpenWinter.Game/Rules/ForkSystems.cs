@@ -39,7 +39,7 @@ public static class ForkSystems
         new(Components, "New spell components", "Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).", true),
         new(Combat.ForkCombatFocus.System, "New combat form feats", "Combat Focus and the combat form feats (Player's Handbook II) in the engine: Will, Combat Stability, Combat Defense, Combat Vigor and Combat Awareness's blindsight. Combat Strike. Off: PRC8's scripts.", false),
         new(Runescars, "New runescars", "The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.", true),
-        new(EpicSpells, "New epic spell development", "The handbook's epic spell page in the engine, by the Epic Level Handbook: a spell whose seeds you have is developed for its gold, experience and time, with no roll and no book. Casting is unchanged. Off: PRC8's page.", false),
+        new(EpicSpells, "New epic spell development", "The handbook's epic spell page in the engine, by the Epic Level Handbook: a spell whose seeds you have is developed for its gold, experience and time, with no roll and no book. Casting is unchanged. Off: PRC8's page.", true),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
     ];
 

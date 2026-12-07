@@ -4113,4 +4113,4 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 ## 传奇法术研发（引擎版）
 
-系统开关 `EPICSPELLS`（默认关，等客户端窗口）。开着时手册的传奇法术页由引擎做（`ForkEpicSpells`，《传奇等级手册》p.71）：有传奇施法专长（4073）、会法术要的全部种子（`epicspellseeds.2da`），付金币（难度×9000）、经验（金币÷25）与时间（每 5 万金币 1 天，进位）就研发成功，不掷骰、不需要法术书。开关 `PRC_EPIC_GOLD_MULTIPLIER`、`PRC_EPIC_XP_FRACTION`、`PRC_EPIC_CONVO_LEARNING_DISABLE` 照用。已知法术（`EpicSpellKnown_<行>`）、种子（`EpicSeedKnown_<行>`）、放射选单专长（皮肤上的额外专长，最多 7 个）、名额都存在 PRC8 原来的地方，施放照旧走 `ss_ep_*` 脚本。请求 `epic-state`、`epic-develop { spell }`、`epic-radial { spell, on }`、`epic-release`，回应见 `NOTIFY.md`。
+系统开关 `EPICSPELLS`（默认开）。开着时手册的传奇法术页由引擎做（`ForkEpicSpells`，《传奇等级手册》p.71）：有传奇施法专长（4073）、会法术要的全部种子（`epicspellseeds.2da`），付金币（难度×9000）、经验（金币÷25）与时间（每 5 万金币 1 天，进位）就研发成功，不掷骰、不需要法术书。开关 `PRC_EPIC_GOLD_MULTIPLIER`、`PRC_EPIC_XP_FRACTION`、`PRC_EPIC_CONVO_LEARNING_DISABLE` 照用。已知法术（`EpicSpellKnown_<行>`）、种子（`EpicSeedKnown_<行>`）、放射选单专长（皮肤上的额外专长，最多 7 个）、名额都存在 PRC8 原来的地方，施放照旧走 `ss_ep_*` 脚本。请求 `epic-state`、`epic-develop { spell }`、`epic-radial { spell, on }`、`epic-release`，回应见 `NOTIFY.md`。
