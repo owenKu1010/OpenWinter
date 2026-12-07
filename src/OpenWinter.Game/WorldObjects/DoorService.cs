@@ -60,6 +60,7 @@ public static class DoorService
     {
         if (IsOpen(target) || target is not ILockable { IsLocked: true } locked || by == target
             || by is Creature c && FindKey(c, locked.LockKeyTag) != null) return false;
+        if (target is Door && world.Events.Tried(target, by, DoorAttempt.Open)) return true;   // 677 C
         FailToOpen(world, target, by);
         return true;
     }
@@ -69,6 +70,7 @@ public static class DoorService
     {
         if (target is not (Door or Placeable) || target.IsDestroyed) return false;
         if (IsOpen(target)) return true;
+        if (target is Door && by != null && by != target && world.Events.Tried(target, by, DoorAttempt.Open)) return false;   // 677 C
         var lockable = (ILockable)target;
         // A door told to open itself opens even when locked.
         if (lockable.IsLocked && by != target)
@@ -285,6 +287,7 @@ public static class DoorService
     {
         if (target is not ILockable l || target.IsDestroyed) return false;
         if (!l.IsLocked) return true;
+        if (target is Door && by != null && by != target && world.Events.Tried(target, by, DoorAttempt.Unlock)) return false;   // 677 C
         by ??= target;
         if (by is not Creature c) { SetUnlocked(world, target, by); return true; }
         TrapSystem.TrySpring(world, target, c);

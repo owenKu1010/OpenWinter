@@ -351,4 +351,46 @@ public class ForkMiscApi393Tests
         for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
         Assert.True(s.Pc.CurrentHitPoints < before);
     }
+
+    /// <summary>677 C: a handler hears an open or unlock attempt on a shut door and may stop it.</summary>
+    [Fact]
+    public void ADoorTellsWhoTriesItAndMayRefuse()
+    {
+        using var s = new Scene();
+        var door = new Door();
+        var locked = (ILockable)door;
+        locked.IsLocked = true;
+        s.W.Register(door);
+        s.W.AddToArea(door, s.Pc.Area!, s.Pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
+        var seen = new List<(GameObject?, DoorAttempt, int)>();
+        bool stop = true;
+        s.W.Events.DoorTried += (_, by, how, spell) => { seen.Add((by, how, spell)); return stop; };
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Unlock(s.W, door, s.Pc));
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Open(s.W, door, s.Pc));
+        s.W.System<OpenWinter.Game.Spells.SpellSystem>().Landed(door, s.Pc.Id, 41, false);
+        Assert.Equal([(s.Pc, DoorAttempt.Unlock, -1), (s.Pc, DoorAttempt.Open, -1), (s.Pc, DoorAttempt.Spell, 41)], seen);
+        Assert.True(locked.IsLocked);
+        stop = false;
+        locked.IsLocked = false;
+        Assert.True(OpenWinter.Game.WorldObjects.DoorService.Open(s.W, door, s.Pc));
+    }
+
+    /// <summary>677 G: the dead keep which spell killed them; a shove says what stopped it.</summary>
+    [Fact]
+    public void KillingSpellAndShoveBlocker()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.5f, 0);
+        var to = new System.Numerics.Vector2(s.Pc.Position.X - foe.Position.X, s.Pc.Position.Y - foe.Position.Y);
+        float went = Movement.Push(s.W, foe, to, 6, out var blocker);
+        Assert.True(went < 6);
+        Assert.Same(s.Pc, blocker);
+        float away = Movement.Push(s.W, foe, -to, 1, out blocker);
+        Assert.Equal(1, away, 2);
+        Assert.Null(blocker);
+        int told = -2;
+        s.W.Events.CreatureDied += (c, _) => told = HitPoints.KillingSpell(c);
+        HitPoints.Kill(s.W, foe, s.Pc.Id, spellId: 41);
+        Assert.Equal(41, told);
+    }
 }
