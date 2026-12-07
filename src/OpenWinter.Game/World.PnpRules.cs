@@ -71,6 +71,8 @@ public enum PnpRule
     LegendLocations = 64,
     /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65: the second number in OW_PNP_OFF3 (64 is LegendLocations).</summary>
     PartyXpFull = 65,
+    /// <summary>Crafting a mundane item without the right tools costs 2 on the check, and masterwork tools give 2 (PHB p.70; request 619). On unless left out; 66 is ArmourDonning on another line.</summary>
+    CraftTools = 67,
 }
 
 public sealed partial class World
