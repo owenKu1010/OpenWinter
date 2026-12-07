@@ -40,7 +40,9 @@ public static class ForkCohortTalk
         return true;
     }
 
-    static void Tell(World w, Creature player, Creature c, string[]? identified = null, string error = "")
+    /// <param name="tried">What was unidentified before this answer: kept in the list, now flagged.</param>
+    static void Tell(World w, Creature player, Creature c, string[]? identified = null, string error = "",
+        IReadOnlyList<Item>? tried = null)
     {
         int flags = c.Locals.Ints.GetValueOrDefault(AssociateRequests.StateLocal);
         w.Output?.Notify("cohort", c, new
@@ -51,6 +53,16 @@ public static class ForkCohortTalk
             stealth = c.Locals.Ints.GetValueOrDefault(StealthLocal),
             defend = (flags & DefendMaster) != 0,
             unidentified = Own(player).Inventory.Count(i => !i.Identified),
+            // An unidentified item goes by its base item's name, as in the feedback lines.
+            items = (tried ?? Own(player).Inventory.Where(i => !i.Identified).ToList()).Select(i => new
+            {
+                id = i.Id,
+                resref = i.ResRef,
+                name = w.Inventory.FeedbackName(i),
+                baseItem = i.BaseItem,
+                stack = i.StackSize,
+                identified = i.Identified,
+            }).ToArray(),
             identified = identified ?? [],
             error,
         }, player);
@@ -71,9 +83,9 @@ public static class ForkCohortTalk
     {
         if (Target(r) is not { } c) return;
         var skills = r.World.System<SkillSystem>();
-        var known = Own(r.Player).Inventory.Where(i => !i.Identified).ToList().Where(i => skills.TryIdentify(c, i))
-            .Select(i => i.Name.Resolve(r.World.Resources.Talk)).ToArray();
-        Tell(r.World, r.Player, c, known);
+        var tried = Own(r.Player).Inventory.Where(i => !i.Identified).ToList();
+        var known = tried.Where(i => skills.TryIdentify(c, i)).Select(i => i.Name.Resolve(r.World.Resources.Talk)).ToArray();
+        Tell(r.World, r.Player, c, known, tried: tried);
     }
 
     /// <summary>"cohort-tactics" { target, stealth (0, 1, 2), defend (bool) }: either or both.</summary>
