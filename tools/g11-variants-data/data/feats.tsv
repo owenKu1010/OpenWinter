@@ -192,14 +192,14 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29054	Totem Manifestation: Bear (Su)	图腾显现：熊(Su)	CC 完美斗士野蛮人 7 级：每野蛮人等级 +1 生命	HP		
 29055	Totem Manifestation: Eagle (Su)	图腾显现：鹰(Su)	CC 完美斗士野蛮人 7 级：搜索与侦察加值增长	MARKER		
 29056	Totem Manifestation: Fox (Su)	图腾显现：狐(Su)	CC 完美斗士野蛮人 7 级：闪避加值 AC +1，10/13/16/19 级各再 +1	GRANT		
-29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	CC 完美斗士野蛮人 7 级：咆哮使 30 尺内生物颤栗	MARKER		
+29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	超自然能力：30尺内生物意志豁免（DC 10+野蛮人等级一半+力量调整值），失败则战栗，持续野蛮人等级轮。	MARKER		
 29058	Totem Manifestation: Wolf (Su)	图腾显现：狼(Su)	CC 完美斗士野蛮人 7 级：追踪专长与生存 +2 神圣加值	MARKER		
-29059	View the Spirit World (Su)	看见灵魂世界(Su)	CC 完美斗士野蛮人 5 级：每日 1 次窥视灵魂世界（等于野蛮人等级一半轮）	MARKER		
+29059	View the Spirit World (Su)	看见灵魂世界(Su)	超自然能力，每日1次，迅捷动作：持续野蛮人等级一半的轮数，获得黑暗视觉、看见隐形生物、搜索与侦察+2。	MARKER		
 29060	Healing Hymn (Sp)	治愈赞歌(Sp)	CC 完美斗士吟游诗人 1 级：表演 3 级；盟友医疗法术治疗量加值	MARKER		
 29061	Hymn of Fortification (Sp)	壁垒赞歌(Sp)	CC 完美斗士吟游诗人 3 级：表演（歌唱或演讲）6 级；防护邪恶式保护	MARKER		
 29062	Pool of Healing (Sp)	医疗之池(Sp)	类法术能力：接触治疗，从医疗之池扣点（活物只扣缺的生命值；对不死生物是正能量伤害）。	MARKER		
-29063	Armor of God (Su)	神之铠甲(Su)	CC 完美斗士战士 8 级起偶数级：基础意志豁免换 AC	MARKER		
-29064	Resolute (Su)	坚定(Su)	CC 完美斗士战士偶数级：基础攻击减半换意志豁免	MARKER		
+29063	Armor of God (Su)	神之铠甲(Su)	超自然能力，直觉动作：基础意志豁免降为+0，其数值改加到防护等级，到下一轮开始前。	MARKER		
+29064	Resolute (Su)	坚定(Su)	超自然能力，直觉动作：基本攻击加值减半，减去的数值加到意志豁免，到下一轮开始前。	MARKER		
 29065	Holy Warrior	神圣战士	CC 完美斗士圣武士 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
 29066	Underdark Knight	地底骑士	CC 完美斗士圣武士 5 级：速度 +10 尺；7 级刺石术；12 级土行；15 级任意门	SPEED		
 29067	Champion of the Wild	荒野好手	CC 完美斗士游侠 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
@@ -226,7 +226,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29088	Poison Use	用毒	幽域卓尔诗人或游荡者 1 级：受过用毒训练，淬毒不会毒到自己	MARKER		
 29089	Master of Spiders	蜘蛛大师	幽域卓尔牧师 1 级：斥喝或命令虫类	TURN		
 29090	Spider Shape	蜘蛛形态	幽域卓尔德鲁伊 5 级：野性变身为变种蜘蛛	MARKER		
-29091	Sense Prey (Su)	感知之祷(Su)	幽域天佑者 5 级：每日 3 次颤动感知	MARKER		
+29091	Sense Prey (Su)	感知之祷(Su)	超自然能力，每日3次：颤动感知5尺（10级20尺，15级30尺），持续每职业等级1轮。	MARKER		
 29092	Hit-and-Run Tactics	麻雀战术	幽域卓尔战士 1 级：先攻 +2，对措手不及的目标伤害加敏捷	GRANT		
 29093	Drow Specialization	卓尔专精	幽域卓尔法师 1 级：专精混乱、胁迫、黑暗、邪恶、恐惧	MARKER		
 29094	Aspect of the Dragon	龙之仪态	龙之魔力德鲁伊 5 级：分部位变为龙的样子	MARKER		
@@ -243,7 +243,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29105	Riposte	反击（斥候）	斥候变体：反击（City），1 级	MARKER		
 29106	Rival Organization	敌对组织	游侠变体：敌对组织（City），1 级	MARKER		
 29107	Roof-Dweller	顶上居民	野蛮人变体：顶上居民（City），1 级	MARKER		
-29108	Stand Fast	坚守	圣武士变体：坚守（City），5 级	MARKER		
+29108	Stand Fast	坚守	直觉动作：20尺内盟友的一种豁免加上你的魅力调整值（神恩），持续1轮。选强韧、反射或意志。	MARKER		
 29109	Street Fighter	街头战士	野蛮人变体：街头战士（City），7 级	MARKER		
 29110	Voice of the City	城市之声	德鲁伊／游侠变体：城市之声（City），1 级	MARKER		
 29111	Aquatic Speed III	水生速度 III	水生快速移动：游泳速度再 +10 尺	SPEED		

@@ -163,14 +163,14 @@ SpiritTotemWolf	ALT	0	FULL
 TotemManifestBear	ALT	0	FULL	
 TotemManifestEagle	ALT	0	NONE	29055(图腾显现：鹰(Su))
 TotemManifestFox	ALT	0	FULL	
-TotemManifestLion	ALT	0	NONE	29057(图腾显现：狮(Su))
+TotemManifestLion	ALT	0	FULL	
 TotemManifestWolf	ALT	0	FULL	
-ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
+ViewSpiritWorld	ALT	0	FULL	
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
 HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
 PoolOfHealing	ALT	2	FULL	
-ArmorOfGod	ALT	4	NONE	29063(神之铠甲(Su))
-Resolute	ALT	4	NONE	29064(坚定(Su))
+ArmorOfGod	ALT	4	FULL	
+Resolute	ALT	4	FULL	
 HolyWarrior	ALT	6	NONE	29065(神圣战士)
 UnderdarkKnight	ALT	6	PART	
 ChampionOfTheWild	ALT	7	NONE	29067(荒野好手)
@@ -203,7 +203,7 @@ DrowBardDeadlyKnowledge	ALT	1	PART
 DrowRoguePoisonUse	ALT	8	FULL	
 DrowClericMasterOfSpiders	ALT	2	PART	
 DrowDruidSpiderShape	ALT	3	NONE	29090(蜘蛛形态)
-FavouredSoulSensePrey	ALT	225	NONE	29091(感知之祷(Su))
+FavouredSoulSensePrey	ALT	225	FULL	
 DrowFighterHitAndRun	ALT	4	PART	
 DrowWizardSpecialization	ALT	10	PART	29093(卓尔专精)
 DragonAspect	ALT	3	NONE	29094(龙之仪态)
@@ -226,7 +226,7 @@ HiddenStalkerScout	ALT	63	PART
 Riposte	ALT	63	PART	
 RivalOrganization	ALT	7	NONE	29106(敌对组织)
 RoofDweller	ALT	0	NONE	29107(顶上居民)
-StandFast	ALT	6	NONE	29108(坚守)
+StandFast	ALT	6	PART	
 StreetFighter	ALT	0	NONE	29109(街头战士)
 VoiceOfTheCityDruid	ALT	3	NONE	29110(城市之声)
 VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)

@@ -19,7 +19,15 @@ S = [
     (29122, 'zh_g11_breath', 'P', '0x01', 0, 'Free', 0, '喷吐小偷', '自由动作：设定偷袭龙时牺牲几个偷袭骰来推迟它的喷吐（每用一次多2个，最多10个，再用关闭）。'),
     (29044, 'zh_g11_sunmoon', 'P', '0x01', 0, 'Free', 0, '日月法术位', '设置日月法术位里的两个法术。'),
     (28540, 'zh_g11_transmem', 'P', '0x01', 0, 'Standard', 1, '转换记忆', '每日1次：放弃一部分已准备的法术，换成总环级不超过它们的其他法术。'),
+    (29063, 'zh_g11_armorgod', 'P', '0x01', 0, 'Immediate', 0, '神之铠甲', '超自然能力，直觉动作：基础意志豁免降为+0，其数值改加到防护等级，到下一轮开始前。'),
+    (29064, 'zh_g11_resolute', 'P', '0x01', 0, 'Immediate', 0, '坚定', '超自然能力，直觉动作：基本攻击加值减半，减去的数值加到意志豁免，到下一轮开始前。'),
+    (29091, 'zh_g11_senseprey', 'P', '0x01', 0, 'Standard', 3, '感知之祷', '超自然能力，每日3次：颤动感知5尺（10级20尺，15级30尺），持续每职业等级1轮。'),
+    (29059, 'zh_g11_spiritvw', 'P', '0x01', 0, 'Swift', 1, '看见灵魂世界', '超自然能力，每日1次，迅捷动作：持续野蛮人等级一半的轮数，获得黑暗视觉、看见隐形生物、搜索与侦察+2。'),
+    (29057, 'zh_g11_lionroar', 'P', '0x01', 1, 'Standard', 1, '狮之咆哮', '超自然能力：30尺内生物意志豁免（DC 10+野蛮人等级一半+力量调整值），失败则战栗，持续野蛮人等级轮。'),
+    (29108, 'zh_g11_standfst', 'P', '0x01', 0, 'Immediate', 1, '坚守', '直觉动作：20尺内盟友的一种豁免加上你的魅力调整值（神恩），持续1轮。选强韧、反射或意志。'),
 ]
+# 子选单：专长号 -> [(Label 后缀, 名称)]
+SUBS = {29108: [('Fort', '坚守：强韧'), ('Ref', '坚守：反射'), ('Will', '坚守：意志')]}
 
 
 def main():
@@ -41,6 +49,17 @@ def main():
         feat += [(fid, 'SPELLID', row), (fid, 'TARGETSELF', 1 if tt == '0x01' else 0), (fid, 'TOOLSCATEGORIES', 6)]
         if uses: feat.append((fid, 'USESPERDAY', uses))
         act.append(('****', row, '****', cost, '****', '****'))
+    nxt = BASE + len(S)
+    for fid, subs in SUBS.items():
+        parent = next(k for k, v in out.items() if v['FeatID'] == str(fid))
+        for j, (suffix, name) in enumerate(subs):
+            c = dict(out[parent])
+            c.update(Label='ZH_G11_%d_%s' % (fid, suffix), Name=f'TLK:{nxt}:name', SpellDesc=f'TLK:{nxt}:desc', Master=str(parent))
+            out[parent]['SubRadSpell%d' % (j + 1)] = str(nxt)
+            out[nxt] = c
+            tlk += [(nxt, 'name', name), (nxt, 'desc', next(t for r, f, t in tlk if r == parent and f == 'desc'))]
+            act.append(('****', nxt, '****', next(a[3] for a in act if a[1] == parent), '****', '****'))
+            nxt += 1
     json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
                            ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):
