@@ -18,7 +18,7 @@ public static class RuneCircleMaking
     public const string FeatLabel = "ZH_CraftRuneCircle";
     public const int MinCasterLevel = 5;
 
-    public sealed record Ring(string Label, string Name, int Price, int CasterLevel, int[][] Spells, int Radius, int[] Feats, bool Unavailable = false);
+    public sealed record Ring(string Label, string Name, int Price, int CasterLevel, int[][] Spells, int Radius, int[] Feats, bool Unavailable = false, int Appearance = ForkRuneCircle.DefaultAppearance);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -36,7 +36,7 @@ public static class RuneCircleMaking
                     .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray()).ToArray();
                 var feats = Parts(t, r, "MakeFeats").Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("feat").Find("LABEL", x)).ToArray();
                 bool unavailable = spells.Any(g => g.Length == 0) || feats.Any(f => f < 0);
-                list.Add(new Ring(label, t.Get(r, "Name") is { Length: > 0 } n2 && n2 != "****" ? n2 : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", MinCasterLevel), spells.Where(g => g.Length > 0).ToArray(), t.GetInt(r, "Radius", 10), feats.Where(f => f >= 0).ToArray(), unavailable));
+                list.Add(new Ring(label, t.Get(r, "Name") is { Length: > 0 } n2 && n2 != "****" ? n2 : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", MinCasterLevel), spells.Where(g => g.Length > 0).ToArray(), t.GetInt(r, "Radius", 10), feats.Where(f => f >= 0).ToArray(), unavailable, t.GetInt(r, "Appearance", ForkRuneCircle.DefaultAppearance)));
             }
         }
         catch (Exception) { list.Clear(); }

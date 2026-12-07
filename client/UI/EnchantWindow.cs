@@ -165,17 +165,45 @@ public partial class EnchantWindow : Control
         _right = Column(_slip.Body, 250, pocket: false);
         _slipFoot = Ui.HBox(Palette.Space2);
         _slip.Body.AddChild(_slipFoot);
+        ShowModel("item", null);   // every page has the stand: a stand-in of its kind until something is picked
         Visible = true;
         MoveToFront();
+    }
+
+    /// <summary>Item blueprints that stand in on a page when the thing being made has no model of its own; the first with a model is shown.</summary>
+    IEnumerable<string> StandIns()
+    {
+        const string potion = OpenWinter.Game.Rules.ItemCreation.PotionBlueprint, scroll = OpenWinter.Game.Rules.ItemCreation.ScrollBlueprint, wand = OpenWinter.Game.Rules.ItemCreation.WandBlueprint;
+        const string amulet = "nw_it_mneck020", gem = "nw_it_gem013", sword = "nw_wswls001";
+        string first = _mode switch
+        {
+            "contingent" or "schema" or "glyph" => scroll,
+            "psi" => _psiKind == 0 ? gem : _psiKind == 1 ? wand : scroll,
+            "phylactery" or "temple" or "relic" or "special" => amulet,
+            "skull" => "nw_it_msmlmisc06",
+            "staff" => OpenWinter.Game.Rules.StaffMaking.Blueprint,
+            "charm" => potion,
+            _ => sword,
+        };
+        return [first, amulet, potion, wand, sword];
+    }
+
+    /// <summary>The ground itself for a rune circle or a glyph: a placeable by its appearance row.</summary>
+    void ShowCircle(int appearance)
+    {
+        if (_stand == null || _standBox == null) return;
+        if (_creatureStand != null) _creatureStand.Visible = false;
+        _stand.Visible = true;
+        _stand.ShowPlaceable(appearance);
+        if (!_stand.HasModel) ShowModel("item", null);
     }
 
     /// <summary>The display stand above the middle column: the thing being made, turning slowly (an item or a creature blueprint).</summary>
     void ShowModel(string kind, string? resref)
     {
         if (_stand == null || _standBox == null) return;
-        if (string.IsNullOrEmpty(resref)) { _standBox.Visible = false; return; }
         _standBox.Visible = true;
-        if (kind == "creature" && _creatureStand != null && Session.Content is { } content)
+        if (kind == "creature" && !string.IsNullOrEmpty(resref) && _creatureStand != null && Session.Content is { } content)
         {
             // A golem: its blueprint's look, or else the appearance.2da row named after it; shown alive, as the familiars are.
             var look = DM.DmCreatureLook.FromUtc(content, resref);
@@ -190,6 +218,7 @@ public partial class EnchantWindow : Control
                         look = new OpenWinter.Net.Appearance { Type = row };
                 }
             }
+            look ??= DM.DmCreatureLook.FromUtc(content, "nw_golstone");   // no look of its own: another golem stands in
             _stand.Visible = false;
             _creatureStand.Visible = look != null;
             if (look != null) _creatureStand.Show(look);
@@ -199,10 +228,18 @@ public partial class EnchantWindow : Control
         }
         if (_creatureStand != null) _creatureStand.Visible = false;
         _stand.Visible = true;
-        _stand.Show(kind, resref);
+        foreach (var candidate in new[] { kind == "item" ? resref : null }.Concat(StandIns()))
+        {
+            if (string.IsNullOrEmpty(candidate)) continue;
+            _stand.Show("item", candidate);
+            if (_stand.HasModel) break;
+        }
         _standBox.Visible = _stand.HasModel;
         GD.Print($"[craft] stand {kind} {resref}: model {_stand.HasModel}");
     }
+
+    static Dictionary<uint, string> Looks(JsonElement d, string list) =>
+        d.GetProperty(list).EnumerateArray().ToDictionary(x => x.GetProperty("id").GetUInt32(), x => Str(x, "resref"));
 
     static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
@@ -554,8 +591,11 @@ public partial class EnchantWindow : Control
             b.Alignment = HorizontalAlignment.Left;
             b.ClipText = true;
             b.Disabled = !it.GetProperty("afford").GetBoolean();
+            string look = Str(it, "resref");
+            b.MouseEntered += () => ShowModel("item", look);
             _middle.AddChild(b);
         }
+        if (items.Count > 0) ShowModel("item", Str(items[0], "resref"));
         _right.AddChild(Ui.Section(UiLanguage.T(current.Name)));
         _right.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{d.GetProperty("gold").GetInt32()}", Palette.Accent));
         foreach (var line in current.Lines.Append("An item can be of only one special material."))
@@ -814,6 +854,7 @@ public partial class EnchantWindow : Control
     void ShowBind(JsonElement d)
     {
         _mode = "bind"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _bindItem = 0; _bindProp = "";
+        var looks = Looks(d, "items");
         var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
         var props = d.GetProperty("props").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("armor").GetBoolean(), x.GetProperty("price").GetInt32())).ToList();
         Frame(UiLanguage.T("Bind an elemental"), "magic");
@@ -832,7 +873,7 @@ public partial class EnchantWindow : Control
             foreach (var it in items)
             {
                 var item = it;
-                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _bindItem = item.Item1; Fill(); BindQuote(); }, chosen: _bindItem == item.Item1));
+                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _bindItem = item.Item1; ShowModel("item", looks.GetValueOrDefault(item.Item1)); Fill(); BindQuote(); }, chosen: _bindItem == item.Item1));
             }
             if (props.Count == 0) propBox.AddChild(Ui.Text(UiLanguage.T("No elemental can be bound yet."), Ui.TextStyle.Caption, Palette.TextSecondary));
             foreach (var pr in props)
@@ -870,6 +911,7 @@ public partial class EnchantWindow : Control
     {
         _mode = "special"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
         var items = d.GetProperty("items").EnumerateArray().Select(x => (Label: x.GetProperty("label").GetString() ?? "", Name: x.GetProperty("name").GetString() ?? "", Price: x.GetProperty("price").GetInt32())).ToList();
+        var looks = d.GetProperty("items").EnumerateArray().Select(x => Str(x, "resref")).ToList();
         Frame(UiLanguage.T("Make a special item"), "magic");
         _left.AddChild(BackButton());
         var box = Ui.VBox(Palette.Space1);
@@ -882,7 +924,7 @@ public partial class EnchantWindow : Control
             {
                 int row = i;
                 var it = items[i];
-                box.AddChild(CraftArt.Line(UiLanguage.T(it.Name), () => { _runeLabel = it.Label; _runeName = UiLanguage.T(it.Name); _contSpell = row; Fill(); Session.Request("special-quote", new { item = it.Label }); },
+                box.AddChild(CraftArt.Line(UiLanguage.T(it.Name), () => { _runeLabel = it.Label; _runeName = UiLanguage.T(it.Name); _contSpell = row; ShowModel("item", looks[row]); Fill(); Session.Request("special-quote", new { item = it.Label }); },
                     chosen: _contSpell == row, badge: UiLanguage.F("{0} gp", it.Price)));
             }
         }
@@ -898,7 +940,9 @@ public partial class EnchantWindow : Control
     {
         _mode = "rune"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
         var rings = d.GetProperty("rings").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("radius").GetInt32())).ToList();
+        var looks = d.GetProperty("rings").EnumerateArray().Select(x => x.TryGetProperty("appearance", out var a) ? a.GetInt32() : OpenWinter.Game.Rules.ForkRuneCircle.DefaultAppearance).ToList();
         Frame(UiLanguage.T("Cut a rune circle"), "magic");
+        ShowCircle(looks.Count > 0 ? looks[0] : OpenWinter.Game.Rules.ForkRuneCircle.DefaultAppearance);
         _left.AddChild(BackButton());
         _left.AddChild(Ui.Text(UiLanguage.T("Needs the Craft Rune Circle feat and caster level 5; some circles only their own people can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
@@ -911,7 +955,7 @@ public partial class EnchantWindow : Control
             {
                 int row = i;
                 var ring = rings[i];
-                box.AddChild(CraftArt.Line(ring.Item2, () => { _runeLabel = ring.Item1; _runeName = ring.Item2; _contSpell = row; Fill(); Session.Request("rune-quote", new { ring = ring.Item1 }); },
+                box.AddChild(CraftArt.Line(ring.Item2, () => { _runeLabel = ring.Item1; _runeName = ring.Item2; _contSpell = row; ShowCircle(looks[row]); Fill(); Session.Request("rune-quote", new { ring = ring.Item1 }); },
                     chosen: _contSpell == row, badge: UiLanguage.F("{0} ft", ring.Item4)));
             }
         }
@@ -926,6 +970,7 @@ public partial class EnchantWindow : Control
         _mode = "glyph"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _runeLabel = ""; _runeName = "";
         var glyphs = d.GetProperty("glyphs").EnumerateArray().Select(x => (x.GetProperty("key").GetString() ?? "", x.GetProperty("name").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Draw an aboleth glyph"), "magic");
+        ShowCircle(OpenWinter.Game.Rules.ForkRuneCircle.DefaultAppearance);
         _left.AddChild(BackButton());
         _left.AddChild(Ui.Text(UiLanguage.T("Needs: an aboleth, the Craft Aboleth Glyph feat, caster level 5."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
@@ -983,6 +1028,7 @@ public partial class EnchantWindow : Control
         _mode = "design"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _designItem = 0; _designTab = 0;
         _designTiers.Clear();
         _designTiers.Add(new DesignTier());
+        var looks = Looks(d, "items");
         var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
         _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
         _designCatalog = d.GetProperty("abilities").EnumerateArray().Select(x => (x.GetProperty("slot").GetInt32(), x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "",
@@ -1006,7 +1052,7 @@ public partial class EnchantWindow : Control
             foreach (var it in items)
             {
                 var item = it;
-                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _designItem = item.Item1; Fill(); DesignQuote(); }, chosen: _designItem == item.Item1));
+                itemBox.AddChild(CraftArt.Line(item.Item2, () => { _designItem = item.Item1; ShowModel("item", looks.GetValueOrDefault(item.Item1)); Fill(); DesignQuote(); }, chosen: _designItem == item.Item1));
             }
             for (int i = 0; i < _designTiers.Count; i++)
             {
@@ -1070,6 +1116,7 @@ public partial class EnchantWindow : Control
         _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
         _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
         var basics = d.GetProperty("relics").EnumerateArray().Select(x => x.TryGetProperty("basic", out var b) ? string.Join(System.Environment.NewLine, b.EnumerateArray().Select(l => "· " + l.GetString())) : "").ToList();
+        var looks = d.GetProperty("relics").EnumerateArray().Select(x => Str(x, "resref")).ToList();
         Frame(UiLanguage.T("Sanctify a relic"), "magic");
         _left.AddChild(BackButton());
         var box = Ui.VBox(Palette.Space1);
@@ -1082,7 +1129,7 @@ public partial class EnchantWindow : Control
             {
                 int row = i;
                 var relic = _relics[i];
-                box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
+                box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; ShowModel("item", looks[row]); Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
                 if (_contSpell == row && basics[row].Length > 0) box.AddChild(Wrapped(UiLanguage.T("Base effect:") + System.Environment.NewLine + basics[row]));
                 if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
