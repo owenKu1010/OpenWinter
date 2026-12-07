@@ -130,6 +130,8 @@ public static class RelicMaking
         var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
         var f = j.Props.Split('|', 2);
+        // what the blueprint carries is the relic's base effect (OW_RELIC_BASE, works for those of her god's alignment); the tiers' powers come from fork_relicpower
+        foreach (var p in made.Properties.Where(p => p.Tag.Length == 0)) p.Tag = "OW_RELIC_BASE";
         made.Locals.Strings[RelicLocal] = f[0];
         made.Locals.Touch(RelicLocal);
         if (f.Length > 1) { made.Locals.Strings[DeityLocal] = f[1]; made.Locals.Touch(DeityLocal); }
