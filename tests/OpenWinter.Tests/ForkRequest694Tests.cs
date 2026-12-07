@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -109,5 +110,79 @@ public class ForkRequest694Tests
         Assert.NotNull(w.Inventory.MoveTo(sword, other));
         var theirs = LegacyAbilities.List(w, other)[0];
         Assert.Equal((0, 1, false), (theirs.Ability.Row, theirs.Max, theirs.Swapped));
+    }
+
+    static readonly string[] FeatLabels =
+        [LegacyAbilities.LabelChannel, LegacyAbilities.LabelCurative, LegacyAbilities.LabelEmpower, LegacyAbilities.LabelFocus,
+         LegacyAbilities.LabelMaster, LegacyAbilities.LabelQuicken, LegacyAbilities.LabelTransfer];
+
+    /// <summary>The seven legacy feats under their labels, in feat rows 0-6.</summary>
+    static void Feats(World w)
+    {
+        var text = Encoding.Latin1.GetString(w.Resources.Read(ResKey.Of("feat", ResType.TwoDA))!);
+        for (int row = 0; row < FeatLabels.Length; row++)
+            text = new Regex(@"(?m)^(" + row + @"\s+)\S+").Replace(text, "${1}" + FeatLabels[row], 1);
+        var src = new MemorySource("legacy694feats");
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.Latin1.GetBytes(text));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void TheLegacyFeatsActOnTheChosenAbility()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        w.EnableScripts();
+        Tables(w);
+        Feats(w);
+        var pc = f.Join("Master").Item1.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 5 });
+        pc.Feats.Add(LegacyWeapons.FeatLeast);
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        sword.Tag = "legacy694";
+        Assert.True(w.Inventory.Equip(pc, sword, 4, force: true));
+        int spell = LegacyAbilities.SpellOf(w, w.Resources.TwoDA("spells").Get(MageArmor, "Label"));
+        var armor = LegacyAbilities.Read(w, 0)!;
+        int plain = LegacyAbilities.SaveDc(w, pc, armor, spell);
+        for (int feat = 0; feat < FeatLabels.Length; feat++) pc.Feats.Add(feat);
+        Assert.Equal(plain + 1, LegacyAbilities.SaveDc(w, pc, armor, spell));                    // focus
+
+        Assert.False(LegacyAbilities.List(w, pc)[1].Open);
+        Assert.Equal("", LegacyAbilities.Master(w, pc));
+        Assert.True(LegacyAbilities.List(w, pc)[1].Open);
+        Assert.NotEqual("", LegacyAbilities.Master(w, pc));
+
+        Assert.Equal("", LegacyAbilities.Pick(w, pc, 1, "curative"));
+        Assert.Equal("", LegacyAbilities.Pick(w, pc, 1, "channel"));
+        Assert.Equal("", LegacyAbilities.Pick(w, pc, 1, "empower"));
+        Assert.NotEqual("", LegacyAbilities.Pick(w, pc, 1, "empower"));
+        pc.CurrentHitPoints = 1;
+        Assert.NotEqual("", LegacyAbilities.Use(w, pc, 1, quicken: true));                       // not chosen
+        Assert.Equal("", LegacyAbilities.Use(w, pc, 1, empower: true));
+        Assert.True(pc.CurrentHitPoints > 1);
+        Run(f, 8);
+
+        Assert.NotEqual("", LegacyAbilities.Channel(w, pc, 1));                                  // not every use is left
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("", LegacyAbilities.Channel(w, pc, 1));
+        Assert.Equal(3, pc.Effects.Count(e => e.Tag == LegacyAbilities.ChannelTag));
+        Assert.Equal(0, LegacyAbilities.List(w, pc)[0].Left);
+
+        CreatureRules.Rest(w, pc);
+        var other = f.Join("Borrower").Item1.Creature!;
+        other.Position = pc.Position;
+        var second = w.Inventory.CreateOn("nw_wswls001", other, 1, "")!;
+        Assert.NotEqual("", LegacyAbilities.Transfer(w, pc, 1, second));                         // not magic
+        w.System<OpenWinter.Game.Rules.EffectSystem>().AddItemProperty(second, new ItemProperty { Type = 56, SubType = 0, CostTable = 2, CostTableValue = 1 },
+            OpenWinter.Game.Scripting.EffectConstants.Of(w).Permanent, 0);
+        Assert.True(w.Inventory.Equip(other, second, 4, force: true));
+        Assert.Equal("", LegacyAbilities.Transfer(w, pc, 1, second));
+        Assert.NotEqual("", LegacyAbilities.Use(w, pc, 1));
+        var lent = Assert.Single(LegacyAbilities.List(w, other));
+        Assert.Equal((LegacyAbilities.LentIndex, 1), (lent.Index, lent.Left));
+        Assert.Equal("", LegacyAbilities.Use(w, other, lent.Index));
+        Assert.Equal(0, LegacyAbilities.List(w, other)[0].Left);
     }
 }

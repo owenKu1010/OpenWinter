@@ -19,7 +19,7 @@ namespace OpenWinter.Game.Rules;
 /// FEAT (a bonus feat), SCRIPT (the module's <see cref="Event"/> with ROW and CODE), PRC (PRC8's own script gives it: only listed,
 /// counted, given its extra use, and taken away when exchanged).
 /// </summary>
-public static class LegacyAbilities
+public static partial class LegacyAbilities
 {
     public const string ItemTable = "fork_legacy_item";
     public const string CountLocal = "OW_LEG_N", AbilityLocal = "OW_LEG_A", LevelLocal = "OW_LEG_L", ChoiceLocal = "OW_LEG_P";
@@ -86,13 +86,20 @@ public static class LegacyAbilities
         item.Locals.Touch(name);
     }
 
+    static readonly string[] HolderPrefixes =
+        [SwapLocal, ExtraLocal, UsedLocal, ChannelPick, CurativePick, EmpowerPick, QuickenPick, EmpowerUsed, QuickenUsed, SentLocal];
+
     /// <summary>Before something of this holder's is written: another's changes go, the book's item is back.</summary>
     static void TakeOver(World w, Creature c, Item item)
     {
         if (Holds(w, c, item)) return;
-        foreach (var name in item.Locals.Ints.Keys.Where(k => k.StartsWith(SwapLocal, StringComparison.Ordinal) || k.StartsWith(ExtraLocal, StringComparison.Ordinal)
-                     || k.StartsWith(UsedLocal, StringComparison.Ordinal)).ToList())
+        foreach (var name in item.Locals.Ints.Keys.Where(k => HolderPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))).ToList())
             Keep(item, name, 0);
+        foreach (var name in item.Locals.Floats.Keys.Where(k => k.StartsWith(AwayLocal, StringComparison.Ordinal)).ToList())
+        {
+            item.Locals.Floats.Remove(name);
+            item.Locals.Touch(name);
+        }
         item.Locals.Strings[HolderLocal] = Identity(w, c);
         item.Locals.Touch(HolderLocal);
     }
@@ -103,9 +110,15 @@ public static class LegacyAbilities
 
     static bool RitualDone(World w, Creature c, int tier) => CreatureRules.HasFeat(w, c, LegacyWeapons.FeatLeast + tier - 1, ignoreUses: true);
 
-    static bool IsOpen(World w, Creature c, int level) => c.TotalLevel >= level && RitualDone(w, c, Tier(level));
+    static bool IsOpen(World w, Creature c, int level) => c.TotalLevel + (MasterActive(w, c) ? 1 : 0) >= level && RitualDone(w, c, Tier(level));
 
-    public static List<Entry> List(World w, Creature c) => ItemOf(w, c) is { } item ? List(w, c, item) : [];
+    /// <summary>The abilities of the creature's legacy item, then those moved onto items it wears (Transfer Legacy).</summary>
+    public static List<Entry> List(World w, Creature c)
+    {
+        var list = ItemOf(w, c) is { } item ? List(w, c, item) : [];
+        list.AddRange(Lent(w, c).Select(x => x.Entry));
+        return list;
+    }
 
     static List<Entry> List(World w, Creature c, Item item)
     {
@@ -152,10 +165,10 @@ public static class LegacyAbilities
     public static string SwapList(int tier) => tier == 1 ? "A" : tier == 2 ? "D" : "G";
 
     /// <summary>The abilities of the holder's item that one of the champion's changes may still be made to.</summary>
-    public static bool CanSwap(World w, Creature c, Entry e) => CreatureRules.HasFeat(w, c, FeatSwap, ignoreUses: true) && !e.Swapped
+    public static bool CanSwap(World w, Creature c, Entry e) => CreatureRules.HasFeat(w, c, FeatSwap, ignoreUses: true) && !e.Swapped && e.Index < LentIndex
         && Fits(ChampionLevel(w, c), SwapLevels, List(w, c).Where(x => x.Swapped).Select(x => Tier(x.Level)), Tier(e.Level));
 
-    public static bool CanAddUse(World w, Creature c, Entry e) => CreatureRules.HasFeat(w, c, FeatExtraUse, ignoreUses: true) && !e.Extra && e.Max > 0
+    public static bool CanAddUse(World w, Creature c, Entry e) => CreatureRules.HasFeat(w, c, FeatExtraUse, ignoreUses: true) && !e.Extra && e.Max > 0 && e.Index < LentIndex
         && Fits(ChampionLevel(w, c), ExtraLevels, List(w, c).Where(x => x.Extra).Select(x => Tier(x.Level)), Tier(e.Level));
 
     /// <summary>What the champion may put in that ability's place; none when it can't be exchanged.</summary>
@@ -246,7 +259,8 @@ public static class LegacyAbilities
 
     /// <summary>The save DC: the table's, or 10 + spell level + Charisma modifier when that is higher.</summary>
     public static int SaveDc(World w, Creature c, Ability a, int spell) =>
-        Math.Max(a.Dc, 10 + Math.Max(0, SpellTable.Innate(w, spell)) + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha));
+        Math.Max(a.Dc, 10 + Math.Max(0, SpellTable.Innate(w, spell)) + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha))
+        + (HasLegacyFeat(w, c, LabelFocus) ? 1 : 0);
 
     static CastSpellAction Casting(World w, Creature c, Ability a, int spell, uint target, Location at) => new()
     {
@@ -255,43 +269,73 @@ public static class LegacyAbilities
         SlotlessMeta = a.Param2.Equals("maximized", StringComparison.OrdinalIgnoreCase) ? NwRules.MetaMaximize : NwRules.MetaNone,
     };
 
-    /// <summary>Activates an ability at an object or a spot (neither: oneself). "" or why not.</summary>
-    public static string Use(World w, Creature c, int index, uint target = GameObject.InvalidId, Vector3? spot = null)
+    /// <summary>Activates an ability at an object or a spot (neither: oneself), empowered or quickened by the feats. "" or why not.</summary>
+    public static string Use(World w, Creature c, int index, uint target = GameObject.InvalidId, Vector3? spot = null, bool empower = false, bool quicken = false)
     {
-        if (ItemOf(w, c) is not { } item || List(w, c, item).FirstOrDefault(x => x.Index == index) is not { } e) return "You have no such legacy ability.";
-        if (!c.Equipment.ContainsValue(item)) return "You must be wearing your legacy item.";
+        Item? item = null;
+        Entry? e = null;
+        bool lent = index >= LentIndex;
+        if (lent)
+        {
+            var found = Lent(w, c).FirstOrDefault(x => x.Entry.Index == index);
+            (e, item) = (found.Entry, found.Item);
+        }
+        else if (ItemOf(w, c) is { } own) (item, e) = (own, List(w, c, own).FirstOrDefault(x => x.Index == index));
+        if (item == null || e == null) return "You have no such legacy ability.";
+        if (!lent && !c.Equipment.ContainsValue(item)) return "You must be wearing your legacy item.";
         if (!e.Open) return "That ability has not woken yet.";
         if (e.Ability.Kind is not ("SPELL" or "SCRIPT") || e.Max == Permanent) return "That ability is not activated.";
+        if (!lent && Away(w, c, item, index)) return "That ability is on another item now.";
         if (e.Max > 0 && e.Left <= 0) return "You have used it up until you rest.";
         var a = e.Ability;
+        int spell = a.Kind == "SPELL" ? SpellOf(w, a.Param1) : -1;
+        var at = Location.Invalid;
         if (a.Kind == "SPELL")
         {
-            int spell = SpellOf(w, a.Param1);
             if (spell < 0) return "Something it needs isn't in the game yet.";
-            var at = Location.Invalid;
             if (a.Param2.StartsWith("self", StringComparison.OrdinalIgnoreCase)) target = c.Id;
             else if (spot is { } p && c.Area != null) { at = new Location(c.Area.Id, p, 0); target = GameObject.InvalidId; }
             else if (target == GameObject.InvalidId) target = c.Id;
             else if (w.Get(target) == null) return "You have no such target.";
+        }
+        int meta = 0;
+        if ((empower || quicken) && lent) return "You can't do that with a moved ability.";
+        if ((empower || quicken) && Metamagic(w, c, item, index, empower, quicken, out meta) is { Length: > 0 } why) return why;
+        if (a.Kind == "SPELL")
+        {
             var cast = Casting(w, c, a, spell, target, at);
-            if (a.Param2.Equals("self_swift", StringComparison.OrdinalIgnoreCase)) cast.Instant = true;
+            if (lent) cast.SaveDc = a.Dc;                               // as its owner had it
+            cast.SlotlessMeta |= meta;
+            if ((meta & NwRules.MetaQuicken) != 0 || a.Param2.Equals("self_swift", StringComparison.OrdinalIgnoreCase)) cast.Instant = true;
             c.Actions.Add(cast);
         }
-        else Nwnx.NwnxEvent.Begin(w, Event, c)?.Add("ROW", a.Row).Add("CODE", a.Param1).Add("TARGET", (int)target).Fire();
+        else Nwnx.NwnxEvent.Begin(w, Event, c)?.Add("ROW", a.Row).Add("CODE", a.Param1).Add("TARGET", (int)target).Add("EMPOWER", (meta & NwRules.MetaEmpower) != 0 ? 1 : 0).Fire();
+        if (lent)
+        {
+            item.Locals.Ints[LentUses] = e.Left - 1;
+            item.Locals.Touch(LentUses);
+            return "";
+        }
         if (e.Max > 0)
         {
             TakeOver(w, c, item);
             Keep(item, UsedLocal + index, item.Locals.Ints.GetValueOrDefault(UsedLocal + index) + 1);
         }
+        Activated(w, c, item, e, meta);
         return "";
     }
 
     /// <summary>A finished rest: the day's uses come back (not those of an ability used once ever) and what is always on goes on again.</summary>
     public static void Rested(World w, Creature c)
     {
+        c.Locals.Ints.Remove(MasterUsed);
+        c.Locals.Floats.Remove(MasterUntil);
         if (ItemOf(w, c) is not { } item) return;
         foreach (var e in List(w, c, item))
+        {
             if (!e.Ability.Param2.Equals("once_ever", StringComparison.OrdinalIgnoreCase)) Keep(item, UsedLocal + e.Index, 0);
+            foreach (var name in new[] { EmpowerUsed, QuickenUsed, SentLocal }) Keep(item, name + e.Index, 0);
+        }
         Apply(w, c);
     }
 
