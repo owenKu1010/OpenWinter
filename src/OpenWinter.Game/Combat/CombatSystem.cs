@@ -334,7 +334,7 @@ public sealed partial class CombatSystem : IWorldSystem
     void TellInitiative(Creature c)
     {
         int bonus = Initiative(c) + InitiativeOnce(c);
-        int roll = Dice.Roll(20);
+        int roll = OpenWinter.Game.Rules.ForkLuckFeats.Die(_world, c, "init", Dice.Roll(20), () => Dice.Roll(20));   // request 736-4
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }
 

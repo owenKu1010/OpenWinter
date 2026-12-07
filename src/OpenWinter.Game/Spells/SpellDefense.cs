@@ -175,6 +175,9 @@ public static class SpellDefense
         if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
         int roll = Rules.ForkBonuses.CasterLevelTake10(w, by) ? 10 : (random ?? (n => Random.Shared.Next(n)))(20) + 1;   // request 628: Arcane Mastery takes 10
         bool resisted = roll + bonus < sr;
+        // Request 736-4: luck on a failed caster or manifester level check.
+        if (resisted && by is Creature lucky && Rules.ForkLuckFeats.Take(w, lucky, Rules.ForkPowerResistance.Answers(w, spell) ? "manifester" : "caster"))
+            resisted = (random ?? (n => Random.Shared.Next(n)))(20) + 1 + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
         // no line for spell resistance that fails, so none is printed (not measured).
         if (feedback && resisted)
