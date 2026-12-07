@@ -393,6 +393,10 @@ public partial class Main : Node3D
         var eyeSlot = new CenterContainer { Name = "EyeRaySlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -286, OffsetBottom = -230, MouseFilter = Control.MouseFilterEnum.Ignore };
         hud.AddChild(eyeSlot);
         eyeSlot.AddChild(new UI.EyeRayBar { Session = _session, Casting = Casting });
+        // request 771: how the eyes are held against a gaze attack, shown only while one is on the character.
+        var gazeSlot = new CenterContainer { Name = "GazeSlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -330, OffsetBottom = -290, MouseFilter = Control.MouseFilterEnum.Ignore };
+        hud.AddChild(gazeSlot);
+        gazeSlot.AddChild(new UI.GazeBar { Session = _session });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();

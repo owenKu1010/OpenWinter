@@ -114,6 +114,8 @@ public sealed partial class CreatureCombatRules
         // Request 626 item 3 (tabletop rules): concealment that depends on how far the attacker stands: OW_CONCEAL_FAR (percent) against one more than 5 feet away, OW_CONCEAL_NEAR against one within 5 feet.
         if (a.Target is Creature misty && ForkClassRules.Pnp(_w))
             best = Math.Max(best, misty.Locals.Ints.GetValueOrDefault(a.Distance > AdjacentMetres ? ConcealFarLocal : ConcealNearLocal));
+        // Request 771: one who averts its eyes from a gaze attacker sees it poorly.
+        if (a.Target is Creature stared && ForkGaze.IsGazer(stared) && ForkGaze.Guard(_w, a.Attacker) == ForkGaze.Avert) best = Math.Max(best, ForkGaze.AvertConcealment);
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
         if (a.Target is Creature shy) best = Math.Max(best, Math.Max(ForkFeatConceal.Of(_w, shy), LegacyAbilities.Concealment(shy)));   // request 609: a feat's concealment in poor light
         if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)

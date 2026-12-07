@@ -77,6 +77,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.NewRound(c);
         RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        OpenWinter.Game.Rules.ForkGaze.TurnBegins(_world, c, driven: true);   // request 771
     }
 
     /// <summary>A driven creature's round ends: attacks it has not made are lost, a cast's round is over, and its OnEndCombatRound runs.</summary>
@@ -481,6 +482,7 @@ public sealed partial class CombatSystem : IWorldSystem
             if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
             // PnP：借机攻击次数在「自己的一轮开始」时刷新（引擎原本是固定 6 秒一拍）
             if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
+            OpenWinter.Game.Rules.ForkGaze.TurnBegins(_world, c, driven: false);   // request 771
         }
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
         if (c.HasPlayer && !(SwingGate != null && Driven(c))) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
@@ -623,6 +625,7 @@ public sealed partial class CombatSystem : IWorldSystem
         RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
+        if (!Driven(c)) OpenWinter.Game.Rules.ForkGaze.TurnBegins(_world, c, driven: false);   // request 771
         RunEndRound(c);
     }
 

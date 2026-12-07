@@ -9299,3 +9299,23 @@ int OW_SpontPickAsk(object oPlayer, int nSpell, string sTitle, string sScript = 
     NWNXCall("NWNX_OpenWinter", "SpontPickAsk");
     return NWNXPopInt();
 }
+
+// Request 771: gaze attacks (Monster Manual 3.5 glossary, tabletop rules). A creature with a gaze script makes everyone within
+// nFeet who looks at it save at the start of their own turn: sScript runs on the gazer, which reads the local object
+// "OW_GAZE_TARGET" and does the save and what follows. "" takes the gaze away (veiled eyes). The engine handles the blind,
+// the unseen, the gazer's own kind (the same script), its allies' averted eyes and the opponents' choice.
+void OW_SetGaze(object oGazer, string sScript, int nFeet = 30)
+{
+    SetLocalString(oGazer, "OW_GAZE_SCRIPT", sScript);
+    SetLocalInt(oGazer, "OW_GAZE_FEET", nFeet);
+}
+// How a creature guards its eyes (players choose their own): 0 looks, 1 averts, 2 shuts them.
+void OW_SetGazeGuard(object oCreature, int nMode) { SetLocalInt(oCreature, "OW_GAZE_GUARD", nMode); }
+// For the gazer's own action of gazing at one creature: 1 when oTarget must save now (rolls the averted eyes' half chance).
+int OW_GazeReaches(object oGazer, object oTarget)
+{
+    NWNXPushObject(oGazer);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "GazeReaches");
+    return NWNXPopInt();
+}
