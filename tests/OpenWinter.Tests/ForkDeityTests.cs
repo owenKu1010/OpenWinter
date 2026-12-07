@@ -36,4 +36,24 @@ public class ForkDeityTests
         Assert.Equal(-1, ForkDeity.Distance(w, pc, "Weird"));
         Assert.Equal(-1, ForkDeity.Distance(w, pc, "Nobody"));
     }
+
+    [DataFact]
+    public void AFeatsAlignmentListAllowsAnyOfItsWords()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Believer");
+        var pc = session.Creature!;
+        pc.GoodEvil = 100; pc.LawfulChaotic = 0;                                   // chaotic good
+        Assert.True(ForkDeity.AlignmentAllowed(pc, ""));
+        Assert.True(ForkDeity.AlignmentAllowed(pc, "GOOD"));
+        Assert.True(ForkDeity.AlignmentAllowed(pc, "nonevil"));
+        Assert.False(ForkDeity.AlignmentAllowed(pc, "LAWFUL;EVIL"));
+        Assert.True(ForkDeity.AlignmentAllowed(pc, "LG;CG"));
+        Assert.False(ForkDeity.AlignmentAllowed(pc, "LG;NG"));
+        Assert.False(ForkDeity.AlignmentAllowed(pc, "Nonsense"));
+        pc.GoodEvil = 50; pc.LawfulChaotic = 50;
+        Assert.True(ForkDeity.AlignmentAllowed(pc, "N"));
+        Assert.True(ForkDeity.AlignmentAllowed(pc, "NONGOOD"));
+        Assert.False(ForkDeity.AlignmentAllowed(pc, "GOOD"));
+    }
 }

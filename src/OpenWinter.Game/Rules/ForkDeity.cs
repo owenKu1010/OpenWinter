@@ -59,6 +59,29 @@ public static class ForkDeity
     /// <summary>Whether the creature's alignment is the deity's or one step from it; false for a deity the table doesn't know.</summary>
     public static bool Near(World w, Creature c, string deity) => Distance(w, c, deity) is >= 0 and <= 1;
 
+    /// <summary>
+    /// Whether the creature's alignment is one the list allows (request 576; any of ';'-separated words): an alignment code (LG LN LE NG N NE CG CN CE),
+    /// an axis side (GOOD, EVIL, LAWFUL, CHAOTIC), or "not that side" (NONGOOD, NONEVIL, NONLAWFUL, NONCHAOTIC). A word it doesn't know matches nobody.
+    /// An empty list allows everyone.
+    /// </summary>
+    public static bool AlignmentAllowed(Creature c, string list)
+    {
+        var words = (list ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0) return true;
+        var (law, good) = Place(c);
+        foreach (var word in words)
+        {
+            bool ok = word.ToUpperInvariant() switch
+            {
+                "GOOD" => good == 0, "EVIL" => good == 2, "LAWFUL" => law == 0, "CHAOTIC" => law == 2,
+                "NONGOOD" => good != 0, "NONEVIL" => good != 2, "NONLAWFUL" => law != 0, "NONCHAOTIC" => law != 2,
+                _ => Parse(word) is { } p && p.Law == law && p.Good == good,
+            };
+            if (ok) return true;
+        }
+        return false;
+    }
+
     /// <summary>Every deity of the table (display name, alignment code), for the character screens.</summary>
     public static List<(string Deity, string Name, string Align, string Pantheon)> All(World w)
     {
