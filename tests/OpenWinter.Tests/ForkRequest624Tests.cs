@@ -51,6 +51,53 @@ public class ForkRequest624Tests
     }
 
     [DataFact]
+    public void CorruptingBlastAndStrengthOfWillCountOnOneSaveOnly()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Marked").Item1.Creature!;
+        var w = f.Server.World;
+        var effects = w.System<EffectSystem>();
+        var temporary = EffectConstants.Of(w).Temporary;
+        effects.Apply(ForkOnceEffect.NextSave(w, -3, NwRules.SaveWill), temporary, pc, 12);
+        Assert.Equal(0, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveFort, 0));     // not a Will save
+        Assert.Equal(-3, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveWill, 0));
+        Assert.Equal(0, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveWill, 0));     // spent
+        effects.Apply(ForkOnceEffect.NextSave(w, 4, mindOnly: true), temporary, pc, 12);
+        Assert.Equal(0, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveWill, 0));
+        Assert.Equal(4, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveWill, NwRules.SaveTypeMind));
+        Assert.Equal(0, ForkOnceEffect.TakeNextSave(w, pc, NwRules.SaveWill, NwRules.SaveTypeMind));
+    }
+
+    [DataFact]
+    public void ProtectiveAuraGoesByTheDeityAndRaisesACircleAgainstEvil()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Warded").Item1.Creature!;
+        var w = f.Server.World;
+        pc.Locals.Ints[ForkDivineGift.KnownLocal] = 0xFF;
+        pc.Classes.Add(new CreatureClass { Class = ForkDivineGift.Class, Level = 4 });
+        pc.Feats.Add(NwRules.FeatTurnUndead);
+        pc.GoodEvil = 90;
+        Assert.True(ForkDivineGift.Use(w, pc, ForkDivineGift.ProtectiveAura));
+        for (int i = 0; i < 90; i++) f.Server.Tick(1f / 30);
+        var areas = pc.Area!.Objects.OfType<AreaOfEffect>().Where(a => a.AttachedTo == pc.Id).ToList();
+        Assert.Single(areas);
+        Assert.Contains(pc.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_AC_INCREASE"]);
+    }
+
+    [DataFact]
+    public void ASureTouchNeedsNoRollForThatTargetOnly()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Reacher").Item1.Creature!;
+        var other = f.Join("Touched").Item1.Creature!;
+        var combat = f.Server.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        combat.SureTouch = (pc.Id, other.Id);
+        Assert.All(Enumerable.Range(0, 40), _ => Assert.Equal(1, combat.TouchAttack(pc, other, ranged: false, feedback: false)));
+        combat.SureTouch = null;
+    }
+
+    [DataFact]
     public void ABlastGiftWaitsForTheNextBlastOnly()
     {
         var c = new Creature();

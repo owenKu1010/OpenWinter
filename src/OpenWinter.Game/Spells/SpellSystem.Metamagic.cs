@@ -17,6 +17,8 @@ public sealed partial class SpellSystem
     // What the next impact script is run with (set by the orchestration just before RunImpactOnce, which turns it into an <see cref="ImpactCtx"/>).
     /// <summary>The damage type Energy Substitution puts in place of an energy type (0: none).</summary>
     public int EnergyOverride;
+    /// <summary>With <see cref="EnergyOverride"/>: only this creature's damage is changed (0: everyone's); Eldritch Spellweave.</summary>
+    public uint EnergyOnly;
     /// <summary>A chained spell's secondary target is being hit (<see cref="ChainTarget"/>): damage is halved, and halved again if it saves. <see cref="ChainDc"/> is the save DC.</summary>
     public bool ChainSecondary;
     public int ChainDc;
@@ -34,6 +36,7 @@ public sealed partial class SpellSystem
         public uint Creator, Target;       // Target: only this creature (a chained secondary); 0 for anyone
         public int Spell, Energy, ChainDc;
         public bool Empower, Chain, Critical;
+        public uint EnergyOnly;            // request 624: the swap is for this creature only (0: all)
         public int Exalted;                // request 566: 1 Consecrate Spell, 2 Purify Spell
         public bool? Saved;
         public double Until;
@@ -50,7 +53,7 @@ public sealed partial class SpellSystem
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
         _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
         if (!empower && !critical && exalted == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
-        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
+        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
         _ctx.Add(made);
         return made;
     }
@@ -130,6 +133,7 @@ public sealed partial class SpellSystem
             return e;
         }
         int energy = e.SwapEnergy != 0 ? Math.Max(0, e.SwapEnergy) : ctx.Energy;                  // -1: made by an area of effect without it
+        if (ctx.EnergyOnly != 0 && ctx.EnergyOnly != target.Id) energy = 0;
         bool swap = energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != energy;
         bool arc = ctx.Chain && ctx.Target == target.Id;
         if (!swap && !arc && !ctx.Empower && !ctx.Critical) return e;

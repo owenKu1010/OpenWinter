@@ -10,8 +10,8 @@ namespace OpenWinter.Game.Rules;
 /// (OW_EldritchArm); the next spell that fits is cast that way, taking a full-round action (the spell's own, and the move action). A spell that does not fit goes off as usual and the arming stays.
 /// <list type="bullet">
 /// <item><see cref="Weave"/> (5th level, disciple with a divine spell, theurge with an arcane one): the spell, at a creature other than the caster, of a level at least the essence's, goes off and then the essence chosen has its own effect
-/// (with its save at the blast's DC) on that creature. An essence with no effect of its own (it only changes the damage) fits no spell. 3 + Charisma modifier times a day (at least 1), until a rest.</item>
-/// <item><see cref="Spellblast"/> (theurge 3rd level): an arcane spell with an area (spells.2da TargetShape) aimed at a creature: the blast is thrown at it, and on a hit the spell goes off centred where it stands. A miss loses the spell.</item>
+/// (with its save at the blast's DC) on that creature, and an essence of an energy type changes the spell's energy damage to that creature into it. An essence with neither fits no spell. 3 + Charisma modifier times a day (at least 1), until a rest.</item>
+/// <item><see cref="Spellblast"/> (theurge 3rd level; neither it nor Greatreach takes a casting longer than a standard action): an arcane spell with an area (spells.2da TargetShape) aimed at a creature: the blast is thrown at it, and on a hit the spell goes off centred where it stands. A miss loses the spell.</item>
 /// <item><see cref="Greatreach"/> (theurge 10th level): an arcane spell with range touch aimed at a creature: the blast is thrown at it, and on a hit the spell takes effect on it. A miss loses the spell.</item>
 /// </list>
 /// </summary>
@@ -41,8 +41,11 @@ public static class ForkEldritchSpell
         return true;
     }
 
-    /// <summary>Called as a spell cast from a spellbook is about to go off. True when it was joined to the blast here (the caller must not run it again).</summary>
-    public static bool Cast(World w, Creature c, SpellCastInfo info)
+    /// <summary>
+    /// Called as a spell cast from a spellbook is about to go off. True when it was joined to the blast here (the caller must not run it again). <paramref name="fullRound"/>: this casting takes the whole round
+    /// (metamagic on a spontaneous spell). Spellblast and Greatreach Blast take only spells of a standard action or less (that, and fork_casttime).
+    /// </summary>
+    public static bool Cast(World w, Creature c, SpellCastInfo info, bool fullRound = false)
     {
         int mode = c.Locals.Ints.GetValueOrDefault(ArmLocal);
         if (mode == 0 || !ForkInvocations.On(w) || !Has(w, c, mode)) return false;
@@ -51,12 +54,17 @@ public static class ForkEldritchSpell
         bool arcane = Progression.ForkVariantEffects.IsArcane(w, c, info.ClassType);
         int essence = c.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
         var spells = w.Resources.TwoDA("spells");
+        if (mode != Weave && (fullRound || ForkCastTimes.Of(w, info.SpellId, -1, c).Seconds > 6f)) return false;
+        int energy = 0;
         switch (mode)
         {
             case Weave:
                 if (!(arcane ? CreatureRules.ClassLevel(c, Theurge) >= 5 : CreatureRules.ClassLevel(c, Disciple) >= 5)) return false;
                 if (essence == 0 || info.SpellLevel < ForkInvocationsCast.EssenceLevel(w, essence)
-                    || ForkInvocationsCast.PlanFor(w, c, essence, ForkInvocationsCast.BlastSpell) is not { Effect.Length: > 0 }) return false;
+                    || ForkInvocationsCast.PlanFor(w, c, essence, ForkInvocationsCast.BlastSpell) is not { } plan) return false;
+                energy = ForkInvocationsCast.DamageType(plan.Damage);
+                if (!ForkMetaMagic.IsEnergyDamage(energy)) energy = 0;
+                if (plan.Effect.Length == 0 && energy == 0) return false;
                 break;
             case Spellblast:
                 string shape = spells.Get(info.SpellId, "TargetShape").Trim();
@@ -72,7 +80,11 @@ public static class ForkEldritchSpell
         if (mode == Weave)
         {
             c.Locals.Ints[UsedLocal] = c.Locals.Ints.GetValueOrDefault(UsedLocal) + 1;
-            system.RunImpact(c, info);
+            // an essence that changes the damage changes the woven spell's energy damage to this creature too
+            int outer = system.EnergyOverride;
+            if (energy != 0) { system.EnergyOverride = energy; system.EnergyOnly = target.Id; }
+            try { system.RunImpact(c, info); }
+            finally { system.EnergyOverride = outer; system.EnergyOnly = 0; }
             if (!target.IsDestroyed && !HitPoints.IsDead(target)) ForkInvocationsCast.ApplyEssence(w, c, target, essence);
             return true;
         }
@@ -80,7 +92,10 @@ public static class ForkEldritchSpell
         {
             if (mode == Spellblast) { info.Target = GameObject.InvalidId; info.TargetLocation = hit.Location; }
             else { info.Target = hit.Id; info.TargetLocation = hit.Location; }
-            system.RunImpact(c, info);
+            var combat = w.System<CombatSystem>();
+            if (mode == Greatreach) combat.SureTouch = (c.Id, hit.Id);   // the blast was the touch
+            try { system.RunImpact(c, info); }
+            finally { combat.SureTouch = null; }
         });
         if (!thrown) system.RunImpact(c, info);   // no blast to ride: the spell goes off as cast
         return true;
