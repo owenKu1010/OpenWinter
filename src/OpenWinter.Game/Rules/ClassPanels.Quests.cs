@@ -42,7 +42,14 @@ public static partial class ClassPanels
         return rows.Count > 0 ? new("class:quests", "Class Quests", rows) : null;
     }
 
-    /// <summary>Whether the creature meets every prerequisite of the class except the rules of the class itself (level cap, class count...).</summary>
-    static bool MeetsOtherPrerequisites(World w, Creature pc, int cls) =>
-        ProgressionRules.Prerequisites(w, pc, cls).Where(p => p.Row >= 0 || p.Source is "table" or "character").All(p => p.Met || p.Waived || p.GroupMet);
+    /// <summary>
+    /// Whether the creature meets every prerequisite of the class except the rules of the class itself (level cap, class count...)
+    /// and the deeds: a deed is what the quest is there to give, so one still missing must not hide the quest.
+    /// </summary>
+    static bool MeetsOtherPrerequisites(World w, Creature pc, int cls) => QuestOpen(ProgressionRules.Prerequisites(w, pc, cls));
+
+    static readonly HashSet<string> DeedTypes = ["DEED", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND", "UNLIFESCAR"];
+
+    public static bool QuestOpen(IEnumerable<ClassPrerequisite> conditions) =>
+        conditions.Where(p => (p.Row >= 0 || p.Source is "table" or "character") && !DeedTypes.Contains(p.Type)).All(p => p.Met || p.Waived || p.GroupMet);
 }
