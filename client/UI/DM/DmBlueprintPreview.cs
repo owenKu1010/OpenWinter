@@ -350,7 +350,9 @@ public partial class DmBlueprintPreview : VBoxContainer
             return;
         }
 
-        _pivot.Position = -b.GetCenter();
+        // A turning stand turns about the model's middle, not its own origin (a sword's grip), or it swings out of the frame.
+        if (Spin) { _pivot.Position = Vector3.Zero; root.Position -= b.GetCenter(); }
+        else _pivot.Position = -b.GetCenter();
         var size = b.Size;
 
         // Fit each axis on its own. Taking the diagonal — what this used to do — pushes a long model back by
