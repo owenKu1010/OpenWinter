@@ -88,6 +88,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 350 | 需求 665 第 1、2、3、5 项（只 PnP）：蓝图变量即可用——生物字符串 `OW_LINKPOOL`＝同一个词且相距 100 尺内的生物共享生命池（伤害平分，池空一起毁）；`OW_HURL_RESREF`（＋`OW_HURL_COUNT` 默认 6）＝战斗中的怪物以标准动作远程接触（250 尺）把这些生物投到敌人周围（攻击与豁免照投掷者生命骰，24 小时或投掷者毁掉时消失），之后用移动动作再长出，每只自伤 10；`OW_PLANARBURST`＝DC：每 7 轮把 120 尺内的灵体生物拉回并震慑 1d4 轮（意志豁免）。第 5 项疯狂光环不用新接口：`fork_auraeffect` 的 Effect 本来就有 `confusion`（Radius=10、Save=Will、SaveType=mind、DC=10+HD/2+Wis、Param=1、Period=round）。引擎另用 `OW_HURL_SPENT`、`OW_HURL_OWNER`、`OW_HURL_UNTIL`、`OW_PLANARBURST_NEXT`。 |
 | 349 | 需求 668（XPH 心智分裂）：生物整数 `OW_SCHISM`＝1 时，本轮标准动作已用掉（攻击过或已展现异能）后，再展现一个标准动作的异能由“次要心智”做：立即生效、不引发借机攻击、不占动作，每轮一次；显能者等级低 6（灵能点上限随之降低），灵能点从同一池扣。整轮的异能不行。原书次要心智从下一轮开始行动：脚本请延后一轮再设 `OW_SCHISM`，到期清掉。两套规则。引擎用 `OW_SCHISM_USED`（本轮已用）、`OW_SCHISM_MIND`（次要心智显能中）。 |
 | 348 | 需求 604 第二批（只在 PnP 规则、变体开着时）：`fork_variant` 新选填栏——`SpecialistSlots`（专精法师每环再多几个专精位；专攻专精法师填 2，少的普通位用 SlotLoss）、`ExtraOpposed`（多选几个禁制学派）、`TopSlots`（最高环多几个任意学派的位；精灵通才魔法填 1）、`SpecialtyDescriptor`／`SpecialtySubschool`（十六进制位：不专精学派、改专精带这些描述子或子学派的法术；卓尔专精）、`NoSpecialist`（1＝不能当学派专精师）、`SunMoon`（1＝日月法术位）、`TransmuteMemory`（1＝转换记忆）。变体 Replaces 里写了 `WIZ_SPEC_SLOT` 现在真的拿掉专精额外位。`fork_spellpick` 选填 `LevelAdd`（博学）。脚本：`OW_SunMoonAsk`／`OW_SunMoonSet`、`OW_TransmuteMemory`。日月位的两个法术记在生物字符串 `OW_SUNMOON_`（接职业行号＿环）；转换记忆多出的临时位记在 `OW_TRANSMEM`，休息时收回。 |
 | 347 | 需求 664：生物整数 `OW_HARMONIZE`（两套规则）：1＝开始吟游音乐（`OW_StartSong` 的歌曲系统）只花移动动作，2＝开始与专注都只花移动动作。 |
@@ -3164,6 +3165,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SCHISM` | 生物，整数：1＝心智分裂，每轮多一次次要心智展现异能（需求 668，脚本写） |
 | `OW_SCHISM_USED` | 生物，整数：次要心智本轮已用（引擎写，轮末清） |
 | `OW_SCHISM_MIND` | 生物，整数：次要心智正在展现，显能者等级 −6（引擎写） |
+| `OW_LINKPOOL` | 生物，字符串：共享生命池的组名（需求 665，蓝图写） |
+| `OW_HURL_RESREF` | 生物，字符串：被投掷生物的蓝图（需求 665，蓝图写） |
+| `OW_HURL_COUNT` | 生物，整数：一次投几只，默认 6（需求 665） |
+| `OW_HURL_SPENT` | 生物，整数：已投出、还没再生（引擎写） |
+| `OW_HURL_OWNER` | 生物，对象：被投出的生物记投掷者（引擎写） |
+| `OW_HURL_UNTIL` | 生物，浮点：被投出的生物到期的游戏时间（引擎写） |
+| `OW_PLANARBURST` | 生物，整数：位面分离爆发的意志 DC（需求 665，蓝图写） |
+| `OW_PLANARBURST_NEXT` | 生物，浮点：下次能爆发的游戏时间（引擎写） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

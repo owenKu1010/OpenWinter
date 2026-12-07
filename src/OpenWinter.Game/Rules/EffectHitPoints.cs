@@ -273,7 +273,8 @@ public static class HitPoints
         bool noDamage = TakesNoDamage(target);
         if (!noDamage && hpLoss > 0)
         {
-            int after = before - hpLoss;
+            // Request 665: creatures that share a life pool split the damage.
+            int after = target is Creature shares ? ForkConstructTricks.Share(world, shares, hpLoss, damager) : before - hpLoss;
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
