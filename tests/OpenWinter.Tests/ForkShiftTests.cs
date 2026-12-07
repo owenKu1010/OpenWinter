@@ -110,4 +110,21 @@ public class ForkShiftTests
         ForkShift.Rested(pc);
         Assert.DoesNotContain(pc.SpellAbilities, a => !a.Ready);
     }
+
+    [DataFact]
+    public void TheWindowListsAndChangesOnlyWhatTheCharacterMay()                  // request 659
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkBeholderTests.Table(w, ForkShiftForms.Catalogue, "  ResRef Name Profiles\n0 nw_wolf Wolf wild\n");
+        Assert.NotNull(OpenWinter.Game.Requests.ForkShiftRequests.Do(w, pc, "wild", "nw_wolf", false));    // no such ability
+        OpenWinter.Game.Requests.ForkShiftRequests.Open(w, pc, "wild", 7);                                // a spell grants it
+        var state = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Requests.ForkShiftRequests.State(w, pc, "wild"));
+        Assert.Contains("nw_wolf", state);
+        Assert.Null(OpenWinter.Game.Requests.ForkShiftRequests.Do(w, pc, "wild", "nw_wolf", false));
+        Assert.NotNull(ForkShift.State(pc));
+        Assert.False(pc.Locals.Strings.ContainsKey(OpenWinter.Game.Requests.ForkShiftRequests.GrantLocal));
+        Assert.Null(OpenWinter.Game.Requests.ForkShiftRequests.Back(w, pc));
+        OpenWinter.Game.Requests.ForkShiftRequests.SetQuick(pc, "wild", 3, "nw_wolf");
+        Assert.Equal("nw_wolf", OpenWinter.Game.Requests.ForkShiftRequests.Quick(pc, "wild")[3]);
+    }
 }

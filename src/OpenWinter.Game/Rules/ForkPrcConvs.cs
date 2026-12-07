@@ -18,9 +18,12 @@ public static class ForkPrcConvs
     static readonly ConcurrentDictionary<string, (string System, Action<World, Creature> Run, Func<World, Creature, bool>? When)> Taken =
         new(StringComparer.OrdinalIgnoreCase);
 
-    static ForkPrcConvs() =>
+    static ForkPrcConvs()
+    {
+        Requests.ForkShiftRequests.Ready();   // request 659: its conversations
         Register(ForkSystems.Psionics, AugmentScript, (w, pc) => w.Output?.Notify(AugmentNotice, pc, new { }, pc),
             (w, pc) => pc.Classes.Any(c => ForkPsionics.IsManifester(w, c.Class)));
+    }
 
     /// <summary><paramref name="when"/>: further says whose conversation is taken (null: everyone's).</summary>
     public static void Register(string system, string script, Action<World, Creature> run, Func<World, Creature, bool>? when = null) =>
