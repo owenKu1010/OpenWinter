@@ -326,6 +326,7 @@ public partial class Main
         if (_args.ContainsKey("verify-choice")) await VerifyChoice(dir);
         if (_args.ContainsKey("verify-thematic")) await VerifyThematic(dir);
         if (_args.ContainsKey("verify-mounts")) await VerifyMounts(dir);
+        if (_args.ContainsKey("verify-epicdesign")) await VerifyEpicDesign(dir);
         GD.Print("[verify] done");
         return 0;
     }

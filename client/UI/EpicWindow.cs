@@ -55,6 +55,7 @@ public partial class EpicWindow : UiTheme.Window
         w._tabs.Add("Spells");
         w._tabs.Add("Seeds");
         w._tabs.Add("Contingency");
+        w._tabs.Add("My spells");   // A4: spells of the caster's own (EpicWindow.Designs.cs)
         w._tabs.Select(0, notify: false);
         w._tabs.Changed += i => { w._page = i; w._selected = -1; w.Fill(); };
         w.Body.AddChild(w._tabs);
@@ -88,11 +89,13 @@ public partial class EpicWindow : UiTheme.Window
         _wanted = true;
         _message.Text = "";
         _session.Request("epic-state", new { });
+        _session.Request("epic-designs", new { });
         if (Last != null) { Fill(); Visible = true; WindowStack.Activate(this); }
     }
 
-    void OnNotify(NotifyMessage m)
+    internal void OnNotify(NotifyMessage m)
     {
+        if (OnDesignNotify(m)) return;
         if (m.Kind == "epic-result")
         {
             using var rd = JsonDocument.Parse(m.Json);
@@ -165,7 +168,8 @@ public partial class EpicWindow : UiTheme.Window
         foreach (var c in _detail.GetChildren()) c.QueueFree();
         if (_page == 0) FillSpells(st);
         else if (_page == 1) FillSeeds(st);
-        else FillContingency(st);
+        else if (_page == 2) FillContingency(st);
+        else FillDesigns(st);
     }
 
     bool Matches(string name) => _search.Length == 0 || name.Contains(_search, StringComparison.OrdinalIgnoreCase);
