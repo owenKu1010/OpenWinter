@@ -76,13 +76,14 @@ public static class ForkInvocationsCast
             return true;
         }
         if (SpellFailed(w, c)) return true;
+        n.Info.CasterLevel += PowerBonus(w, c);
         new Blast(n, c, plan, essence, ForkHellfire.BeginBlast(w, c), ForkDivineGift.TakeBlast(c)).Go();
         return true;
     }
 
     static NativeSpell Handmade(World w, Creature c, GameObject target) => new(w, c, new SpellCastInfo
     {
-        SpellId = BlastSpell, CasterLevel = Math.Max(1, PrcKnownLearning.Level(w, c, ForkInvocationsClass.Warlock)),
+        SpellId = BlastSpell, CasterLevel = Math.Max(1, PrcKnownLearning.Level(w, c, ForkInvocationsClass.Warlock)) + PowerBonus(w, c),
         Target = target.Id, TargetLocation = target.Location, ClassType = NwRules.ClassInvalid,
     }, 0);
 
@@ -156,8 +157,17 @@ public static class ForkInvocationsCast
         bool focus = AbilityFocus(w, c, BlastSpell) || AbilityFocus(w, c, essence) || AbilityFocus(w, c, spell);
         var plan = ForkInvocationsBlast.Build(level, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), e, LevelOf(w, essence), s, LevelOf(w, spell), focus);
         // the dice as PRC8 counts them: the epic levels and Epic Eldritch Blast feats (CAr p.7 stops at 20th level)
-        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c) };
+        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c), Dc = plan.Dc + PowerBonus(w, c) };
     }
+
+    /// <summary>Fey Power and Fiendish Power (CM p.43): a warlock's invocations at +1 caster level and +1 to their save DCs.</summary>
+    public const int FeyPower = 29348, FiendishPower = 29353;
+
+    /// <summary>
+    /// What Fey Power or Fiendish Power adds to an invocation (tabletop rules; the two are never both had, heritage feats exclude each other). The caster
+    /// level is added to the cast's own (its spell resistance roll, its durations), not to the blast's dice, which follow the invoker level.
+    /// </summary>
+    public static int PowerBonus(World w, Creature c) => ForkRaceGaps.Tabletop(w) && (c.Feats.Contains(FeyPower) || c.Feats.Contains(FiendishPower)) ? 1 : 0;
 
     static int LevelOf(World w, int realSpell)
     {
