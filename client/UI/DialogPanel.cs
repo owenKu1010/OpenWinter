@@ -34,6 +34,8 @@ public partial class DialogPanel : Control
     public Action? OpenSpellbook;
     /// <summary>Opens the Weapons of Legacy window (card 35, K2).</summary>
     public Action? OpenLegacy;
+    /// <summary>Opens the epic spells window (card 2, A4).</summary>
+    public Action? OpenEpic;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>

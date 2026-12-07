@@ -471,6 +471,8 @@ public partial class Main : Node3D
         dialog.HostsRules = () => _server != null;
         var legacy = UI.LegacyWindow.Create(_session);   // K2: Weapons of Legacy (legacy-open / take / ritual)
         dialog.OpenLegacy = legacy.Open;
+        var epic = UI.EpicWindow.Create(_session);   // A4: epic spells (epic-state / develop / radial / release)
+        dialog.OpenEpic = epic.Open;
         dialog.OpenSpellbook = () => { if (Spellbook != null && !Spellbook.Visible) Spellbook.Toggle(); };
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
@@ -545,6 +547,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
         hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)
         hud.AddChild(legacy);
+        hud.AddChild(epic);
         hud.AddChild(UI.ShapeWindow.Create(_session, _interaction));   // A7 / 659: shapechange (shift-state / shift-do / shift-quick ...)
         var (runeCircle, runeButton) = UI.RuneCircleWindow.Create(_session);   // 669: a rune circle's active powers
         hud.AddChild(runeButton);
