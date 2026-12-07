@@ -43,7 +43,8 @@ public sealed partial class EffectSystem
         if (poison ? row < 0 || row >= table.RowCount : def == null) return false;
         // A poisoned creature can't be poisoned again, nor a diseased one diseased.
         if (c.Effects.Any(x => x.Type == e.Type && !x.Hidden)) return false;
-        int dc = poison ? table.GetInt(row, "Save_DC", 10) : ForkDisease.FirstDc(def!, e.Ints[5]);
+        int dc = poison ? (e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, "Save_DC", 10)) :   // request 696: a DC of its own
+             ForkDisease.FirstDc(def!, e.Ints[5]);
         int saveType = poison ? NwRules.SaveTypePoison : NwRules.SaveTypeDisease;
         if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, saveType, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return false;
         if (!poison)
