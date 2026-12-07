@@ -64,6 +64,7 @@ public sealed class ForkRunescarPanel : IWorldSystem
         .Select(i => (object)new
         {
             item = i.Id,
+            resref = i.ResRef,
             name = i.Name.Resolve(w.Resources.Talk),
             equipped = c.Equipment.ContainsValue(i),
         }).ToArray();
