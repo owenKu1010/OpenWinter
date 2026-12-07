@@ -106,7 +106,7 @@ public partial class Main
             }
             GD.Print($"[verify] mcraft stand: {names.Count} things, {bare.Count} without a model {string.Join(" ", bare)}");
             await Shot(dir, "mcraft_5b_stand");
-            foreach (var (part, shot) in new[] { ("misc", "mcraft_5c_misc"), ("festerbmb", "mcraft_5d_alchemy") })
+            foreach (var (part, shot) in new[] { ("misc", "mcraft_5c_misc"), ("festerbmb", "mcraft_5d_alchemy"), ("prc_agony", "mcraft_5e_old") })
                 if (All(win).OfType<Button>().FirstOrDefault(b => b.Name.ToString().Contains(part) && !b.IsQueuedForDeletion()) is { } one)
                 {
                     one.EmitSignal(BaseButton.SignalName.Pressed);   // the list is rebuilt: the button is gone after this

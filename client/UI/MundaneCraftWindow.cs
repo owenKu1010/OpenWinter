@@ -226,7 +226,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var it in group)
             {
                 string key = Str(it, "key");
-                var b = CraftArt.Line(UiLanguage.T(Str(it, "name")), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
+                var b = CraftArt.Line(UiLanguage.T(Str(it, "name")) + (Bool(it, "old") ? $" [{UiLanguage.T("Old version")}]" : ""), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
                 b.Name = $"McraftItem{key}";
                 b.TooltipText = UiLanguage.F("DC {0} · {1}: {2}", Int(it, "dc"), UiLanguage.T(Str(it, "skillName")), Int(it, "rank"));
                 _list.AddChild(b);

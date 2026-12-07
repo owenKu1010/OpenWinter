@@ -72,7 +72,7 @@ static class MundaneCraftRequests
             .Select(o => new
             {
                 key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), standIn = StandIn(w, o.BaseItem, o.Key), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
-                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
+                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o), old = MundaneCraft.IsOld(o),
                 dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
