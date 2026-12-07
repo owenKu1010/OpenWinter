@@ -38,6 +38,27 @@ public static class ItemCreation
         return (0, 0);
     }
 
+    public const string NeverAnItem = "This spell can't be made into an item.";
+
+    /// <summary>
+    /// Request 713: what the maker of a scroll, potion or wand pays for the spell's components (DMG 3.5): fork_spellcomp's
+    /// CraftGold and CraftXP where the row fills them, else its Gold and XP. Casting never reads the two. CraftXP -1: the spell
+    /// can't be put into such an item.
+    /// </summary>
+    public static (int Gold, int Xp, bool Never) CraftComponents(World w, int spell)
+    {
+        var (gold, xp) = Components(w, spell);
+        var t = w.Resources.TwoDA("fork_spellcomp");
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Spell", -1) != spell) continue;
+            gold = Math.Max(0, t.GetInt(r, "CraftGold", gold));
+            xp = t.GetInt(r, "CraftXP", xp);
+            break;
+        }
+        return (gold, Math.Max(0, xp), xp < 0);
+    }
+
     /// <summary>A quote and the reasons against, for a maker, a spell and a kind of blank.</summary>
     public readonly record struct Plan(CraftKind Kind, int SpellLevel, int CasterLevel, ItemCrafting.Quote Quote, List<string> Problems);
 
@@ -48,7 +69,8 @@ public static class ItemCreation
         int level = casterClass >= 0 && casterClass < 255 ? CreatureRules.SpellLevelForClass(w, casterClass, spell) : -1;
         if (level < 0) level = Math.Max(0, w.Resources.TwoDA("spells").GetInt(spell, "Innate", 0));
         int cl = casterLevel > 0 ? casterLevel : Math.Max(1, level);
-        var (gold, spellXp) = Components(w, spell);
+        var (gold, spellXp, never) = CraftComponents(w, spell);
+        if (kind == CraftKind.Wand) spellXp *= 50;   // each of the fifty charges (DMG 3.5)
         decimal market = ItemCrafting.SpellMarketPrice(kind, level, cl, gold);
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(market, s, spellXp, oneDay: kind == CraftKind.Potion));
         int makerCl = 0;
@@ -58,7 +80,9 @@ public static class ItemCreation
         bool feat = CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || ForkCraftToken.Near(w, maker);   // a workshop's token waives the feat
         var feats = new List<int>();
         var m = new ItemCrafting.Maker(feat, makerCl, maker.Gold, maker.Experience, ItemCrafting.XpFloor(w, maker), feats);
-        return new Plan(kind, level, cl, q, ItemCrafting.Problems(kind, s, m, level, cl, min, q));
+        var problems = ItemCrafting.Problems(kind, s, m, level, cl, min, q);
+        if (never) problems.Insert(0, NeverAnItem);
+        return new Plan(kind, level, cl, q, problems);
     }
 
     /// <summary>
