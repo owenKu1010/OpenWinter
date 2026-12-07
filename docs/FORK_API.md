@@ -465,6 +465,8 @@
 | `OpenWinter.GrantSwiftStep` | 生物 | 需求 563 第 4 条：本轮多一次 5 尺步伐（迅捷动作，不引发借机攻击、不算本轮的移动）。1 做了，0 不是生物。ow_inc：`OW_GrantSwiftStep` |
 | `OpenWinter.FindHazard` | 生物、米数 | 范围内最近的危险点（标了 `OW_CLIFF`／`OW_FIRE`／`OW_LAVA` 的物件；需求 642），没有回无效物件。包装 `OW_FindHazard` |
 | `OpenWinter.HiddenBladeDC` | 生物 | 它身上藏刃的搜索 DC（`fork_gear` 选填列 `HiddenDC`；需求 586），没有回 0。包装 `OW_HiddenBladeDC`；搜身脚本自己掷搜索检定 |
+| `OpenWinter.AbolethGlyphCreate` | 制作者、位置、法术行、施法者等级 | 底栖魔鱼普通符印（需求 653；LoM p.22）：非底栖魔鱼的敌人进入 5 尺就挨储存的法术，1 分钟后重置；回置放物。包装 `OW_AbolethGlyphCreate` |
+| `OpenWinter.AbolethGlyphMaster` | 制作者、位置、`fork_abolethglyph` 的 Label | 大师符印；回置放物。包装 `OW_AbolethGlyphMaster`。表列：Label Name Radius CL Price MakeSpells Effect（DROWN／ENFEEBLE／LAW／GLORY／SLIME／EXTEND）、选填 DC、Appearance |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -3299,6 +3301,19 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `OW_LAVA` | 物件或触发器整数：>0＝熔岩（`ForkLava` 按接触给伤害；需求 642 的危险点搜索也认它） |
 | `OW_CLIFF` | 任何物件（触发器、路标、场景物、范围效果）的整数（需求 642）：>0＝这里是悬崖，数值是落差（尺）。步行网没有深度资料，悬崖要作者标 |
 | `OW_CAMO` | 物品的字符串（需求 586）：迷彩涂的是哪种地形（`Terrain` 名，如 `Forest`）；`fork_gear` 的 `Terrain` 列写 `ITEM` 时用。`fork_gear` 另有选填列 `ArmourOnly`（1＝只在身甲上有效，龙骨）、`EntangleEscape`（脱网／蛛网加值，切网甲刺，须擅长该甲）、`HiddenDC` |
+| `OW_ABGLYPH` | 底栖魔鱼符印置放物的标签（需求 653）；它的局部变量 `OW_ABGLYPH_LABEL`／`OW_ABGLYPH_SPELL`／`OW_ABGLYPH_CL`／`OW_ABGLYPH_DC`／`OW_ABGLYPH_MAKER`／`OW_ABGLYPH_READY`／`OW_ABGLYPH_OFF`，效果标签 `OW_ABG_`＋Effect |
+| `OW_ABG_` | 需求 653 底栖魔鱼符印：符印给的效果标签前缀（后接 Effect 代号） |
+| `OW_ABGLYPH_CL` | 需求 653 底栖魔鱼符印：普通符印：施法者等级 |
+| `OW_ABGLYPH_DC` | 需求 653 底栖魔鱼符印：普通符印：豁免 DC |
+| `OW_ABGLYPH_LABEL` | 需求 653 底栖魔鱼符印：大师符印：表的 Label |
+| `OW_ABGLYPH_MAKER` | 需求 653 底栖魔鱼符印：制作者的对象号 |
+| `OW_ABGLYPH_OFF` | 需求 653 底栖魔鱼符印：压制到什么时候（浮点，世界秒） |
+| `OW_ABGLYPH_READY` | 需求 653 底栖魔鱼符印：普通符印：什么时候重置好 |
+| `OW_ABGLYPH_SPELL` | 需求 653 底栖魔鱼符印：普通符印：储存的法术行 |
+| `OW_GLYPH_DROWN_NEXT` | 需求 653 底栖魔鱼符印：深海符印溺水的下一阶段时间 |
+| `OW_ABOLETH` | 生物整数：≠0＝符印当它是底栖魔鱼 |
+| `OW_GLYPH_DROWN` | 生物整数：深海符印的溺水阶段（脚本删掉＝救回）；`OW_GLYPH_DROWN_NEXT` 下一阶段时间 |
+| `OW_GLYPH_EXTEND` | 底栖魔鱼整数：站在扩展符印里（奴役脚本读它把距离加倍） |
 | `OW_MASSIVE_IMMUNE` | 生物整数（需求 642）：非 0＝不受巨创致死（PHB p.145；选项「Massive damage」，预设关：一次 50 点以上过强韧 DC 15，否则死亡；不死生物、构装体、死亡免疫者本来就不受） |
 | `OW_ORG` | 生物字串（需求 614）：所属组织，分号隔开 |
 | `fork_feat_grant` | Feat Item Type Amount Cond | 专长自带的常驻加值（需求 380，只 PnP；就是 `ForkBonuses` 的加值，写法同 `OW_Grant` 的 Item／Type／Amount，不必脚本去给）。Item＝AC、Initiative、Speed、Attack、Damage、属性名 Str…Cha、Will／Fortitude／Reflex／AllSaves、`Skill:行` 等；Type＝加值类型（空或 `****`＝无类型）；Cond＝条件，`****`＝无，可用 `Feat:行`、`Class:行:级`、`Focus`、新的 `Wield:行[,行]`（主手拿的武器是 baseitems 这些行）、需求 607 的 `HPBelow:职业行:N`（现有生命低于 N×该职业等级才算，没有那个职业不算；狂战士之力：`HPBelow:0:5` 的几行给力量、豁免、AC 加减，自动生效、无次数）、需求 614 的 `Terrain:地形名`（`OW_TERRAIN` 那套：Forest、Frozen、Underground……，站在那种地形才算；偏好环境加值）、需求 606 的 `TwoLight`（两手各拿一把对自己是轻型的武器；剑刃之盾＝`AC`／`shield`／2／`TwoLight`）。同一专长多行互为不同来源。持有专长就算，失去就没有，不存进角色 |
@@ -3309,6 +3324,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_hit` | Feat BaseItems Bonus Focus | 对一组武器命中加值的专长（需求 377，只 PnP，`ForkFeatTables.WeaponHit`）。BaseItems＝`baseitems.2da` 行号，`;` 隔开；拥有该专长、用其中武器（非徒手）时命中 +Bonus（算在专长命中加值里，同武器专攻位置）；Focus＝1 时它还当作这些武器的「武器专攻」（`baseitems` 的 WeaponFocusFeat 那个专长）满足 `feat.2da` 的 PREREQFEAT／OrReqFeat／ForkAllFeats 和职业先决（FEAT、FEATOR、FEATGRP），所以免单独选武器专攻就学武器专精；命中加值不因此再加一次武器专攻的 +1（矛专攻） |
 | `fork_form` | Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control | 形态（需求 363，PnP，`ForkForms`）。Label＝脚本里的名字；Mode：poly＝`polymorph.2da` 的变形（Poly＝行号，属性、外观、装备照那一行），keep＝不变形，保留装备与施法，只改外观与效果；Appearance（`appearance.2da` 行）、Size（体型）只在 keep 用，`****` 不动；Str Dex Con（keep 才用）、NatAC、DR＋DRBypass、Resist 写法同 `fork_template`（含生命骰分段），Feats（`feat.2da` 行，`;`）、Natural（`fork_natural` 的行号或 Label，`;`：形态加的天生攻击）；Specials 写成 `NAME=值;NAME2=值`（只写名字＝1）会同时把它们设成生物整数，值不是整数（`OW_RAKE=1d8`）就设成生物字符串（需求 365），离开形态时都清掉；Gear 含 `ruin_if_bigger` 且形态比原来大（Size 格，没有就看生物体型）时，PnP 子规则 FormGearRuin（第 59 位＝OW_PNP_OFF2 第 27 位，预设开、可关）下毁掉身上的躯干、头、手臂、脚、披风里没有任何物品属性的装备（魔法装备自动合身，任务物品不毁），件数记 `OW_FORM_RUINED`；Gear 含 `drop_worn`（蛇、鸟等没有身体可穿的形态，470④）：进入形态时身上能穿的装备（身体、头、手臂、脚、披风、双手、戒指、腰带、弹药）全部掉在脚下（照 MM 名词解释「变化形态」：新形态无法穿戴或携带的装备掉在所占空间的地面；魔法的也掉，不毁；护身符（挂在颈上）和任务物品留着，后者免得任务断掉；换回来不会自动穿回；不照书：背包内物品保留、任务物品保留（使用者 2026-12-06 决定）；技术限制：引擎没有物品大小，装备不会随形态缩放，所以只能掉落；同样看子规则 FormGearRuin），件数记在 `OW_FORM_DROPPED`；poly 形态的 Str Dex Con 是加在生物自己分数上的（`OW_FORM_ADD`＋`OW_FORM_STR/DEX/CON`），keep 形态则作为效果；Cast、Gear、Control＝原文存进对应生物字符串给脚本或施法规则读；选填 Rest（poly、keep 都可用）：`dawn`＝休息不变回，到模组的黎明小时（游戏时钟）自动变回（需求 363；不随存档，读档后留着的形态等下次休息或变形才结束）；`stay`＝休息不变回（原书后天变身持续到清晨，形态效果改为休息拿不掉的超自然永久效果），空＝休息完成时变回原样（引擎休息本来就结束变形）。清晨回人形的时间点与事件还没做，由脚本自己 ShiftForm 变回。需求 446 再加选填栏 Speed（走路速度占原本的百分之几，100 或 **** 不变；做成一个移动速度增减效果，随形态走）|
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
+| `fork_abolethglyph` | Label Name Radius CL Price MakeSpells Effect（选填 DC Appearance） | 底栖魔鱼大师符印（需求 653）。Radius 尺；Effect：DROWN／ENFEEBLE／LAW／GLORY／SLIME／EXTEND；CL、Price、MakeSpells 给打造脚本读 |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
 | `fork_supernat` | Spell | 超自然能力的法术列（接口 305；329 起改名，原 fork_supernatural 超过 16 字查不到）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |

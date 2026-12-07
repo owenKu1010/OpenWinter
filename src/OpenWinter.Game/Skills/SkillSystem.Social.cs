@@ -170,6 +170,7 @@ public sealed partial class SkillSystem
             if (kit != null) UseUp(kit);
             return true;
         }
+        if (PnpRules) Rules.ForkAbolethGlyph.TreatDrowning(_world, healer, target);   // 653
         // A bleeding wound (Invisible Blade) is one more affliction here under the tabletop rules: a Heal check of 15 stops it.
         var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease
             || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules)).ToList();
