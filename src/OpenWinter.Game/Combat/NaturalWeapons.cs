@@ -319,7 +319,7 @@ public static class NaturalWeapons
     static int Steps(World w, TwoDA t, int row, Creature c) => (FixedDice(t, row, c) > 0 ? 0 : SizeSteps(t, row, c)) + (ForkClassRules.Pnp(w) ? StepUp(w, c, t, row) : 0);
 
     /// <summary>SizeScale 1 on a fork_natural row: the dice are the Medium ones, and the creature's size moves them (request 359 of K's).</summary>
-    static int SizeSteps(TwoDA t, int row, Creature c) => t.GetInt(row, "SizeScale", 0) != 0 ? Math.Clamp(c.Size, 1, 6) - 3 : 0;
+    static int SizeSteps(TwoDA t, int row, Creature c) => t.GetInt(row, "SizeScale", 0) != 0 ? Math.Clamp(c.WieldSize, 1, 6) - 3 : 0;   // a size change moves the dice at the roll (WeaponDiceOf)
 
     /// <summary>
     /// Request 409: a cell that lists a value for each of the seven creature sizes, Tiny to Colossal ("1d4/1d6/1d8/2d6/2d8/3d6/4d6", the
@@ -334,7 +334,7 @@ public static class NaturalWeapons
 
     /// <summary>Dice7 on a fork_natural row: the dice of the creature's size from the book's table, which beat SizeScale's ladder (NdM as N * 1000 + M; 0: none).</summary>
     static int FixedDice(TwoDA t, int row, Creature c) =>
-        t.Get(row, "Dice7") is { Length: > 0 } cell && Rules.ForkAging.Dice(BySize(cell, Math.Clamp(c.Size, 1, 7))) is { } d ? d.Count * 1000 + d.Faces : 0;
+        t.Get(row, "Dice7") is { Length: > 0 } cell && Rules.ForkAging.Dice(BySize(cell, Math.Clamp(c.WieldSize, 1, 7))) is { } d ? d.Count * 1000 + d.Faces : 0;
 
     /// <summary>StrHalves on a fork_natural row: how much of the Strength modifier the damage gets, in halves (1 half, 2 all, 3 one and a half; 0 or none: as it is for the kind of attack).</summary>
     static int StrHalves(TwoDA t, int row) => Math.Clamp(t.GetInt(row, "StrHalves", 0), 0, 4);

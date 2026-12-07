@@ -33,6 +33,8 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     public const string CritLocal = "OW_ONATTACK_CRIT", SlotLocal = "OW_ONATTACK_SLOT";
     /// <summary>WhenHit (8, request 533b): a blow that hit and dealt damage; a row's empty When doesn't include it (WhenAll stays 7).</summary>
     public const int WhenAttack = 1, WhenCharge = 2, WhenFlyOver = 4, WhenHit = 8, WhenAll = 7;
+    /// <summary>Request 685, a defender's row: struck in melee by a natural weapon or an unarmed strike. The target is the attacker, friend or foe; no cooldown unless the row gives one; the WhenHit ints are set.</summary>
+    public const int WhenStruck = 16;
     const float FlyOverScanSeconds = 0.5f, FlyOverMinHeight = 1f;
 
     readonly World _world;
@@ -68,7 +70,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0)
     {
         if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
-        if (foe != null && (foe == c || !_world.Factions.IsEnemyOf(c, foe))) return 0;
+        if (foe != null && (foe == c || when != WhenStruck && !_world.Factions.IsEnemyOf(c, foe))) return 0;
         int ran = 0;
         if (when != WhenFlyOver && c.Equipment.Count > 0)
         {
@@ -91,11 +93,11 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             var key = (c.Id, row);
             if (script.Length > 0 && _world.Scripts == null) continue;
             if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
-            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : CombatSystem.RoundSeconds);
+            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : when == WhenStruck ? 0 : CombatSystem.RoundSeconds);
             if (script.Length == 0) { FrightfulPresence(c, row); ran++; continue; }
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
-            if (when == WhenHit) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : 0; c.Locals.Ints[SlotLocal] = slot; }
+            if (when is WhenHit or WhenStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : 0; c.Locals.Ints[SlotLocal] = slot; }
             _world.Scripts.Run(script, c.Id);
             c.Locals.Objects.Remove(TargetLocal);
             c.Locals.Ints.Remove(EventLocal);

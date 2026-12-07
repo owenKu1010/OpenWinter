@@ -98,6 +98,7 @@ public sealed partial class ForkTemplates
                 }
             if (Int(w, row, "Amphibious") == 1) locals["OW_WATERBREATH"] = 1;
             take10.AddRange(List(Cell(w, row, "Take10")));
+            Traits685(w, row, locals);                               // request 685: AlsoRace, Vision, Untrained
             grapple += Int(w, row, "Grapple");                       // request 649
             flyStep += Int(w, row, "FlyManeuverStep");               // request 663
             tremor = Math.Max(tremor, Int(w, row, "Tremor"));
@@ -131,6 +132,24 @@ public sealed partial class ForkTemplates
         SyncMasters(w, c);
         ForkTemplatePick.AutoPick(w, c);
         if (changed) CreatureRules.SyncHitPoints(w, c);
+    }
+
+    /// <summary>Creature local ints from the templates (request 685): it also counts as other races (AlsoRacePrefix + racialtypes row), its special sight is only low-light, and skills it may use untrained (UntrainedPrefix + skills row).</summary>
+    public const string AlsoRaceLocal = "OW_ALSO_RACE", AlsoRacePrefix = "OW_ALSO_RACE_", LowLightOnlyLocal = "OW_VISION_LOWLIGHT", UntrainedPrefix = "OW_UNTRAINED_";
+
+    static void Traits685(World w, int row, Dictionary<string, int> locals)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        foreach (var name in List(Cell(w, row, "AlsoRace")))
+        {
+            int race = int.TryParse(name, out int n) ? n : Enumerable.Range(0, races.RowCount).FirstOrDefault(r => races.Get(r, "Label").Equals(name, StringComparison.OrdinalIgnoreCase), -1);
+            if (race < 0) continue;
+            locals[AlsoRaceLocal] = 1;
+            locals[AlsoRacePrefix + race] = 1;
+        }
+        if (Cell(w, row, "Vision").Equals("lowlight", StringComparison.OrdinalIgnoreCase)) locals[LowLightOnlyLocal] = 1;
+        foreach (var name in List(Cell(w, row, "Untrained")))
+            if (SkillRow(w, name) is >= 0 and var skill) locals[UntrainedPrefix + skill] = 1;
     }
 
     /// <summary>Sets the integers the templates ask for and puts back the ones no template asks for any more (what was there, or nothing).</summary>
