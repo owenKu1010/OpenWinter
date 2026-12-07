@@ -387,7 +387,6 @@ public static class HitPoints
                 if (best > 0) best = Math.Max(0, best - ForkSpellthief.ResistanceLoss(world, target, type));   // stolen by a Spellthief
                 if (best > 0 && source is Creature caster && world.System<Spells.SpellSystem>().RunningSpell(caster.Id) is >= 0 and var running)
                     best = Math.Max(0, best - CreatureRules.ForkMagicBonus(world, caster, CreatureRules.MagicIgnoreResist, running));   // request 611: Kind IGNORERESIST
-                if (best > 0) best = Math.Max(0, best - world.System<Spells.SpellSystem>().ResistPierce(damager));   // request 768
                 int absorbed = Math.Min(amount, best);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {

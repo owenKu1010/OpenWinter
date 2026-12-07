@@ -237,35 +237,9 @@ public static partial class ForkMetaMagic
         return Sudden(w, c, spell, slotMeta) | ForkRods.Pending(w, c, spell, slotMeta | Sudden(w, c, spell, slotMeta), level);
     }
 
-    /// <summary>
-    /// Request 768 (a specialist's free metamagic): METAMAGIC bits in <see cref="SchoolLocal"/> wait for a spell of one of the schools
-    /// (spells.2da letters) in the string local <see cref="SchoolOfLocal"/>; a spell of another school leaves them waiting.
-    /// </summary>
-    public const string SchoolLocal = "OW_SCHOOL_META", SchoolOfLocal = "OW_SCHOOL_META_SCHOOL";
-
-    /// <summary>Request 768 (an evoker overcoming resistance): the points the next spell cast from a slot gets past.</summary>
-    public const string NextIgnoreResistLocal = "OW_NEXT_IGNORE_RESIST";
-
-    public static int TakeNextIgnoreResist(World w, Creature c)
-    {
-        if (Classic(w) || !c.Locals.Ints.TryGetValue(NextIgnoreResistLocal, out int points)) return 0;
-        c.Locals.Ints.Remove(NextIgnoreResistLocal);
-        c.Locals.Touch(NextIgnoreResistLocal);
-        return Math.Max(0, points);
-    }
-
-    static int SchoolPending(World w, Creature c, int spell)
-    {
-        int bits = c.Locals.Ints.GetValueOrDefault(SchoolLocal);
-        if (bits == 0 || spell < 0 || c.Locals.Strings.GetValueOrDefault(SchoolOfLocal) is not { Length: > 0 } schools) return 0;
-        var school = w.Resources.TwoDA("spells").Get(spell, "School");
-        return school.Length > 0 && schools.Contains(school, StringComparison.OrdinalIgnoreCase) ? bits : 0;
-    }
-
     static int Sudden(World w, Creature c, int spell, int slotMeta)
     {
-        int pending = c.Locals.Ints.GetValueOrDefault(SuddenLocal) | SchoolPending(w, c, spell);
-        if (pending == 0) return 0;
+        if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0) return 0;
         int got = pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
         if ((got & EnergySub) != 0) got |= pending & (7 << EnergyShift);   // request 733: a free Energy Substitution brings its energy
         return got;
@@ -310,13 +284,6 @@ public static partial class ForkMetaMagic
             if (left != 0) c.Locals.Ints[SuddenLocal] = left;
             else c.Locals.Ints.Remove(SuddenLocal);
             c.Locals.Touch(SuddenLocal);
-            if ((c.Locals.Ints.GetValueOrDefault(SchoolLocal) & sudden) is not 0 && SchoolPending(w, c, spell) != 0)
-            {
-                int waiting = c.Locals.Ints[SchoolLocal] & ~sudden;
-                if (waiting != 0) c.Locals.Ints[SchoolLocal] = waiting;
-                else { c.Locals.Ints.Remove(SchoolLocal); c.Locals.Strings.Remove(SchoolOfLocal); c.Locals.Touch(SchoolOfLocal); }
-                c.Locals.Touch(SchoolLocal);
-            }
             ForkIncarnum.MetaSpent(w, c, sudden);   // request 630: Midnight Metamagic
         }
         return taken;
