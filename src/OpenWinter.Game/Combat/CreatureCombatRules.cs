@@ -108,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkArmorSpikes.Is(_w, weapon) ? ForkArmorSpikes.Stats() : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
 
     public WeaponStats Stats(int baseItem)
     {
@@ -185,6 +185,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
+        // Request 632: armour spikes take the off hand's attack when nothing else has it (a melee weapon or a bare right hand in front).
+        if (off == null && (main != null ? !Stats(main).Ranged : right == null) && ForkArmorSpikes.OffHand(_w, c) is { } spikes) off = spikes;
         // Request 553: a four-armed creature with nothing in its first pair of hands fights with the second pair's first weapon.
         if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place

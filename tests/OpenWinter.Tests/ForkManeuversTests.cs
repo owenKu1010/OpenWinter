@@ -1228,6 +1228,24 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void ArmourSpikesAttackInTheOffHandAsALightPiercingWeaponEvenWithAShield()
+    {
+        using var s = Feats();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));                           // longsword
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(ForkArmorSpikes.ArmourBaseItem));
+        armour.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        Assert.Null(rules.Weapons(s.Pc).Off);                                               // not asked for
+        s.Pc.Locals.Ints[ForkArmorSpikes.Local] = 1;
+        Assert.Equal((sword, armour), (rules.Weapons(s.Pc).Main, rules.Weapons(s.Pc).Off));
+        var stats = rules.Stats(armour);
+        Assert.Equal((6, 1, 2), (stats.Die, stats.Type, stats.CritMult));
+        s.Classic();
+        Assert.Null(rules.Weapons(s.Pc).Off);
+    }
+
+    [DataFact]
     public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
     {
         using var s = Feats();
