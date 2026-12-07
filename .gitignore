@@ -34,3 +34,4 @@ server.json
 __pycache__/
 # Text test models written for parity scenes (the project's own, never game assets).
 !parity/visual/scenes/**/*.mdl
+.gstack/
