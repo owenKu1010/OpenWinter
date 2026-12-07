@@ -4,19 +4,22 @@ using OpenWinter.Game.Nwnx;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Progression;
 
 /// <summary>
 /// Requests 654, 667, 670: the "choose one" picks a class or feat asks for (PRC asks them in its own conversations), natively and by data. fork_choice.2da: Label (the key it is stored under), Name (the title: text or a TLK number),
 /// Trigger (';' between, any one: feat:&lt;row&gt;, class:&lt;row&gt;:&lt;level&gt;, local:&lt;creature int&gt;, level:&lt;feat&gt;:&lt;levels '|' between, "even" for every even one&gt; = one pick for each of those character levels reached with the feat, from the level
-/// it was taken, each:&lt;class&gt; = one pick for each level of the class),
+/// it was taken; with ":all" after the levels the ones reached before the feat count too), each:&lt;class&gt; = one pick for each level of the class),
 /// Options (feats:&lt;rows&gt;, skills:*|rows, abilities:*|0-5, weapons:*|proficient|baseitems rows, deityweapons:&lt;what weapons: takes when the deity names none&gt;, domains:*|rows, powers:&lt;level&gt;[:&lt;classes&gt;] = the powers of that level on the
-/// manifesting classes' lists, anyfeat, table:&lt;2da with Value or Feat, optionally Name and Feat&gt;),
-/// Count (1), Result (';' between: feat = the picked feat, or the table row's Feat; featmap:&lt;baseitems column&gt;; either may end in @&lt;trigger&gt; to be given only once that holds; skill:&lt;n&gt; = +n in the picked skill;
+/// manifesting classes' lists, spells:&lt;spells.2da column&gt;:&lt;cap 2da with Level (class level), Max (spell level), Top (how many of the Max level, blank: any)&gt;, anyfeat,
+/// table:&lt;2da with Value or Feat, optionally Name, Desc, Icon and Not (feats '|' between: not offered to one who has any)&gt;),
+/// Count (1, or class:&lt;class&gt;:&lt;levels '|' between&gt; = one more at each of those class levels), Result (';' between: feat = the picked feat, or the table row's Feat; featmap:&lt;baseitems column&gt;; either may end in @&lt;trigger&gt; to be given only once that holds; skill:&lt;n&gt; = +n in the picked skill;
 /// power = the picked power is known (XPH Hidden Talent); local:&lt;name&gt; = creature ints name (first pick + 1) and name_&lt;value&gt; = 1),
 /// Repick (1: the last pick may be changed; rest: made again after each rest), Script (run on the creature after a pick, with the strings OW_CHOICE_LABEL and OW_CHOICE_PICKED),
-/// System (a ForkSystems code the row belongs to), Unless (effect:&lt;tag prefix&gt; or local:&lt;int&gt;: not asked of a creature that has it, such as PRC8's earlier choice),
+/// System (a ForkSystems code the row belongs to), Unless (';' between; effect:&lt;tag prefix&gt; or local:&lt;int&gt;: not asked of a creature that has it; token:&lt;name&gt;: not asked when PRC8's persistent int of that name is set,
+/// token:&lt;name&gt;#: each of name1, name2… that is set is a pick already made),
 /// Repeat (1: the same value may be picked at several levels), Optional (1: may be passed over), Prereq (1: only feats whose prerequisites are met),
 /// Else (an Options source offered instead when a feat to be given is already had).
 /// What was picked is the creature string OW_CHOICE_&lt;Label&gt; ("v,v", -1 for one passed over). A player is shown a window as soon as a choice of theirs is due (<see cref="Poll"/>).
@@ -25,7 +28,8 @@ public static class ForkChoice
 {
     public const string Table = "fork_choice", Picked = "OW_CHOICE_", Gave = "OW_CHOICE_GAVE_", SkillLocal = "OW_CHOICE_SKILL_", Done = "OW_CHOICE_DONE_", Owed = "OW_CHOICE_OWED_";
     /// <param name="Why">Empty for one that may be picked; else why it may not be (only with listAll).</param>
-    public sealed record Option(int Value, string Name, int[] Feats, string Desc = "", string Icon = "", string Why = "");
+    /// <param name="Group">A spell's level (the window lists them under it); -1 for other things.</param>
+    public sealed record Option(int Value, string Name, int[] Feats, string Desc = "", string Icon = "", string Why = "", int Group = -1);
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column).Trim() is var v && v != "****" ? v : "";
 
@@ -54,9 +58,12 @@ public static class ForkChoice
     {
         string system = Cell(w, row, "System");
         if (system.Length > 0 && !ForkSystems.On(w, system.ToUpperInvariant())) return 0;
-        string unless = Cell(w, row, "Unless");
-        if (unless.StartsWith("effect:", StringComparison.OrdinalIgnoreCase) && c.Effects.Any(e => e.Tag.StartsWith(unless[7..], StringComparison.OrdinalIgnoreCase))) return 0;
-        if (unless.StartsWith("local:", StringComparison.OrdinalIgnoreCase) && c.Locals.Ints.GetValueOrDefault(unless[6..]) != 0) return 0;
+        var unless = Parts(Cell(w, row, "Unless")).ToList();
+        foreach (var u in unless)
+        {
+            if (u.StartsWith("effect:", StringComparison.OrdinalIgnoreCase) && c.Effects.Any(e => e.Tag.StartsWith(u[7..], StringComparison.OrdinalIgnoreCase))) return 0;
+            if (u.StartsWith("local:", StringComparison.OrdinalIgnoreCase) && c.Locals.Ints.GetValueOrDefault(u[6..]) != 0) return 0;
+        }
         int slots = 0;
         foreach (var t in Parts(Cell(w, row, "Trigger")))
         {
@@ -65,7 +72,8 @@ public static class ForkChoice
             else if (p[0].Equals("level", StringComparison.OrdinalIgnoreCase))
             {
                 if (p.Length < 3 || !int.TryParse(p[1], out int feat) || !CreatureRules.OwnsFeat(w, c, feat)) continue;
-                int from = Math.Max(1, CreatureRules.FeatGrantLevel(w, c, feat)), total = c.TotalLevel;
+                bool all = p.Length > 3 && p[3].Equals("all", StringComparison.OrdinalIgnoreCase);
+                int from = all ? 1 : Math.Max(1, CreatureRules.FeatGrantLevel(w, c, feat)), total = c.TotalLevel;
                 var levels = new HashSet<int>();
                 foreach (var part in p[2].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     if (part.Equals("even", StringComparison.OrdinalIgnoreCase)) for (int l = 2; l <= total; l += 2) levels.Add(l);
@@ -74,8 +82,21 @@ public static class ForkChoice
             }
             else if (Holds(w, c, t)) slots = Math.Max(slots, 1);
         }
+        // read only once something is due: PRC8's earlier answers live in the character's database
+        foreach (var u in unless)
+            if (slots > 0 && u.StartsWith("token:", StringComparison.OrdinalIgnoreCase)) slots = u.EndsWith('#') ? Math.Max(0, slots - OldPicks(w, c, u[6..^1].Trim())) : Kept(w, c, u[6..].Trim()) ? 0 : slots;
         return slots;
     }
+
+    // PRC8's GetPersistantLocalInt: the player's own character keeps them in its database, others in locals (inc_persist_loca)
+    static int OldPicks(World w, Creature c, string name)
+    {
+        var names = Enumerable.Range(1, 60).Select(i => name + i).ToList();
+        var stored = PrcPsionics.Read(w, c, names);
+        return names.Count(n => stored.GetValueOrDefault(n) != 0 || c.Locals.Ints.GetValueOrDefault(n) != 0);
+    }
+
+    static bool Kept(World w, Creature c, string name) => c.Locals.Ints.GetValueOrDefault(name) != 0 || PrcPsionics.Read(w, c, name) != 0;
 
     static List<int> Numbers(Creature c, string local) =>
         (c.Locals.Strings.GetValueOrDefault(local) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(v => int.TryParse(v, out int n) ? n : -1).ToList();
@@ -132,7 +153,7 @@ public static class ForkChoice
         bool Had(int f) => ignore?.Contains(f) != true && CreatureRules.OwnsFeat(w, c, f);
         var found = new List<Option>();
         string Resref(string table, int r, string column) => w.Resources.TwoDA(table).Get(r, column).Trim() is var v && v != "****" ? v.ToLowerInvariant() : "";
-        void Add(int value, string name, int tableFeat = -1, string desc = "", string icon = "")
+        void Add(int value, string name, int tableFeat = -1, string desc = "", string icon = "", int group = -1)
         {
             var feats = results.SelectMany(r => Gives(r, kind, w, value, tableFeat)).ToList();
             if (maps && feats.Count == 0) return;
@@ -145,7 +166,7 @@ public static class ForkChoice
             int shown = tableFeat >= 0 ? tableFeat : kind is "feats" or "anyfeat" ? value : -1;
             if (desc.Length == 0 && shown >= 0) desc = ProgressionRules.Tlk(w, "feat", shown, "DESCRIPTION");
             if (icon.Length == 0 && shown >= 0) icon = Resref("feat", shown, "ICON");
-            found.Add(new Option(value, name.Length > 0 ? name : value.ToString(), feats.ToArray(), desc, icon, why));
+            found.Add(new Option(value, name.Length > 0 ? name : value.ToString(), feats.ToArray(), desc, icon, why, group));
         }
         IEnumerable<int> Numbered(string what) => Parts(what).Select(v => int.TryParse(v, out int n) ? n : -1).Where(n => n >= 0);
         IEnumerable<int> Rows(string table, string what) => what == "*" ? Enumerable.Range(0, w.Resources.TwoDA(table).RowCount) : Numbered(what);
@@ -197,12 +218,29 @@ public static class ForkChoice
                     foreach (var p in ForkPsionics.PowerList(w, cls).Where(p => p.Level == level))
                         if (seen.Add(p.Spell)) Add(p.Spell, Named("spells", p.Spell, "Name"), desc: Named("spells", p.Spell, "SpellDesc"), icon: Resref("spells", p.Spell, "IconResRef"));
                 break;
+            case "spells":
+                var (column, cap, _) = SpellCap(w, c, row, rest);
+                if (cap < 0) break;
+                var spells = w.Resources.TwoDA("spells");
+                for (int spell = 0; spell < spells.RowCount; spell++)
+                {
+                    if (spells.Get(spell, "UserType") != "1" || spells.GetInt(spell, "Master", -1) >= 0) continue;
+                    int of = ForkSpellLevels.ColumnLevel(w, spell, column);
+                    if (of < 0 || of > cap || SpellTable.ComponentXp(w, spell) > 0) continue;   // Dungeonscape: not one that costs XP
+                    var subs = Enumerable.Range(1, 8).Select(i => spells.GetInt(spell, "SubRadSpell" + i, -1)).Where(s => s >= 0).ToList();
+                    foreach (int s in subs.Count > 0 ? subs : [spell])
+                        if (SpellTable.ImpactScript(w, s).Length > 0 && Named("spells", s, "Name") is { Length: > 0 } called)
+                            Add(s, called, desc: Named("spells", s, "SpellDesc"), icon: Resref("spells", s, "IconResRef"), group: of);
+                }
+                found.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : string.CompareOrdinal(a.Name, b.Name));
+                break;
             case "table":
                 var t = w.Resources.TwoDA(rest);
                 for (int r = 0; r < t.RowCount; r++)
                 {
                     int tableFeat = t.GetInt(r, "Feat", -1), value = t.GetInt(r, "Value", tableFeat);
                     if (value < 0) continue;
+                    if (t.Get(r, "Not").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(n => int.TryParse(n, out int barred) && CreatureRules.OwnsFeat(w, c, barred))) continue;
                     // optional Name, Desc (text or a TLK number) and Icon columns
                     string Text(string column) => t.Get(r, column).Trim() is var v && v != "****" ? uint.TryParse(v, out uint strref) ? w.Resources.TlkString(strref) : v : "";
                     string name = Text("Name");
@@ -214,9 +252,46 @@ public static class ForkChoice
         return found;
     }
 
-    static int Count(World w, int row) => Math.Max(1, w.Resources.TwoDA(Table).GetInt(row, "Count", 1));
+    // the class a Count of class:… (else the Trigger) names
+    static int RowClass(World w, int row)
+    {
+        foreach (var t in Parts(Cell(w, row, "Count")).Concat(Parts(Cell(w, row, "Trigger"))))
+        {
+            var p = t.Split(':');
+            if (p.Length > 1 && (p[0].Equals("class", StringComparison.OrdinalIgnoreCase) || p[0].Equals("each", StringComparison.OrdinalIgnoreCase)) && int.TryParse(p[1], out int cls)) return cls;
+        }
+        return -1;
+    }
+
+    // spells:<column>:<cap 2da>: the column, the highest level now (-1: none), and how many of that level may be picked (0: any)
+    static (string Column, int Max, int Top) SpellCap(World w, Creature c, int row, string rest)
+    {
+        var spec = rest.Split(':', StringSplitOptions.TrimEntries);
+        if (spec.Length < 2) return ("", -1, 0);
+        var t = w.Resources.TwoDA(spec[1]);
+        int cls = RowClass(w, row), level = cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel, best = -1;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Level", int.MaxValue) <= level && (best < 0 || t.GetInt(r, "Level", 0) > t.GetInt(best, "Level", 0))) best = r;
+        return best < 0 ? (spec[0], -1, 0) : (spec[0], t.GetInt(best, "Max", -1), t.GetInt(best, "Top", 0));
+    }
+
+    static (int Group, int Max) TopLimit(World w, Creature c, int row)
+    {
+        string source = Cell(w, row, "Options");
+        if (KindOf(source) != "spells") return (-1, 0);
+        var (_, cap, top) = SpellCap(w, c, row, source[(source.IndexOf(':') + 1)..]);
+        return top > 0 ? (cap, top) : (-1, 0);
+    }
+
+    static int Count(World w, Creature c, int row)
+    {
+        var p = Cell(w, row, "Count").Split(':', StringSplitOptions.TrimEntries);
+        if (p.Length < 3) return Math.Max(1, w.Resources.TwoDA(Table).GetInt(row, "Count", 1));
+        int level = int.TryParse(p[1], out int cls) ? CreatureRules.ClassLevel(c, cls) : 0;
+        return Math.Max(1, p[2].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Count(v => int.TryParse(v, out int at) && at <= level));
+    }
     static string Repick(World w, int row) => Cell(w, row, "Repick").ToLowerInvariant();
-    static int Made(World w, Creature c, int row, string label) => (Numbers(c, Picked + label).Count + Count(w, row) - 1) / Count(w, row);
+    static int Made(World w, Creature c, int row, string label) => (Numbers(c, Picked + label).Count + Count(w, c, row) - 1) / Count(w, c, row);
     static int OwedBy(Creature c, string label) => c.Locals.Ints.GetValueOrDefault(Owed + label);
 
     /// <summary>The rows with a pick still to be made: a level of it reached, or a feat owed in place of one already had.</summary>
@@ -235,7 +310,7 @@ public static class ForkChoice
         int row = RowOf(w, label);
         if (row < 0) return false;
         label = Cell(w, row, "Label");
-        int slots = Slots(w, c, row), made = Made(w, c, row, label), count = Count(w, row);
+        int slots = Slots(w, c, row), made = Made(w, c, row, label), count = Count(w, c, row);
         if (slots <= made && OwedBy(c, label) > 0) return PickInstead(w, c, row, label, values);
         var before = Numbers(c, Picked + label);
         bool again = slots <= made;
@@ -247,6 +322,7 @@ public static class ForkChoice
         bool optional = w.Resources.TwoDA(Table).GetInt(row, "Optional", 0) == 1;
         bool right = values.Count == 0 ? optional
             : values.Count == Math.Min(count, options.Count) && values.Distinct().Count() == values.Count && values.All(v => options.Any(o => o.Value == v));
+        if (right && TopLimit(w, c, row) is { Max: > 0 } limit) right = values.Count(v => options.Any(o => o.Value == v && o.Group == limit.Group)) <= limit.Max;
         if (!right)
         {
             if (again) Apply(w, c, row, label, last, Options(w, c, row), kept);
@@ -352,7 +428,7 @@ public static class ForkChoice
                 else if (Cell(w, row, "Else").Length > 0 && !Numbers(c, Gave + label).Contains(feat)) Add(c, Owed + label, 1);
         var all = kept.ToList();
         all.AddRange(values);
-        for (int i = values.Count; i < Count(w, row); i++) all.Add(-1);   // passed over, or fewer to be had
+        for (int i = values.Count; i < Count(w, c, row); i++) all.Add(-1);   // passed over, or fewer to be had
         Keep(c, Picked + label, all);
         Sync(w, c, row);
     }
@@ -399,7 +475,7 @@ public static class ForkChoice
     {
         string label = Cell(w, row, "Label"), name = Cell(w, row, "Name");
         if (uint.TryParse(name, out uint strref)) name = w.Resources.TlkString(strref);
-        int count = Count(w, row), made = Made(w, c, row, label), slots = Slots(w, c, row);
+        int count = Count(w, c, row), made = Made(w, c, row, label), slots = Slots(w, c, row);
         bool instead = slots <= made && OwedBy(c, label) > 0, again = !instead && slots <= made;
         var picked = again ? Numbers(c, Picked + label).Skip(Math.Max(0, made - 1) * count).Where(v => v >= 0).ToList() : [];
         // a choice made again lists what it gave as well, so those don't count as had
@@ -407,11 +483,13 @@ public static class ForkChoice
         var options = Options(w, c, row, mine, instead, listAll: true);
         int open = options.Count(o => o.Why.Length == 0);
         if (open == 0) return null;
+        var top = TopLimit(w, c, row);
         return new
         {
+            topGroup = top.Group, topMax = top.Max,
             label, name = name.Length > 0 ? name : label, count = instead ? 1 : Math.Min(count, open), picked,
             optional = !instead && w.Resources.TwoDA(Table).GetInt(row, "Optional", 0) == 1, instead,
-            options = options.Select(o => new { value = o.Value, name = o.Name, desc = o.Desc, icon = o.Icon, why = o.Why }).ToArray(),
+            options = options.Select(o => new { value = o.Value, name = o.Name, desc = o.Desc, icon = o.Icon, why = o.Why, group = o.Group }).ToArray(),
         };
     }
 
