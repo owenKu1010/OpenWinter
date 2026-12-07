@@ -101,6 +101,8 @@ public sealed class LevelPlan
     /// <summary>For a class raising one class of each kind: the divine class it raises and those it could (CastAdvance is then the arcane one).</summary>
     public int CastAdvanceDivine = -1;
     public readonly List<int> CastAdvanceDivineChoices = new();
+    /// <summary>Request 671: this dragon level raises only the level adjustment (no Hit Die, nothing to choose).</summary>
+    public bool LaOnly;
     /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
     public bool CanSwapSpells;
     public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
@@ -177,6 +179,13 @@ public static partial class ProgressionRules
         var s = Snapshot(c);
         if (!s.Template.Has(PlanOfPlayer)) CreatureRules.LevelHistory(w, s);
         plan.After = s;
+        if (cls == Rules.ForkDragons.DragonClass && Rules.ForkDragons.NextIsStar(w, c))
+        {
+            plan.LaOnly = true;
+            plan.NewClassLevel = CreatureRules.ClassLevel(c, cls);
+            plan.NewCharacterLevel = c.TotalLevel;
+            return plan;
+        }
         var cc = s.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) s.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
