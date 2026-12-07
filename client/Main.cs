@@ -592,6 +592,11 @@ public partial class Main : Node3D
                     _server.World.ChooseSystem(code, newVersion);
                     Settings.Update(s => s.Gameplay.ChooseSystem(code, newVersion));
                 });
+        // The books (request 547), beside the systems: the host switches a book's spells and domains on or off.
+        if (_server != null)
+            select.Books = new CharacterSelectPanel.BooksChooser(
+                () => OpenWinter.Game.Rules.ForkBooks.All(_server.World).Select(b => new CharacterSelectPanel.BookEntry(b.Code, b.Name, b.On)).ToList(),
+                (code, on) => _server.World.ChooseBook(code, on));
         hud.AddChild(select);
         UI.CharGen.LanguageRuleSwitch.Host = () => _server?.World;
         var chargen = UI.CharGen.CharGenWindow.Create(_session);

@@ -130,6 +130,7 @@ public static class LevelUpRequests
                     level = CreatureRules.ClassLevel(c, cls),
                     available = errors.Count == 0,
                     reasons = errors.Select(e => e.Message).ToArray(),
+                    choice = ClassChoice.Of(w, c, cls),
                 };
             }).ToArray();
         return new

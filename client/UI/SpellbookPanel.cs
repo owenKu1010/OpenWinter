@@ -885,6 +885,7 @@ public partial class SpellbookPanel : UiTheme.Window
         RenderArm();
         _inCard.Clear();
         if (_knownKind.Length > 0 && !_buffPage) { RenderKnownLearn(cls, classId); RenderKnownControls(cls, classId); }
+        if (!_buffPage) RenderPseudoDomain(cls, classId);
         bool powers = Prc(cls, out var prc);
         if (powers)
         {
