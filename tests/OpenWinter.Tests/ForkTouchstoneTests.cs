@@ -41,5 +41,10 @@ public class ForkTouchstoneTests
         Assert.Equal(ForkTouchstone.Error.None, ForkTouchstone.UseHigher(w, pc));
         Assert.Contains(pc.Effects, e => e.Tag == ForkTouchstone.EffectTag);
         Assert.Equal(ForkTouchstone.Error.NoUses, ForkTouchstone.UseHigher(w, pc));
+        pc.Feats.Add(19);                                              // taken twice: a second link beside the first
+        Assert.Equal(2, ForkTouchstone.Links(w, pc));
+        Assert.Equal(ForkTouchstone.Error.None, ForkTouchstone.Travel(w, pc, 5));
+        Assert.Equal(4, ForkTouchstone.Linked(pc)!.Id);
+        Assert.Equal(5, ForkTouchstone.Linked(pc, 1)!.Id);
     }
 }
