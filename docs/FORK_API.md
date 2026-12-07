@@ -37,6 +37,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 531 | 需求 744 第 2 项：客户端请求 `why-not`（`what`＝feat／spell／skill／equip／action，`id`、`item`、`slot`、`cost`＝standard／move／full／swift／immediate、`token`）回同名通知 `{what,id,token,reasons:[{key,args,text}]}`；用引擎自己的检查，不改任何状态；AI 城主能力卡 `why_not`。键见下节 |
 | 530 | 需求 733（只 PnP）：`fork_spelllike` 选填 `Rounds`（`1;Swashbuckler:11=2;Swashbuckler:20=3`，最后成立的算），该能力的法术留下的效果最多持续这么多轮；`OW_SUDDEN_META` 免费给的能量替换保留能量种类；新表 `fork_metafast`（Feat、Uses 可写 `3+INT`）：每日这么多次，自发施法加超魔不变成整轮（环位照旧） |
 | 529 | 需求 739：feat.2da 先决新栏 `ForkReqSkillAny`（`49;50;51`）与 `ForkReqSkillAnyRanks`：列出的技能任一达到该级数即可（史诗施法的知识任一 24） |
 | 528 | 需求 736 第 1 项：feat.2da 先决新栏 `ForkAnyFeats`（`id;id;…`）与选填 `ForkAnyCount`（要其中几个，缺省 1），供超过 OrReqFeat 五栏或「任两个」的专长 |
@@ -4755,6 +4756,10 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - `fork_template` 新列 `OnDeath`：生物死亡时在它身上跑的脚本（Imix 之血死亡爆炸）。
 - `OW_PP_BONUS`>0 现在在桌面规则的灵能点里也算数，所以这样的生物是灵能生物、满足灵能专长先决（XPH）。
 - 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。包卷（需求 731）：标准动作，触及内不比它大的敌人过反射 DC 10＋环级＋魅调，失败就中该法术；有两个以上可包时每轮自动做，脚本可用 `OW_Engulf`。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
+
+## 「为什么不能用」查询（需求 744 第 2 项）
+
+空清单＝引擎知道的范围内没有阻碍。键：`dead`、`not-your-turn`、`action`（参数：动作种类）、`no-uses`、`not-owned`、`ability`（属性、要几、现有几）、`prereq`、`no-slots`、`not-known`、`untrained`、`polymorphed`、`mounted`、`slot`、`level`、`proficiency`、`restriction`、`size`、`hands`、`locked`、`ruined`。对话里的技能检定选项用 `skill` 查。脚本自己的限制、模组装备事件的否决不在内。
 
 ## 神罚化身的灵魂与旱巫妖（需求 731 第 4、9 项）
 

@@ -713,6 +713,33 @@ public sealed partial class InventorySystem : IWorldSystem
     bool Fits(Creature c, Item item) =>
         Rules.FitsWielder(item.BaseItem, c.WieldSize) || Combat.SoulbowRules.IsBow(_world, c, item);
 
+    /// <summary>The equip rules themselves: the key of the first that stands in the way, or null.</summary>
+    string? MayNot(Creature c, Item item, int slot) =>
+        (SlotMask(c, item) & EquipSlot.Bit(slot)) == 0 ? "slot"
+        : !_world.CanEquipByLevel(c, item) ? "level" // server item level restriction
+        : !HasProficiency(c, item) ? "proficiency"
+        : !_world.System<Skills.SkillSystem>().CanUseItem(c, item, out _) ? "restriction"
+        : !Fits(c, item) ? "size" // too big or too small to wield
+        : !Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) ? "hands" // no hands to hold or wear it
+        : ForkItemLock.Locked(item) ? "locked" // being worked on (request 360)
+        : Combat.ForkSunder.Ruined(item) ? "ruined" // broken to pieces, kept for repair (request 161)
+        : null;
+
+    /// <summary>Request 744: why <see cref="Equip"/> would turn this down, or null (a module's own equip check isn't run: it may act).</summary>
+    public string? EquipRefusal(Creature c, Item item, int slot)
+    {
+        EnsureLoaded();
+        if (slot < 0)
+        {
+            int mask = SlotMask(c, item);
+            for (slot = 0; slot < 21 && (mask & EquipSlot.Bit(slot)) == 0; slot++) { }
+        }
+        if (c.PolymorphForm is { GearLocked: true }) return "polymorphed";
+        if (Game.Rules.LegacyAbilities.IsMounted(item)) return "mounted";
+        if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
+        return MayNot(c, item, slot);
+    }
+
     /// <param name="force">Puts it on without asking whether the creature may (a weapon that was in its hand comes back to it; request 143).</param>
     public bool Equip(Creature c, Item item, int slot, bool force = false)
     {
@@ -736,14 +763,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (current != null && SlotOf(c, item) >= 0) return false;
         // NWNX_ON_VALIDATE_ITEM_EQUIP: a skip with a result decides alone, "0" refusing and anything else allowing any slot.
         var validation = ValidateEquipBefore(c, item, slot);
-        bool valid = force || (validation is { Skipped: true } ? validation.ResultIsTrue
-            : (SlotMask(c, item) & bit) != 0
-              && _world.CanEquipByLevel(c, item) // server item level restriction
-              && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Fits(c, item) // too big or too small to wield
-              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
-              && !ForkItemLock.Locked(item) // being worked on (request 360)
-              && !Combat.ForkSunder.Ruined(item)); // broken to pieces, kept for repair (request 161)
+        bool valid = force || (validation is { Skipped: true } ? validation.ResultIsTrue : MayNot(c, item, slot) == null);
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
