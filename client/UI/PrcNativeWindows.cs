@@ -342,6 +342,7 @@ public static partial class PrcNativeWindows
         ClientSession _session = null!;
         ResourceSummary? _sum;
         VBoxContainer _rows = null!;
+        string _focusNote = "";
 
         public void Init(ClientSession session)
         {
@@ -359,6 +360,15 @@ public static partial class PrcNativeWindows
 
         void OnNotify(NotifyMessage m)
         {
+            if (m.Kind == "psi-focus")
+            {
+                using var r = System.Text.Json.JsonDocument.Parse(m.Json);
+                string result = r.RootElement.TryGetProperty("result", out var v) ? v.GetString() ?? "" : "";
+                _focusNote = FocusText(result);
+                Fill();
+                if (result == "ok") _session.Request("abilities");
+                return;
+            }
             if (m.Kind != "abilities" || m.Subject != _session.ControlledId) return;
             using var doc = System.Text.Json.JsonDocument.Parse(m.Json);
             if (!doc.RootElement.TryGetProperty("turn", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.Object) return;
@@ -373,13 +383,16 @@ public static partial class PrcNativeWindows
             if (_sum?.Psi is { } pp)
             {
                 var row = Line(UiLanguage.T("Power points"), $"{pp.Left} / {pp.Most}", pp.Left, pp.Most);
-                // Gaining the focus (XPH: a full-round Concentration check, DC 20) waits for the client request (接口需求 652).
+                // Gaining the focus (XPH: a full-round Concentration check, DC 20): the psi-focus request (接口需求 652).
                 var focus = Ui.Button(pp.Focused ? UiLanguage.T("Psionically focused") : UiLanguage.T("Gain psionic focus"));
-                focus.Disabled = true;
-                focus.TooltipText = pp.Focused ? UiLanguage.T("You are psionically focused.") : UiLanguage.T("Gaining psionic focus here is not wired yet (interface 652).");
+                focus.Disabled = pp.Focused;
+                focus.TooltipText = pp.Focused ? UiLanguage.T("You are psionically focused.") : UiLanguage.T("A full-round action: a Concentration check against DC 20.");
                 focus.Name = "FocusButton";
+                focus.Pressed += () => { _focusNote = ""; _session.Request("psi-focus"); };
                 row.AddChild(focus);
                 _rows.AddChild(row);
+                if (_focusNote != "")
+                    _rows.AddChild(new Label { Text = _focusNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 0.9f, 0.7f) });
             }
             foreach (var cl in _sum?.Classes ?? [])
             {
@@ -400,6 +413,16 @@ public static partial class PrcNativeWindows
             Size = new Vector2(Size.X, 0);
             ResetSize();
         }
+
+        static string FocusText(string result) => UiLanguage.T(result switch
+        {
+            "ok" => "You are now psionically focused.",
+            "failed" => "Your Concentration check failed; the round is spent.",
+            "focused" => "You are already psionically focused.",
+            "notpsionic" => "You have no power points to focus with.",
+            "noaction" => "You cannot spend a full-round action now.",
+            _ => "The psionic focus could not be gained.",
+        });
 
         static HBoxContainer Line(string what, string value, int left, int most)
         {
