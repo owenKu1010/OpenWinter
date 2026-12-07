@@ -100,6 +100,19 @@ public static partial class ProgressionRules
     }
 
     /// <summary>
+    /// Whether <paramref name="cls"/> is the race's own class with racial Hit Dice still owed (request 347). Such a class is
+    /// open to a player whatever its table says, as with forced racial Hit Dice: Monstrous, Humanoid and the other racial
+    /// classes aren't player classes, and an Arkamoi (4 Hit Dice of Monstrous) was refused every class at its second level.
+    /// </summary>
+    public static bool RacialClassOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return false;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        return hd > 0 && cls == rc && CreatureRules.ClassLevel(c, rc) < hd;
+    }
+
+    /// <summary>
     /// cls_pres_* prerequisites: FEAT, FEATOR (any one; <see cref="HasPrerequisiteFeat"/>), SKILL (ranks), RACE (any one), BAB, VAR
     /// (local int on the character equals the value; modules set e.g. X1_AllowShadow to bar a class),
     /// ARCSPELL / SPELL (highest castable arcane / any spell level), CLASSOR (any one), CLASSNOT, and

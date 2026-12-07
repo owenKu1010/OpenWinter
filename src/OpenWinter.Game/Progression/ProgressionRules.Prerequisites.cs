@@ -158,7 +158,7 @@ public static partial class ProgressionRules
         string name = ClassName(w, cls);
         bool open = IsPlayerClass(w, cls);
         // Forced racial Hit Dice: the race's own class is open while its Hit Dice are owed, whatever its table says.
-        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls);
+        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls) || player && checkVariables && RacialClassOwed(w, c, cls);
         Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player || racialDice);
         int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
         Rule("LEVELCAP", CreatureRules.MaxLevel, total, total < CreatureRules.MaxLevel, "The maximum level has been reached.");
