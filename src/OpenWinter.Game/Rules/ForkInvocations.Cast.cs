@@ -44,7 +44,7 @@ public static class ForkInvocationsCast
         if (realSpell <= 0) return "";
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.Get(r, "Label");
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.Get(r, "Label");
         return "";
     }
 
@@ -76,8 +76,53 @@ public static class ForkInvocationsCast
             return true;
         }
         if (SpellFailed(w, c)) return true;
-        new Blast(n, c, plan, essence, ForkHellfire.BeginBlast(w, c)).Go();
+        n.Info.CasterLevel += PowerBonus(w, c);
+        new Blast(n, c, plan, essence, ForkHellfire.BeginBlast(w, c), ForkDivineGift.TakeBlast(c)).Go();
         return true;
+    }
+
+    static NativeSpell Handmade(World w, Creature c, GameObject target) => new(w, c, new SpellCastInfo
+    {
+        SpellId = BlastSpell, CasterLevel = Math.Max(1, PrcKnownLearning.Level(w, c, ForkInvocationsClass.Warlock)) + PowerBonus(w, c),
+        Target = target.Id, TargetLocation = target.Location, ClassType = NwRules.ClassInvalid,
+    }, 0);
+
+    /// <summary>
+    /// Request 624 item 4: the plain blast (a single ray, with the essence chosen) thrown at <paramref name="target"/> by the engine, as Spellblast and Greatreach Blast need. <paramref name="onHit"/> is run on the target when the
+    /// ray hits it (whether or not spell resistance then turns the blast away: what rides it was already delivered by the touch). False when nothing could be thrown (no plan for the essence).
+    /// </summary>
+    public static bool ThrowAt(World w, Creature c, GameObject target, Action<GameObject>? onHit = null)
+    {
+        int essence = c.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
+        var plan = PlanFor(w, c, essence, BlastSpell);
+        if (plan == null) return false;
+        new Blast(Handmade(w, c, target), c, plan with { Area = "" }, essence, ForkHellfire.BeginBlast(w, c), ForkDivineGift.TakeBlast(c), onHit).Go();
+        return true;
+    }
+
+    /// <summary>Request 624 items 3 and 4 (Eldritch Spellweave): only the essence's own effect (with its save) on a creature a woven spell was cast at. False when the essence has none.</summary>
+    public static bool ApplyEssence(World w, Creature c, Creature target, int essence)
+    {
+        if (PlanFor(w, c, essence, BlastSpell) is not { Effect.Length: > 0 } plan) return false;
+        new Blast(Handmade(w, c, target), c, plan, essence).Weave(target);
+        return true;
+    }
+
+    /// <summary>The spell level of an essence invocation (the woven spell must be at least this level).</summary>
+    public static int EssenceLevel(World w, int essence) => LevelOf(w, essence);
+
+    /// <summary>
+    /// The blast's damage to one target. MM p.310: an incorporeal creature has a 50% chance to ignore damage from a corporeal source, so an energy essence's (fire, cold, acid, electricity, sonic) can be turned away;
+    /// the plain blast, negative energy and hellfire are never. <paramref name="ghost"/> (fork_inv_blast column Ghost: Spirit Blast) strikes it as usual.
+    /// </summary>
+    public static int Hurt(World w, Creature c, GameObject t, int amount, int damageType, int spell, bool ghost = false)
+    {
+        if (!ghost && t is Creature spirit)
+        {
+            amount = ForkIncorporeal.Corporeal(w, spirit, c, spell, new Dictionary<int, int> { [damageType] = amount })[damageType];
+            if (amount <= 0) { Tell(w, c, "Incorporeal: 50%"); return 0; }
+        }
+        return HitPoints.Damage(w, t, c.Id, amount, damageType, 0);
     }
 
     public const string ExtraDiceTable = "fork_inv_dice";
@@ -112,20 +157,29 @@ public static class ForkInvocationsCast
         bool focus = AbilityFocus(w, c, BlastSpell) || AbilityFocus(w, c, essence) || AbilityFocus(w, c, spell);
         var plan = ForkInvocationsBlast.Build(level, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha), e, LevelOf(w, essence), s, LevelOf(w, spell), focus);
         // the dice as PRC8 counts them: the epic levels and Epic Eldritch Blast feats (CAr p.7 stops at 20th level)
-        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c) };
+        return plan == null ? null : plan with { Dice = PrcKnownControls.BlastDice(w, c, level) + ExtraDice(w, c), Dc = plan.Dc + PowerBonus(w, c) };
     }
+
+    /// <summary>Fey Power and Fiendish Power (CM p.43): a warlock's invocations at +1 caster level and +1 to their save DCs.</summary>
+    public const int FeyPower = 29348, FiendishPower = 29353;
+
+    /// <summary>
+    /// What Fey Power or Fiendish Power adds to an invocation (tabletop rules; the two are never both had, heritage feats exclude each other). The caster
+    /// level is added to the cast's own (its spell resistance roll, its durations), not to the blast's dice, which follow the invoker level.
+    /// </summary>
+    public static int PowerBonus(World w, Creature c) => ForkRaceGaps.Tabletop(w) && (c.Feats.Contains(FeyPower) || c.Feats.Contains(FiendishPower)) ? 1 : 0;
 
     static int LevelOf(World w, int realSpell)
     {
         if (realSpell <= 0 || realSpell == BlastSpell) return 0;
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.GetInt(r, "SpellLevel", 0);
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.GetInt(r, "SpellLevel", 0);
         return 0;
     }
 
     /// <summary>PRC8 splits Ability Focus by invocation: FEAT_ABFOC_ and the invocation's label. One is enough (the blast is one ability).</summary>
-    static bool AbilityFocus(World w, Creature c, int realSpell)
+    internal static bool AbilityFocus(World w, Creature c, int realSpell)
     {
         string label = realSpell == BlastSpell ? "ELDRITCH_BLAST" : LabelOf(w, realSpell).ToUpperInvariant();
         if (label.Length == 0) return false;
@@ -139,7 +193,7 @@ public static class ForkInvocationsCast
     /// Arcane spell failure of an invocation (CAr p.6; PRC8 InvocationASFCheck): a warlock ignores light armour's chance, and
     /// medium armour's with Battle Caster; a shield and the rest count. Failing shows the game's own line (52946).
     /// </summary>
-    static bool SpellFailed(World w, Creature c)
+    internal static bool SpellFailed(World w, Creature c)
     {
         int ac = c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? CreatureRules.ArmourItemAC(w, armour) : 0;
         bool free = ac <= 3 || ac <= 5 && c.Feats.Contains(BattleCaster);
@@ -154,18 +208,20 @@ public static class ForkInvocationsCast
         if (c.IsPC) w.Output?.SendMessage(c, text);
     }
 
-    static int DamageType(string name) => name.ToLowerInvariant() switch
+    internal static int DamageType(string name) => name.ToLowerInvariant() switch
     {
         "fire" => CombatK.DamageFire, "cold" => CombatK.DamageCold, "acid" => CombatK.DamageAcid, "negative" => CombatK.DamageNegative,
         "electrical" => CombatK.DamageElectrical, "sonic" => CombatK.DamageSonic, _ => CombatK.DamageMagical,
     };
 
     /// <summary>One throw: the targets, the rolls, the damage, the essence.</summary>
-    sealed class Blast(NativeSpell n, Creature c, ForkInvocationsBlast.Plan plan, int essence, int hellfireDice = 0)
+    sealed class Blast(NativeSpell n, Creature c, ForkInvocationsBlast.Plan plan, int essence, int hellfireDice = 0, int gift = 0, Action<GameObject>? onHit = null)
     {
         readonly World w = n.World;
         readonly EffectConstants k = EffectConstants.Of(n.World);
         readonly int type = DamageType(plan.Damage);
+
+        public void Weave(Creature t) => Essence(t, half: false);
 
         public void Go()
         {
@@ -186,6 +242,7 @@ public static class ForkInvocationsCast
             int roll = w.System<Combat.CombatSystem>().Dice.Roll(plan.Dice, 6);
             int total = (n.Meta & NwRules.MetaMaximize) != 0 ? plan.Dice * 6 : roll;
             if ((n.Meta & NwRules.MetaEmpower) != 0) total += roll / 2;
+            if (c.Effects.Any(e => e.Tag == ForkDivineGift.Tag + ForkDivineGift.WildFrenzy)) total += 2;   // request 624: Wild Frenzy's +2 damage
             return total;
         }
 
@@ -198,6 +255,7 @@ public static class ForkInvocationsCast
             if (hit == 0) return;
             int dice = Roll() * (hit == 2 ? 2 : 1);
             Strike(t, dice, half: false);
+            onHit?.Invoke(t);
         }
 
         // Eldritch chain (CAr p.133): the first target, then one more per five levels, each within 30 ft of the one before, each with
@@ -254,10 +312,19 @@ public static class ForkInvocationsCast
             if (half) damage = Math.Max(1, damage / 2);
             bool resisted = !plan.IgnoreSR && Resisted(t);
             if (resisted) return;
+            if (gift == ForkDivineGift.HealingBlast)   // request 624 item 3: heals the living, harms the undead, does nothing to constructs and objects
+            {
+                if (t is not Creature healed || healed.Race == CombatK.RaceConstruct) return;
+                if (healed.Race != CombatK.RaceUndead) { HitPoints.Heal(w, healed, damage); Visual(healed); return; }
+            }
             if (plan.PerDie > 0 && t is Creature kin && VsRace(kin)) damage += plan.PerDie * plan.Dice;   // request 624 item 2: mind-fire against the undead, holy fire against evil outsiders
-            n.Damage(t, damage, type);
+            // request 677: Incarnum Blast, 1d6 more for each point of essentia in it against the living of an opposed alignment
+            if (plan.VsOpposed && t is Creature foe && Living(foe) && Opposed(c, foe) && ForkIncarnum.InvestedInInvocation(c, essence) is > 0 and var points)
+                damage += w.System<Combat.CombatSystem>().Dice.Roll(points, 6);
+            Hurt(w, c, t, damage, type, n.SpellId, plan.Ghost);
             if (hellfireDice > 0 && t is Creature) n.Damage(t, ForkHellfire.Roll(w, hellfireDice), CombatK.DamageMagical);   // request 624 item 5: hellfire, not fire
             Visual(t);
+            if (gift == ForkDivineGift.CorruptingBlast && t is Creature marked && !HitPoints.IsDead(marked)) ForkDivineGift.Corrupt(w, c, marked);
             if (t is Creature tc && !HitPoints.IsDead(tc)) Essence(tc, half);
         }
 
@@ -287,12 +354,14 @@ public static class ForkInvocationsCast
         {
             if (plan.Effect.Length == 0) return;
             if (plan.Living && !Living(t)) return;
+            if (plan.VsOpposed && !(Living(t) && Opposed(c, t))) return;   // request 677
             float seconds = plan.EffectRounds * 6f;
             int save = plan.EffectSave.ToLowerInvariant() switch { "fort" => NativeSpell.Fortitude, "reflex" => NativeSpell.Reflex, "will" => NativeSpell.Will, _ => 0 };
             int saveType = plan.Mind ? k["SAVING_THROW_TYPE_MIND_SPELLS"] : 0;
             if (essence == Frightful) saveType = k["SAVING_THROW_TYPE_FEAR"];
             if (essence == Brimstone) saveType = k["SAVING_THROW_TYPE_FIRE"];
             if (save != 0 && n.Save(t, save, saveType, Dc) != 0) return;
+            if (plan.EssentiaLoss > 0 && ForkIncarnum.EssentiaPool(w, t) > 0) ForkIncarnum.Hurt(w, t, plan.EssentiaLoss);   // request 677
             switch (plan.Effect.ToLowerInvariant())
             {
                 case "shaken":
@@ -317,10 +386,24 @@ public static class ForkInvocationsCast
                 case "lowersr": Put(Make("SPELL_RESISTANCE_DECREASE", int.TryParse(plan.Amount, out int sr) ? sr : 5), t, seconds); break;
                 case "burning": Burn(t, plan.EffectRounds); break;
                 case "acidafter": Corrode(t, plan.EffectRounds, half); break;
+                case "anchor":   // request 624 item 2: Holy Blast anchors the evil outsiders it hits; no rounds in the row = 1 minute per caster level (PHB p.221)
+                    if (VsRace(t))
+                    {
+                        var held = ForkDimensionalAnchor.Make(w);
+                        held.Creator = c.Id; held.SpellId = n.SpellId;
+                        w.System<EffectSystem>().RemoveWhere(t, e => e.Strings.Length > 3 && e.Strings[3] == ForkDimensionalAnchor.Mark && e.Creator == c.Id);
+                        Put(held, t, seconds > 0 ? seconds : n.CasterLevel * 60f);
+                    }
+                    break;
             }
         }
 
         const string HellrimeTag = "OW_INV_HELLRIME";
+
+        /// <summary>Opposed on at least one axis: good against evil, lawful against chaotic; a neutral component opposes nothing.</summary>
+        static bool Opposed(Creature a, Creature b) => Against(a.GoodEvil, b.GoodEvil) || Against(a.LawfulChaotic, b.LawfulChaotic);
+
+        static bool Against(int a, int b) => a >= 70 && b <= 30 || a <= 30 && b >= 70;
 
         static bool Living(Creature t) => t.Race is not (CombatK.RaceUndead or CombatK.RaceConstruct);
 
@@ -352,14 +435,13 @@ public static class ForkInvocationsCast
         {
             if (t.Locals.Ints.GetValueOrDefault(BurningLocal) != 0) return;
             t.Locals.Ints[BurningLocal] = 1;
-            uint by = c.Id;
             for (int i = 1; i <= rounds; i++)
             {
                 bool last = i == rounds;
                 w.After(6.0 * i, () =>
                 {
                     if (t.IsDestroyed) return;
-                    if (!HitPoints.IsDead(t)) { HitPoints.Damage(w, t, by, w.System<Combat.CombatSystem>().Dice.Roll(2, 6), CombatK.DamageFire, 0); Visual(t, CombatK.DamageFire); }
+                    if (!HitPoints.IsDead(t)) { Hurt(w, c, t, w.System<Combat.CombatSystem>().Dice.Roll(2, 6), CombatK.DamageFire, n.SpellId, plan.Ghost); Visual(t, CombatK.DamageFire); }
                     if (last) t.Locals.Ints.Remove(BurningLocal);
                 }, persist: false);
             }
@@ -368,13 +450,12 @@ public static class ForkInvocationsCast
         // Vitriolic blast (CAr p.136): 2d6 acid in each following round, one round per five levels; a secondary chain target's is halved too.
         void Corrode(Creature t, int rounds, bool half)
         {
-            uint by = c.Id;
             for (int i = 1; i <= rounds; i++)
                 w.After(6.0 * i, () =>
                 {
                     if (t.IsDestroyed || HitPoints.IsDead(t)) return;
                     int d = w.System<Combat.CombatSystem>().Dice.Roll(2, 6);
-                    HitPoints.Damage(w, t, by, half ? Math.Max(1, d / 2) : d, CombatK.DamageAcid, 0);
+                    Hurt(w, c, t, half ? Math.Max(1, d / 2) : d, CombatK.DamageAcid, n.SpellId, plan.Ghost);
                     Visual(t, CombatK.DamageAcid);
                 }, persist: false);
         }

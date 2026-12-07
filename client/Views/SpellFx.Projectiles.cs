@@ -98,7 +98,7 @@ public partial class SpellFx
         {
             // EffectPlayer owns the visualeffects SoundDuration layer. ProgFX
             // Param2 has no measured spell mapping; do not source unrelated spell audio.
-            Model = spec.Model,
+            Model = S(d, "projModel") is { Length: > 0 } themed ? themed : spec.Model,   // request 688
             Path = spec.Path, Orientation = spec.Orientation,
             Caster = caster, Target = target, From = from.Value, To = to.Value,
             Travel = Math.Max(0.1f, travel),

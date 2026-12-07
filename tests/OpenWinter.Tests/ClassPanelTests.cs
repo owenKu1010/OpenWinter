@@ -713,4 +713,50 @@ public class ClassPanelTests
         Assert.Contains(g.Rows, r => r.Kind == PanelRowKind.Action && r.Feat >= 0);       // the rage: a button
         Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
     }
+
+    [Fact]
+    public void AMissingDeedDoesNotHideTheQuestThatGivesIt()
+    {
+        var deed = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 0, Type = "DEED", Met = false };
+        var skill = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 1, Type = "SKILL", Met = true };
+        Assert.True(ClassPanels.QuestOpen([deed, skill]));
+        skill.Met = false;
+        Assert.False(ClassPanels.QuestOpen([deed, skill]));                                  // anything else still missing keeps it hidden
+    }
+
+    [DataFact]
+    public void TheDeedsListSaysHowFarEachHasCome()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Deeds");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new OpenWinter.Game.Persistence.MemorySource("class deeds");
+        void Table(string name, string text) => source.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes(text.Replace("|", ((char)10).ToString())));
+        Table("classes", "2DA V2.0||   Label Name PlayerClass PreReqTable|0 Delver 1 1 zdp_delv|1 Slayer 1 1 zdp_kill|2 Hidden 1 1 zdp_skill|3 Plain 1 1 ****|");
+        Table("zdp_delv", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Under UNDERGROUND 0 ****|");
+        Table("zdp_kill", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Kills DEED THRICE ****|");
+        Table("zdp_skill", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Kills DEED THRICE ****|1 Bab BAB 30 ****|");
+        Table("fork_deed", "2DA V2.0||   Deed Event Param Count Party Area Text|0 THRICE KillType tag:fiend 3 0 1 ****|");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 3, Level = 5 });
+
+        var g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Equal(2, g.Rows.Count(r => r.Label == "Class"));                       // the third class lacks something else and has no tally yet
+        Assert.Contains(g.Rows, r => r.Label == "Underground experience this week" && r.Args[0] == "0");
+        Assert.Contains(g.Rows, r => r.Label == "Days without sunlight" && r.Args[1] == "336");
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Args.SequenceEqual(new[] { "0", "3" }));
+        Assert.Contains(g.Rows, r => r.Label == "Deed asked" && r.Value == "Slay a creature of the kind the class asks for.");
+
+        pc.Locals.Ints[ForkDeedTable.Local("THRICE") + ForkDeedTable.CountSuffix] = 2;
+        g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Equal(3, g.Rows.Count(r => r.Label == "Class"));                       // a tally begun shows the class too
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Args.SequenceEqual(new[] { "2", "3" }));
+
+        Assert.True(ForkDeedTable.Mark(w, pc, "THRICE"));
+        g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Value == "Done");
+    }
 }

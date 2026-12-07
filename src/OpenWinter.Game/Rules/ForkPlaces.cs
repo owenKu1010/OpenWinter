@@ -81,6 +81,17 @@ public static class ForkPlaces
         return list[index].Familiarity;
     }
 
+    /// <summary>Renames a place (request 655).</summary>
+    public static bool Rename(Creature c, int index, string name)
+    {
+        var list = List(c);
+        name = name.Replace('|', '/').Trim();
+        if (index < 0 || index >= list.Count || name.Length == 0) return false;
+        list[index] = list[index] with { Name = name };
+        Store(c, list);
+        return true;
+    }
+
     public static bool Remove(Creature c, int index)
     {
         var list = List(c);

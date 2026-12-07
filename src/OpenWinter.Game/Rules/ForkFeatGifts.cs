@@ -13,6 +13,29 @@ public static class ForkFeatGifts
 {
     public const string Table = "fork_feat_gift", RegenTag = "OW_FEATREGEN", GivenSuffix = "_FEATGIVEN";
 
+    /// <summary>
+    /// Request 677 A: an effect tagged "OW_MOVE:fly=60,man=4,climb=20,swim=30,glide=40,burrow=10" gives those movement modes (feet; man is the
+    /// manoeuvrability 1-5) for as long as it is on the creature; when it ends or is dispelled they go. Tabletop rules.
+    /// </summary>
+    public const string MoveTag = "OW_MOVE:";
+
+    static int FromEffects(Creature c, string column)
+    {
+        string key = column switch { "GrantFly" => "fly", "GrantFlyMan" => "man", "GrantClimb" => "climb", "GrantSwim" => "swim", "GrantGlide" => "glide", "GrantBurrow" => "burrow", _ => "" };
+        int best = 0;
+        if (key.Length == 0) return 0;
+        foreach (var e in c.Effects)
+            if (e.Tag.StartsWith(MoveTag, StringComparison.OrdinalIgnoreCase))
+                foreach (var part in e.Tag[MoveTag.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (part.Split('=') is [var name, var value] && name.Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && int.TryParse(value, out int n))
+                        best = Math.Max(best, n);
+        return best;
+    }
+
+    /// <summary>Something here that <see cref="Sync"/> has to look at even where no table gives anything.</summary>
+    public static bool Moves(Creature c) => c.Effects.Any(e => e.Tag.StartsWith(MoveTag, StringComparison.OrdinalIgnoreCase))
+        || c.Locals.Ints.Keys.Any(k => k.EndsWith(GivenSuffix, StringComparison.Ordinal));
+
     /// <summary>Min: the smallest number wins (Hit Dice needed), not the largest.</summary>
     static readonly (string Column, string Local, bool Min)[] Grants =
     [
@@ -44,6 +67,7 @@ public static class ForkFeatGifts
         foreach (var (column, local, min) in Grants)
         {
             int want = on ? Best(w, c, column, min) : 0;
+            if (on && !min) want = Math.Max(want, FromEffects(c, column));                     // 677 A
             string marker = local + GivenSuffix;
             int given = ints.GetValueOrDefault(marker), now = ints.GetValueOrDefault(local);
             if (want == given) continue;

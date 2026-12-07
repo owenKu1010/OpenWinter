@@ -48,6 +48,7 @@ public static class AbilityRequests
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
         (Rules.ForkRun.Mode, -1, -1, false, "Run"),
         (Rules.ForkFlight.Mode, -1, -1, false, "Fly"),
+        (Combat.ForkArmorSpikes.Mode, -1, -1, false, "Armor Spikes"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -183,6 +184,7 @@ public static class AbilityRequests
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
         if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
+        if (CreatureRules.OwnsFeat(w, pc, feat) && Players.ForkMartialPanel.Entered(w, pc, feat)) return;   // A15: the native martial choices' panel instead of PRC8's conversation
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
@@ -487,6 +489,7 @@ public static class AbilityRequests
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
         if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
         if (mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.SetMode(w, c, on);
+        if (mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.SetMode(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
@@ -685,7 +688,7 @@ public static class AbilityRequests
             // scene rulesfollowpc), not Hide's.
             else if (m.Mode is ModeParry or ModeStealth or ModeDetect)
                 icon = Lower(skills.Get(m.Mode == ModeParry ? SkillIds.Parry : m.Mode == ModeStealth ? SkillIds.MoveSilently : SkillIds.Search, "Icon"));
-            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
+            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), Combat.ForkArmorSpikes.Mode => Combat.ForkArmorSpikes.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
             list.Add(new { mode = m.Mode, name, icon, on, feat = m.Feat, combat = CombatModes.Contains(m.Mode) });
         }
         return list;
@@ -845,6 +848,9 @@ public static class AbilityRequests
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
             canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
+            // request 677: an eye or a hand of one's own that is out
+            severedEye = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Eye) != null,
+            severedHand = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Hand) != null,
         };
     }
 
@@ -863,6 +869,7 @@ public static class AbilityRequests
     {
         if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
         if (m.Mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.HasMode(w, c);         // flying: a fly speed, tabletop rules
+        if (m.Mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.HasMode(w, c);   // request 638: while spiked armour is worn
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;

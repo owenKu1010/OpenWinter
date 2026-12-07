@@ -136,9 +136,44 @@ public static class ForkGear
         if (w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "SkillBonus") < 0) return 0;
         int total = 0;
         foreach (var item in c.Equipment.Values)
-            if (Row(w, item.Template) is var row && row != Unknown)
+            if (Row(w, item.Template) is var row && row != Unknown && Counts(w, c, item, table, row))
                 total += ForkMaterial.SkillPart(w, table.Get(row, "SkillBonus"), skill);
         return total;
+    }
+
+    /// <summary>The item local naming the ground a piece of camouflage was painted for (a <see cref="Terrain"/> name).</summary>
+    public const string CamouflageLocal = "OW_CAMO";
+
+    /// <summary>
+    /// Whether the row's bonuses work here (request 586): <c>ArmourOnly</c> = 1 does nothing off body armour (Stormwrack: a keel gives a
+    /// shield no benefit); <c>Terrain</c> is the ground it works on, a <see cref="Terrain"/> name or <c>ITEM</c> for the item's own <see cref="CamouflageLocal"/>.
+    /// </summary>
+    static bool Counts(World w, Creature c, Item item, TwoDA table, int row)
+    {
+        if (Array.IndexOf(table.Columns, "ArmourOnly") >= 0 && table.GetInt(row, "ArmourOnly", 0) == 1 && item.BaseItem != ArmourBaseItem) return false;
+        if (Array.IndexOf(table.Columns, "Terrain") < 0) return true;
+        string ground = table.Get(row, "Terrain").Trim();
+        if (ground.Length == 0 || ground == "****") return true;
+        if (ground.Equals("ITEM", StringComparison.OrdinalIgnoreCase)) ground = item.Locals.Strings.GetValueOrDefault(CamouflageLocal) ?? "";
+        return ground.Equals(ForkTerrain.Of(w, c).ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// What the worn armour's gear adds to getting out of a net, a web or the like (<c>EntangleEscape</c>; netcutter spikes, Races of the Wild:
+    /// +4 on the Strength or Escape Artist check, for a wearer proficient with the armour).
+    /// </summary>
+    public static int EntangleBonus(World w, Creature c) =>
+        c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Column(w, armour, "EntangleEscape") is var bonus and not 0
+            && w.System<Inventory.InventorySystem>().HasProficiency(c, armour) && ForkArmor.UnfamiliarPenalty(w, c) == 0 ? bonus : 0;
+
+    /// <summary>The highest Search DC to find a blade hidden in what the creature wears (<c>HiddenDC</c>; request 586 item 10), 0 for none.</summary>
+    public static int HiddenDC(World w, Creature c) => c.Equipment.Values.Select(i => Column(w, i, "HiddenDC")).DefaultIfEmpty(0).Max();
+
+    [Nwnx.NwnxFunc("OpenWinter", "HiddenBladeDC")]
+    static void HiddenBladeCall(Nwnx.NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(c == null ? 0 : HiddenDC(n.World, c));
     }
 
     /// <summary>The table's name for the gear ("迷彩"), empty when it names none.</summary>

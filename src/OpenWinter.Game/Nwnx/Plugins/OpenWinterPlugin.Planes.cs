@@ -128,4 +128,28 @@ public static partial class OpenWinterPlugin
         n.Push(d.Plane ?? "");
         n.Push(found ? 1 : 2);
     }
+
+    /// <summary>AbilityPoints (push the creature, the ability 0-5, the kind 0 damage, 1 drain, 2 both; pops OW_YES, then the points). Request 563 item 3.</summary>
+    [NwnxFunc("OpenWinter", "AbilityPoints")]
+    static void AbilityPointsCall(NwnxCall n)
+    {
+        int kind = n.PopInt(), ability = n.PopInt();
+        var c = n.PopObject<Creature>();
+        int points = c == null || ability is < 0 or > 5 ? 0
+            : (kind != 1 ? ForkAbilityRecovery.Points(c, ability, false) : 0) + (kind != 0 ? ForkAbilityRecovery.Points(c, ability, true) : 0);
+        n.Push(points);
+        n.Push(1);
+    }
+
+    /// <summary>HealAbilityDamage (push the creature, the ability 0-5 or -1 for each, the points; pops OW_YES, then the points healed; drain is never healed). Request 563 item 3.</summary>
+    [NwnxFunc("OpenWinter", "HealAbilityDamage")]
+    static void HealAbilityDamageCall(NwnxCall n)
+    {
+        int points = n.PopInt(), ability = n.PopInt();
+        int healed = 0;
+        if (n.PopObject<Creature>() is { } c)
+            healed = ability < 0 ? ForkAbilityRecovery.Recover(n.World, c, points) : ForkAbilityRecovery.Heal(n.World, c, ability, points);
+        n.Push(healed);
+        n.Push(1);
+    }
 }

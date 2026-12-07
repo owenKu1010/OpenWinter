@@ -19,6 +19,17 @@ public sealed record ClassVariant(string Label, string Name, IReadOnlyList<int> 
 {
     /// <summary>A substitution level: it takes the place of one class level, which it is chosen at.</summary>
     public bool IsSubLevel => Kind == "SUBLEVEL";
+
+    /// <summary>Request 604, specialist wizards: more specialist slots per spell level, more schools to give up, extra slots of any school at the highest level.</summary>
+    public int SpecialistSlots { get; init; }
+    public int ExtraOpposed { get; init; }
+    public int TopSlots { get; init; }
+    /// <summary>The specialty is not a school but spells with one of these descriptor or subschool bits (spells.2da / prc_spells.2da).</summary>
+    public int SpecialtyDescriptor { get; init; }
+    public int SpecialtySubschool { get; init; }
+    public bool NoSpecialist { get; init; }
+    public bool SunMoon { get; init; }
+    public bool TransmuteMemory { get; init; }
 }
 
 /// <summary>
@@ -87,7 +98,12 @@ public static class ForkVariants
             list.Add(new ClassVariant(label, t.Get(r, "Name").Trim(), Ints(t.Get(r, "Class")), t.Get(r, "Kind").Trim().ToUpperInvariant(),
                 Words(t.Get(r, "Replaces")), gives, Ints(t.Get(r, "Races")), Words(t.Get(r, "Excludes")), t.Get(r, "System").Trim().ToUpperInvariant(),
                 t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant(),
-                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj")), CellOrEmpty(t.Get(r, "Pick"))));
+                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj")), CellOrEmpty(t.Get(r, "Pick")))
+            {
+                SpecialistSlots = t.GetInt(r, "SpecialistSlots", 0), ExtraOpposed = t.GetInt(r, "ExtraOpposed", 0), TopSlots = t.GetInt(r, "TopSlots", 0),
+                SpecialtyDescriptor = Rules.CreatureRules.Hex(CellOrEmpty(t.Get(r, "SpecialtyDescriptor"))), SpecialtySubschool = Rules.CreatureRules.Hex(CellOrEmpty(t.Get(r, "SpecialtySubschool"))),
+                NoSpecialist = t.GetInt(r, "NoSpecialist", 0) != 0, SunMoon = t.GetInt(r, "SunMoon", 0) != 0, TransmuteMemory = t.GetInt(r, "TransmuteMemory", 0) != 0,
+            });
         }
         return list;
     }
@@ -153,6 +169,10 @@ public static class ForkVariants
         }
         return sum;
     }
+
+    /// <summary>The variants the creature has for a class that count now.</summary>
+    public static IEnumerable<ClassVariant> Mine(World w, Creature c, int cls) =>
+        !c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c) ? [] : Taken(c, cls).Select(l => Find(w, l)).OfType<ClassVariant>();
 
     public static ClassVariant? Find(World w, string label) =>
         All(w).FirstOrDefault(v => v.Label.Equals(label.Trim(), StringComparison.OrdinalIgnoreCase));

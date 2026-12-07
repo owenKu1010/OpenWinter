@@ -28,6 +28,7 @@ public static class VoiceService
     public static void Play(World world, Creature creature, int slot, bool caption = true)
     {
         if (slot is < 0 or > 48 || creature.Area == null || creature.IsDestroyed) return;
+        if (Rules.ForkMuteSounds.Has(creature)) return;   // request 642: its noises are taken away
         var entry = Resolve(world.Resources, creature.SoundSet, slot);
         if (entry.Sound.Length != 0)
             world.Output?.Notify("voice-chat", creature, new { id = slot, soundset = creature.SoundSet, sound = entry.Sound });

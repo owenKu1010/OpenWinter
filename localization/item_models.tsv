@@ -1,0 +1,216 @@
+resref	模型	來源	沒裝時原版模型	相符度	備註
+zh_it_mdscale	zh_pv_scale	zh	it_bag	好	自製
+zh_g8_forkb	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork00	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork01	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork02	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork03	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork04	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork05	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork06	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork07	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork08	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork09	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork10	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork11	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork12	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork13	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork14	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork15	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork16	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork17	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork18	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork19	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork20	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork21	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork22	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork23	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork24	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork25	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_fork26	zh_pv_fork	zh	it_bag	好	自製音叉
+zh_g8_amulet	zh_pv_amulet	zh	it_bag	好	自製
+zh_g8_cube	zh_pv_cube	zh	it_bag	好	自製
+zh_g8_flask	dag_btlblue	base	dag_btlblue	近	瓶
+zh_phylactery	px2_a02	base	px2_a02	好	
+mc_adderstomach	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_amberdust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_ambersphere	plc_gem01g	pq	it_midmisc_152	近	黃玉色，非球形
+mc_batfur	zh_pv_fur_bat	zh	it_bag	好	自製
+mc_batguano	dag_dirtpile	base	dag_dirtpile	近	代替：土堆代糞
+mc_beeswax	plc_cndl01	base	plc_cndl01	近	蠟燭
+mc_blackpearl	zh_pv_bpearl	zh	it_bag	好	自製
+mc_blackribbons	plc_i03	base	plc_i03	近	布匹
+mc_blacktulip	plc_x0_vfl	base	plc_x0_vfl	近	瓶花
+mc_blckstickbld	dag_btlclear	base	dag_btlclear	近	瓶
+mc_bone	plc_c04	base	plc_c04	近	骨堆
+mc_bonedust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_brasstrumpet	qp_bighorn	cep3	it_horn_001	好	號角／角
+mc_bullhair	zh_pv_fur_bull	zh	it_bag	好	自製
+mc_catfur	zh_pv_fur_cat	zh	it_bag	好	自製
+mc_charcoal	zlc_fky_b95	cep3	plc_x0_peb	好	
+mc_coal	zlc_fky_b95	cep3	plc_x0_peb	好	
+mc_cocoon	plc_l08	base	plc_l08	好	
+mc_coloredsand	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_copperwire	plc_rope01	base	plc_rope01	近	繩圈
+mc_corpse	plc_o02	base	plc_o02	好	
+mc_corrartofgood	plc_l09	base	plc_l09	近	雕像
+mc_crownofivy	plc_x0_ivy	base	plc_x0_ivy	近	藤葉
+mc_crystalbead	zh_pv_cbead	zh	it_bag	好	自製
+mc_crystalcone	px2_d08	base	px2_d08	近	水晶簇
+mc_crystalprism	px2_d08	base	px2_d08	近	水晶簇
+mc_crystalrod	px2_d08	base	px2_d08	近	水晶簇
+mc_curedfur	zh_pv_fur_cured	zh	it_bag	好	自製
+mc_deadflies	plc_x0_peb	base	plc_x0_peb	近	代替：碎粒代死蒼蠅
+mc_diamond	it_midmisc_151	base	it_midmisc_151	好	
+mc_diamonddust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_dollop	dag_btlclear	base	dag_btlclear	近	瓶
+mc_dustincense	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_eaglefeather	zh_pv_fthr_eagle	zh	it_bag	好	自製
+mc_earth	dag_dirtpile	base	dag_dirtpile	好	
+mc_eggshell	plc_trgegg	base	plc_trgegg	近	蛋
+mc_eyelashes	zh_pv_fur_horse	zh	it_bag	近	代替：黑毛束代睫毛
+mc_eyeofahawk	zh_pv_eye	zh	it_bag	好	自製
+mc_feather	zh_pv_fthr_plain	zh	it_bag	好	自製
+mc_fireflies	zlc_a52	cep3	it_bag	近	螢火蟲特效
+mc_flint	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_foxhair	zh_pv_fur_fox	zh	it_bag	好	自製
+mc_fur	zh_pv_fur_plain	zh	it_bag	好	自製
+mc_ghoulclothing	plc_i03	base	plc_i03	近	布匹
+mc_granite	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_grasshopprhlg	zh_pv_needles	zh	it_bag	近	代替：細桿代蟲腿
+mc_gravedirt	dag_dirtpile	base	dag_dirtpile	好	
+mc_groundmica	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_gumarabic	dag_btlclear	base	dag_btlclear	近	瓶
+mc_hand	plc_wt534	cep3	it_bag	近	斷臂
+mc_herbs	plc_x0_ivy	base	plc_x0_ivy	近	藤葉
+mc_holyparchment	px2_e06	base	px2_e06	好	
+mc_horsehair	zh_pv_fur_horse	zh	it_bag	好	自製
+mc_hummingbirdf	zh_pv_fthr_humm	zh	it_bag	好	自製
+mc_ice	dag_icecrystal	base	dag_icecrystal	好	
+mc_incense	zlc_g61	cep3	plc_cndl01	近	香爐
+mc_ironbarsarray	plc_x0_gir	base	plc_x0_gir	近	鐵件
+mc_irongolempart	plc_x0_gir	base	plc_x0_gir	近	鐵件
+mc_ivory	plc_c04	base	plc_c04	近	骨堆
+mc_jade	plc_gem01d	pq	it_midmisc_154	近	綠寶石色
+mc_leatherstrap	plc_rope01	base	plc_rope01	近	繩圈
+mc_licoriceroot	plc_x0_ivy	base	plc_x0_ivy	近	藤葉
+mc_lime	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_limeandcarbon	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_lodestone	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_mercury	dag_btlclear	base	dag_btlclear	近	瓶
+mc_mincloak	zlc_fky_b92	cep3	it_bag	近	掛著的披風
+mc_minerals	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_minplatshield	plc_x0_hsh	base	plc_x0_hsh	近	盾（原尺寸比物品大）
+mc_minplatsword	zlc_h93	cep3	it_bag	近	掛牆長劍
+mc_molasses	dag_btlclear	base	dag_btlclear	近	瓶
+mc_nail	zh_pv_nail	zh	it_bag	好	自製
+mc_needles	zh_pv_needles	zh	it_bag	好	自製
+mc_nutshells	plc_x0_peb	base	plc_x0_peb	近	代替：碎粒代果殼
+mc_ointment	dag_btlclear	base	dag_btlclear	近	瓶
+mc_onion	p_cabbg1_ad	cep3	it_bag	近	高麗菜
+mc_onyx	plc_gem01h	pq	it_midmisc_153	近	PQ 寶石只有形狀＋顏色，無黑瑪瑙色
+mc_owlfeather	zh_pv_fthr_owl	zh	it_bag	好	自製
+mc_panimalhoof	plc_c04	base	plc_c04	近	代替：骨堆代蹄
+mc_paperdisk	px2_e06	base	px2_e06	好	
+mc_pearl	zh_pv_pearl	zh	it_bag	好	自製
+mc_pebble	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_pellets	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_pholysymbol	zh_pv_holysym	zh	it_bag	好	自製
+mc_phosphorus	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_pieceofleathr	plc_rope01	base	plc_rope01	近	繩圈
+mc_pieceofmirror	px2_d04	base	px2_d04	好	
+mc_pieceofspider	px2_g02	base	px2_g02	近	代替：蛛網代蜘蛛碎片
+mc_pinchofdust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_porkrind	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_powderedgems	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_powderediron	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_powderedpeas	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_purecrystal	px2_d08	base	px2_d08	近	水晶簇
+mc_quartzcrystal	px2_d08	base	px2_d08	近	水晶簇
+mc_ramshorn	qp_bighorn	cep3	it_horn_001	好	號角／角
+mc_rawmeat	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_rhubarb	plc_x0_ivy	base	plc_x0_ivy	近	藤葉
+mc_rottenegg	plc_trgegg	base	plc_trgegg	近	蛋
+mc_rubydust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_sand	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_silverdust	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_silvermirror	px2_d04	base	px2_d04	好	
+mc_silverrod	zh_pv_rod	zh	it_bag	好	自製
+mc_sliverofbone	plc_c04	base	plc_c04	近	骨堆
+mc_smallheart	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_soakedwick	plc_rope01	base	plc_rope01	近	繩圈
+mc_soul	plc_x0_jar	base	plc_x0_jar	好	魂罐
+mc_spidersilk	px2_g02	base	px2_g02	近	蛛網
+mc_sponge	plc_x0_brd	base	plc_x0_brd	近	代替：麵包代海綿
+mc_straw	tnp_hay_001	base	tnp_hay_001	好	
+mc_sulfur	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_sunstone	plc_gem01f	pq	it_midmisc_152	好	fire agate 色
+mc_talc	pwc_sand_001	base	pwc_sand_001	近	沙堆；不分顏色
+mc_tattooink	zlc_v55	cep3	dag_btlempty	好	墨水瓶
+mc_tentacle	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_tinytarts	zlc_j32	cep3	plc_x0_brd	好	派
+mc_tongue	dag_meathoriz	base	dag_meathoriz	近	肉塊；心、舌、觸手、胃沒有專用
+mc_undeadsbone	plc_c04	base	plc_c04	近	骨堆
+mc_vialwithants	dag_btlclear	base	dag_btlclear	近	瓶（看不到螞蟻）
+mc_whiterockchip	plc_x0_peb	base	plc_x0_peb	近	碎石
+mc_wool	zh_pv_fur_wool	zh	it_bag	好	自製
+zh_mc_diam_50	it_midmisc_151	base	it_midmisc_151	好	
+zh_mc_diam_1k	it_midmisc_151	base	it_midmisc_151	好	
+zh_mc_diam_5k	it_midmisc_151	base	it_midmisc_151	好	
+zh_mc_diam_10k	it_midmisc_151	base	it_midmisc_151	好	
+zh_mc_ddust_250	pwc_sand_001	base	pwc_sand_001	近	沙堆
+zh_mc_ddust_1k	pwc_sand_001	base	pwc_sand_001	近	沙堆
+zh_mc_ddust_5k	pwc_sand_001	base	pwc_sand_001	近	沙堆
+zh_mc_incd_1k	pwc_sand_001	base	pwc_sand_001	近	沙堆
+zh_mc_onyx_250	plc_gem01h	pq	it_midmisc_153	近	同上
+zh_wpn_bomb	zh_pv_bomb	zh	it_bag	好	自製
+zh_wpn006_smokeb	zh_pv_smoke	zh	it_bag	好	自製
+mc_planarstatue	plc_l09	base	plc_l09	近	雕像
+zh_wpn_dynamite	zh_pv_dynamite	zh	it_bag	好	自製
+zh_wpn014_fragme	zh_pv_frag	zh	it_bag	好	自製
+zh_wpn015_smokeg	zh_pv_smokeg	zh	it_bag	好	自製
+zh_craft_tool	ptr_t02	pq	plc_h06	好	工具組
+zh_craft_toolm	ptr_t02	pq	plc_h06	好	工具組
+zh_ship_deed	px2_e06	base	px2_e06	好	文書
+zh_rlc_glitter	zh_pv_glitter	zh	it_bag	好	自製
+zh_rlc_belt	plc_rope01	base	plc_rope01	近	繩圈
+zh_dhide_black	plc_draghide11	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_blue	plc_draghide5	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_brass	plc_draghide10	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_bronze	plc_draghide7	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_copper	plc_draghide9	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_gold	plc_draghide6	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_green	plc_draghide2	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_red	plc_draghide4	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_silver	plc_draghide8	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dhide_white	plc_draghide3	pq	it_bag	好	各色分開；貼圖顏色看過
+zh_dbone_black	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_blue	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_brass	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_bronze	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_copper	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_gold	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_green	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_red	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_silver	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dbone_white	plc_dragbone	pq	plc_c04	好	十色同一模型
+zh_dfang_black	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_blue	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_brass	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_bronze	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_copper	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_gold	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_green	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_red	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_silver	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dfang_white	zlc_fky_g22	cep3	it_bag	近	單顆牙；十色同一模型
+zh_dclaw_black	zh_pv_clw_black	zh	it_bag	好	自製
+zh_dclaw_blue	zh_pv_clw_blue	zh	it_bag	好	自製
+zh_dclaw_brass	zh_pv_clw_brass	zh	it_bag	好	自製
+zh_dclaw_bronze	zh_pv_clw_bronze	zh	it_bag	好	自製
+zh_dclaw_copper	zh_pv_clw_copper	zh	it_bag	好	自製
+zh_dclaw_gold	zh_pv_clw_gold	zh	it_bag	好	自製
+zh_dclaw_green	zh_pv_clw_green	zh	it_bag	好	自製
+zh_dclaw_red	zh_pv_clw_red	zh	it_bag	好	自製
+zh_dclaw_silver	zh_pv_clw_silver	zh	it_bag	好	自製
+zh_dclaw_white	zh_pv_clw_white	zh	it_bag	好	自製

@@ -100,6 +100,7 @@ public static class ForkAboleth
     {
         if (!Combat.ForkClassRules.Pnp(w) || target.IsDead || SlimeStage(target) != 0) return -1;
         if (source is Creature s) dc += DcBonus(w, s, Slime);
+        dc += ForkAbolethGlyph.SlimePenalty(w, target);   // 653: a slime-curse glyph, -4 to the save
         if (CreatureRules.RollSpellSave(w, target, NwRules.SaveFort, dc, NwRules.SaveTypeAll, source, -1) != 0) return 0;
         target.Locals.Ints[SlimeLocal] = Transforming;
         target.Locals.Floats[SlimeLeftLocal] = (Die(4) + 1) * (quick ? Round : Minute);

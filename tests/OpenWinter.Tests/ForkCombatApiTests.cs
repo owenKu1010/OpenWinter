@@ -1554,6 +1554,33 @@ public class ForkCombatApiTests
         Assert.False(ForkNextAttack.Touches(s.Pc, foe));
     }
 
+    [DataFact]
+    public void ADoubleDamageTagAddsOneMultiplierToTheBlow()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|DOUBLE" });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.DoubleTag });
+        Assert.Equal(1, ForkNextAttack.DoubleDamage(s.Pc, foe));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.Equal(0, ForkNextAttack.DoubleDamage(s.Pc, foe));
+    }
+
+    [DataFact]
+    public void AConfusedCreatureDoesNotPickOneMarkedToBeLeftAlone()
+    {
+        using var s = new Scene();
+        var servant = s.Foe(0.8f, 0);
+        var other = s.Foe(2.5f, 0);
+        Assert.Equal(servant, ForkConfusion.Nearest(s.Pc));
+        servant.Locals.Ints[ForkConfusion.IgnoreLocal] = 1;
+        Assert.Equal(other, ForkConfusion.Nearest(s.Pc));
+    }
+
     // ------------------------------------------------------------------ 86: feint
 
     [DataFact]
@@ -2863,6 +2890,23 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AResistanceThatSoaksUpDamageTellsTheAbsorbedEvent()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_abs", "void main() { object m = GetModule(); NWNXPushString(\"AMOUNT\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"took\", NWNXPopString()); NWNXPushString(\"TAG\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"tag\", NWNXPopString()); }");
+        var reg = s.W.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_abs"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(HitPoints.AbsorbedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectDamageResistance(DAMAGE_TYPE_FIRE, 10), \"adapt\"), o); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(7, DAMAGE_TYPE_FIRE), o);");
+        s.W.Step(0.5f);
+        Assert.Equal("7", m.Strings["took"]);
+        Assert.Equal("adapt", m.Strings["tag"]);
+    }
+
+    [DataFact]
     public void FistsDoubleAgainstADoorOnlyInAFullAttackWhenSoLimited()
     {
         using var s = new Scene();
@@ -3080,6 +3124,7 @@ public class ForkCombatApiTests
         var rake = NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: false);
         Assert.Equal(2, rake.Count);
         Assert.All(rake, p => Assert.True(p.Rake && p.Weapon != null && p.Penalty == 0));
+        Assert.Equal("cslashweapon", s.W.Resources.TwoDA("baseitems").Get(rake[0].Weapon!.BaseItem, "label"), ignoreCase: true);   // MM: a rake slashes
         Assert.Empty(NaturalWeapons.Rake(s.W, s.Pc, onlyHolding: true));                      // not holding anyone
         Assert.DoesNotContain(((CreatureCombatRules)s.Combat.Rules).PlanRound(s.Pc), p => p.Rake);
         s.Pc.Locals.Strings[NaturalWeapons.RakeLocal] = "banana";

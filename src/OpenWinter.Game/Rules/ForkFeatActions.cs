@@ -42,6 +42,8 @@ public static class ForkFeatActions
     /// <summary>What using the feat costs this creature right now, or 0 when the table has nothing on it (or the rules are classic).</summary>
     public static int Cost(World w, Creature c, int feat, int sub)
     {
+        // Request 643: a quickened breath weapon.
+        if (feat >= 0 && ForkQuickBreath.Applies(w, c, sub > 0 ? sub : w.Resources.TwoDA("feat").GetInt(feat, "SPELLID", -1))) return TurnEconomy.Swift;
         int row = Row(w, feat, sub);
         if (row < 0) return TurnEconomy.None;
         var t = w.Resources.TwoDA(Table);

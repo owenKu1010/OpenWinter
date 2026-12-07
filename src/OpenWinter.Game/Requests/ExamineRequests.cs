@@ -30,6 +30,8 @@ public static class Examine
         // NWNX_ON_EXAMINE_OBJECT; a skip shows nothing.
         var ev = Nwnx.NwnxEvent.Begin(r.World, "NWNX_ON_EXAMINE_OBJECT", r.Player)?.Add("EXAMINEE_OBJECT_ID", o);
         if (ev?.Before() == true) { ev.After(); return; }
+        Rules.ForkVeil.Interact(r.World, r.Player, o);   // request 677: looking closely at a veiled thing
+        if (r.Player.IsDead) { ev?.After(); return; }
         Send(r.World, r.Player, o);
         ev?.After();
     }
@@ -53,10 +55,10 @@ public static class Examine
     }
 
     public static void Send(World w, Creature pc, GameObject o) =>
-        w.Output?.Notify("examine", o, Describe(w, o, pc), pc);
+        w.Output?.Notify("examine", o, Describe(w, o, pc, ForkVeil.Note(pc, o) + ForkExamineHook.Note(w, pc, o)), pc);   // requests 641, 677
 
     /// <summary>The examine window contents for any object.</summary>
-    public static object Describe(World w, GameObject o, Creature? viewer = null)
+    public static object Describe(World w, GameObject o, Creature? viewer = null, string note = "")
     {
         var talk = w.Resources.Talk;
         string Strref(int strref) => strref >= 0 ? w.Resources.TlkString(unchecked((uint)strref)) : "";
@@ -99,6 +101,7 @@ public static class Examine
                 break;
         }
         if (viewer != null && o is Item or Placeable) description = Rules.ForkWriting.Read(w, viewer, o, description);   // request 348 L6
+        if (note.Length > 0) description = description.Length > 0 ? note + "\n\n" + description : note;
         return new
         {
             @object = o.Id,

@@ -55,6 +55,8 @@ public static partial class CreatureRules
         var skills = world.System<Skills.SkillSystem>();
         int skill = skills.Added("Swim");
         int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c) + Combat.ForkClassRules.AbilityCheck(world, c, NwRules.AbilityStr);
+        // Request 582: swimming armour's own penalty comes off both times it was counted.
+        if (ForkElemBound.SwimsFreely(world, c) && c.Equipment.TryGetValue(EquipSlot.Chest, out var free)) bonus += ArmourCheck(world, free) * (skill >= 0 ? 2 : 1);
         return bonus - (skill >= 0 ? ExtraArmourCheckPenalty(world, c) : 0) - LoadCheckPenalty(c);
     }
 
@@ -80,7 +82,7 @@ public static partial class CreatureRules
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c);
+        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c) || ForkElemBound.BreathesWater(world, c) || ForkDragonCraft.BreathesWater(c);
 
     /// <summary>
     /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and
@@ -128,7 +130,8 @@ public static partial class CreatureRules
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
         ForkPlaneLayer.CrossesWalls(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330
-        IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
+        IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : ForkSqueeze.Is(world, c) && !IsFlying(c) ? ForkSqueeze.Ground(world, c.Area!) :   // 564-10
+        Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
         IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>

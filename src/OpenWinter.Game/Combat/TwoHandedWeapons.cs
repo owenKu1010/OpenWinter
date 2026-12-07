@@ -19,6 +19,18 @@ public static class TwoHandedWeapons
     public static readonly IReadOnlySet<int> Oversized = new HashSet<int> { 13, 18, 35, 95 };
 
     /// <summary>
+    /// 接口 680 (PHB p.113): light for a wielder of this size (the weapon is smaller than they are), or one-handed (their own
+    /// size, an ordinary grip: baseitems.2da leaves WeaponWield blank for these).
+    /// </summary>
+    public static bool Light(TwoDA baseItems, int baseItem, int creatureSize) =>
+        baseItem >= 0 && baseItem < baseItems.RowCount
+        && WeaponSize(baseItems, baseItem, baseItems.GetInt(baseItem, "WeaponWield", 0)) is > 0 and var size && size < creatureSize;
+
+    public static bool OneHanded(TwoDA baseItems, int baseItem, int creatureSize) =>
+        baseItem >= 0 && baseItem < baseItems.RowCount && baseItems.GetInt(baseItem, "WeaponWield", 0) == 0
+        && WeaponSize(baseItems, baseItem, 0) == creatureSize;
+
+    /// <summary>
     /// 这一行要不要两只手（弓、弩、双头武器也算；盾、火把、生物武器、投掷武器不算）。
     /// <paramref name="monkeyGrip"/> 为真（角色有猴爪）时，因为「比体型大」才双手的那类可以单手持用。
     /// </summary>

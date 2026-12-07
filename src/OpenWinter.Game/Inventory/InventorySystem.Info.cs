@@ -164,6 +164,9 @@ public sealed partial class InventorySystem
             properties.Add(new { text, bad = Rules.PropertyCost(p) < 0, temporary = p.DurationType == 1 });
         }
 
+        if (valid && item.Identified && global::OpenWinter.Game.Rules.ForkGear.Name(_world, item.Template) is { Length: > 0 } gear)
+            properties.Add(new { text = gear, bad = false, temporary = false });   // 586-10: say what is bolted on (a hidden blade included)
+
         // Armor uses its physical weight proficiency; weapons/shields use any ReqFeat column.
         if (valid)
         {

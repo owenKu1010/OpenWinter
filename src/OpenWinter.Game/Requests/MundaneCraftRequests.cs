@@ -31,7 +31,7 @@ static class MundaneCraftRequests
             {
                 string label = t.Get(r, "Label").Trim();
                 bool armor = t.Get(r, "Armor").Trim() == "1", weapon = t.Get(r, "Weap").Trim() == "1";
-                if (label.Length == 0 || own.Contains(label, StringComparer.OrdinalIgnoreCase) || !(armor || weapon)) continue;
+                if (label.Length == 0 || own.Contains(label, StringComparer.OrdinalIgnoreCase) || !(armor || weapon) || MundaneDragoncraft.IsOwnMaterial(label)) continue;
                 string name = t.Get(r, "Name").Trim();
                 list.Add(new { key = label, name = name.Length > 0 ? name : label, armor, weapon, note = t.Get(r, "Note").Trim().Replace("****", "") });
             }
@@ -39,7 +39,7 @@ static class MundaneCraftRequests
     }
 
     static string SkillName(World w, int skill) => skill == MundaneCraft.SkillArmor ? "Craft Armor" : skill == MundaneCraft.SkillWeapon ? "Craft Weapon"
-        : skill >= 0 && w.Resources.TwoDA("skills").Get(skill, "Label").Equals("CraftPoison", StringComparison.OrdinalIgnoreCase) ? "Craft (poison)" : "Craft (alchemy)";
+        : (skill >= 0 ? w.Resources.TwoDA("skills").Get(skill, "Label").ToLowerInvariant() : "") switch { "craftpoison" => "Craft (poison)", "craftgeneral" => "Craft (general)", _ => "Craft (alchemy)" };
 
     [ClientRequest("mcraft-open")]
     static void Open(Request r) => Send(r);
@@ -47,13 +47,21 @@ static class MundaneCraftRequests
     /// <summary>The blueprint the display stand shows for an option (a plain one of its base item; the poison's own flask); empty when none.</summary>
     static string ModelOf(World w, MundaneCraft.Option o)
     {
-        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo) return o.Resref;
+        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon or MundaneCraft.Part.Misc) return o.Resref;
         if (o.Part == MundaneCraft.Part.Poison)
         {
             var t = w.Resources.TwoDA("prc_craft_poison");
             return int.TryParse(o.Resref, out int row) && t.GetInt(row, "PoisonType", -1) is int type && type >= 0 ? "prc_it_poist" + type : "";
         }
         return MundaneClone.PlainResref(w, o.BaseItem) ?? "";
+    }
+
+    /// <summary>What the stand falls back to when a thing's own blueprint is missing or has no model: a plain one of its base item, else something of its kind.</summary>
+    static string StandIn(World w, int baseItem, string key = "")
+    {
+        if (baseItem >= 0 && MundaneClone.PlainResref(w, baseItem) is { } plain) return plain;
+        if (key.Contains("mantle") && MundaneClone.PlainResref(w, 80) is { } cloak) return cloak;   // 80: cloak
+        return w.Resources.Contains("nw_it_mpotion001", OpenWinter.Aurora.Resources.ResType.Uti) ? "nw_it_mpotion001" : "";
     }
 
     static void Send(Request r)
@@ -63,19 +71,20 @@ static class MundaneCraftRequests
             .OrderBy(o => o.Part).ThenBy(o => o.Name, StringComparer.Ordinal)
             .Select(o => new
             {
-                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
-                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
+                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), standIn = StandIn(w, o.BaseItem, o.Key), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
+                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o), old = MundaneCraft.IsOld(o),
                 dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
         {
-            name = Describe(w, j.Key), progress = j.ProgressSp, price = j.Component == 0 ? j.PriceSp : j.MasterworkGp * 10, component = j.Component, hurry = j.Hurry,
+            name = Describe(w, j.Key), progress = j.ProgressSp, price = j.Component == 0 ? j.PriceSp : j.Component == 1 ? j.MasterworkGp * 10 : j.DragonGp * 10, component = j.Component, hurry = j.Hurry,
             weeksDone = Math.Max(0, (int)((w.Clock.TotalMs - j.StartMs) / Math.Max(1, 7 * 24 * w.Clock.HourMs))),
         }).ToArray();
         w.Output?.Notify("mcraft", r.Player, new
         {
             gold = r.Player.Gold, takesTime = ItemCrafting.Current(w).TakesTime, classic = w.ClassicRules, items,
             materials = MaterialList(w), jobs,
+            dragons = MundaneDragoncraft.Dragons.Select(d => new { key = d.Kind, name = d.Name }).ToArray(),
         }, r.Player);
     }
 
@@ -86,7 +95,7 @@ static class MundaneCraftRequests
     {
         string m = r.Str("material");
         if (ItemMaterials.All.Contains(m)) return m;
-        if (m.Length > 0 && ForkMaterial.Sheet(r.World) is { } t)
+        if (m.Length > 0 && !MundaneDragoncraft.IsOwnMaterial(m) && ForkMaterial.Sheet(r.World) is { } t)
             for (int row = 0; row < t.RowCount; row++) if (t.Get(row, "Label").Trim() == m) return m;
         return "";
     }
@@ -95,11 +104,11 @@ static class MundaneCraftRequests
     static void Quote(Request r)
     {
         var w = r.World;
-        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
+        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"), r.Str("dragonKind"));
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
-            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Module.Locals.Ints.GetValueOrDefault(MundaneCraft.VarTools) == 1, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
+            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Pnp(PnpRule.CraftTools), mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
         }, r.Player);
     }
 
@@ -107,7 +116,7 @@ static class MundaneCraftRequests
     static void Start(Request r)
     {
         if (!ActionQueues.Accepts(r.Player)) return;
-        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
+        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"), r.Str("dragonKind"));
         Send(r);
     }
 
@@ -125,7 +134,7 @@ static class MundaneCraftRequests
             var q = MundaneClone.Evaluate(w, r.Player, i);
             return new
             {
-                id = i.Id, model = MundaneClone.PlainResref(w, i.BaseItem) ?? "", name = ItemName(w, i), gold = q.PlainGold + q.Plan.Quote.Gold, xp = q.Plan.Quote.Xp, days = q.Plan.Quote.Days,
+                id = i.Id, model = MundaneClone.PlainResref(w, i.BaseItem) ?? i.ResRef, standIn = StandIn(w, i.BaseItem), name = ItemName(w, i), gold = q.PlainGold + q.Plan.Quote.Gold, xp = q.Plan.Quote.Xp, days = q.Plan.Quote.Days,
                 have = i.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(), problems = q.Problems,
             };
         }).ToArray();
@@ -157,7 +166,7 @@ static class MundaneCraftRequests
             if (r.Player.Gold < cost) problems.Add($"You need {cost} gold.");
             return new
             {
-                id = i.Id, model = i.ResRef, name = ItemName(w, i), gold = cost, dc, skill, skillName = SkillName(w, skill), rank,
+                id = i.Id, model = i.ResRef, standIn = StandIn(w, i.BaseItem), name = ItemName(w, i), gold = cost, dc, skill, skillName = SkillName(w, skill), rank,
                 have = new[] { $"{ForkSunder.DamageTaken(i)} / {ForkSunder.Of(w, i)!.Value.HitPoints}" }, problems,
             };
         }).ToArray();

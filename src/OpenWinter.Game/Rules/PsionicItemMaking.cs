@@ -1,6 +1,8 @@
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Spells;
+using OpenWinter.Game.WorldObjects;
 
 namespace OpenWinter.Game.Rules;
 
@@ -16,10 +18,20 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class PsionicItemMaking
 {
-    public enum Kind { Stone, Dorje, Tattoo }
-    public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo"];
-    static readonly int[] MinManifester = [1, 5, 3], PerLevel = [25, 750, 50];
+    public enum Kind { Stone, Dorje, Tattoo, Seal }
+    // Psionic seal (灵印; Lords of Madness): a power of up to 3rd level in a mark, used once; level × manifester level × 50 gp, manifester level 7. Done as a
+    // thing carried and used like a tattoo, or cut on a door or chest close by (ForkPsiSeal, request 676); spells put in a seal are not done.
+    public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo", "ZH_CraftPsionicSeal"];
+    static readonly int[] MinManifester = [1, 5, 3, 7], PerLevel = [25, 750, 50, 50];
     public const int DorjeCharges = 50, TattooMaxLevel = 3;
+    /// <summary>How near (metres) a door or chest has to be for a seal to be cut on it.</summary>
+    public const float SealReach = 10f;
+
+    static bool Near(Creature maker, GameObject target) => maker.Area != null && target.Area == maker.Area && System.Numerics.Vector3.Distance(maker.Position, target.Position) <= SealReach;
+
+    /// <summary>The doors and chests close by that a seal can be cut on. Whether one is trapped already is not told: that would give a hidden trap away.</summary>
+    public static List<GameObject> SealTargets(World w, Creature maker) =>
+        maker.Area == null ? [] : maker.Area.Objects.Where(o => !o.IsDestroyed && (o is Door || o is Placeable && w.Inventory.HasInventory(o)) && Near(maker, o)).ToList();
 
     public sealed record Power(int Spell, int Level, int Class, int ManifesterLevel);
 
@@ -51,9 +63,9 @@ public static class PsionicItemMaking
     }
 
     static CraftKind Shell(Kind kind) => kind switch { Kind.Stone => CraftKind.Scroll, Kind.Dorje => CraftKind.Wand, _ => CraftKind.Potion };
-    static string Label(Kind kind) => kind switch { Kind.Stone => "Power stone", Kind.Dorje => "Dorje", _ => "Psionic tattoo" };
+    static string Label(Kind kind) => kind switch { Kind.Stone => "Power stone", Kind.Dorje => "Dorje", Kind.Seal => "Psionic seal", _ => "Psionic tattoo" };
 
-    public static Plan Evaluate(World w, Creature maker, Kind kind, int spell)
+    public static Plan Evaluate(World w, Creature maker, Kind kind, int spell, uint target = 0)
     {
         var s = ItemCrafting.Current(w);
         var why = new List<string>();
@@ -74,22 +86,28 @@ public static class PsionicItemMaking
             if (p.Level > TattooMaxLevel) why.Add($"A tattoo holds a power of level {TattooMaxLevel} at most.");
             if (!Combat.KensaiRules.AimsAtCreatures(w, spell)) why.Add("Only a power that aims at a creature can go in a tattoo.");
         }
+        if (kind == Kind.Seal && p.Level > TattooMaxLevel) why.Add($"A seal holds a power of level {TattooMaxLevel} at most.");
         if (ItemCreation.SpellRow(w, spell, ml) < 0) why.Add("This power can't be put into that item.");
+        if (target != 0)
+        {
+            if (kind != Kind.Seal || SealTargets(w, maker).All(o => o.Id != target)) why.Add("You can't cut a seal there.");
+            else if (SpellTable.Get(w, spell, "ImpactScript").Length == 0) why.Add("This power can't be cut into a seal on an object.");
+        }
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
         return new Plan(market, q.Gold, q.Xp, q.Days, ml, why);
     }
 
-    public static bool Begin(World w, Creature maker, Kind kind, int spell)
+    public static bool Begin(World w, Creature maker, Kind kind, int spell, uint target = 0)
     {
-        var plan = Evaluate(w, maker, kind, spell);
+        var plan = Evaluate(w, maker, kind, spell, target);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.PsionicItem, Spell = spell, SpellRow = ItemCreation.SpellRow(w, spell, plan.ManifesterLevel),
-            CasterLevel = plan.ManifesterLevel, Days = plan.Days, Done = 1, StartMs = w.Clock.TotalMs, Props = ((int)kind).ToString(),
+            CasterLevel = plan.ManifesterLevel, Days = plan.Days, Done = 1, StartMs = w.Clock.TotalMs, Props = target != 0 ? $"{(int)kind}:{target}" : ((int)kind).ToString(),
             Resref = ItemCreation.Product(w, Shell(kind)),
         };
         if (plan.Days > 0)
@@ -108,9 +126,21 @@ public static class PsionicItemMaking
     /// <summary>The item comes into the maker's pack: the shell with the power as its property, named for what it is.</summary>
     public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
     {
+        var props = (j.Props ?? "").Split(':');
+        if (props.Length > 1 && uint.TryParse(props[1], out var on))
+        {
+            // cut on the door or chest if the maker is still by it and it takes a seal; otherwise she keeps it, so nothing paid for is lost
+            if (w.Get(on) is { } target && Near(maker, target) && ForkPsiSeal.Place(w, maker, target, j.Spell, j.CasterLevel))
+            {
+                w.Output?.SendMessage(maker, "The seal is cut.");
+                w.Output?.Notify("craft-done", maker, new { spell = j.Spell, kind = j.Kind }, maker);
+                return;
+            }
+            w.Output?.SendMessage(maker, "The seal couldn't be cut there; you keep it as a carried seal.");
+        }
         var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
-        var kind = int.TryParse(j.Props, out var n) && n is >= 0 and <= 2 ? (Kind)n : Kind.Stone;
+        var kind = int.TryParse(props[0], out var n) && n is >= 0 and <= 3 ? (Kind)n : Kind.Stone;
         made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);
         made.Properties.Add(new ItemProperty
         {

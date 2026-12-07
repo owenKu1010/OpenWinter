@@ -48,15 +48,18 @@ public sealed class ForkPassive : IWorldSystem
     {
         if ((_wait -= dt) > 0) return;
         _wait = Every;
-        if (_world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0 || _world.Resources.TwoDA(ForkMonsterClass.Table).RowCount > 0)
-            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
-                if (c.Area != null && !c.IsDead) ForkFeatGifts.Sync(_world, c);        // request 380: speeds and fast healing a feat gives
+        bool gifts = _world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0 || _world.Resources.TwoDA(ForkMonsterClass.Table).RowCount > 0;
+        foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+            if (c.Area != null && !c.IsDead && (gifts || ForkFeatGifts.Moves(c))) ForkFeatGifts.Sync(_world, c);   // requests 380, 677: speeds a feat or an effect gives
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())   // A13: the warlock's class features under the native invocations
             if (c.Area != null && !c.IsDead && (CreatureRules.ClassLevel(c, ForkInvocationsClass.Warlock) > 0 || c.Locals.Strings.ContainsKey(ForkInvocationsClass.SignLocal) || c.Locals.Ints.ContainsKey(ForkInvocationsClass.TakeTenMarker)))
                 ForkInvocationsClass.Sync(_world, c);
         if (_world.Resources.TwoDA(ForkRage.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkRage.Sync(_world, c);               // request 380: a rage that lasts longer
+        if (_world.Resources.TwoDA(ForkNaturalEnergy.Table).RowCount > 0)
+            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+                if (c.Area != null && !c.IsDead) ForkNaturalEnergy.Sync(_world, c);      // request 643
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
             if (c.Area != null && !c.IsDead && c.Locals.Strings.Keys.Any(k => k.StartsWith(Progression.ForkVariantPick.Local, StringComparison.Ordinal))) Progression.ForkVariantPick.Sync(_world, c);   // request 453: a picked spell's abilities
         if (_world.Resources.TwoDA(ForkSpellLikeTable.Table).RowCount > 0 || ForkSpellLikeTable.HasRaceGrants(_world) || _spellLikeSeen)

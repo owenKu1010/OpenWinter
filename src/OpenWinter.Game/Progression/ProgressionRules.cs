@@ -74,6 +74,7 @@ public static partial class ProgressionRules
     /// </summary>
     public static List<RuleError> ClassErrors(World w, Creature c, int cls, bool player, bool checkVariables = true)
     {
+        if (c.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0 && ClassExists(w, cls)) return new();   // request 687: a test character
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
         var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
@@ -97,6 +98,19 @@ public static partial class ProgressionRules
         if (hd <= 0 || rc < 0 || cls == rc) return null;
         int left = hd - CreatureRules.ClassLevel(c, rc);
         return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cls"/> is the race's own class with racial Hit Dice still owed (request 347). Such a class is
+    /// open to a player whatever its table says, as with forced racial Hit Dice: Monstrous, Humanoid and the other racial
+    /// classes aren't player classes, and an Arkamoi (4 Hit Dice of Monstrous) was refused every class at its second level.
+    /// </summary>
+    public static bool RacialClassOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return false;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        return hd > 0 && cls == rc && CreatureRules.ClassLevel(c, rc) < hd;
     }
 
     /// <summary>
@@ -128,9 +142,11 @@ public static partial class ProgressionRules
     /// <summary>
     /// What a player's creature skin (template, race, class) adds to an ability: counted as the character's own score for
     /// skill points and feat requirements, as the character sheet shows it white. None on a server that enforces legal characters.
+    /// A fork template's ability adjustment counts too (3.5: it is part of the score, as a race's is), as the sheet shows it white.
     /// </summary>
     static int SkinAbility(World w, Creature c, int ability) =>
-        !c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability);
+        ForkTemplates.AbilityBonus(w, c, ability)
+        + (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability));
 
     /// <summary>
     /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
@@ -248,7 +264,7 @@ public static partial class ProgressionRules
         var races = Races(w);
         int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
-        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability));
+        int mod = CreatureRules.Modifier(ForkTemplates.Floored(before ?? after, ability, CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability)));
         int basePoints = Classes(w).GetInt(cls, "SkillPointBase");
         // request 416 (8): a variant of the class gives its own skill points a level (fork_variant SkillPoints)
         if (ForkVariantEffects.SkillPointBase(w, after, cls, after.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0) is > 0 and var variantBase) basePoints = variantBase;
@@ -440,6 +456,20 @@ public static partial class ProgressionRules
             fail($"requires a level of {ClassName(w, NwRules.ClassSorcerer)} or {FeatName(w, FeatDragontouched)}.");
     }
 
+    /// <summary>feat.2da column ForkExclusive (request 637 item 1): a group name; a creature may have only one feat of a group (CM heritage feats). Feats that ask for one of them are taken as usual.</summary>
+    public const string ExclusiveColumn = "ForkExclusive";
+
+    /// <summary>Another feat the creature has from the same exclusive group as <paramref name="feat"/>, or -1.</summary>
+    public static int ExclusiveClash(World w, int feat, ICollection<int> have)
+    {
+        var t = FeatTable(w);
+        string group = t.Get(feat, ExclusiveColumn).Trim();
+        if (group.Length == 0 || group == "****") return -1;
+        foreach (int other in have)
+            if (other != feat && t.Get(other, ExclusiveColumn).Trim().Equals(group, StringComparison.OrdinalIgnoreCase)) return other;
+        return -1;
+    }
+
     public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
@@ -458,15 +488,18 @@ public static partial class ProgressionRules
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
         if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
+        if (after.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0) return errors;   // request 687
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
-            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a) < t.GetInt(feat, FeatAbilityColumns[a]))
+            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && ForkTemplates.Floored(before ?? after, a, CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a)) < t.GetInt(feat, FeatAbilityColumns[a]))
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
         if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
+        // request 630: an incarnum feat may stand for another (fork_inc_feat Arg "AS:row")
+        if (ForkIncarnum.CountsAsFeats(w, after).ToList() is { Count: > 0 } stands) have = new HashSet<int>(have.Concat(stands));
         // fork_variant Counts (request 428): a variant that took a feat away may say the creature still counts as having it for prerequisites (the Soulborn cleric's Turn Undead).
         if (ForkVariantEffects.CountsAs(w, after) is { Count: > 0 } counted && !counted.IsSubsetOf(have)) have = new HashSet<int>(have.Concat(counted));
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
@@ -477,6 +510,7 @@ public static partial class ProgressionRules
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         DraconicErrors(w, after, feat, have, Fail);
+        if (ExclusiveClash(w, feat, have) is >= 0 and var clash) Fail($"can't be taken with {FeatName(w, clash)}: only one of that kind.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
         {
             int skill = t.GetInt(feat, skillCol, -1);
@@ -492,7 +526,7 @@ public static partial class ProgressionRules
             int min = t.GetInt(feat, "MinLevel");
             int cls = t.GetInt(feat, "MinLevelClass", -1);
             if (min >= NeverLevel) Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
-            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) < min : after.TotalLevel < min)
+            else if (cls >= 0 ? CreatureRules.ClassLevel(after, cls) + Rules.ForkMartial.FighterLevelsFor(w, after, cls) < min : after.TotalLevel < min)
                 Fail(cls >= 0 ? $"requires {ClassName(w, cls)} level {min}." : $"requires character level {min}.");
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
@@ -512,6 +546,13 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 686, both rule sets: ForkMinArcaneCasterLevel, the same for the arcane casting classes only.
+        if (t.GetInt(feat, "ForkMinArcaneCasterLevel") is > 0 and var arcaneMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && ForkVariantEffects.IsArcane(w, after, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= arcaneMin))
+            Fail($"requires arcane caster level {arcaneMin}.");
+        // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
+        if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
+            Fail($"requires a spell-like ability of caster level {slaMin}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))

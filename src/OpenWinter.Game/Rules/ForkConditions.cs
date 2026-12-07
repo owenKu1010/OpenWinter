@@ -22,13 +22,15 @@ namespace OpenWinter.Game.Rules;
 /// a hostile spell (spells.2da HostileSetting 1), but moves, talks and does anything else. Being attacked, taking
 /// damage or a hostile spell aimed at it ends it at once (NWNX event <see cref="CalmEndEvent"/>). The same under both
 /// rules; ow_inc links it to a harmless visual effect.</item>
+/// <item>Nauseated (request 647; PHB glossary): can't attack, cast, concentrate or make attacks of opportunity, only a
+/// single move action a round, and it still moves. Under the classic rules ow_inc makes it a daze.</item>
 /// </list>
 /// ow_inc builds the link (so spell, caster level and creator come from the spell's script as usual) and the engine
 /// marks every linked effect: its fourth string is <see cref="Mark"/>KIND|DC|SAVE. The whole link goes when it ends.
 /// </summary>
 public static class ForkConditions
 {
-    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Shaken = "SHAKEN", Calmed = "CALMED", Mark = "OW_COND:";
+    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Shaken = "SHAKEN", Calmed = "CALMED", Nauseated = "NAUSEATED", Mark = "OW_COND:";
     /// <summary>NWNX event on the creature whose calm ended: REASON (DAMAGE, ATTACK, SPELL, SCRIPT), BY.</summary>
     public const string CalmEndEvent = "OW_ON_CALM_END";
     /// <summary>NWNX event on the creature whose fascination ended: REASON (DAMAGE, ATTACK, SPELL, THREAT, SCRIPT), BY.</summary>

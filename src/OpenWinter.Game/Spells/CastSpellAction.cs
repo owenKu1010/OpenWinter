@@ -364,6 +364,11 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        // Request 578 item 6 (Apopsi): a power wiped from the mind, whether it was learned or came with a class.
+        if (!Fake && IsPower && owner.Locals.Ints.GetValueOrDefault(PowerLostLocal + Spell) == 1)
+            return Feedback(world, owner, "这项异能已从你心中抹去。");
+        if (!Fake && owner is Creature held && GrappleBars(world, held) is { } why)
+            return Feedback(world, owner, why);
         if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
             return Feedback(world, owner, "你现在用不了超自然能力。");
         // Request 597 item 8: a creature forbidden spell-likes, psi-likes, activated items or metamagic.
@@ -381,7 +386,26 @@ public sealed partial class CastSpellAction : GameAction
         return true;
     }
 
+    /// <summary>
+    /// Request 575 (PHB p.156), under the tabletop grapple: in a grapple a spell with a somatic component can't be cast, and nothing that takes
+    /// more than a standard action to cast can be begun. Why not, or null. A scroll is cast like the spell; other items and the abilities of feats have no components of their own.
+    /// </summary>
+    public string? GrappleBars(World world, Creature c)
+    {
+        var combat = world.System<Combat.CombatSystem>();
+        bool scroll = IsItem && world.Get(ItemId) is Item { BaseItem: BaseScroll or BaseSpellScroll };
+        if (Spell < 0 || IsItem && !scroll || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
+        if (!IsPower && FeatId < 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
+            return "擒抱中不能施放需要姿势的法术。";
+        return Rules.ForkCastTimes.Of(world, Spell, FeatId, c).Seconds > 6f ? "擒抱中不能施放施法时间超过一个标准动作的法术。" : null;
+    }
+
     GameObject? TargetObject(World world) => world.Get(Target);
+
+    const int BaseScroll = 54, BaseSpellScroll = 75;
+
+    /// <summary>Creature local int, followed by the power's spells.2da row: 1 and the power can't be manifested.</summary>
+    public const string PowerLostLocal = "OW_POWER_LOST_";
 
     /// <summary>Where the spell is aimed (the holder of a targeted item in an inventory).</summary>
     Vector3 AimPoint(World world)
@@ -529,7 +553,8 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (_autoMeta >= 0) return Allowed(world, _autoMeta);
         _autoMeta = _slot is { Kind: not SlotKind.Ability } s && owner is Creature c && FeatId < 0 && !IsItem && s.SpellLevel >= 0
-            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s) : 0;
+            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s)
+                | (s.Kind == SlotKind.Power ? 0 : Rules.ForkRuneCircleCasting.Quicken(world, c)) : 0;
         return Allowed(world, _autoMeta);
     }
 
@@ -606,6 +631,9 @@ public sealed partial class CastSpellAction : GameAction
         // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
             meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
+        // Request 534: a healing circle maximizes healing spells; scripts see it, like a slot's own.
+        if (_slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature circled)
+            meta |= Rules.ForkRuneCircleCasting.Maximize(world, circled, Spell);
         int slotMeta = meta;
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
@@ -615,6 +643,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
+        if (!IsItem && owner is Creature breather && Rules.ForkQuickBreath.Applies(world, breather, Spell)) meta |= NwRules.MetaQuicken;   // request 643
         if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0)            // Quicken Power: no casting time, once a round
         {
             meta |= NwRules.MetaQuicken;
@@ -630,8 +659,12 @@ public sealed partial class CastSpellAction : GameAction
         bool cheat = _slot == null && Cheat && !Copy && FeatId < 0 && !IsItem && owner is Creature;
         int casterLevel = CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel
             ?? (cheat ? CheatCasterLevel : SpellSlots.CheatCasterLevel(world, owner, Spell));
+        int thematic = 0;
         if (CasterLevel < 0 && _slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature clCaster)
-            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell));   // request 402: fork_spellcl
+        {
+            if (_slot.Kind != SlotKind.Ability) thematic = Rules.ForkSpellThematics.Bonus(world, clCaster, Spell);   // request 686
+            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell) + thematic);   // request 402: fork_spellcl
+        }
         // request 408: a spell-like ability (an ability entry, or a feat's innate cast no class slot pays for) at its own caster level
         bool spellLike = owner is Creature && !IsItem && !IsPower && !Copy && (_slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0 && cls == NwRules.ClassInvalid);
         if (spellLike && CasterLevel < 0 && Rules.ForkSpellLikeAbility.CasterLevel(world, (Creature)owner) is >= 0 and var slaLevel) casterLevel = slaLevel;
@@ -641,6 +674,7 @@ public sealed partial class CastSpellAction : GameAction
             SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
+            ThematicAdded = thematic != 0,
             MetaMagic = slotMeta,
             SaveDC = SaveDc > 0 ? SaveDc : FormAbility && owner is Creature fc && Rules.ForkFormAbility.Dc(world, fc) is > 0 and var formDc ? formDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
@@ -711,8 +745,13 @@ public sealed partial class CastSpellAction : GameAction
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
             // spell-like ability, a feat, an item or anything that isn't a real spell (spells.2da UserType 1), nor with
             // Epic Improved Combat Casting, nor quickened unless the caster is hasted.
-            if (owner is Creature caster && (UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && !Immediate && FeatId < 0 && !FormAbility
-                && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
+            // Request 620, tabletop rules: a spell-like ability and the manifesting of a power provoke too (SRD, "Spell-Like Abilities"; XPH
+            // "Manifesting a Power"); a supernatural ability does not.
+            if (owner is Creature caster && !Immediate && !FormAbility
+                && ((UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && FeatId < 0 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                    || Combat.ForkClassRules.Pnp(world) && (IsPower || FeatId < 0 && _slot?.Kind == SlotKind.Ability && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                        && !Rules.NullField.IsSupernatural(world, Spell)))
+                && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))
             {
@@ -734,12 +773,14 @@ public sealed partial class CastSpellAction : GameAction
         if (conjure > 0 && !IsItem)
         {
             if (anim >= 0) world.Output?.PlayAnimation(owner, anim, 1, conjure);
+            var themed = Themed(owner);   // request 688
             world.System<SpellSystem>().Notify("spell-conjure", owner, new
             {
                 spell = Spell, presentation = _presentationId, target = Target, pos = SpellSystem.Vec(AimPoint(world)), duration = conjure,
                 conjureLifetime = _selfConjureLifetime ? (float?)_initialConjureLifetime : null,
-                animation = row.Get(Spell, "ConjAnim"), headVfx = row.Get(Spell, "ConjHeadVisual"), handVfx = row.Get(Spell, "ConjHandVisual"),
-                groundVfx = row.Get(Spell, "ConjGrndVisual"), sound = row.Get(Spell, "ConjSoundVFX"), voice, metaMagic = meta, fake = Fake,
+                animation = row.Get(Spell, "ConjAnim"), headVfx = Look(world, themed, "Head", row.Get(Spell, "ConjHeadVisual")),
+                handVfx = Look(world, themed, "Hand", row.Get(Spell, "ConjHandVisual")),
+                groundVfx = Look(world, themed, "Ground", row.Get(Spell, "ConjGrndVisual")), sound = row.Get(Spell, "ConjSoundVFX"), voice, metaMagic = meta, fake = Fake,
             });
         }
         if (_potion)
@@ -852,10 +893,14 @@ public sealed partial class CastSpellAction : GameAction
             && weaponRules.Stats(weaponRules.Weapons(weaponCaster).Main).IsBow)
             attackAnimation = "bowshot";
         var aim = AimPoint(world);
+        // Request 688: only a hand release is the caster's own look; a cone or a breath shows the area and stays.
+        var look = Themed(owner);
+        string castHand = row.Get(Spell, "CastHandVisual");
+        if (castHand.StartsWith("vca_out", StringComparison.OrdinalIgnoreCase)) castHand = Look(world, look, "CastHand", castHand);
         world.System<SpellSystem>().Notify("spell-cast", owner, new
         {
             spell = Spell, presentation = _presentationId, target = Target, pos = SpellSystem.Vec(aim), duration = cast, recovery = _recoverySeconds,
-            animation = row.Get(Spell, "CastAnim"), attackAnimation, headVfx = row.Get(Spell, "CastHeadVisual"), handVfx = row.Get(Spell, "CastHandVisual"),
+            animation = row.Get(Spell, "CastAnim"), attackAnimation, headVfx = row.Get(Spell, "CastHeadVisual"), handVfx = castHand,
             groundVfx = row.Get(Spell, "CastGrndVisual"), sound = row.Get(Spell, "CastSound"), item = ItemId, fake = Fake,
         });
         _flight = 0;
@@ -866,18 +911,32 @@ public sealed partial class CastSpellAction : GameAction
             var start = world.Get(_emitter)?.Position ?? owner.Position;
             float dist = Vector3.Distance(start, aim);
             _flight = SpellTable.ProjectileFlightTime(dist, path);
+            string model = row.Get(Spell, "ProjModel"), flightSound = row.Get(Spell, "ProjSound");
+            bool shown = row.GetInt(Spell, "HasProjectile", 0) != 0;
+            if (shown && model.Length > 0 && look != null && Rules.ForkSpellThematics.Part(world, look, Rules.ForkSpellThematics.Projectile) >= 0)   // request 688
+            {
+                model = Rules.ForkSpellThematics.Look(world, look, Rules.ForkSpellThematics.Projectile, "Model", model);
+                flightSound = Rules.ForkSpellThematics.Look(world, look, Rules.ForkSpellThematics.Projectile, "Sound", flightSound);
+            }
             world.System<SpellSystem>().Notify("spell-projectile", owner, new
             {
                 spell = Spell, presentation = _presentationId, target = Target, from = SpellSystem.Vec(start), to = SpellSystem.Vec(aim),
-                model = row.Get(Spell, "ProjModel"), path,
-                showModel = row.GetInt(Spell, "HasProjectile", 0) != 0,
-                spawnPoint = row.Get(Spell, "ProjSpwnPoint"), sound = row.Get(Spell, "ProjSound"), orientation = row.Get(Spell, "ProjOrientation"),
+                model, path,
+                showModel = shown,
+                spawnPoint = row.Get(Spell, "ProjSpwnPoint"), sound = flightSound, orientation = row.Get(Spell, "ProjOrientation"),
                 delay = cast, travel = _flight,
             });
         }
         _timer = _timedSpell ? _conjureSeconds + cast - _sinceConjure : cast;
         return true;
     }
+
+    /// <summary>The caster whose Spell Thematics look this cast takes: its own spells, not an item's, a power or a feat (request 688).</summary>
+    Creature? Themed(GameObject owner) => !IsItem && !IsPower && FeatId < 0 ? owner as Creature : null;
+
+    /// <summary>The conjuring part's cell in place of the spell's own (request 688).</summary>
+    static string Look(World world, Creature? c, string column, string own) =>
+        Rules.ForkSpellThematics.Look(world, c, Rules.ForkSpellThematics.Cast, column, own);
 
     /// <summary>The spell goes off: the impact script runs (after the projectile's flight), or the item is used.</summary>
     void Release(World world, GameObject owner)
@@ -949,7 +1008,10 @@ public sealed partial class CastSpellAction : GameAction
             using var onto = caster is Creature giver ? Combat.ForkCompanion.Onto(world, giver, info, FeatId, IsPower) : null;
             var cast = onto?.Info ?? info;
             var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
+            // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
+            if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast, FullRoundSpontaneous(world, joined))) return;
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
+            if (Themed(caster) is { } marked) Rules.ForkSpellThematics.Hit(world, marked, world.Get(Target), cast.TargetLocation);   // request 688
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
             if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
@@ -1201,6 +1263,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (o.IsDestroyed || o is Creature { IsDead: true } or Creature { Player.IsAreaLoading: true }) return false;
         if (o is not Creature) return true;
+        if (Rules.ForkConditions.Has(o, Rules.ForkConditions.Nauseated)) return false;   // request 647
         var k = EffectConstants.Of(world);
         foreach (var e in o.Effects)
         {

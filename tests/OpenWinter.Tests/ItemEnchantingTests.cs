@@ -105,6 +105,35 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void AWorkWhoseWordsHoldABarSurvivesASaveAndABadLineLosesOnlyItself()
+    {
+        var w = Make();
+        new ItemCreationJobs(w).Add(new ItemCreationJobs.Job { Maker = 5, Kind = (int)CraftKind.Relic, Days = 3, Done = 1, Props = "helm|Heironeous|海若尼斯", Groups = "10;12" });
+        new ItemCreationJobs(w).Add(new ItemCreationJobs.Job { Maker = 6, Days = 2, Done = 1, Item = 77, Props = "a|b", MasterworkRow = 4 });
+        w.Module.Locals.Strings[ItemCreationJobs.Variable] = "x|y|z|1|1|1|1|1|1|r|0\n" + w.Module.Locals.Strings[ItemCreationJobs.Variable];
+        var back = new ItemCreationJobs(w).Jobs;
+        Assert.Equal(2, back.Count);
+        Assert.Equal(("helm|Heironeous|海若尼斯", "10;12", -1), (back[0].Props, back[0].Groups, back[0].MasterworkRow));
+        Assert.Equal((77u, "a|b", "", 4), (back[1].Item, back[1].Props, back[1].Groups, back[1].MasterworkRow));
+    }
+
+    [Fact]
+    public void WorkThatNeedsNoSpellStartsAndGoesOnAndADesignedRelicEndsAsOne()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var jobs = w.System<ItemCreationJobs>();
+        Assert.True(jobs.CastDay(maker, ""));
+        var item = Thing(w, Cloak);
+        jobs.Add(new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.RelicDesign, Days = 3, Done = 1, StartMs = w.Clock.TotalMs, Item = item.Id, Props = "Heironeous|海若尼斯#" });
+        w.Clock.AddHours(24 * 4);
+        for (int i = 0; i < 40; i++) jobs.Step(0.03f);
+        Assert.Empty(jobs.Jobs);
+        Assert.True(item.Locals.Strings.ContainsKey(RelicMaking.RelicLocal));
+        Assert.Equal("Heironeous|海若尼斯", item.Locals.Strings[RelicMaking.DeityLocal]);
+    }
+
+    [Fact]
     public void AStaffPriceIsTheDearestSpellThenThreeQuartersThenHalf()
     {
         Assert.Equal(9000m, StaffMaking.Market([(3, false)], 8));                       // 375 x 3 x 8
@@ -337,6 +366,8 @@ public class ItemEnchantingTests
         var w = Make();
         var maker = Maker(w);
         var catalog = ItemMaterials.PlainBlueprints(w);
+        Assert.False(catalog.ContainsKey(44));
+        Assert.False(catalog.ContainsKey(45));
         Assert.True(catalog.ContainsKey(Longsword));
         var plain = ItemMaterials.PlainItem(w, Longsword)!;
         int own = w.Inventory.Rules.GoldValue(plain), extra = ItemMaterials.Gold(w, plain, ItemMaterials.Adamantine);
@@ -568,5 +599,43 @@ public class ItemEnchantingTests
         var maker = Maker(w);
         Assert.Contains("Choose the item to make.", SpecialItemMaking.Evaluate(w, maker, "").Problems);
         Assert.Empty(SpecialItemMaking.Recipes(w));
+    }
+
+    [Fact]
+    public void ATempleIdentifiesNothingUntilTheRuleAndTheMarkAreThere()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.False(TempleIdentify.Offers(w, maker));
+        Assert.False(TempleIdentify.Identify(w, maker, null, null));
+        Assert.True(World.PnpOptIn(PnpRule.TempleRelicIdentify));
+    }
+
+    [Fact]
+    public void IdentifyingEverythingCountsWhatStaysUnknown()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var relic = Thing(w, Ring);
+        relic.Identified = false;
+        relic.Locals.Ints["OW_LORE_DC"] = 500;
+        maker.Inventory.Add(relic);
+        var (done, left) = IdentifyAll.Try(w, maker);
+        Assert.Equal((0, 1), (done, left));
+        Assert.False(relic.Identified);
+        relic.Identified = true;
+        Assert.Equal((0, 0), IdentifyAll.Try(w, maker));
+    }
+
+    [Fact]
+    public void WithoutALegacyTableThereIsNothingToTake()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Empty(LegacyWeapons.All(w));
+        Assert.False(LegacyWeapons.Take(w, maker, 1));
+        Assert.Equal(0, LegacyWeapons.Owned(w, maker));
+        Assert.Null(LegacyWeapons.Next(w, maker));
+        Assert.False(LegacyWeapons.Perform(w, maker));
     }
 }

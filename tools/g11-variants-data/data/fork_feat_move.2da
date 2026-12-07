@@ -12,3 +12,5 @@
 8 29066 Land 10 ****
 9 29116 WaterWalk 1 ****
 10 29040 WallRun 20 ****
+11 28937 Land 10 armor:medium
+12 28854 Land 10 armor:light;load:light

@@ -388,6 +388,12 @@ public static class ForkGraft
     /// </summary>
     public static (int Gold, int Xp, int FromPool, int Hours) Cost(World w, Creature maker, Creature bearer, int graft)
     {
+        var cost = FullCost(w, maker, bearer, graft);
+        return ItemCrafting.Free(maker) ? (0, 0, 0, cost.Hours) : cost;   // request 687 M
+    }
+
+    static (int Gold, int Xp, int FromPool, int Hours) FullCost(World w, Creature maker, Creature bearer, int graft)
+    {
         if (!Valid(w, graft)) return default;
         bool fast = Fast(w, maker);
         if (Spare(w, maker, graft) > 0) return (0, 0, 0, fast ? 1 : SittingHours);
@@ -589,6 +595,14 @@ public static class ForkGraft
             Clear(maker);
             NwnxEvent.Begin(w, Event, maker)?.Add("GRAFT", job.Graft).Add("EVENT", Died).Add("MAKER", maker).Add("WITHERED", 0).Fire();
         }
+    }
+
+    /// <summary>Request 687 M: the graft being worked in (or out) is finished now; false without work or its bearer.</summary>
+    public static bool FinishNow(World w, Creature maker)
+    {
+        if (Job(w, maker) is not { Bearer: { IsDead: false } bearer } job) return false;
+        Finish(w, maker, bearer, job.Graft, job.Removal);
+        return true;
     }
 
     static void Finish(World w, Creature maker, Creature bearer, int graft, bool removal)

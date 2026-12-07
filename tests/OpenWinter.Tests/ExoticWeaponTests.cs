@@ -68,7 +68,7 @@ public class ExoticWeaponTests
         var katana = Weapon(w, Katana);
         pc.Equipment[EquipSlot.RightHand] = katana;
         int Str() => rules.StrengthDamage(Ctx(w, pc, katana, false), rules.Stats(katana));
-        Assert.Equal(4, Str());
+        Assert.Equal(6, Str());                                          // 680: held in both hands, x1.5
         pc.Feats.Add(Uncanny);
         Assert.Equal(8, Str());
         pc.Equipment[EquipSlot.LeftHand] = Weapon(w, Kukri);             // the other hand is busy
@@ -76,7 +76,7 @@ public class ExoticWeaponTests
         pc.Equipment.Remove(EquipSlot.LeftHand);
         var longsword = Weapon(w, Longsword);                            // not an exotic weapon
         pc.Equipment[EquipSlot.RightHand] = longsword;
-        Assert.Equal(4, rules.StrengthDamage(Ctx(w, pc, longsword, false), rules.Stats(longsword)));
+        Assert.Equal(6, rules.StrengthDamage(Ctx(w, pc, longsword, false), rules.Stats(longsword)));   // x1.5, not doubled
     }
 
     [DataFact]

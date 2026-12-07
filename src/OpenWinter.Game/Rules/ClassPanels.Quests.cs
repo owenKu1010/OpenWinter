@@ -36,13 +36,21 @@ public static partial class ClassPanels
             rows.Add(Text("Quest", "{0}", done ? PanelSeverity.Good : PanelSeverity.Normal, Tlk(w, Cell("Title", -1), quest)));
             if (Tlk(w, Cell("Desc", -1), "") is { Length: > 0 } desc) rows.Add(Text("Quest goal", "{0}", PanelSeverity.Normal, desc));
             if (progress.Length > 0) rows.Add(Text("Quest progress", "{0}", stage == 2 ? PanelSeverity.Good : PanelSeverity.Normal, progress));
+            if (!done && state == 1 && need > 1) rows.Add(Text("Quest steps", "{0} / {1}", PanelSeverity.Normal, $"{Math.Min(steps, need)}", $"{need}"));
             if (!done && button >= 0 && (needFeat < 0 || Has(w, pc, needFeat)))
                 rows.Add(new(PanelRowKind.Action, "Go to the trial") { Feat = button, NoDrag = true });
         }
         return rows.Count > 0 ? new("class:quests", "Class Quests", rows) : null;
     }
 
-    /// <summary>Whether the creature meets every prerequisite of the class except the rules of the class itself (level cap, class count...).</summary>
-    static bool MeetsOtherPrerequisites(World w, Creature pc, int cls) =>
-        ProgressionRules.Prerequisites(w, pc, cls).Where(p => p.Row >= 0 || p.Source is "table" or "character").All(p => p.Met || p.Waived || p.GroupMet);
+    /// <summary>
+    /// Whether the creature meets every prerequisite of the class except the rules of the class itself (level cap, class count...)
+    /// and the deeds: a deed is what the quest is there to give, so one still missing must not hide the quest.
+    /// </summary>
+    static bool MeetsOtherPrerequisites(World w, Creature pc, int cls) => QuestOpen(ProgressionRules.Prerequisites(w, pc, cls));
+
+    static readonly HashSet<string> DeedTypes = ["DEED", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND", "UNLIFESCAR"];
+
+    public static bool QuestOpen(IEnumerable<ClassPrerequisite> conditions) =>
+        conditions.Where(p => (p.Row >= 0 || p.Source is "table" or "character") && !DeedTypes.Contains(p.Type)).All(p => p.Met || p.Waived || p.GroupMet);
 }

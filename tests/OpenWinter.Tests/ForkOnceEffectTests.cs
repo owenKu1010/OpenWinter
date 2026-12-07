@@ -57,6 +57,25 @@ public class ForkOnceEffectTests
     }
 
     [DataFact]
+    public void AnAbilityCheckTheEngineThrowsAsksTheKeptRerollAndBonus()
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        Assert.True(ForkOnceEffect.CheckPasses(w, pc, 10, 0, 10, out int roll));
+        Assert.False(ForkOnceEffect.CheckPasses(w, pc, 5, 0, 10, out roll));
+        fx.Apply(ForkOnceEffect.RerollOnce(w, ForkOnceBonus.Check), k.Temporary, pc, 60);
+        Assert.True(ForkOnceEffect.CheckPasses(w, pc, 10, 0, 10, out roll));        // passed: kept
+        Assert.Single(pc.Effects);
+        Assert.True(ForkOnceEffect.CheckPasses(w, pc, 5, 0, 10, out roll, () => 15));
+        Assert.Equal(15, roll);
+        Assert.Empty(pc.Effects);
+        fx.Apply(ForkOnceEffect.BonusOnce(w, 5, ForkOnceBonus.Check), k.Temporary, pc, 60);
+        Assert.True(ForkOnceEffect.CheckPasses(w, pc, 5, 0, 10, out roll));
+        Assert.Empty(pc.Effects);
+    }
+
+    [DataFact]
     public void TheConfirmationIsUsedOnce()
     {
         var (w, pc) = Make();

@@ -108,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkArmorSpikes.Is(_w, weapon) ? ForkArmorSpikes.Stats() : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
 
     public WeaponStats Stats(int baseItem)
     {
@@ -185,6 +185,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         }
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
+        // Request 632: armour spikes take the off hand's attack when nothing else has it (a melee weapon or a bare right hand in front).
+        if (off == null && (main != null ? !Stats(main).Ranged : right == null) && ForkArmorSpikes.OffHand(_w, c) is { } spikes) off = spikes;
         // Request 553: a four-armed creature with nothing in its first pair of hands fights with the second pair's first weapon.
         if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
@@ -368,7 +370,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var att = a.Attacker;
         // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
         if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
-        if (ForkNextAttack.Touches(att, a.Target)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
+        if (!a.Ranged && ForkTouchWeapon.IsBlade(_w, a.Weapon)) a.Touch = true;   // request 684: a flame blade
+        if (ForkNextAttack.Touches(att, a.Target, _w)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }
@@ -513,6 +516,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
+        if (ForkArmorSpikes.Is(_w, a.Weapon)) best = Math.Max(best, a.Weapon!.Locals.Ints.GetValueOrDefault(ForkArmorSpikes.EnhanceLocal));   // 632: the spikes' own enchantment
         // Defending: what the Kensai moved to AC comes off.
         return best - penalty + SoulbowRules.BladeBonus(a) - KensaiRules.Defended(a, best - penalty);
     }

@@ -34,6 +34,7 @@ public static class ForkRun
         if (!ForkRaceGaps.Tabletop(w)) return "There is no running mode under classic rules.";
         if (c.Locals.Floats.GetValueOrDefault(RestLocal) > w.GameTime) return "You must rest before running again.";
         if (ForkFatigue.Felt(w, c) >= 2) return "You are too exhausted to run.";
+        if (CreatureRules.OnFaceAtHalf(w, c)) return "You can't run on a wall or ceiling.";
         return null;
     }
 
@@ -44,12 +45,12 @@ public static class ForkRun
     /// <summary>The factor on land movement: 1 unless running.</summary>
     public static float SpeedFactor(World w, Creature c)
     {
-        if (!On(c) || !ForkRaceGaps.Tabletop(w) || CreatureRules.IsSwimming(w, c)) return 1f;
-        return Multiple(w, c) / 2f;
+        if (!On(c) || !ForkRaceGaps.Tabletop(w) || CreatureRules.IsSwimming(w, c) || CreatureRules.OnFaceAtHalf(w, c)) return 1f;
+        return Multiple(w, c) / 2f * (30 + Math.Max(0, ForkBonuses.Extra(w, c, "RunSpeed"))) / 30f;   // request 630: Sapphire Sprint
     }
 
     /// <summary>Running costs the Dexterity bonus to AC, unless a Run gift keeps it.</summary>
-    public static bool LosesDex(World w, Creature c) => Running(c) && ForkFeatGifts.Run(w, c) <= 0;
+    public static bool LosesDex(World w, Creature c) => Running(c) && ForkFeatGifts.Run(w, c) <= 0 && ForkBonuses.Extra(w, c, "RunKeepDex") <= 0;
 
     /// <summary>Turns running on or off; false when it can't start.</summary>
     public static bool Set(World w, Creature c, bool on)
@@ -97,7 +98,7 @@ public static class ForkRun
             if (r <= limit) continue;
             int checks = c.Locals.Ints.GetValueOrDefault(ChecksLocal);
             c.Locals.Ints[ChecksLocal] = checks + 1;
-            int roll = Dice() + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) + ForkFeatGifts.RunCheck(w, c);
+            int roll = Dice() + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) + ForkFeatGifts.RunCheck(w, c) + ForkBonuses.Extra(w, c, "RunCheck");
             if (roll >= 10 + checks) continue;
             Set(w, c, false);
             c.Locals.Floats[RestLocal] = (float)(now + RestSeconds);

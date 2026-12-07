@@ -35,12 +35,19 @@ public static partial class ForkIncarnum
     public readonly record struct Shaped(int Meld, int Class, Chakra Chakra, Chakra Links, int Essentia);
 
     /// <summary>What the meldshaper asks for: the soulmeld, the class it is shaped for, the chakra it sits at and the chakras it is linked to.</summary>
-    public readonly record struct ShapeRequest(int Meld, int Class, Chakra Chakra, Chakra Links);
+    public readonly record struct ShapeRequest(int Meld, int Class, Chakra Chakra, Chakra Links)
+    {
+        /// <summary>Expanded Soulmeld Capacity is put on this soulmeld (chosen at each shaping; A12). None chosen in the whole request: the first ones, as many as the feat is owned.</summary>
+        public bool Expanded { get; init; }
+    }
+
+    /// <summary>Creature local int (prefix, then the soulmeld's row): Expanded Soulmeld Capacity is on that soulmeld until the next shaping.</summary>
+    public const string LocalExpandedPrefix = "OW_INC_XP";
 
     public enum ShapeError
     {
         None, Off, AlreadyShaped, UnknownMeld, WrongClass, Alignment, Duplicate, TooMany, BadChakra, Occupied, LinkChakra, LinkCount,
-        LinkTaken, Changed, DualLink, Slots,
+        LinkTaken, Changed, DualLink, Slots, Expanded,
     }
 
     /// <summary>The outcome of <see cref="Shape"/>; <see cref="Index"/> is the request that was refused.</summary>
@@ -72,6 +79,13 @@ public static partial class ForkIncarnum
         return r;
     }
 
+    /// <summary>What the creature may shape for this class (or Shape Soulmeld's place): the class's list, or the feat's one soulmeld.</summary>
+    public static IEnumerable<Meld> ShapeableMelds(World w, Creature c, int cls)
+    {
+        if (!IsFeatClass(cls)) return MeldsOf(w, cls);
+        return MeldOf(w, ShapeFeatMeld(w, c, cls)) is { } m ? [m] : [];
+    }
+
     /// <summary>The soulmelds of the class's list, in the list's order.</summary>
     public static IEnumerable<Meld> MeldsOf(World w, int cls)
     {
@@ -93,6 +107,7 @@ public static partial class ForkIncarnum
 
     /// <summary>Whether the class lets the creature shape the soulmeld: on its list, and for an incarnate or a soulborn, with descriptors its alignment has.</summary>
     public static bool MayShape(World w, Creature c, int cls, Meld m) =>
+        IsFeatClass(cls) ? ShapeFeatMeld(w, c, cls) == m.Row :
         BookOf(w, cls) is { } b && m.Classes.Contains(cls) && (!b.Aligned || (m.Align & ~AlignmentOf(c) & ~Descriptor.Aligned & ~(Owned(w, c, "ACOLYTE") > 0 ? Descriptor.Evil : 0)) == Descriptor.None);
 
     // ------------------------------------------------------------------ the state
@@ -186,7 +201,8 @@ public static partial class ForkIncarnum
         {
             var r = request[i];
             if (MeldOf(w, r.Meld) is not { } m) return new(ShapeError.UnknownMeld, i);
-            if (BookOf(w, r.Class) == null || CreatureRules.ClassLevel(c, r.Class) <= 0 || !m.Classes.Contains(r.Class)) return new(ShapeError.WrongClass, i);
+            if (IsFeatClass(r.Class) ? ShapeFeatMeld(w, c, r.Class) != r.Meld
+                : BookOf(w, r.Class) == null || CreatureRules.ClassLevel(c, r.Class) <= 0 || !m.Classes.Contains(r.Class)) return new(ShapeError.WrongClass, i);
             if (!MayShape(w, c, r.Class, m)) return new(ShapeError.Alignment, i);
             if (!seen.Add(r.Meld)) return new(ShapeError.Duplicate, i);
             perClass[r.Class] = perClass.GetValueOrDefault(r.Class) + 1;
@@ -209,6 +225,8 @@ public static partial class ForkIncarnum
             // What was chosen before stays chosen until the soulmeld is unmelded.
             var was = have.FindIndex(h => h.Meld == r.Meld);
             if (was >= 0 && (have[was].Class != r.Class || have[was].Chakra != r.Chakra || have[was].Links != r.Links)) return new(ShapeError.Changed, i);
+            // Expanded Soulmeld Capacity: one soulmeld for each time the feat is owned (Magic of Incarnum, chapter 3).
+            if (r.Expanded && request.Take(i + 1).Count(x => x.Expanded) > Owned(w, c, "EXPANDED")) return new(ShapeError.Expanded, i);
         }
         return new(ShapeError.None, -1);
     }
@@ -230,6 +248,10 @@ public static partial class ForkIncarnum
             var was = have.FindIndex(h => h.Meld == r.Meld);
             now.Add(new Shaped(r.Meld, r.Class, r.Chakra, r.Links, was >= 0 ? have[was].Essentia : 0));
         }
+        // Expanded Soulmeld Capacity is chosen anew at each shaping (a soulmeld kept may lose it); what is invested stays as far as it holds.
+        foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(LocalExpandedPrefix, StringComparison.Ordinal)).ToList()) c.Locals.Ints.Remove(key);
+        foreach (var r in request) if (r.Expanded) c.Locals.Ints[LocalExpandedPrefix + r.Meld] = 1;
+        for (int i = 0; i < now.Count; i++) now[i] = now[i] with { Essentia = Math.Min(now[i].Essentia, CapacityIn(w, c, now[i], now)) };
         Store(c, now);
         c.Locals.Ints[LocalShaped] = 1;
         w.System<ForkIncarnumLinks>().Reconcile(c);

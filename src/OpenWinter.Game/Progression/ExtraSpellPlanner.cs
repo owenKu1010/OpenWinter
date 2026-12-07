@@ -67,6 +67,7 @@ public static partial class ProgressionRules
             if (own)
                 for (int l = 0; l <= max; l++)
                     foreach (var sp in CreatureRules.ClassSpellsFor(w, s, learner, l)) level.TryAdd(sp, l);
+            int levelAdd = Math.Max(0, t.GetInt(row, "LevelAdd", 0));   // request 604: an off-list spell counts that many levels higher (Eclectic Learning)
             if (columns.Length > 0)
                 for (int sp = 0; sp < spells.RowCount; sp++)
                 {
@@ -76,7 +77,8 @@ public static partial class ProgressionRules
                         if (int.TryParse(spells.Get(sp, col), out int l) && l >= 0 && (low < 0 || l < low)) low = l;
                     if (low < 0) continue;
                     int mine = CreatureRules.SpellLevelFor(w, s, learner, sp);
-                    level[sp] = mine >= 0 ? mine : low;
+                    if (mine >= 0 && levelAdd > 0) continue;
+                    level[sp] = mine >= 0 ? mine : low + levelAdd;
                 }
 
             int minLevel = Math.Max(0, t.GetInt(row, "MinLevel", 0));   // request 456, 7

@@ -127,21 +127,22 @@ public class ForkInvocationsTests
         w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.New;
 
         ForkInvocationsClass.Sync(w, pc);
-        var mine = pc.Effects.Where(e => e.Tag == ForkInvocationsClass.EffectTag).ToList();
+        var mine = pc.Effects.Where(ForkInvocationsClass.Mine).ToList();
         var k = EffectConstants.Of(w);
         var dr = Assert.Single(mine, e => e.Type == k.DamageReduction);
         Assert.Equal(3, dr.Ints[0]);
         Assert.Equal("coldiron", dr.Strings[ForkReduction.BypassString]);
+        Assert.Contains(ForkFeatStack.ClassSourceTag, dr.Tag);    // request 637: a heritage feat's reduction adds to it
         var res = Assert.Single(mine, e => e.Type == k.DamageResistance);
         Assert.Equal((256, 5), (res.Ints[0], res.Ints[1]));
         Assert.Equal("UseMagicDevice", pc.Locals.Strings[ForkSkillIf.TakeTenLocal]);
 
         ForkInvocationsClass.Sync(w, pc);   // nothing changed: nothing redone
-        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkInvocationsClass.EffectTag));
+        Assert.Equal(2, pc.Effects.Count(ForkInvocationsClass.Mine));
 
         w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;
         ForkInvocationsClass.Sync(w, pc);
-        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkInvocationsClass.EffectTag);
+        Assert.DoesNotContain(pc.Effects, ForkInvocationsClass.Mine);
         Assert.False(pc.Locals.Strings.ContainsKey(ForkSkillIf.TakeTenLocal));
     }
     [Fact]
@@ -268,5 +269,153 @@ public class ForkInvocationsTests
         var info = new SpellCastInfo { SpellId = ForkInvocationsCast.Cone, CasterLevel = 11, TargetLocation = new Location(pc.Area!.Id, foe.Position, 0) };
         Assert.True(ForkNativeSpells.Handle(w, pc, info, NwRules.MetaMaximize));
         Assert.Contains(foe.CurrentHitPoints, new[] { 500 - 36, 500 - 18 });   // ones rolled, sixes dealt (halved on a save)
+    }
+
+    [DataFact]
+    public void Blast_card_lists_the_metamagic_feats_with_their_uses_and_level_cut()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var source = new MemorySource("a13 slameta");
+        source.Set(ResKey.Of(ForkSlaMeta.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Meta PerDay LevelCut\r\n0 29341 Empower 3 2\r\n1 29343 Quicken 3 4\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Feats.Add(PrcKnownControls.BlastFeat);
+        pc.Feats.Add(29341);
+        string Meta() => System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.SerializeToElement(PrcKnownControls.State(w, pc, ForkInvocationsClass.Warlock)).GetProperty("blast").GetProperty("meta"));
+
+        Assert.Contains("\"feat\":29341", Meta());              // only the feat the warlock has
+        Assert.DoesNotContain("29343", Meta());
+        Assert.Contains("\"left\":3", Meta());
+        Assert.Contains("\"ok\":true", Meta());                // the plain blast (1st) is under 11/2-2
+        pc.Locals.Ints[PrcKnownControls.Essence1] = ForkInvocationsCast.Hellrime;
+        Assert.Contains("\"ok\":false", Meta());               // hellrime blast is a 4th-level one
+        Assert.True(ForkSlaMeta.Choose(w, pc, 29341, 3));         // chosen for another ability: not on the blast card
+        Assert.Equal("[]", Meta());
+    }
+
+    [DataFact]
+    public void A_feat_taken_twice_has_two_slots_with_their_own_ability_and_uses()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var source = new MemorySource("slameta slots");
+        source.Set(ResKey.Of(ForkSlaMeta.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Meta PerDay LevelCut\r\n0 29341 Empower 3 2\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Feats.Add(29341);
+        pc.Locals.Ints[ForkSlaMeta.ChoiceLocal + 29341] = 4;          // as saved before there were slots
+        Assert.Equal(1, ForkSlaMeta.Slots(w, pc, 29341));
+        Assert.Equal(3, ForkSlaMeta.Chosen(pc, 29341));
+        var history = pc.Template.GetList("LvlStatList");
+        if (!pc.Template.Has("LvlStatList")) pc.Template.SetList("LvlStatList", history);
+        for (int i = 0; i < 2; i++)
+        {
+            var level = new GffStruct();
+            level.SetList("FeatList", [new GffStruct().SetWord("Feat", 29341)]);
+            history.Add(level);
+        }
+        Assert.Equal(2, ForkSlaMeta.Slots(w, pc, 29341));
+        Assert.False(ForkSlaMeta.Choose(w, pc, 29341, 3, slot: 2));     // each time another ability
+        Assert.True(ForkSlaMeta.Choose(w, pc, 29341, 7));
+        Assert.Equal(3, ForkSlaMeta.Chosen(pc, 29341, 1));
+        Assert.Equal(7, ForkSlaMeta.Chosen(pc, 29341, 2));
+        Assert.False(ForkSlaMeta.Choose(w, pc, 29341, 9, slot: 3));
+        Assert.True(ForkSlaMeta.Cast(w, pc, 29341, null, pc.Location, 11, 1, slot: 2));
+        Assert.Equal(2, ForkSlaMeta.Left(w, pc, 29341, 2));
+        Assert.Equal(3, ForkSlaMeta.Left(w, pc, 29341));
+    }
+
+    [DataFact]
+    public void A_warlock_has_a_spell_like_ability_at_its_invoker_level()
+    {
+        var (w, pc) = NativeWarlock(11);
+        Assert.Equal(11, ForkSpellLikeAbility.HighestLevel(w, pc));
+        pc.Classes.Clear();
+        pc.SpellAbilities.Clear();
+        pc.Classes.Add(new CreatureClass { Class = NwRules.ClassSorcerer, Level = 6 });
+        Assert.Equal(0, ForkSpellLikeAbility.HighestLevel(w, pc));      // spells are no spell-like abilities
+        pc.SpellAbilities.Add(new SpellAbility { Spell = 1, CasterLevel = 8 });
+        Assert.Equal(8, ForkSpellLikeAbility.HighestLevel(w, pc));
+    }
+
+    [DataFact]
+    public void Fey_power_raises_the_blast_dc_by_one()
+    {
+        var (w, pc) = NativeWarlock(11);
+        int dc = ForkInvocationsCast.PlanFor(w, pc, 0, ForkInvocationsCast.BlastSpell)!.Dc;
+        Assert.Equal(0, ForkInvocationsCast.PowerBonus(w, pc));
+        pc.Feats.Add(ForkInvocationsCast.FeyPower);
+        Assert.Equal(1, ForkInvocationsCast.PowerBonus(w, pc));
+        Assert.Equal(dc + 1, ForkInvocationsCast.PlanFor(w, pc, 0, ForkInvocationsCast.BlastSpell)!.Dc);
+    }
+
+    static Creature Listener(World w, Creature pc, float metres, int level = 1)
+    {
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 50;
+        foe.Classes.Add(new CreatureClass { Class = 0, Level = level });
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(metres, 0, 0), 0, exact: true);
+        return foe;
+    }
+
+    [DataFact]
+    public void Drain_incarnum_takes_wisdom_from_a_creature_without_essentia()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = Listener(w, pc, 3);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);   // the Fortitude save fails
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.DrainIncarnum, CasterLevel = 11, Target = foe.Id, TargetLocation = foe.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.Contains(foe.Effects, e => e.SpellId == ForkInvocationsSpells.DrainIncarnum && e.Ints[0] == NwRules.AbilityWis && e.Ints[1] == 1);
+        Assert.Equal(10 + 2 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), ForkInvocationsSpells.Dc(w, pc, ForkInvocationsSpells.DrainIncarnum, 2));
+    }
+
+    [DataFact]
+    public void Enthralling_voice_fascinates_low_hd_listeners_under_concentration_and_warms_them()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var near = Listener(w, pc, 3);
+        var strong = Listener(w, pc, 4, level: 12);                    // more HD than the invoker level
+        var far = Listener(w, pc, 15);                                 // beyond 40 ft.
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1, 1, 1);
+        var info = new SpellCastInfo { SpellId = ForkInvocationsSpells.EnthrallingVoice, CasterLevel = 11, TargetLocation = pc.Location };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.True(ForkConditions.Has(near, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(strong, ForkConditions.Fascinated));
+        Assert.False(ForkConditions.Has(far, ForkConditions.Fascinated));
+        Assert.Equal(ForkInvocationsSpells.VoiceTag, ForkConcentration.Current(pc)?.Tag);
+        Assert.True(w.Factions.Reputation(near, pc) >= 50);
+        Assert.Equal((int)pc.Id, near.Locals.Ints[ForkInvocationsSpells.VoiceWarmLocal]);
+
+        w.Module.Locals.Ints[Game.Skills.SkillSystem.ClassicRulesVariable] = 1;   // classic rules: nothing happens
+        var other = Listener(w, pc, 2);
+        ForkNativeSpells.Handle(w, pc, info, 0);
+        Assert.False(ForkConditions.Has(other, ForkConditions.Fascinated));
+    }
+
+    [DataFact]
+    public void Native_invocations_take_over_prc8_learning_and_imbue_conversations()
+    {
+        var (w, pc) = NativeWarlock(11);
+        pc.Locals.Strings[PrcRites.ScriptLocal] = ForkInvocationsConvs.Imbue;
+        Assert.True(ForkPrcConvs.Take(w, pc, PrcRites.Base));                        // the new version: no conversation
+        Assert.False(pc.Locals.Strings.ContainsKey(PrcRites.ScriptLocal));
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;
+        pc.Locals.Strings[PrcRites.ScriptLocal] = ForkInvocationsConvs.Learn;
+        Assert.False(ForkPrcConvs.Take(w, pc, PrcRites.Base));                       // PRC8's: its conversation opens
+    }
+
+    [DataFact]
+    public void Native_invocations_leave_imbue_item_to_the_crafting_window()
+    {
+        var (w, pc) = NativeWarlock(12);
+        pc.Feats.Add(PrcKnownControls.BlastFeat);
+        pc.Feats.Add(PrcKnownControls.ImbueFeat);
+        string Switches() => System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.SerializeToElement(PrcKnownControls.State(w, pc, ForkInvocationsClass.Warlock)).GetProperty("switches"));
+        Assert.DoesNotContain($"\"feat\":{PrcKnownControls.ImbueFeat}", Switches());
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.Prc;         // PRC8's invocations: its switch is back
+        Assert.Contains($"\"feat\":{PrcKnownControls.ImbueFeat}", Switches());
     }
 }

@@ -175,6 +175,7 @@ public sealed partial class CombatSystem
                 int dc = MonkDC(att, RI("STUNNING_FIST_BASE_SAVE_DC", 10));
                 for (int f = CombatK.FeatEpicImprovedStunningFist10; f >= CombatK.FeatEpicImprovedStunningFist1; f--)
                     if (HasFeat(att, f)) { int n = f - CombatK.FeatEpicImprovedStunningFist1 + 1; dc += RI($"EPIC_IMPROVED_STUNNING_FIST_DC_BONUS_{n}", 2 * n); break; }
+                dc += OpenWinter.Game.Rules.ForkBonuses.Extra(_world, att, "StunDC");   // request 630
                 if (SavingThrow(t, NwRules.SaveFort, dc, NwRules.SaveTypeAll, att) != 0) { o.Feedback.Add("Fortitude: resisted"); break; }
                 ApplyEffect(MakeEffect("STUNNED", att), t, RF("STUNNING_FIST_EFFECT_DURATION", 6f));
                 o.Feedback.Add("Stunned");
@@ -201,6 +202,7 @@ public sealed partial class CombatSystem
     /// <summary>A disarmed weapon falls to the ground (undroppable or cursed ones go to the inventory).</summary>
     internal void Disarm(Creature t, Item weapon)
     {
+        if (ForkIncorporeal.GhostGear(_world, t)) return;   // request 672: nothing to knock out of a ghost's hand
         var inv = _world.Inventory;
         if (weapon.Droppable && !weapon.Cursed && t.Area != null) inv.Drop(weapon, t.Location, t);
         else inv.Unequip(t, weapon);

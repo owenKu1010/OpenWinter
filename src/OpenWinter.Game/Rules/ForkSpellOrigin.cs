@@ -49,6 +49,25 @@ public static class ForkSpellOrigin
         return spell >= OwFirst || layers.Others == 0 ? Ow : Prc8;
     }
 
+    static readonly ConditionalWeakTable<World, Dictionary<string, (HashSet<int> Base, HashSet<int> Lowest, int Others)>> OtherTables = new();
+
+    /// <summary>The same by data for a row of another table (the cheat console's feat list): the base game's, PRC8's or this game's own.</summary>
+    public static string OfRow(World w, string table, int row)
+    {
+        var known = OtherTables.GetValue(w, _ => new());
+        if (!known.TryGetValue(table, out var found))
+        {
+            var key = ResKey.Of(table, ResType.TwoDA);
+            var sources = w.Resources.Sources.ToArray();
+            var baseGame = sources.Where(s => s is KeyBifSource && s.Contains(key)).ToList();
+            var others = sources.Where(s => s is not KeyBifSource && s.Contains(key)).ToList();
+            known[table] = found = (baseGame.Count > 0 ? Rows(baseGame[0].Read(key)) : new(), others.Count > 0 ? Rows(others[^1].Read(key)) : new(), others.Count);
+        }
+        if (found.Base.Contains(row)) return Nwn;
+        if (found.Others >= 2) return found.Lowest.Contains(row) ? Prc8 : Ow;
+        return found.Others == 0 ? Ow : Prc8;
+    }
+
     static Layers Read(World w)
     {
         var sources = w.Resources.Sources.ToArray();

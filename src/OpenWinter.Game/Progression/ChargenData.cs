@@ -133,6 +133,7 @@ public static class ChargenData
                 stock = ProgressionRules.IsStockClassRow(c),
                 // How many class variants and alternate features the class has (fork_variant; 0 when the variant system is off): the tag on the class card.
                 variants = variantCounts.GetValueOrDefault(c),
+                templateClass = Rules.ForkTemplateClass.Listed(w, c),   // request 674: the list filter and the card tag
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
                 casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.

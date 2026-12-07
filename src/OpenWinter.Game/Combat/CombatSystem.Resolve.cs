@@ -84,6 +84,7 @@ public sealed partial class CombatSystem
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
+        if (!warded && a.FixedRoll == 0) o.AttackBonus += ForkOnceEffect.TakeAlways(_world, att, ForkOnceBonus.Attack);   // request 642: a bonus used at once
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
             || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293
@@ -130,6 +131,9 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
+        // request 630: Psycarnum Blade, spent on this attack hit or miss
+        if (SoulknifeRules.IsStrike(a) && OpenWinter.Game.Rules.ForkIncarnum.TakePsiBlade(att) is > 0 and var psiDice && hit)
+            (a.ExtraDice ??= new()).Add((psiDice, 6));
         a.Fortified = hit && tc != null && OpenWinter.Game.Rules.ForkConstruct.Fortify(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
         if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
         {
@@ -147,7 +151,7 @@ public sealed partial class CombatSystem
                 o.Threat = true;
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
-                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
+                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) + OpenWinter.Game.Rules.ForkBonuses.ToBlow(_world, OpenWinter.Game.Rules.ForkBonuses.CritConfirmItem, a) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
                 // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
                 if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
@@ -309,6 +313,7 @@ public sealed partial class CombatSystem
                 if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
+                OpenWinter.Game.Rules.ForkMaterialMore.Landed(_world, o);   // request 581: stygian ice, thinaun
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
@@ -332,6 +337,7 @@ public sealed partial class CombatSystem
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
+        if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
             if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
@@ -352,6 +358,10 @@ public sealed partial class CombatSystem
         AttackResolved?.Invoke(o);
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
+        if (o.Hit && !a.Ranged && (a.CreatureWeapon || a.Weapon == null) && tc is { IsDead: false, IsDestroyed: false })
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenStruck, o.Dealt, o.Critical, HitSlot(att, a));   // request 685
+        if (o.Hit && (o.Critical || o.CriticalImmune) && tc is { IsDead: false, IsDestroyed: false } && Creature is { } blows)
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenCritStruck, o.Dealt, o.Critical, HitSlot(att, a), blows.PhysicalType(a, blows.Stats(a.Weapon)), o.CriticalImmune);   // request 685
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
@@ -897,7 +907,9 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row,   // request 631
+                c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held ? OpenWinter.Game.Rules.ForkWeaponKind.Row(_world, held) : -1));
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

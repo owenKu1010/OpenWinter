@@ -20,7 +20,7 @@ public static partial class ForkIncarnum
     /// <summary>Source prefix of the bonuses given here, and the creature local string that records what was given.</summary>
     public const string BonusSource = "OW_INCARNUM_FX/", LocalBonuses = "OW_INC_FX";
 
-    readonly record struct Given(string Source, string Item, string Type, int Value);
+    readonly record struct Given(string Source, string Item, string Type, int Value, string Cond = "");
 
     static string? SkillItem(World w, string name)
     {
@@ -30,7 +30,7 @@ public static partial class ForkIncarnum
         return name.Contains(':') || NwRulesNames.Contains(name.Split('|')[0], StringComparer.OrdinalIgnoreCase) ? name : null;
     }
 
-    static readonly string[] BlowWords = ["Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Charge", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Focus"];
+    static readonly string[] BlowWords = ["Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Charge", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Focus", "Favored", "Within30"];
 
     /// <summary>
     /// The items of an Items cell, split at '|'; a part that is only conditions on a blow ("Melee", "Ranged,Weapon", "Race:24",
@@ -53,7 +53,8 @@ public static partial class ForkIncarnum
     }
 
     static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills",
-        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration"];
+        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration",
+        "CritConfirm", "CritDamage", .. ForkBonuses.FeatHookItems];
 
     static List<Given> Bonuses(World w, Creature c)
     {
@@ -62,6 +63,56 @@ public static partial class ForkIncarnum
         list.AddRange(FeatBonuses(w, c));
         list.AddRange(AbilityBonuses(w, c));
         list.AddRange(ActivatedBonuses(w, c));
+        list.AddRange(MeldBonuses(w, c));
+        list.AddRange(SharedFrom(w, c));
+        return list;
+    }
+
+    /// <summary>Creature local int: 1 while the master keeps its soulmelds to itself (Share Soulmeld is "at your option").</summary>
+    public const string ShareOffLocal = "OW_INC_SHARE_OFF";
+
+    /// <summary>
+    /// Share Soulmeld (fork_inc_feat Kind SHARE; A12): the master's soulmelds affect its familiar or animal companion too while it is within
+    /// 5 feet (<see cref="ForkCompanion.Touch"/>): what they give as bonuses, effects and creature integers; not their natural attacks,
+    /// granted feats, hit points or acts. Worked out again whenever the master's links are looked at (every couple of seconds).
+    /// </summary>
+    static IEnumerable<Given> SharedFrom(World w, Creature c)
+    {
+        if (c.AssociateType is not (NwRules.AssociateFamiliar or NwRules.AssociateCompanion) || w.Get(c.Master) is not Creature m || m == c) return [];
+        if (!SharesWith(w, m, c) || InDeadMagic(w, m)) return [];
+        return MeldBonuses(w, m).Where(g => !IsGrant(g.Item) && !IsHitPoints(g.Item))
+            .Select(g => g with { Source = BonusSource + "share/" + g.Source[BonusSource.Length..] }).ToList();
+    }
+
+    /// <summary>Whether the master's soulmelds reach that familiar or companion now: the feat, not turned off, the two within 5 feet.</summary>
+    public static bool SharesWith(World w, Creature master, Creature other) =>
+        Enabled(w) && Owned(w, master, "SHARE") > 0 && master.Locals.Ints.GetValueOrDefault(ShareOffLocal) == 0
+        && master.Area != null && master.Area == other.Area && !other.IsDead && !other.IsDestroyed
+        && System.Numerics.Vector3.Distance(master.Position, other.Position) <= ForkCompanion.Touch;
+
+    public static bool CanShareMelds(World w, Creature c) => Enabled(w) && Owned(w, c, "SHARE") > 0;
+
+    /// <summary>Turns Share Soulmeld on or off for the creature's familiar and companion (it takes effect at once).</summary>
+    public static void SetShareMelds(World w, Creature c, bool on)
+    {
+        if (on) c.Locals.Ints.Remove(ShareOffLocal); else c.Locals.Ints[ShareOffLocal] = 1;
+        foreach (var partner in SharePartners(w, c)) ApplyBonuses(w, partner);
+        w.MarkChanged(c);
+    }
+
+    /// <summary>The familiar and animal companion of the master that Share Soulmeld could reach (in range or not), and any still holding what it shared.</summary>
+    public static IEnumerable<Creature> SharePartners(World w, Creature master)
+    {
+        bool feat = Owned(w, master, "SHARE") > 0;
+        return w.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x != master && !x.IsDestroyed
+            && x.AssociateType is NwRules.AssociateFamiliar or NwRules.AssociateCompanion
+            && (feat || x.Locals.Strings.ContainsKey(LocalBonuses) || x.Locals.Strings.ContainsKey(LocalEffects) || x.Locals.Strings.ContainsKey(LocalLocals))).ToList();
+    }
+
+    /// <summary>What the creature's shaped soulmelds give (fork_meld_bonus).</summary>
+    static List<Given> MeldBonuses(World w, Creature c)
+    {
+        var list = new List<Given>();
         var t = w.Resources.TwoDA(BonusTable);
         if (t.RowCount == 0) return list;
         var shaped = ShapedMelds(c);
@@ -89,9 +140,20 @@ public static partial class ForkIncarnum
     /// <summary>Tag of the effects given here (armour class, spell resistance, initiative, immunities, resistances).</summary>
     public const string EffectTag = "OW_INCARNUM_EFFECT", LocalEffects = "OW_INC_EFFECTS";
 
+    /// <summary>
+    /// "CountsAs:&lt;Good|Evil|Lawful|Chaotic|Magic|…&gt;": every blow of the creature counts as that against damage reduction (ForkReduction's
+    /// OW_WEAPON_COUNTS_AS effect tag, marked as this system's by <see cref="CountsAsMark"/>). "SaveVsRace:&lt;racialtypes row&gt;": the value on
+    /// every saving throw against a creature of that race (Totem's Protection: magical beasts).
+    /// </summary>
+    const string CountsAsPrefix = "CountsAs:", SaveVsRacePrefix = "SaveVsRace:", CountsAsMark = ";IncarnumFx";
+
+    static bool IsOurs(Effect e) => e.Tag == EffectTag || e.Tag.StartsWith(ForkReduction.CountsAsTag, StringComparison.Ordinal) && e.Tag.EndsWith(CountsAsMark, StringComparison.Ordinal);
+
     static bool IsEffect(string item) =>
+        item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase) ||
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) || item.Equals("DR", StringComparison.OrdinalIgnoreCase) ||
-        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || // "Immune:Exhaustion" (request 633) is no effect of the game: it stays a bonus
+        item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) && !item.Equals("Immune:Exhaustion", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
         (item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase) && DamageOf(item[7..]) != 0);
@@ -296,11 +358,11 @@ public static partial class ForkIncarnum
         var grants = want.Where(g => IsGrant(g.Item)).ToList();
         var locals = want.Where(g => IsLocal(g.Item)).ToList();
         var typed = want.Where(g => !IsEffect(g.Item) && !IsGrant(g.Item) && !IsHitPoints(g.Item) && !IsLocal(g.Item)).ToList();
-        string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}"));
+        string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}={g.Cond}"));
         if (sign != c.Locals.Strings.GetValueOrDefault(LocalBonuses, ""))
         {
             ForkBonuses.Revoke(w, c, BonusSource);
-            foreach (var g in typed) ForkBonuses.Grant(w, c, g.Source, g.Item, g.Type, g.Value, "Session");
+            foreach (var g in typed) ForkBonuses.Grant(w, c, g.Source, g.Item, g.Type, g.Value, g.Cond.Length == 0 ? "Session" : "Session;" + g.Cond);
             if (sign.Length == 0) c.Locals.Strings.Remove(LocalBonuses); else c.Locals.Strings[LocalBonuses] = sign;
         }
         ApplyEffects(w, c, fx);
@@ -312,10 +374,10 @@ public static partial class ForkIncarnum
     static void ApplyEffects(World w, Creature c, List<Given> fx)
     {
         string sign = string.Join(';', fx.Select(g => $"{g.Item}={g.Type}={g.Value}").OrderBy(s => s, StringComparer.Ordinal));
-        int have = c.Effects.Count(e => e.Tag == EffectTag);
+        int have = c.Effects.Count(IsOurs);
         if (sign == c.Locals.Strings.GetValueOrDefault(LocalEffects, "") && have >= fx.Count(g => Make(w, c, g) != null)) return;
         var system = w.System<EffectSystem>();
-        system.RemoveWhere(c, e => e.Tag == EffectTag, includeHidden: true);
+        system.RemoveWhere(c, IsOurs, includeHidden: true);
         var k = EffectConstants.Of(w);
         foreach (var g in fx)
             if (Make(w, c, g) is { } e) system.Apply(e, k.Permanent, c, 0);
@@ -327,7 +389,22 @@ public static partial class ForkIncarnum
         var k = EffectConstants.Of(w);
         Effect e;
         string item = g.Item;
-        if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
+        if (item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            // A carrier that does nothing itself (armour class +0): the tag is what damage reduction reads.
+            string what = item[CountsAsPrefix.Length..];
+            if (what.Length == 0 || !what.All(char.IsAsciiLetter)) return null;
+            e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = ForkReduction.CountsAsTag + what + CountsAsMark };
+            e.Ints[1] = NwRules.AcDodge; e.Ints[2] = NwRules.AcVsDamageTypeAll;
+            return e;
+        }
+        if (item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!int.TryParse(item[SaveVsRacePrefix.Length..], out int race) || race < 0) return null;
+            e = new Effect { Type = NwRules.EffectSavingThrowIncrease, SubType = k.Extraordinary, VersusRace = race };
+            e.Ints[0] = NwRules.SaveAll; e.Ints[1] = g.Value; e.Ints[2] = NwRules.SaveTypeAll;
+        }
+        else if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
         {
             e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary };
             e.Ints[0] = g.Value; e.Ints[1] = AcKind(g.Type); e.Ints[2] = NwRules.AcVsDamageTypeAll;

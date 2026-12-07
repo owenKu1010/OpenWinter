@@ -1,0 +1,14 @@
+2DA V2.0
+
+  Feat Item Type Amount Cond
+0 29029 AC shield 2 TwoLight
+1 29029 AC shield 3 TwoLight;Class:60:10
+2 29029 AC shield 4 TwoLight;Class:60:15
+3 29029 AC shield 5 TwoLight;Class:60:20
+4 28519 Str **** 4 HPBelow:0:5
+5 28519 AllSaves **** 2 HPBelow:0:5
+6 28519 AC **** -2 HPBelow:0:5
+7 28519 Str **** 2 HPBelow:0:5;Class:0:11
+8 28519 AllSaves **** 1 HPBelow:0:5;Class:0:11
+9 28519 Str **** 2 HPBelow:0:5;Class:0:20
+10 28519 AllSaves **** 1 HPBelow:0:5;Class:0:20

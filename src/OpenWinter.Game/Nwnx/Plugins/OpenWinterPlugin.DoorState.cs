@@ -184,6 +184,105 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat) : 0);
     }
 
+    /// <summary>WardOff (push the presenter, the creature, "holy", "garlic" or "mirror"; pops 1 it recoils): request 672.</summary>
+    [NwnxFunc("OpenWinter", "WardOff")]
+    static void WardOff(NwnxCall n)
+    {
+        string kind = n.PopString();
+        var target = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } presenter && target != null && ForkTemplateVampire.WardOff(n.World, presenter, target, kind) ? 1 : 0);
+    }
+
+    /// <summary>TempEssentia (push the creature, the points, the seconds): request 677, temporary essentia that stacks and runs out.</summary>
+    [NwnxFunc("OpenWinter", "TempEssentia")]
+    static void TempEssentia(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int amount = n.PopInt();
+        if (n.PopObject<Creature>() is { } c) ForkIncarnum.AddTemp(n.World, c, amount, seconds);
+    }
+
+    /// <summary>Command (push the giver, the creature, the sentence, "suggestion", "lessergeas" or "geas", the game hours, the toll; pops 1 laid): request 677 F.</summary>
+    [NwnxFunc("OpenWinter", "Command")]
+    static void Command(NwnxCall n)
+    {
+        int toll = n.PopInt(), hours = n.PopInt();
+        string kind = n.PopString(), text = n.PopString();
+        var target = n.PopObject<Creature>();
+        var by = n.PopObject<Creature>();
+        n.Push(target != null && ForkCommands.Give(n.World, by, target, text, kind, hours, toll) ? 1 : 0);
+    }
+
+    /// <summary>CommandEnd (push the creature, a kind or ""; pops 1 ended).</summary>
+    [NwnxFunc("OpenWinter", "CommandEnd")]
+    static void CommandEnd(NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && ForkCommands.End(n.World, c, kind) ? 1 : 0);
+    }
+
+    /// <summary>CommandDefied (push the creature; pops 1 noted).</summary>
+    [NwnxFunc("OpenWinter", "CommandDefied")]
+    static void CommandDefied(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkCommands.Defy(n.World, c) ? 1 : 0);
+
+    /// <summary>SunMoonAsk (push the creature; pops 1 asked): request 604, the sun-and-moon slot windows.</summary>
+    [NwnxFunc("OpenWinter", "SunMoonAsk")]
+    static void SunMoonAsk(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkSunMoon.Ask(n.World, c) ? 1 : 0);
+
+    /// <summary>SunMoonSet (push the creature, the class, the spell level, the slot, the sun spell, the moon spell; pops 1 set).</summary>
+    [NwnxFunc("OpenWinter", "SunMoonSet")]
+    static void SunMoonSet(NwnxCall n)
+    {
+        int moon = n.PopInt(), sun = n.PopInt(), slot = n.PopInt(), level = n.PopInt(), cls = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkSunMoon.Set(n.World, c, cls, level, slot, sun, moon) ? 1 : 0);
+    }
+
+    /// <summary>TransmuteMemoryAsk (push the creature; pops 1 asked): request 604, the transmutable memory windows.</summary>
+    [NwnxFunc("OpenWinter", "TransmuteMemoryAsk")]
+    static void TransmuteMemoryAsk(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkTransmuteMemory.Ask(n.World, c) ? 1 : 0);
+
+    /// <summary>SlaMetaSlots (push the creature, the feat; pops its slots): request 634.</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaSlots")]
+    static void SlaMetaSlots(NwnxCall n)
+    {
+        int feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Slots(n.World, c, feat) : 0);
+    }
+
+    /// <summary>SlaMetaChooseSlot (push the creature, the feat, the slot, the spell; pops 1 chosen).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaChooseSlot")]
+    static void SlaMetaChooseSlot(NwnxCall n)
+    {
+        int spell = n.PopInt(), slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && slot >= 1 && ForkSlaMeta.Choose(n.World, c, feat, spell, slot) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaChosen (push the creature, the feat, the slot; pops the spell or -1).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaChosen")]
+    static void SlaMetaChosen(NwnxCall n)
+    {
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Chosen(c, feat, slot) : -1);
+    }
+
+    /// <summary>SlaMetaCastSlot (push the creature, the feat, the slot, the target, the caster level, the spell level; pops 1 cast).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaCastSlot")]
+    static void SlaMetaCastSlot(NwnxCall n)
+    {
+        int spellLevel = n.PopInt(), casterLevel = n.PopInt();
+        var target = n.PopObject<GameObject>();
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkSlaMeta.Cast(n.World, c, feat, target, target?.Location ?? c.Location, casterLevel, spellLevel, slot) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaLeftSlot (push the creature, the feat, the slot; pops the uses left today).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaLeftSlot")]
+    static void SlaMetaLeftSlot(NwnxCall n)
+    {
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat, slot) : 0);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)

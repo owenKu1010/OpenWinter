@@ -4,7 +4,7 @@ using OpenWinter.Game.Progression;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>The kinds of magic item a creation feat makes.</summary>
-public enum CraftKind { Potion, Scroll, Wand, Wondrous, ArmsArmor, Rod, Staff, Ring, Construct, Contingent, SkullTalisman, Scepter, PsionicItem, MinorSchema, Relic, RelicDesign, RuneCircle, ElementBind, Phylactery, SpecialItem }
+public enum CraftKind { Potion, Scroll, Wand, Wondrous, ArmsArmor, Rod, Staff, Ring, Construct, Contingent, SkullTalisman, Scepter, PsionicItem, MinorSchema, Relic, RelicDesign, RuneCircle, ElementBind, Phylactery, SpecialItem, AbolethGlyph }
 
 /// <summary>
 /// Making magic items (a fork addition, engine-native; not PRC's crafting). Tabletop rules follow the 3.5 books (PHB item
@@ -147,8 +147,14 @@ public static class ItemCrafting
     public static Quote ForMaker(World w, Creature maker, Quote q)
     {
         bool Has(string label) => w.Resources.TwoDA("feat").Find("LABEL", label) is >= 0 and var f && CreatureRules.HasFeat(w, maker, f);
-        return Artisan(q, Has(ExceptionalArtisan), Has(ExtraordinaryArtisan), Has(LegendaryArtisan));
+        q = Artisan(q, Has(ExceptionalArtisan), Has(ExtraordinaryArtisan), Has(LegendaryArtisan));
+        return Free(maker) ? q with { Gold = 0, Xp = 0 } : q;   // request 687 M
     }
+
+    /// <summary>Creature local int (request 687 M, the cheat console): crafting costs it no gold, experience or blank.</summary>
+    public const string FreeCraftLocal = "OW_CHEAT_FREECRAFT";
+
+    public static bool Free(Creature maker) => maker.Locals.Ints.GetValueOrDefault(FreeCraftLocal) == 1;
 
     /// <summary>A quarter off the days (at least one is left when there were any), the gold and the experience, rounded up.</summary>
     public static Quote Artisan(Quote q, bool time, bool gold, bool xp)
