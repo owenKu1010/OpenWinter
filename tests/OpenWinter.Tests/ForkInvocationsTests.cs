@@ -269,4 +269,27 @@ public class ForkInvocationsTests
         Assert.True(ForkNativeSpells.Handle(w, pc, info, NwRules.MetaMaximize));
         Assert.Contains(foe.CurrentHitPoints, new[] { 500 - 36, 500 - 18 });   // ones rolled, sixes dealt (halved on a save)
     }
+
+    [DataFact]
+    public void Blast_card_lists_the_metamagic_feats_with_their_uses_and_level_cut()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var source = new MemorySource("a13 slameta");
+        source.Set(ResKey.Of(ForkSlaMeta.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Meta PerDay LevelCut\r\n0 29341 Empower 3 2\r\n1 29343 Quicken 3 4\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Feats.Add(PrcKnownControls.BlastFeat);
+        pc.Feats.Add(29341);
+        string Meta() => System.Text.Json.JsonSerializer.Serialize(
+            System.Text.Json.JsonSerializer.SerializeToElement(PrcKnownControls.State(w, pc, ForkInvocationsClass.Warlock)).GetProperty("blast").GetProperty("meta"));
+
+        Assert.Contains("\"feat\":29341", Meta());              // only the feat the warlock has
+        Assert.DoesNotContain("29343", Meta());
+        Assert.Contains("\"left\":3", Meta());
+        Assert.Contains("\"ok\":true", Meta());                // the plain blast (1st) is under 11/2-2
+        pc.Locals.Ints[PrcKnownControls.Essence1] = ForkInvocationsCast.Hellrime;
+        Assert.Contains("\"ok\":false", Meta());               // hellrime blast is a 4th-level one
+        Assert.True(ForkSlaMeta.Choose(w, pc, 29341, 3));         // chosen for another ability: not on the blast card
+        Assert.Equal("[]", Meta());
+    }
 }
