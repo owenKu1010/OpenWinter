@@ -241,6 +241,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a psionic tattoo"), UiLanguage.T("A power of up to 3rd circle that aims at a creature"), () => Session.Request("psi-open", new { kind = 2 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Command your armour to flare"), UiLanguage.T("Burning elemental armour only: flames hurt those who strike you"), () => Session.Request("elem-flare")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));

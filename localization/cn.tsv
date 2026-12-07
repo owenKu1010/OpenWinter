@@ -9557,3 +9557,9 @@ Make a psionic seal	制作灵印
 A power of up to 3rd circle in a mark, used once	把至多 3 级的异能刻成印记，用一次
 Psionic seal	灵印
 A seal holds a power of level {0} at most.	灵印最多容纳 {0} 级异能。
+Only a light weapon, a rapier or a whip can take that elemental.	只有轻武器、细剑或鞭能禁锢这种元素。
+The elemental resists the binding; you try again tomorrow.	元素抗拒束缚；你明天再试。
+Your armour can't flare now.	你的盔甲现在无法喷焰。
+Your armour bursts into flame ({0} uses left today).	你的盔甲喷出烈焰（今天还能用 {0} 次）。
+Command your armour to flare	命令盔甲喷焰
+Burning elemental armour only: flames hurt those who strike you	仅限燃烧元素盔甲：近身攻击你的人会被灼伤
