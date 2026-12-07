@@ -47,7 +47,7 @@ public static partial class CreatureRules
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
+    public static bool CanLevelUp(World w, Creature c) => !ForkSimulacrum.Is(c) && c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
 
     /// <summary>The experience the next level asks: a dragon's level-adjustment steps (request 671) have each used one up.</summary>
     public static int NextLevelXP(World w, Creature c) => XPForLevel(w, c.TotalLevel + 1 + c.Locals.Ints.GetValueOrDefault(ForkDragons.LaStepsLocal));

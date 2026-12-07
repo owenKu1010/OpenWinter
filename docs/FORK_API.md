@@ -1214,6 +1214,8 @@
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
 | `OpenWinter.MoveBody` | 东西、向东米（浮点）、向北米（浮点） | 把生物、物品或可动的置放物推过去，走到哪回多少米（需求 597 第 20 项）。包装 `OW_MoveBody` |
 | `OpenWinter.MoveBodyUp` | 东西、向东米、向北米、向上米（浮点） | 需求 706-7：散落物品或可动置放物带高度移动（不会低于地面；之后平移保持高度）。生物不吃高度（走飞行）。`OW_MoveBody` 第四个参数 |
+| `OpenWinter.CreateSimulacrum` | 原物、位置、主人、施法者等级 | 需求 708 拟像术（PHB p.279）：半数职业等级／HD 的复制体，做主人的跟班；原物 HD 超过施法者等级两倍回无效物件。装备只留外观、背包空、不能升级、0 生命化为冰雪消失、不能复活。包装 `OW_CreateSimulacrum` |
+| `OpenWinter.SimulacrumHD` | 原物 | 复制体会有的 HD（材料 100 金／HD、经验 100／HD 最少 1000）。包装 `OW_SimulacrumHD` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |
 | `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。poly 形态结束时生物当场变回（不等变形的 0.5 秒），所以 OW_ON_FORM_AFTER 与 race_skin 里的 SetCreatureBodyPart（头、尾）作用在本来的外观上；引擎不存也不还原身体部件、翅膀、尾巴，形态只还原它改过的外观类型、体型、种族、头像、音效组。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
 | `OpenWinter.FormsAvailable` | 生物 | 字符串：此刻能变的 `fork_form` 形态标签，`;` 隔开（模板 Forms 列表，加上每个形态的 Variant、Req 两栏；经典规则或没有就是空串）。需求 612，包装 `OW_FormsAvailable` |
@@ -3562,6 +3564,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_GRAPPLE_DAMAGE` | NWNX 事件（需求 706）：擒抱中造成伤害后（HOLDER、HELD、AMOUNT） |
 | `OW_ON_ROUND_START` | NWNX 事件（需求 706-14）：生物自己的一回合开始（CREATURE、TURNBASED）。回合制下每次轮到它时；即时下只发给 `OW_ROUND_WATCH`＞0 的生物，每 6 秒一次 |
 | `OW_ROUND_WATCH` | 生物整数（需求 706-14）：＞0 时即时模式下每 6 秒收到 `OW_ON_ROUND_START` |
+| `OW_SIMULACRUM` | 生物整数 1（需求 708，引擎写）：拟像术的复制体：不能升级，0 生命即消失 |
 | `OW_TRACE_PICK_GOODEVIL` | 模块整数（引擎包装写）：`OW_Trace` 读到的行为者当时善恶值（需求 706-12） |
 | `OW_TRACE_PICK_LAWCHAOS` | 同上，守序混乱值 |
 | `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |

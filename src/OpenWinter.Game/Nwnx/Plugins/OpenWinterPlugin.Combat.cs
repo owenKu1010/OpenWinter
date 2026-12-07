@@ -297,6 +297,22 @@ public static partial class OpenWinterPlugin
         n.Push(attacker != null && defender != null && n.World.System<CombatSystem>().ContactBarred(attacker, defender) ? 0 : 1);
     }
 
+    /// <summary>CreateSimulacrum (push the original, the location, the master, the caster level; pops the copy or an invalid object): request 708.</summary>
+    [NwnxFunc("OpenWinter", "CreateSimulacrum")]
+    static void CreateSimulacrum(NwnxCall n)
+    {
+        int level = n.PopInt();
+        var master = n.PopObject<Creature>();
+        var at = n.PopLocation();
+        var original = n.PopObject<Creature>();
+        var made = original != null && master != null ? Rules.ForkSimulacrum.Create(n.World, original, at, master, level) : null;
+        n.PushObject(made?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>SimulacrumHD (push the original; pops the Hit Dice a copy of it would have): request 708.</summary>
+    [NwnxFunc("OpenWinter", "SimulacrumHD")]
+    static void SimulacrumHD(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkSimulacrum.HitDice(c) : 0);
+
     /// <summary>LoseLevel (push the creature, the levels; pops the levels lost for good, -1 when a 1st-level creature lost 2 Constitution instead). Request 432.</summary>
     [NwnxFunc("OpenWinter", "LoseLevel")]
     static void LoseLevel(NwnxCall n)
