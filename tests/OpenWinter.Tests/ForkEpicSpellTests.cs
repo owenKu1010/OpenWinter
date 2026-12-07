@@ -139,6 +139,16 @@ public class ForkEpicSpellTests
         Assert.Equal(Error.Off, ForkEpicSpells.Develop(w, pc, s.Row));
     }
 
+    [DataFact]
+    public void EpicSpellsAreTenthLevelAndSpellFocusAddsNothingToTheSave()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        Assert.Equal(10, OpenWinter.Game.Spells.SpellDefense.LevelOf(w, null, 4000));
+        int plain = ForkEpicSpells.SaveDc(w, pc, 4000, 30);
+        Assert.Equal(30, plain);                                  // no focus feat, nothing to take off
+        Assert.Equal(30, ForkEpicSpells.SaveDc(w, pc, 1, 30));    // another spell
+    }
+
     [Fact]
     public void OwnSpellsAddSeedsThenFactorsThenMitigation()
     {

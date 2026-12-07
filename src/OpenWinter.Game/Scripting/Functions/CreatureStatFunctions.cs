@@ -168,7 +168,7 @@ static class CreatureStatFunctions
         var target = c.Obj(0);
         if (target is not (Creature or Door or Placeable)) return 0;
         int spell = c.Event.Values.ContainsKey("SpellId") ? c.Event.Int("SpellId") : c.Self?.LastSpell?.SpellId ?? -1;
-        return CreatureRules.RollSpellSave(c.World, target, save, c.I(1), c.I(2), c.Obj(3), spell,
+        return CreatureRules.RollSpellSave(c.World, target, save, Rules.ForkEpicSpells.SaveDc(c.World, c.Obj(3) ?? c.Self, spell, c.I(1)), c.I(2), c.Obj(3), spell,
             cast: c.Event.Values.GetValueOrDefault("SpellCast") as SpellCastInfo);
     }
 
