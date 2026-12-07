@@ -115,7 +115,25 @@ public static partial class SpellSlots
     /// <paramref name="cls"/>: -1 any class then spell-like abilities, 255 spell-like abilities only, else that class.
     /// <paramref name="anyMetaInClass"/>: a player's own cast, where a class with METAMAGIC_ANY takes any of that class's slots.
     /// </summary>
-    public static SpellSlot? Find(World w, Creature c, int spell, int meta, int cls, int domainLevel, bool spontaneous, bool anyMetaInClass = false)
+    public static SpellSlot? Find(World w, Creature c, int spell, int meta, int cls, int domainLevel, bool spontaneous, bool anyMetaInClass = false) =>
+        FindOwn(w, c, spell, meta, cls, domainLevel, spontaneous, anyMetaInClass)
+        // Request 773: one of a spell's sub-spells is cast with its master's slot or use (the original's sub-radial).
+        ?? (MasterOf(w, spell) is >= 0 and var master ? FindOwn(w, c, master, meta, cls, domainLevel, spontaneous, anyMetaInClass) : null);
+
+    /// <summary>The spells a spell is cast as (spells.2da SubRadSpell1..5); empty when it is cast as itself.</summary>
+    public static List<int> SubSpells(World w, int spell)
+    {
+        var subs = new List<int>();
+        for (int i = 1; i <= 5; i++)
+            if (int.TryParse(SpellTable.Get(w, spell, "SubRadSpell" + i), out int sub) && sub > 0 && SpellTable.Exists(w, sub)) subs.Add(sub);
+        return subs;
+    }
+
+    /// <summary>The spell <paramref name="spell"/> is a sub-spell of (its Master column, and the master lists it), or -1.</summary>
+    public static int MasterOf(World w, int spell) =>
+        int.TryParse(SpellTable.Get(w, spell, "Master"), out int master) && master >= 0 && master != spell && SubSpells(w, master).Contains(spell) ? master : -1;
+
+    static SpellSlot? FindOwn(World w, Creature c, int spell, int meta, int cls, int domainLevel, bool spontaneous, bool anyMetaInClass)
     {
         CreatureRules.EnsureInit(w, c);
         if (cls == NwRules.ClassInvalid) return FindAbility(c, spell);

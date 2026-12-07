@@ -272,7 +272,9 @@ public partial class SpellbookPanel : UiTheme.Window
             var meta = new SpellMeta(id, NwnText.Strip(S(i, "name")), S(i, "icon"), S(i, "range"), S(i, "school"), S(i, "components"),
                 I(i, "innate", -1), I(i, "metamagic"), I(i, "targetType"), i.TryGetProperty("hostile", out var h) && h.ValueKind == JsonValueKind.True);
             _info[id] = meta;
-            Casting.Info[id] = new SpellInfo(id, meta.Name, meta.Icon, meta.TargetType, meta.Hostile);
+            Casting.Info[id] = new SpellInfo(id, meta.Name, meta.Icon, meta.TargetType, meta.Hostile,
+                i.TryGetProperty("subs", out var sb) && sb.ValueKind == JsonValueKind.Array ? sb.EnumerateArray().Select(x => x.GetInt32()).ToArray() : null,
+                I(i, "master", -1));
         }
         _stolen = d.TryGetProperty("stolen", out var st) && st.ValueKind == JsonValueKind.Object && st.TryGetProperty("spells", out var ss) && ss.ValueKind == JsonValueKind.Array
             ? ss.EnumerateArray().ToList() : new();
