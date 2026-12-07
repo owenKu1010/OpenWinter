@@ -10684,3 +10684,34 @@ The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要学识
 Those factors don't go together.	这些因子不能这样组合。
 You can keep no more spells of your own.	自创法术已达上限。
 You have no such spell.	没有这个法术。
+# 侦测锥（ForkDetectCone）
+An aura is here.	这里有灵光。
+No aura.	没有灵光。
+An overwhelming aura dazzles you.	压倒性的灵光让你目眩。
+{0} auras; the strongest is {1}.	灵光 {0} 道，最强的是{1}。
+{0} {1} aura, {2} m {3}.	{3}方 {2} 米处有{0}的{1}灵光。
+{0} x {1}	{0} 道：{1}
+aura:faint	微弱
+aura:moderate	中等
+aura:strong	强烈
+aura:overwhelming	压倒性
+aura:unknown	不明
+aura:life	生命
+aura:hostile	敌意
+aura:abjuration	防护系
+aura:conjuration	咒法系
+aura:divination	预言系
+aura:enchantment	惑控系
+aura:evocation	塑能系
+aura:illusion	幻术系
+aura:necromancy	死灵系
+aura:transmutation	变化系
+aura:general	通用
+aura:east	东
+aura:north	北
+aura:west	西
+aura:south	南
+aura:north-east	东北
+aura:north-west	西北
+aura:south-west	西南
+aura:south-east	东南
