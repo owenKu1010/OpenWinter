@@ -503,4 +503,13 @@ public class ItemEnchantingTests
         maker.Deity = "";
         Assert.False(RelicMaking.Worships(maker, "Kord"));
     }
+
+    [Fact]
+    public void NoRelicIsMadeOrCountedWithoutTheTable()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Equal(0, RelicMaking.InWorld(w, "HelmPurplePlume"));
+        Assert.Empty(RelicMaking.All(w));
+    }
 }

@@ -8887,3 +8887,12 @@ You have no spell ready to etch.	你没有备好可以刻的法术。
 Choose the spell to etch.	请选择要刻的法术。
 A schema holds a spell of level {0} at most.	法纹最多存 {0} 环的法术。
 A spell with a costly component can't go in a schema.	带昂贵成分的法术不能刻进法纹。
+Sanctify a relic	致崇圣物
+One of your god's relics, made at caster level 20	你所信奉神祇的圣物，以施法者等级20制作
+Your god has no relic you can make.	你的神祇没有你能制作的圣物。
+The relic belongs to a god you don't worship.	这件圣物属于你不信奉的神祇。
+Choose the relic to make.	请选择要制作的圣物。
+You don't have the feat to make this kind of item.	你没有制作这类物品的专长。
+This relic can't be made yet.	这件圣物暂时还不能制作。
+There are already as many of this relic as there can be.	这件圣物在世上的数量已达上限。
+A relic can't be improved for now.	圣物暂时不能改良。

@@ -91,6 +91,7 @@ public static class ItemEnchanting
         if (KindOf(w, item) is not { } kind) { why.Add("This item can't be enchanted."); return new Plan(null, 0, 0, default, 0, 0, none, none, why); }
         if (w.Inventory.Owner(item) != maker) why.Add("The item has to be yours.");
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
+        if (item.Locals.Strings.GetValueOrDefault(RelicMaking.RelicLocal) is { Length: > 0 }) why.Add("A relic can't be improved for now.");
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) why.Add("A ruined item can't be enchanted.");
         if (added.Count == 0) { why.Add("Choose at least one ability to add."); return new Plan(kind, 0, 0, default, 0, 0, none, none, why); }
 
