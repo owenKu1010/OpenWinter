@@ -169,6 +169,24 @@ public class MundaneCraftTests
     }
 
     [Fact]
+    public void PlainAccessoriesAreDc12ItemsMadeWithTheGeneralCraftSkill()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 500;
+        var options = MundaneCraft.MiscOptions(w).ToList();
+        var ring = options.Single(o => o.BaseItem == 52);
+        Assert.Equal(MundaneCraft.MiscDc, ring.Dc);
+        Assert.Contains(options, o => o.BaseItem == 17);   // helmet
+        Assert.Contains(MundaneCraft.Options(w), o => o.Key == ring.Key);
+        var plan = MundaneCraft.Evaluate(w, maker, ring.Key, "", true, false);
+        Assert.False(plan.Masterwork);
+        Assert.Equal(ring.Price, plan.PriceGp);
+        if (MundaneCraft.SkillRows(w, "CraftGeneral").Length == 0) Assert.Contains("This module has no general Craft skill.", plan.Problems);
+        Assert.True(MundaneCraft.Finish(w, maker, ring.Key, "", false));
+        Assert.Contains(w.Inventory.AllItems(maker), i => i.BaseItem == 52);
+    }
+
+    [Fact]
     public void ACopyBuysAPlainItemAndEnchantsItLikeTheTemplateWithoutItsQualityOrMaterial()
     {
         var w = Make();
