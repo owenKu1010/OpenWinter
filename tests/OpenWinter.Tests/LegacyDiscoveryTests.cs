@@ -153,6 +153,13 @@ public class LegacyDiscoveryTests
         Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
         LegacyDiscovery.Broken(s.W, sword);
         int gold = pc.Gold;
+        // somebody else's remains: studied before anything is done with them
+        sword.Locals.Strings[LegacyDiscovery.BrokenOwner] = "someone else";
+        sword.Locals.Ints[LegacyDiscovery.ResearchDcLocal] = -100;
+        Assert.Equal("Study the remains first.", LegacyDiscovery.DestroyRemains(s.W, pc, sword));
+        pc.Feats.Add(197);                                   // bardic knowledge, in case the scene has no history skill ranks
+        Assert.Equal("", LegacyDiscovery.Study(s.W, pc, sword));
+        Assert.Equal(2, LegacyDiscovery.Known(s.W, pc, sword));
         Assert.Equal("", LegacyDiscovery.DestroyRemains(s.W, pc, sword));
         Assert.Equal(gold - 1500, pc.Gold);
         Assert.True(sword.IsDestroyed || sword.Destroying);

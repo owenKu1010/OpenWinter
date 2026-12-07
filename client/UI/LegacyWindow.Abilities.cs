@@ -36,7 +36,8 @@ public partial class LegacyWindow
         _swapping = -1; _swapRows = [];
         _remains = r.TryGetProperty("remains", out var left) && left.ValueKind == JsonValueKind.Array
             ? left.EnumerateArray().Select(x => ((uint)I(x, "id"), S(x, "name"), I(x, "tier"), I(x, "cost"), B(x, "can"),
-                x.GetProperty("why").EnumerateArray().Select(y => y.GetString() ?? "").ToList(), B(x, "needSave"), I(x, "destroyCost"), B(x, "canDestroy"))).ToList()
+                x.GetProperty("why").EnumerateArray().Select(y => y.GetString() ?? "").ToList(), B(x, "needSave"), I(x, "destroyCost"), B(x, "canDestroy"),
+                I(x, "known"), x.GetProperty("studyWhy").EnumerateArray().Select(y => y.GetString() ?? "").ToList())).ToList()
             : [];
         _canTransfer = B(r, "canTransfer"); _moving = -1; _moveItems = [];
         static List<string> L(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [];
@@ -46,12 +47,12 @@ public partial class LegacyWindow
             : [];
     }
 
-    List<(uint Id, string Name, int Tier, int Cost, bool Can, List<string> Why, bool NeedSave, int DestroyCost, bool CanDestroy)> _remains = [];
+    List<(uint Id, string Name, int Tier, int Cost, bool Can, List<string> Why, bool NeedSave, int DestroyCost, bool CanDestroy, int Known, List<string> StudyWhy)> _remains = [];
 
     /// <summary>Remains of destroyed legacy items: repaired, they can be reforged with a ritual.</summary>
     void FillRemains()
     {
-        foreach (var (id, name, tier, cost, can, why, needSave, destroyCost, canDestroy) in _remains)
+        foreach (var (id, name, tier, cost, can, why, needSave, destroyCost, canDestroy, known, studyWhy) in _remains)
         {
             var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             row.AddChild(Ui.Text(UiLanguage.F("Remains of {0}: {1}, {2} gold.", name, UiLanguage.T(TierName(tier)), cost), Ui.TextStyle.Caption));
@@ -75,7 +76,15 @@ public partial class LegacyWindow
             destroy.Disabled = !canDestroy;
             destroy.TooltipText = UiLanguage.F("The least ritual is performed and paid ({0} gold), and the remains are gone past recovery.", end);
             row.AddChild(destroy);
+            if (known < 2)
+            {
+                var study = Ui.Ghost(UiLanguage.T("Study the remains"), () => _session.Request("legacy-study", new { item }));
+                study.Disabled = studyWhy.Count > 0;
+                study.TooltipText = UiLanguage.T("A Knowledge (history) or bardic knowledge check tells what they are, a second one their ritual.");
+                row.AddChild(study);
+            }
             _own.AddChild(row);
+            foreach (var reason in studyWhy) _own.AddChild(Ui.Text(Reason(reason), Ui.TextStyle.Caption, Palette.Danger));
             foreach (var reason in why) _own.AddChild(Ui.Text(Reason(reason), Ui.TextStyle.Caption, Palette.Danger));
         }
     }
