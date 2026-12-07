@@ -8,13 +8,13 @@ namespace OpenWinter.Game.Rules;
 /// Epic spells of the caster's own making (Epic Level Handbook, "Developing Unique Epic Spells"; SRD epic spells): seeds
 /// and factors add up to the Spellcraft DC, and the DC sets the price. Seed numbers are the rows of epicspellseeds.2da.
 /// <para>
-/// Only the seeds the engine can act out are offered (<see cref="Seed"/>). Left out because the game has nothing for them
-/// to do: ritual participants, extra days of casting, stone tablets, contingent triggers, components.
+/// Seeds and spells the game can only act out with stand-ins are offered while <see cref="PnpRule.EpicCompromise"/> is on
+/// (<see cref="Compromise"/>). Factors left out: ritual participants, stone tablets, contingent triggers, costly components.
 /// </para>
 /// </summary>
 public static class ForkEpicDesign
 {
-    public const int Afflict = 0, AnimateDead = 1, Animate = 2, Armor = 3, Banish = 4, Compel = 5, Conceal = 6, Destroy = 10, Dispel = 11,
+    public const int Afflict = 0, AnimateDead = 1, Animate = 2, Armor = 3, Banish = 4, Compel = 5, Conceal = 6, Conjure = 7, Contact = 8, Delude = 9, Destroy = 10, Dispel = 11,
         Energy = 12, Foresee = 13, Fortify = 14, Heal = 15, Life = 16, Reflect = 19, Reveal = 20, Slay = 22, Summon = 23,
         Transform = 25, Transport = 26, Ward = 27;
 
@@ -34,7 +34,7 @@ public static class ForkEpicDesign
     public static int Seed(int seed) => seed switch
     {
         Afflict => 14, AnimateDead => 23, Animate => 25, Armor => 14, Banish => 27, Compel => 19, Conceal => 17, Destroy => 29,
-        Dispel => 19, Energy => 19, Foresee => 17, Fortify => 17, Heal => 25, Life => 27, Reflect => 27,
+        Conjure => 21, Contact => 23, Delude => 14, Dispel => 19, Energy => 19, Foresee => 17, Fortify => 17, Heal => 25, Life => 27, Reflect => 27,
         Reveal => 25,                                                                // only the use that pierces illusions
         Slay => 25, Summon => 14, Transform => 21, Transport => 27, Ward => 14, _ => 0,
     };
@@ -54,13 +54,14 @@ public static class ForkEpicDesign
         int FasterRounds = 0, bool OneAction = false, bool Quickened = false, int Duration = 0, bool Permanent = false,
         bool Dismissible = false, int Range = 0, int ExtraTargets = 0, string Area = "", int AreaSize = 0, int SaveDc = 0,
         int SpellResistance = 0, int DispelCheck = 0, int DieUp = 0,
+        bool NoVerbal = false, bool NoSomatic = false,
         // mitigating
-        int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0);
+        int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0, int Days = 0);
 
     /// <summary>A design with <paramref name="Book"/> set is one of <see cref="ForkEpicBookSpells"/>: no parts or factors.</summary>
     public sealed record Design(string Name, Part[] Parts, Factors? Factors = null, string Book = "");
 
-    public enum Error { None, Off, NotCaster, Disabled, Empty, Seed, UnknownSeed, Knowledge, Factor, Full, Gold, Experience, InCombat, NoDesign }
+    public enum Error { None, Off, NotCaster, Disabled, Empty, Seed, UnknownSeed, Knowledge, Factor, Full, Gold, Experience, InCombat, NoDesign, StandIn }
 
     public static string Text(Error e) => e switch
     {
@@ -77,6 +78,7 @@ public static class ForkEpicDesign
         Error.Experience => "Developing it would cost you a level.",
         Error.InCombat => "You can't do that while fighting.",
         Error.NoDesign => "You have no such spell.",
+        Error.StandIn => "The game can only act that spell out in part, and the rules page has that switched off.",
         _ => "",
     };
 
@@ -106,9 +108,14 @@ public static class ForkEpicDesign
                 return IsAbility(p.Choice) || p.Choice is "sr" ? dc + 4 * n : -1;         // -1, +4 a further -1
             case Heal: return dc + (p.Has("drain") ? 6 : 0) + (p.Has("levels") ? 2 : 0);
             case Life: return dc;
-            case Ward:                                                               // absorbs 5 a round
+            case Ward:                                                               // absorbs the first 5 damage a round
                 if (IsEnergy(p.Choice)) return dc + n;
+                if (p.Choice == "magic") return n <= 8 ? dc + 20 * n : -1;           // shuts out spells up to 1st level, +1 a step
+                if (p.Choice == "creature") return n == 0 ? dc : -1;                 // hedges out the kind of the creature aimed at
                 return p.Choice is "" or "physical" ? dc + 2 * n + (p.Has("all") ? 4 : 0) : -1;
+            case Conjure: return Conjured.ContainsKey(p.Choice) ? dc + 2 * n : -1;
+            case Contact: return n <= 20 ? dc + n + (p.Has("tongues") ? 4 : 0) : -1;
+            case Delude: return n <= 20 ? dc + n + (p.Has("sound") ? 2 : 0) : -1;     // one more image a step
             case Dispel: return dc + n;                                              // d20+10, +1 a step
             case Conceal: return dc + (p.Has("displacement") ? 2 : p.Has("lasting") ? 4 : 0);
             case AnimateDead:                                                        // 20 HD; +2 HD made and controlled a step
@@ -117,7 +124,9 @@ public static class ForkEpicDesign
                 return p.Choice == "" ? dc + n : p.Choice == "other" ? dc + n + 20 : -1;
             case Compel: return n > 0 ? -1 : p.Choice is "" or "charm" ? dc : p.Choice == "dominate" ? dc + 10 : -1;
             case Foresee: return dc + 2 * n;                                         // one fact, one more a step
-            case Reflect: return p.Choice is "" or "spells" && n <= 8 ? dc + 20 * n : -1;   // up to 1st level, +1 level a step
+            case Reflect:                                                            // spells up to 1st level, +1 level a step; or 5 attacks, +1 a step
+                if (p.Choice is "" or "spells") return n <= 9 ? dc + 20 * n : -1;
+                return p.Choice is "melee" or "ranged" ? dc + 4 * n : -1;
             case Summon: return dc + 2 * n;                                          // an outsider of CR 2, +1 CR a step
             case Transform: return n == 0 && Form(p.Choice) >= 0 ? dc + 5 : -1;      // +5: a change of creature type
             case Transport: return n > 0 ? -1 : p.Choice == "" ? dc : p.Choice == "timestop" ? dc + 8 : -1;
@@ -125,6 +134,17 @@ public static class ForkEpicDesign
             default: return dc;
         }
     }
+
+    /// <summary>What the conjure seed can make here: a blueprint that stands for the object.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Conjured = new Dictionary<string, string>
+    {
+        [""] = "nw_it_torch001", ["torch"] = "nw_it_torch001", ["longsword"] = "nw_wswls001", ["dagger"] = "nw_wswdg001",
+        ["shield"] = "nw_ashsw001", ["armor"] = "nw_aarcl004", ["bow"] = "nw_wbwln001", ["arrows"] = "nw_wamar001",
+    };
+
+    /// <summary>Whether the game can only act the design out with stand-ins (<see cref="PnpRule.EpicCompromise"/>).</summary>
+    public static bool Compromise(Design d) => ForkEpicBookSpells.Get(d.Book) is { } book ? book.StandIn
+        : d.Parts.Any(p => p.Seed is Animate or Banish or Conjure or Contact or Delude or Summon or Transform);
 
     public static bool IsEnergy(string s) => s is "acid" or "cold" or "electrical" or "fire" or "sonic";
     public static bool IsAbility(string s) => s is "str" or "dex" or "con" or "int" or "wis" or "cha";
@@ -137,11 +157,11 @@ public static class ForkEpicDesign
         if (d.Parts is not { Length: > 0 and <= MaxParts }) return -1;
         var f = d.Factors ?? new Factors();
         int[] counts = [f.FasterRounds, f.Duration, f.Range, f.ExtraTargets, f.AreaSize, f.SaveDc, f.SpellResistance, f.DispelCheck,
-            f.DieUp, f.Backlash, f.BurnXp, f.SlowerMinutes, f.DieDown];
+            f.DieUp, f.Backlash, f.BurnXp, f.SlowerMinutes, f.DieDown, f.Days];
         if (counts.Any(n => n < 0 || n > MaxCount)) return -1;
         if (f.FasterRounds > 9 || f.SlowerMinutes > 10 || f.BurnXp > 200 || f.Backlash > 2 * casterHitDice) return -1;
         // one casting time, one die step each way (d20 at most, d4 at least), and a permanent spell has no duration to double
-        if ((f.OneAction || f.Quickened) && (f.FasterRounds > 0 || f.SlowerMinutes > 0) || f.OneAction && f.Quickened) return -1;
+        if ((f.OneAction || f.Quickened) && (f.FasterRounds > 0 || f.SlowerMinutes > 0 || f.Days > 0) || f.OneAction && f.Quickened) return -1;
         if (f.DieUp > 3 || f.DieDown > 1 || f.DieUp > 0 && f.DieDown > 0) return -1;
         if (f.Permanent && f.Duration > 0) return -1;
         if (f.Area is not ("" or "bolt" or "cylinder" or "cone" or "radius") || f.Personal && (f.Area != "" || f.ExtraTargets > 0)) return -1;
@@ -157,11 +177,12 @@ public static class ForkEpicDesign
             dc += part;
         }
         dc += 2 * f.FasterRounds + (f.OneAction ? 20 : 0) + (f.Quickened ? 28 : 0) + 2 * f.Duration + (f.Dismissible ? 2 : 0)
-            + 2 * f.Range + 10 * f.ExtraTargets + 4 * f.AreaSize + 2 * f.SaveDc + 2 * f.SpellResistance + 2 * f.DispelCheck + 10 * f.DieUp;
+            + 2 * f.Range + 10 * f.ExtraTargets + 4 * f.AreaSize + 2 * f.SaveDc + 2 * f.SpellResistance + 2 * f.DispelCheck + 10 * f.DieUp
+            + (f.NoVerbal ? 2 : 0) + (f.NoSomatic ? 2 : 0);
         // An area: turning a targeted seed into one costs 10; reshaping an energy seed's own area costs 2.
         if (f.Area != "") dc += d.Parts[0].Seed == Energy ? 2 : 10;
         if (f.Permanent) dc *= 5;
-        dc -= f.Backlash + f.BurnXp + 2 * f.SlowerMinutes + (f.Personal ? 2 : 0) + 5 * f.DieDown;
+        dc -= f.Backlash + f.BurnXp + 2 * f.SlowerMinutes + 2 * f.Days + (f.Personal ? 2 : 0) + 5 * f.DieDown;
         return (int)Math.Clamp(dc, 0, 100_000);
     }
 
@@ -212,6 +233,7 @@ public static class ForkEpicDesign
             if (d.Parts.Any(p => Seed(p.Seed) == 0)) return Error.Seed;
             seeds = d.Parts.Select(p => p.Seed).ToArray();
         }
+        if (Compromise(d) && !w.Pnp(PnpRule.EpicCompromise)) return Error.StandIn;
         if (!seeds.All(s => ForkEpicSpells.KnowsSeed(w, c, s))) return Error.UnknownSeed;
         if (seeds.Any(s => s is Heal or Life) && CreatureRules.SkillRankBase(c, 7) < KnowledgeForLife) return Error.Knowledge;
         int dc = Dc(d, c.Classes.Sum(k => k.Level));

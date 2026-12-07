@@ -11183,3 +11183,22 @@ Your companion fell: a day must pass before it can come back.	你的伙伴倒下
 Safe Time	避险时流
 Peripety	矢返
 Kinetic Control	动能掌控
+# A4 2026-12-07 传奇法术折衷开关与补上的法术
+Epic spells with stand-ins	替身版传奇法术
+On: epic spells of your own, and the book's added ones, that the game can only act out in part (a stand-in creature, a lesser effect) can be developed and cast. Off: only those it plays as the book says.	开：游戏只能演出一部分的传奇法术（用别的生物代替、效果打折）也能研发和施放，限自创法术与补上的原书法术。关：只有能照原书做到的才能用。
+The game can only act that spell out in part, and the rules page has that switched off.	这个法术游戏只能演出一部分，而规则页把这类法术关掉了。
+Epic Counterspell	传奇反制术
+Summon Behemoth	召唤贝西摩斯
+Lord of Nightmares	梦魇之主
+Eidolon	幻魂分身
+Time Duplicate	时间复制
+Eclipse	日蚀
+Soul Scry	灵魂探视
+Origin of Species: Achaierai	物种起源：四足鸟
+Your counterspell holds: {0} against {1}.	反制成功：{0} 对难度 {1}。
+Your counterspell fails: {0} against {1}.	反制失败：{0} 对难度 {1}。
+Your mind touches {0}.	你的心灵接上了{0}。
+{0} speaks within your mind.	{0}在你心中说话。
+Through {0}'s senses: {1}, {2} hit points.	透过{0}的感官：{1}，生命值 {2}。
+No one is near.	附近没有人。
+Near: {0}	附近：{0}

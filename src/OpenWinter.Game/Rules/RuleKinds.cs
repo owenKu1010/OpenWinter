@@ -21,7 +21,7 @@ public static class RuleKinds
     public static RuleKind Of(PnpRule rule) => rule switch
     {
         PnpRule.PartyCarry or PnpRule.PartyXpFull or PnpRule.TempleRelicIdentify => RuleKind.Convenience,
-        PnpRule.LanguageExtras or PnpRule.CampaignTime or PnpRule.FormGearRuin or PnpRule.LegendLocations => RuleKind.Other,
+        PnpRule.LanguageExtras or PnpRule.CampaignTime or PnpRule.FormGearRuin or PnpRule.LegendLocations or PnpRule.EpicCompromise => RuleKind.Other,
         _ => RuleKind.Pnp,
     };
 

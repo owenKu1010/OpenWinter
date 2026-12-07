@@ -74,6 +74,7 @@ public sealed partial class SpellSystem : IWorldSystem
     {
         // A stored spell that waits on a spell being aimed at its bearer goes off first.
         Rules.ForkContingency.Aimed(_world, caster, info);
+        if (Rules.ForkEpicShields.Countered(_world, caster, info.CasterLevel)) return;   // a readied Epic Counterspell
         if (Rules.ForkRods.Absorb(_world, caster, info)) return;   // request 397: a Rod of Absorption draws it in
         // Spell turning: the spell may come back on its caster, land on both or be lost.
         foreach (var landing in Rules.ForkSpellTurning.Divert(_world, caster, info, _world.System<Combat.CombatSystem>().Dice))

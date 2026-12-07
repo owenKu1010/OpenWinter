@@ -6,9 +6,9 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// The book's ready-made epic spells the game's tables lack (SRD epic spells). They are developed and cast like the
-/// caster's own (<see cref="ForkEpicDesign.Design.Book"/>), at the book's DC and cost. Only those the engine can act out
-/// are here: not the living vault, eclipse, eidolon, epic counterspell, lord of nightmares, the achaierai, raise
-/// island, soul scry, summon behemoth or time duplicate.
+/// caster's own (<see cref="ForkEpicDesign.Design.Book"/>), at the book's DC and cost. Those marked
+/// <see cref="BookSpell.StandIn"/> are played only in part (<see cref="PnpRule.EpicCompromise"/>). Not here: the living
+/// vault and raise island, which ask for a place of their own and for new ground.
 /// </summary>
 public static class ForkEpicBookSpells
 {
@@ -18,6 +18,9 @@ public static class ForkEpicBookSpells
     public sealed record BookSpell(string Id, string Name, int Dc, int Xp, int Backlash, float Seconds, int Feet, bool Personal, int[] Seeds)
     {
         internal Action<ForkEpicReadyMade.Cast> Act { get; init; } = _ => { };
+        public bool StandIn { get; init; }
+        /// <summary>Days of casting beyond <see cref="Seconds"/>.</summary>
+        public int Days { get; init; }
     }
 
     // seeds: 1 animate dead, 5 compel, 7 conjure, 8 contact, 9 delude, 10 destroy, 12 energy, 13 foresee, 14 fortify,
@@ -25,11 +28,11 @@ public static class ForkEpicBookSpells
     public static readonly IReadOnlyList<BookSpell> All =
     [
         new("CROWN", "Crown of Vermin", 56, 0, 0, 60, 0, true, [23, 14]) { Act = Crown },
-        new("DAMNATION", "Damnation", 97, 2000, 0, 3, 0, false, [13, 26, 5]) { Act = Damnation },
+        new("DAMNATION", "Damnation", 97, 2000, 0, 3, 0, false, [13, 26, 5]) { Act = Damnation, StandIn = true },
         new("DEMISE", "Demise Unseen", 80, 0, 0, 3, 300, false, [22, 1, 9]) { Act = DemiseUnseen },
         new("DRAGONSTRIKE", "Dragon Strike", 50, 2000, 0, 3, 75, false, [23]) { Act = DragonStrike },
         new("LETGO", "Let Go of Me", 43, 0, 10, 0.5f, 0, false, [10]) { Act = c => c.Ruin(20) },
-        new("LIGHTNING", "Living Lightning", 140, 0, 0, 3, 300, false, [16, 12]) { Act = Lightning },
+        new("LIGHTNING", "Living Lightning", 140, 0, 0, 3, 300, false, [16, 12]) { Act = Lightning, StandIn = true },
         new("SOULDOMINION", "Soul Dominion", 72, 0, 0, 600, 12000, false, [8, 20, 5]) { Act = SoulDominion },
         new("VENGEFUL", "Vengeful Gaze of God", 419, 0, 200, 3, 12000, false, [10]) { Act = c => c.Ruin(305) },
         new("VERDIGRIS", "Verdigris", 58, 0, 0, 60, 300, false, [7]) { Act = c => Overgrow(c, 100, 10) },
@@ -38,7 +41,108 @@ public static class ForkEpicBookSpells
         new("SAFETIME", "Safe Time", 64, 0, 0, 60, 0, false, [26]) { Act = c => Wait(c, ForkEpicShields.SafeTime, 0) },
         new("PERIPETY", "Peripety", 27, 0, 0, 60, 0, true, [19]) { Act = c => Wait(c, ForkEpicShields.Peripety, 12) },
         new("KINETIC", "Kinetic Control", 100, 0, 0, 60, 0, true, [27, 19]) { Act = c => Wait(c, ForkEpicShields.Kinetic, 12) },
+        new("COUNTER", "Epic Counterspell", 69, 0, 0, 3, 300, false, [11]) { Act = Counterspell },
+        // played with stand-ins
+        new("BEHEMOTH", "Summon Behemoth", 72, 0, 0, 3, 75, false, [23]) { Act = c => Minion(c, Strongest(c, 21), 120), StandIn = true },
+        new("NIGHTMARE", "Lord of Nightmares", 50, 1000, 12, 3, 0, true, [23]) { Act = Nightmares, StandIn = true },
+        new("EIDOLON", "Eidolon", 79, 2500, 0, 60, 0, true, [7, 25, 26]) { Act = Eidolon, StandIn = true },
+        new("DUPLICATE", "Time Duplicate", 71, 0, 0, 0.5f, 0, true, [26]) { Act = c => Double(c, 6), StandIn = true },
+        new("ECLIPSE", "Eclipse", 42, 4000, 0, 600, 0, true, [7, 26]) { Act = Eclipse, StandIn = true },
+        new("SOULSCRY", "Soul Scry", 55, 0, 0, 600, 12000, false, [8, 20, 6]) { Act = SoulScry, StandIn = true },
+        new("ACHAIERAI", "Origin of Species: Achaierai", 38, 10000, 50, 660, 0, true, [7, 16, 14]) { Act = Achaierai, StandIn = true, Days = 100 },
     ];
+
+    /// <summary>Readied on a creature: its next spell within a round meets a dispel check of d20+40.</summary>
+    static void Counterspell(ForkEpicReadyMade.Cast c)
+    {
+        if (c.Target is Creature foe && foe != c.Caster) ForkEpicShields.Hold(c.W, foe, ForkEpicShields.Counter, 6f, c.Caster.Id, 40);
+    }
+
+    /// <summary>The strongest of a few great beasts of the game within the Challenge Rating.</summary>
+    static string Strongest(ForkEpicReadyMade.Cast c, int rating)
+    {
+        string[] beasts = ["nw_beardire", "nw_elemental001", "nw_golmit001", "nw_golad001", "nw_demon"];
+        var found = beasts.Select(r => (ResRef: r, Cr: c.W.Resources.ReadGff(r, OpenWinter.Aurora.Resources.ResType.Utc)?.GetFloat("ChallengeRating")))
+            .Where(b => b.Cr != null).OrderBy(b => b.Cr).ToList();
+        var fits = found.Where(b => b.Cr <= rating).ToList();
+        return fits.Count > 0 ? fits[^1].ResRef : "nw_beardire";
+    }
+
+    /// <summary>A creature that follows the caster, for so many seconds (0: for good).</summary>
+    static Creature? Minion(ForkEpicReadyMade.Cast c, string resref, float seconds)
+    {
+        if (c.Caster.Area is not { } area) return null;
+        var at = c.At.Position + new Vector3(1.5f, 0, 0);
+        if (ObjectFunctions.Spawn(c.W, 1, resref, area, at, 0) is not Creature one) return null;
+        one.Tag = ForkEpicReadyMade.MinionTag;
+        Society.AssociateService.Add(c.W, c.Caster, one, Society.AssociateService.Henchman);
+        if (seconds > 0) c.W.After(seconds, () => { if (!one.IsDestroyed) c.W.Destroy(one); });
+        return one;
+    }
+
+    /// <summary>A larva takes the caster's place for 20 rounds: the caster is out of reach and helpless while the stand-in
+    /// (a balor, which fights for the caster) is there.</summary>
+    static void Nightmares(ForkEpicReadyMade.Cast c)
+    {
+        if (Minion(c, "nw_demon", 120) == null) return;
+        ForkEpicShields.Raise(c.W, c.Caster, ForkEpicShields.Safe, 120f, c.Caster.Id);
+        var still = c.Of("CUTSCENE_PARALYZE", 20);
+        c.Apply(still, c.Caster, c.K.Temporary, 120f);
+    }
+
+    /// <summary>A copy of the caster that follows for so many seconds; its things stay with it.</summary>
+    static Creature? Double(ForkEpicReadyMade.Cast c, float seconds)
+    {
+        var at = new Location(c.Caster.Location.Area, c.Caster.Position + new Vector3(1.2f, 0, 0), c.Caster.Location.FacingDegrees);
+        if (c.W.Inventory.CopyObject(c.Caster, at, null, ForkEpicReadyMade.MinionTag, false) is not Creature twin) return null;
+        ForkEpicShields.Strip(twin);
+        Society.AssociateService.Add(c.W, c.Caster, twin, Society.AssociateService.Henchman);
+        c.W.After(seconds, () => { if (!twin.IsDestroyed) c.W.Destroy(twin); });
+        return twin;
+    }
+
+    /// <summary>A copy of 21st level for 8 hours; the caster bears one negative level while it lasts.</summary>
+    static void Eidolon(ForkEpicReadyMade.Cast c)
+    {
+        float seconds = 8 * c.W.Clock.MinutesPerHour * 60f;
+        if (Double(c, seconds) is not { } twin) return;
+        int over = twin.Classes.Sum(k => k.Level) - 21;
+        if (over > 0) c.Apply(c.Of("NEGATIVELEVEL", over, 0), twin, c.K.Permanent);
+        c.Apply(c.Of("NEGATIVELEVEL", 1, 0), c.Caster, c.K.Temporary, seconds);
+    }
+
+    /// <summary>The sun is darkened over the caster's area for 8 hours.</summary>
+    static void Eclipse(ForkEpicReadyMade.Cast c)
+    {
+        if (c.Caster.Area is not { } area) return;
+        var env = OpenWinter.Game.WorldObjects.AreaSettings.Of(c.W, area);
+        int sun = env.SunFog, moon = env.MoonFog;
+        void Set(int day, int night)
+        {
+            env.SunFog = day; env.MoonFog = night;
+            c.W.Output?.Notify("area-fog", area, new { sun = day, moon = night });
+        }
+        Set(100, 100);
+        c.W.After(8 * c.W.Clock.MinutesPerHour * 60f, () => Set(sun, moon));
+    }
+
+    /// <summary>Will negates, and the subject never knows: what it senses is told to the caster once.</summary>
+    static void SoulScry(ForkEpicReadyMade.Cast c)
+    {
+        if (c.Target is not Creature o || o == c.Caster || !c.Living(o) || c.Saves(o, NwRules.SaveWill, 1)) return;
+        var near = c.W.AllObjects.OfType<Creature>().Where(x => x != o && x.Area == o.Area && !x.IsDead && Vector3.Distance(x.Position, o.Position) <= 20f)
+            .OrderBy(x => Vector3.Distance(x.Position, o.Position)).Take(8).Select(x => x.DisplayName(c.W.Resources.Talk)).ToList();
+        c.W.Output?.SendMessage(c.Caster, $"Through {o.DisplayName(c.W.Resources.Talk)}'s senses: {o.Area?.DisplayName(c.W.Resources.Talk)}, {HitPoints.Current(o)} hit points.");
+        c.W.Output?.SendMessage(c.Caster, near.Count == 0 ? "No one is near." : "Near: " + string.Join(", ", near));
+    }
+
+    /// <summary>A new creature, for good: the cockatrice stands for the achaierai, with its added Hit Dice, armour and spell resistance.</summary>
+    static void Achaierai(ForkEpicReadyMade.Cast c)
+    {
+        if (Minion(c, "nw_cockatrice", 0) is not { } bird) return;
+        c.Apply(c.Of("AC_INCREASE", 6, 1, 4103), bird, c.K.Permanent);
+        c.Apply(c.Of("SPELL_RESISTANCE_INCREASE", 19), bird, c.K.Permanent);
+    }
 
     public static BookSpell? Get(string? id) => All.FirstOrDefault(s => s.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 

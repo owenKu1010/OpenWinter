@@ -196,7 +196,8 @@ public static class ForkEpicReadyMade
     }
 
     /// <summary>Permanent. Spells of up to 9th level are taken in: the game has no effect that sends them back.</summary>
-    static void Reflection(Cast c) => c.Apply(c.Of("SPELLLEVELABSORPTION", 9, 9999, 0), c.Caster, c.K.Permanent);
+    // Spells of up to 9th level aimed at the subject go back on their caster, for good.
+    static void Reflection(Cast c) => ForkEpicShields.Hold(c.W, c.Target as Creature ?? c.Caster, ForkEpicShields.ReflectAlways, 0, c.Caster.Id, 9);
 
     /// <summary>Into orbit: unable to act, 2d6 cold, 2d6 fire and 1d4 of vacuum every round until dead or dispelled.</summary>
     static void NailedToTheSky(Cast c)
