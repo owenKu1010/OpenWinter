@@ -30,7 +30,7 @@ public static partial class CreatureRules
 
     // Stock UTCs can store only the highest rank. Missing intermediate ranks do not
     // break SUCCESSOR inheritance, and every alias consumes the highest rank's pool.
-    static int HighestOwnedFeat(World w, Creature c, int feat)
+    internal static int HighestOwnedFeat(World w, Creature c, int feat)
     {
         if (ManeuverFeats.BookDecides(w, c, feat)) return ManeuverFeats.Known(w, c, feat) ? feat : -1;
         var table = w.Resources.TwoDA("feat");
@@ -130,6 +130,7 @@ public static partial class CreatureRules
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses += ForkFeatLevels.ExtraUses(w, c, feat);
+        if (uses > 0) uses += ForkShiftForms.ExtraUses(w, c, feat);   // request 658: Extra Wild Shape
         if (uses > 0) uses += ForkFeatLevels.FromFeats(w, c, feat, f);   // request 646
         if (uses > 0) uses = Combat.AntiPaladinRules.TurnUses(w, c, f, uses);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);

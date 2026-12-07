@@ -3281,6 +3281,19 @@ object OW_AstralMember(object oLeader, int nIndex);
 // Request 642 (tabletop rules). A polymorph into the creature blueprint sResRef: its Strength, Dexterity, Constitution, natural
 // armour, looks, size, type, sound set and creature weapons; an EffectPolymorph like any other (gear is put away). nMaxHD 0 = any;
 // fSeconds 0 = until removed. 0 done, 1 classic rules, 2 no such creature, 3 too many hit dice, 4 not allowed.
+// Request 657: changing shape by a fork_shiftprofile row ("wild", "changeshape" ...) into a creature blueprint, for fSeconds
+// (0: until changed back). nKeepGear chooses for a profile whose gear is chosen. 0 done, 1 not the new system or classic,
+// 2 no such blueprint, 3 no such profile, 4 refused, 5 an OW_ON_SHIFT_BEFORE script skipped it.
+int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds = 0.0, int nKeepGear = FALSE);
+// Request 658: oCreature's own change into a form: checks it may (fork_shiftlimit, Hit Dice, size, type), pays a daily use
+// and changes. "" done, else why not (text for the player).
+string OW_ShiftUse(object oCreature, string sResRef, string sProfile, int nKeepGear = FALSE);
+// Remembers oTarget's form for sProfile in oCreature's list. "" done, else why not.
+string OW_ShiftLearn(object oCreature, object oTarget, string sProfile);
+// Takes the creature's own shape again; FALSE when it had not changed this way.
+int OW_ShiftBack(object oCreature);
+// "profile|blueprint" while changed, else "".
+string OW_ShiftCurrent(object oCreature);
 int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0);
 // A silver sword's blow on an astral traveller's silver cord, the damage rolled by the caller after its sunder attack: -1 no cord,
 // 0 the hardness (10) took it, 1 damaged, 2 thrown back into its body (Fortitude 13), 3 severed (20 hit points): dead.
@@ -8378,6 +8391,50 @@ int OW_HealAbilityDamage(object oCreature, int nAbility, int nPoints)
     NWNXCall("NWNX_OpenWinter", "HealAbilityDamage");
     if (NWNXPopInt() != OW_YES) return 0;
     return NWNXPopInt();
+}
+
+int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds = 0.0, int nKeepGear = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sResRef);
+    NWNXPushString(sProfile);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nKeepGear);
+    NWNXCall("NWNX_OpenWinter", "ShiftTo");
+    return NWNXPopInt();
+}
+
+string OW_ShiftUse(object oCreature, string sResRef, string sProfile, int nKeepGear = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sResRef);
+    NWNXPushString(sProfile);
+    NWNXPushInt(nKeepGear);
+    NWNXCall("NWNX_OpenWinter", "ShiftUse");
+    return NWNXPopString();
+}
+
+string OW_ShiftLearn(object oCreature, object oTarget, string sProfile)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXPushString(sProfile);
+    NWNXCall("NWNX_OpenWinter", "ShiftLearn");
+    return NWNXPopString();
+}
+
+int OW_ShiftBack(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ShiftBack");
+    return NWNXPopInt();
+}
+
+string OW_ShiftCurrent(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ShiftCurrent");
+    return NWNXPopString();
 }
 
 int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0)

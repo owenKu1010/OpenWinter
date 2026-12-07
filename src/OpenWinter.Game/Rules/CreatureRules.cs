@@ -1052,6 +1052,14 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
+        // Request 657 (MM, alternate form): a changed shape keeps its hit points, whatever the form's Constitution.
+        if (c.PolymorphForm is { Shift: not null, Con: > 0 } shaped)
+        {
+            int con = shaped.Con;
+            shaped.Con = 0;
+            try { return MaxHitPoints(w, c); }
+            finally { shaped.Con = con; }
+        }
         return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
     }
 
@@ -1174,7 +1182,7 @@ public static partial class CreatureRules
     /// <summary>Armour check penalty (positive number) from worn armour and shield.</summary>
     public static int ArmourCheckPenalty(World w, Creature c)
     {
-        if (Polymorph(w, c) != null) return 0;
+        if (Polymorph(w, c) is { GearLocked: true }) return 0;
         int penalty = 0;
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
             penalty += ArmourCheck(w, armour);

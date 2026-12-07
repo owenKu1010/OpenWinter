@@ -11,7 +11,7 @@ public sealed class EquipPairAction : EquipmentAction
 
     protected override ActionStatus Execute(World world, Creature pc)
     {
-        if (pc.PolymorphForm != null || MainItem == SecondaryItem
+        if (pc.PolymorphForm is { GearLocked: true } || MainItem == SecondaryItem
             || world.Get<Item>(MainItem) is not { IsDestroyed: false } main
             || world.Get<Item>(SecondaryItem) is not { IsDestroyed: false } secondary
             || world.Inventory.Owner(main) != pc || world.Inventory.Owner(secondary) != pc) return ActionStatus.Failed;
