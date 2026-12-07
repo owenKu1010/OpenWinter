@@ -1091,7 +1091,7 @@ PHB 3.5 词汇表的着迷（fascinated）与不适（sickened），用游戏原
 - 第一批管能力值、豁免、技能、攻击；第二批（ApiLevel 163）管护甲等级、伤害、速度、临时生命。护甲等级只处理游戏五种以外的类型（五种本来就分开），伤害按伤害种类分开，速度按百分比，临时生命同一法术取最高。法术效果、物品属性、Grant（OW_Grant）三边放进同一个池，同类型取最大，再进上限。
 - 给效果标类型：OW_EffectBonusType(eEffect, "insight")（效果连结里每一个都标）。不是书里的类型原样传回效果。标记放在效果的第 4 个字符串（OW_BT），所以一个效果不能同时标状态和类型（罚值本来也不用）。
 - 不想改脚本：在 fork_bonus_type.2da 填法术的类型（Spell Type 选填 Stat）。表里没有的法术照旧，所以可以分批填。
-- 物品：itempropdef.2da 加选填列 ForkBonusType。没有就是增强，开了装备同类取最高（RulesToggles.PnpItemNoStack）才分类型；生物皮肤、生物武器栏位的属性不动。
+- 物品：itempropdef.2da 加选填列 ForkBonusType。没有就是增强，开了装备同类取最高（RulesToggles.PnpItemNoStack）才分类型；生物皮肤、生物武器栏位的属性不动。 规则开关名 HasteNoDoubleCast（RulesToggles.HasteNoDoubleCast，W009）：疾速术不加快施法，即使在经典规则下，用 OW_Info 问。
 - 有 NWNX NoStack 规则的那一类（能力、技能、豁免、攻击）仍由它管，引擎的类型池不介入。
 - 同一来源（同一个法术、同一件物品）在“可相加”的类型（闪避、情境、无类型）里只算一次。
 
@@ -2769,6 +2769,12 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TORNADO` | 放置物或生物的标签（不是变量）：带这个标签的东西就是一个龙卷风，会把附近的生物卷起来（G3 风与浪，6631e76a）。 |
 | `OW_TORNADO_PULL` | 龙卷风上：整数，吸力，没设＝30（G3，6631e76a）。 |
 | `OW_TORNADO_RADIUS` | 龙卷风上：整数或浮点，作用半径（米），没设＝4.5（G3，6631e76a）。 |
+| `OW_BALANCE_DROP` `OW_BALANCE_OK` `OW_BALANCE_QUICK` `OW_BALANCE_ROUND` `OW_BALANCE_STEADY` `OW_BALANCE_TUMBLE` | 生物：平衡检定的内部记录（ForkBalance，OW_BALANCE_DC 的同伴）：掉落、通过、快速、回合、稳住、翻滚；引擎自己写，脚本只读。 |
+| `OW_DRAC_FEATS_OWED` `OW_DRAC_FLY_KEPT` | 生物：龙族专长的内部记录（F8-81，ForkDraconicFeats）：还欠几个龙族专长要补、重生后保留的飞行速度；引擎写，脚本只读。 |
+| `OW_MCRAFT_JOBS` | 生物：普通手艺制作的进行中工单（MundaneCraftJobs，U 线），引擎写，脚本只读。 |
+| `OW_NATURAL_STEP` | 生物：天生武器已经升到 `fork_naturalup` 表的第几级（NaturalWeapons），引擎写。 |
+| `OW_ONATTACK_CRIT` `OW_ONATTACK_SLOT` | 攻击时脚本（ForkOnAttack）的上下文：这一击是否重击、用的是哪个栏位；在 OW_ONATTACK_SCRIPT 被调用时可读。 |
+| `OW_TEMPLATE_FREE_HOST` | 模组：整数，开 OW_TEMPLATE_FREE 时由主持人选的模板宿主选项（ForkTemplates）。 |
 | `OW_CLING_HEIGHT` | 生物：整数，十分之一米。倒挂在天花板时的高度，引擎在它上去时量好写入、下来时删掉；只读。 |
 | `OW_PASSIVE_FEAT` `OW_PASSIVE_HAS` `OW_PASSIVE_WHY` | 生物：只在 `fork_passive` 的脚本执行期间有。专长编号；1＝给、0＝收回；原因 1 进入世界（加入、读档、生成）2 得到专长 3 等级变了 4 休息完 5 复活 6 变形结束 7 失去专长 8 规则切换 9 脚本要求（`OpenWinter.PassiveAgain`）10 守护神变了（Deity 字段与上次看到的不同）。 |
 | `OW_STOCKED` | 商店：字符串，`fork_storestock` 已经补进去的物品蓝图（`\|a\|b\|`）。引擎写，随存档；删掉＝下次打开再补一次。 |
