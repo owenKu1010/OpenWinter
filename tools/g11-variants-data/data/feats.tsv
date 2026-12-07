@@ -217,7 +217,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29079	Divine Magician	神圣术者	CM 完美巫师牧师 1 级，奥秘知识 1 级：只选一个领域，每环加一个法师法术（防护、预言、死灵）	MARKER		
 29080	Elemental Companion	元素伙伴	CM 完美巫师德鲁伊 1 级，知识（位面）1 级与元素语：以小型元素代替动物伙伴	MARKER		
 29081	Armored Mage	着甲法师	CM 完美巫师战士 1 级，奥秘知识 1 级：穿轻甲轻盾时无视所选奥术职业的奥术失败率	MARKER		
-29082	Soulwarp Strike (Su)	扭魂打击(Su)	CM 完美巫师武僧 1 级，奥秘知识 1 级，取代 1 级武僧额外专长：攻击前宣告（自由动作），本轮下一次徒手打击命中并造成伤害时，目标须通过强韧豁免（DC 10＋角色等级一半＋感知调整值），失败则反胃 1 轮，成功则改为恶心 1 轮。每天次数等于武僧等级，每轮最多一次，手持武器时不能宣告，宣告后本轮没打中就浪费了。本作中「恶心」改用「战栗」代替（攻击、豁免、技能 -2，但不减伤害），尚未检查只对活物生效（构装、不死也会中招）。只在 PnP 规则有效。	MARKER		
+29082	Soulwarp Strike (Su)	扭魂打击(Su)	超自然能力，攻击前宣告（自由动作，每轮一次）：本轮下一次徒手攻击命中时，活物强韧豁免（DC 10＋角色等级一半＋感知调整值），失败恶心1轮，成功反胃1轮；打空就浪费。构装与不死不受影响。每日次数＝武僧等级。	MARKER		
 29083	Spell Reflection (Su)	法术反射(Su)	CM 完美巫师武僧／盗贼 2 级、斥候 5 级、游侠 9 级，奥秘知识 1 级：每日 1+敏捷调整值次反弹法术	MARKER		
 29084	Curse Breaker (Sp)	诅咒破除者(Sp)	CM 完美巫师圣武士 6 级，奥秘知识 1 级：每周移除诅咒，12 级起破除结界	MARKER		
 29085	Arcane Hunter	奥法猎人	CM 完美巫师游侠 1 级，奥秘知识 1 级：1 级宿敌为奥术施法者与邪术使用者	MARKER		
@@ -230,7 +230,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29092	Hit-and-Run Tactics	麻雀战术	幽域卓尔战士 1 级：先攻 +2，对措手不及的目标伤害加敏捷	GRANT		
 29093	Drow Specialization	卓尔专精	幽域卓尔法师 1 级：专精混乱、胁迫、黑暗、邪恶、恐惧	MARKER		
 29094	Aspect of the Dragon	龙之仪态	龙之魔力德鲁伊 5 级：分部位变为龙的样子	MARKER		
-29095	Draconic Fist	龙拳	龙之魔力武僧 1 级：每日武僧等级次，徒手攻击加能量伤害	MARKER		
+29095	Draconic Fist	龙拳	迅捷动作，选强酸、寒冷、电击或火焰：本轮下一次徒手攻击命中时额外造成1d6该能量伤害（5级2d6，之后每5级+1d6），打空就浪费。每日次数＝武僧等级。	MARKER		
 29096	Drakken Familiar	龙化魔宠	龙之魔力魔剑客 4 级／术士或法师 1 级：魔宠有龙的外表与喷吐	MARKER		
 29097	Favored of Bahamut/Tiamat	巴哈姆特／提亚马特的宠爱	龙之魔力天佑者 3 级，献身于巴哈姆特或提亚马特	MARKER		
 29098	Inspire Awe	四面楚歌	龙之魔力吟游诗人 1 级：表演使敌人战栗	MARKER		
@@ -253,7 +253,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29115	Aquatic Woodland Stride	水域穿林	德鲁伊／游侠变体：水域穿林（Storm）	MARKER		
 29116	Water Walking	水上漂	武僧变体：水上漂（Storm），4 级	MARKER		
 29117	Antiquarian	古物收藏	CC 完美斗士游荡者 1 级：估价神圣物品加感知调整值，宗教知识鉴定神圣魔法物品	MARKER		
-29118	Spellbreak Song (Su)	破法曲(Su)	CM 完美巫师吟游诗人 1 级：30 尺内敌人有语言成分的法术 20% 失败率	MARKER		
+29118	Spellbreak Song (Su)	破法曲(Su)	标准动作吟唱（耗一次吟游诗人歌曲），至多3轮：30尺内听得到的敌人施展有语言成分的法术有20%失败率。	MARKER		
 29119	Arcane Stunt (Sp)	奥术特技(Sp)	CM 完美巫师游荡剑客 1 级：迅捷动作类法术特技	MARKER		
 29120	Swift and Deadly	致命迅捷	DotU 幽域卓尔游荡剑客 7 级：双武器各命中一次后迅捷动作五尺快步	MARKER		
 29121	Venomous Blood (Su)	虫族之血(Su)	DotU 幽域邪术师 8 级：毒豁免 +5、血毒、手心淬毒	MARKER		
@@ -313,10 +313,10 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28532	Aquatic Familiar	水生魔宠	术士／法师替换等级	CREATURE		
 28533	Polar Familiar	极地魔宠	术士／法师替换等级	CREATURE		
 28513	Abjurer Energy Ward	防护专精：能量守护	防护专精法师替换等级	DAILY	1	NEED
-28534	Abjurer Protective Aura	防护专精：保护灵光	防护专精法师替换等级	DAILY	cl/5	NEED
+28534	Abjurer Protective Aura	防护专精：保护灵光	标准动作：智力调整值的偏斜AC与同值的抗力豁免加值，持续1分钟，直到第一次被攻击或第一次掷豁免为止（那一次仍有加值）。每日1次，每高5级多1次。	DAILY	cl/5	
 28535	Diviner Foreknowledge	预言专精：预知	预言专精法师替换等级	DAILY	cl/5+1	NEED
 28536	Enchanter Lasting Charm	惑控专精：持久惑控	惑控专精法师替换等级	DAILY	cl/2	NEED
-28537	Evoker Energy Substitution	塑能专精：能量转化	塑能专精法师替换等级	DAILY	cl/5	NEED
+28537	Evoker Energy Substitution	塑能专精：能量转化	超自然能力，施法前的自由动作：下一个带能量描述语的法术改用所选能量。每5级每日1次。	DAILY	cl/5	
 28538	Evoker Overcome Resistance	塑能专精：克服抗力	塑能专精法师替换等级	DAILY	cl/2	NEED
 28539	Transmuter Augment Attribute	变化专精：提升属性	变化专精法师替换等级	DAILY	cl/5+1	NEED
 28540	Transmuter Spell Swap	变化专精：转换记忆	每日1次：放弃一部分已准备的法术，换成总环级不超过它们的其他法术。	DAILY	1	NEED
