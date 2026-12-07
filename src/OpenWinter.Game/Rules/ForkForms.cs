@@ -100,28 +100,7 @@ public static class ForkForms
             foreach (var cc in c.Classes) foreach (var t in Progression.ForkVariants.Taken(c, cc.Class)) taken.Add(t);
             if (!any.Any(taken.Contains)) return false;
         }
-        foreach (var term in List(Cell(w, row, "Req")))
-        {
-            int colon = term.LastIndexOf(':');
-            if (colon < 0 || !int.TryParse(term[(colon + 1)..], out int need)) continue;
-            int have = 0;
-            foreach (var part in term[..colon].Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                have += part.Equals("HD", StringComparison.OrdinalIgnoreCase) ? c.TotalLevel : ClassLevel(w, c, part);
-            if (have < need) return false;
-        }
-        return true;
-    }
-
-    static int ClassLevel(World w, Creature c, string cls)
-    {
-        int id = -1;
-        if (!int.TryParse(cls, out id))
-        {
-            var t = w.Resources.TwoDA("classes");
-            for (int r = 0; r < t.RowCount; r++)
-                if (t.Get(r, "Label").Trim().Equals(cls, StringComparison.OrdinalIgnoreCase)) { id = r; break; }
-        }
-        return id < 0 ? 0 : c.Classes.Where(k => k.Class == id).Sum(k => k.Level);
+        return ForkReq.Meets(w, c, Cell(w, row, "Req"));
     }
 
     /// <summary>

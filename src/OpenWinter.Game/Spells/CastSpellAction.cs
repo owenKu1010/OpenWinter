@@ -1069,7 +1069,7 @@ public sealed partial class CastSpellAction : GameAction
         if (cls < 0) return;
         if (cls == NwRules.ClassInvalid)
         {
-            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) ability.Ready = false;
+            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) { ability.Ready = false; Rules.ForkSpellLikeTable.Spent(world, c, ability); }
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);
