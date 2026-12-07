@@ -1182,6 +1182,7 @@ public sealed partial class CastSpellAction : GameAction
     /// </summary>
     int ConcentrationLevel(World world, Creature c)
     {
+        if (Rules.ForkEpicSpells.IsEpic(world, Spell)) return Rules.ForkEpicSpells.BookLevel;
         int cls = c.LastCommittedCastClass;
         int level = cls >= 0 && cls != NwRules.ClassInvalid ? CreatureRules.SpellLevelFor(world, c, cls, Spell) : -1;
         return level >= 0 ? level : SpellTable.Innate(world, Spell);

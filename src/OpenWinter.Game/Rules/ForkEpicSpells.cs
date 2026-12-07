@@ -15,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// <para>
 /// Casting a player's spell is judged by the book before the script runs (<see cref="Judge"/>): Spellcraft against the
 /// spell's DC, 10 taken out of combat when that is enough, +5 for a specialist of the spell's school and -15 for one who
-/// gave that school up; spell focus does not lower the DC. A failure uses the slot and the script does not run. There are
+/// gave that school up; spell focus neither lowers the DC nor raises the save DC, and the spell counts as 10th level. A failure uses the slot and the script does not run. There are
 /// no more slots than a tenth of the Knowledge ranks (<see cref="ClassResources.EpicSlotLimit"/>).
 /// </para>
 /// </summary>
@@ -118,6 +118,9 @@ public static class ForkEpicSpells
         if (Knows(w, c, s)) return Error.Known;
         if (!s.Seeds.All(seed => KnowsSeed(w, c, seed))) return Error.Seeds;
         if (!s.Requires.All(feat => Has(w, c, feat))) return Error.Prerequisite;
+        // The book: spells with the heal or life seed ask for 24 ranks of Knowledge (religion or nature; Lore here).
+        if (s.Seeds.Any(seed => seed is ForkEpicDesign.Heal or ForkEpicDesign.Life) && CreatureRules.SkillRankBase(c, 7) < ForkEpicDesign.KnowledgeForLife)
+            return Error.Prerequisite;
         if (c.Gold < GoldCost(w, s)) return Error.Gold;
         if (c.Experience - XpCost(w, s) < ItemCrafting.XpFloor(w, c)) return Error.Experience;
         if (w.System<SkillSystem>().InCombat(c)) return Error.InCombat;
@@ -170,6 +173,16 @@ public static class ForkEpicSpells
     /// <summary>PRC8's epic spells are rows 4000-4076 of spells.2da; this one asks for no check of its own.</summary>
     const int FirstSpell = 4000, LastSpell = 4076;
     const string NoCheckScript = "ss_ep_reunited";
+
+    /// <summary>The book counts an epic spell as 10th level (Concentration, anything that goes by spell level).</summary>
+    public const int BookLevel = 10;
+
+    public static bool IsEpic(World w, int spell) => spell is >= FirstSpell and <= LastSpell && Enabled(w);
+
+    /// <summary>The DC PRC8's script asks of a save against a player's epic spell, without the spell focus it adds:
+    /// the book's DC is 20 + the casting ability modifier.</summary>
+    public static int SaveDc(World w, GameObject? caster, int spell, int dc) =>
+        IsEpic(w, spell) && caster is Creature { IsPC: true } c ? dc - CreatureRules.EpicFocusAdded(w, c, spell) : dc;
 
     /// <summary>+5 for a specialist of the school, -15 for one who gave it up, else 0.</summary>
     public static int SchoolModifier(World w, Creature c, int school)

@@ -23,6 +23,12 @@ public static partial class CreatureRules
     public static int SpellFocusBonus(World w, Creature c, int spell) =>
         SchoolFocus.TryGetValue(Spells.SpellTable.SchoolLetter(w, spell, c), out var f) ? FocusBonus(w, c, f) : 0;
 
+    /// <summary>What inc_epicspells GetDCSchoolFocusAdjustment adds to an epic spell's save DC (2, 4 or 6 in any ruleset).</summary>
+    public static int EpicFocusAdded(World w, Creature c, int spell) =>
+        !SchoolFocus.TryGetValue(Spells.SpellTable.SchoolLetter(w, spell, c), out var f) ? 0
+        : HasFeat(w, c, f.Epic, ignoreUses: true) ? 6 : HasFeat(w, c, f.Greater, ignoreUses: true) ? 4
+        : HasFeat(w, c, f.Focus, ignoreUses: true) ? 2 : 0;
+
     static int FocusBonus(World w, Creature c, (int Focus, int Greater, int Epic) f)
     {
         bool v35 = Combat.ForkClassRules.Pnp(w) && !ForkEdition.Is30(w);

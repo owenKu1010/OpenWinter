@@ -35,6 +35,7 @@ public static class SpellDefense
     /// <summary>The level a spell counts as for absorption and immunity by level.</summary>
     public static int LevelOf(World w, SpellCastInfo? info, int spell)
     {
+        if (Rules.ForkEpicSpells.IsEpic(w, spell)) return Rules.ForkEpicSpells.BookLevel;
         if (info != null && info.SpellId == spell && info.SpellLevel >= 0) return info.SpellLevel;
         if (info != null && info.SpellId == spell && info.ClassType != NwRules.ClassInvalid)
         {
