@@ -297,10 +297,11 @@ public sealed class PerceptionSystem : IWorldSystem
             if (t.IsDMUndetectable) continue; // hidden DM avatars are never perceived
             if (t.SentAway) continue;         // sent away for a while (ForkSendAway)
             if (Rules.ForkUnaware.Of(c, t)) continue;   // 接口 287: no sense of this observer reaches it
+            if (!Rules.ForkPlaneLayer.Sees(_world, c, t)) continue;   // 接口 330: another layer of the plane
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
             bool sensor = Rules.ForkRemoteView.IsSensor(t);   // 接口 314: seen only by those who see the invisible, never heard
-            if (sensor && !trueSeeing && !Has(c, EffectSeeInvisible)) continue;
+            if (sensor && !trueSeeing && !Has(c, EffectSeeInvisible) && !Rules.ForkRemoteView.Noticed(c, t)) continue;   // 接口 328: or noticed it
             // One left behind by a view that is over (kept a while for what it still has to do) is nobody's to find.
             if (sensor && Rules.ForkRemoteView.BodyOf(t) is { } owner && Rules.ForkRemoteView.Of(_world).SensorOf(owner) != t) continue;
             if (!sensor && Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;

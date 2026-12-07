@@ -44,6 +44,22 @@ public class ForkPsionicGrantsTests
     }
 
     [DataFact]
+    public void APactPaidTakesLevelsOffTheManifesterButLeavesOne()
+    {
+        // request 452: Dragon Magic's Forestlord pact costs "caster level or manifester level"
+        var (f, w, pc) = Setup("", psionLevel: 5); using var _ = f;
+        var pact = new MemorySource("pact");
+        pact.Set(ResKey.Of("fork_race_pact", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  Race VsRace VsAppearance VsSubtype Hours Attack Save Caster Manifester LoseFeats\r\n0 6 11 **** **** 24 1 1 1 2 ****\r\n"));
+        w.Resources.AddFirst(pact);
+        w.Resources.ClearCaches();
+        var dragon = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct());
+        dragon.Race = 11;
+        Assert.Equal(5, ForkPsionics.ManifesterLevel(w, pc, Psion));
+        OpenWinter.Game.Society.SocietyService.SetLastHostileActor(w, dragon, pc);
+        Assert.Equal(3, ForkPsionics.ManifesterLevel(w, pc, Psion));        // the Manifester column: 2 off
+    }
+
+    [DataFact]
     public void ACreatureTreatedAsAPsionManifestsWithoutTheClass()
     {
         var (f, w, pc) = Setup($"0 {MageArmor} nw_s0_magearm 0 **** **** **** ****\n1 {Haste} nw_s0_haste 0 **** **** **** ****\n"); using var _ = f;

@@ -119,6 +119,8 @@ public static class ForkLuck
         {
             0 => true,
             1 => kind == FateSave || amount >= Math.Max(0, c.CurrentHitPoints),
+            // 3: a blow on a player is asked (WantsAsk); a save can't wait for an answer, so it follows the player's standing answer (request fate-save, default use).
+            3 => kind == FateSave && c.Locals.Ints.GetValueOrDefault(FateSaveUse, 1) != 0,
             _ => false,
         };
         if (c.Locals.Strings.GetValueOrDefault(FateScript) is { Length: > 0 } script)
@@ -130,7 +132,27 @@ public static class ForkLuck
             w.Scripts?.Run(script, c.Id);
             use = c.Locals.Ints.GetValueOrDefault(FateUse) != 0;
         }
-        if (!use) return false;
+        return use && SpendFate(w, c, kind);
+    }
+
+    /// <summary>
+    /// Whether Fate's Proof for a hit on this player waits for the player's answer (<see cref="FateWhen"/> 3, request 100): the combat system
+    /// then holds the blow for <see cref="FateAskSeconds"/> and asks (<c>fate-ask</c> notify, <c>fate-answer</c> request). Creatures that are
+    /// not a player's use it as 2 (only the script).
+    /// </summary>
+    public static bool WantsAsk(World w, Creature c, int kind) =>
+        Tabletop(w) && c.HasPlayer && c.Locals.Ints.GetValueOrDefault(Fate) > 0 && (c.Locals.Ints.GetValueOrDefault(FateKinds) & kind) != 0
+        && c.Locals.Ints.GetValueOrDefault(FateWhen) == 3;
+
+    /// <summary>The player's standing answer for saves under <see cref="FateWhen"/> 3: 0 don't use, anything else (the default) use. Set by the request <c>fate-save</c> {use}.</summary>
+    public const string FateSaveUse = "OW_FATE_SAVE_USE";
+
+    /// <summary>Seconds the player has to answer.</summary>
+    public const float FateAskSeconds = 6f;
+
+    /// <summary>Uses up one Fate's Proof: a use, the pool's cost, the message; true.</summary>
+    public static bool SpendFate(World w, Creature c, int kind)
+    {
         Set(c, Fate, c.Locals.Ints.GetValueOrDefault(Fate) - 1);
         int cost = Math.Max(0, c.Locals.Ints.GetValueOrDefault(FateCost)), pool = Math.Max(0, c.Locals.Ints.GetValueOrDefault(Pool));
         bool paid = pool >= cost;

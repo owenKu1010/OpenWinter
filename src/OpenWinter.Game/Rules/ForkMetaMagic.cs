@@ -191,16 +191,27 @@ public static partial class ForkMetaMagic
 
     /// <summary>
     /// The metamagic a spontaneous caster adds without taking the full round (PHB p.88; Book of Exalted Deeds exalted
-    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta). Tabletop rules only. Returns METAMAGIC bits.
+    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta, optional Uses: 1 = each such cast spends a daily use of the feat, none left = the row doesn't cover it). Tabletop rules only. Returns METAMAGIC bits.
     /// </summary>
     public static int QuickSpontaneous(World w, Creature c)
     {
         var t = w.Resources.TwoDA("fork_metaquick");
         int bits = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)
+                && (t.GetInt(r, "Uses", 0) <= 0 || CreatureRules.RemainingFeatUses(w, c, feat) > 0))   // request 456, 8: Uses 1 = each cast it covers spends a daily use of the feat
                 bits |= t.GetInt(r, "Meta", 0);
         return bits;
+    }
+
+    /// <summary>A spontaneous cast with <paramref name="meta"/> went off quickly: each fork_metaquick row with Uses that covered some of its metamagic spends one daily use of its feat.</summary>
+    public static void SpendQuick(World w, Creature c, int meta)
+    {
+        var t = w.Resources.TwoDA("fork_metaquick");
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Uses", 0) > 0 && t.GetInt(r, "Feat", -1) is >= 0 and var feat && (t.GetInt(r, "Meta", 0) & meta) != 0
+                && CreatureRules.HasFeat(w, c, feat, ignoreUses: true) && CreatureRules.RemainingFeatUses(w, c, feat) > 0)
+                CreatureRules.AdjustFeatUses(w, c, feat, -1);
     }
 
     /// <summary>
@@ -213,19 +224,30 @@ public static partial class ForkMetaMagic
     /// The pending Sudden metamagic a cast of this spell would get: the bits the spell can take and its slot doesn't have already
     /// (a Sudden feat works on any spell, so it adds to the slot's own metamagic).
     /// </summary>
-    public static int PendingSudden(World w, Creature c, int spell, int slotMeta) =>
-        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 || Classic(w) ? 0
+    public static int PendingSudden(World w, Creature c, int spell, int slotMeta, int level = -1)
+    {
+        if (Classic(w)) return 0;
+        return Sudden(w, c, spell, slotMeta) | ForkRods.Pending(w, c, spell, slotMeta | Sudden(w, c, spell, slotMeta), level);
+    }
+
+    static int Sudden(World w, Creature c, int spell, int slotMeta) =>
+        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 ? 0
             : pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
 
     /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
-    public static int TakeSudden(World w, Creature c, int spell, int slotMeta)
+    public static int TakeSudden(World w, Creature c, int spell, int slotMeta, int level = -1)
     {
-        int taken = PendingSudden(w, c, spell, slotMeta);
+        int taken = PendingSudden(w, c, spell, slotMeta, level);
         if (taken == 0) return 0;
-        int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~taken;
-        if (left != 0) c.Locals.Ints[SuddenLocal] = left;
-        else c.Locals.Ints.Remove(SuddenLocal);
-        c.Locals.Touch(SuddenLocal);
+        int sudden = Sudden(w, c, spell, slotMeta);
+        if (ForkRods.Pending(w, c, spell, slotMeta | sudden, level) != 0) ForkRods.Spend(c);   // a metamagic rod's, used up by this spell
+        if (sudden != 0)
+        {
+            int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~sudden;
+            if (left != 0) c.Locals.Ints[SuddenLocal] = left;
+            else c.Locals.Ints.Remove(SuddenLocal);
+            c.Locals.Touch(SuddenLocal);
+        }
         return taken;
     }
 

@@ -11,6 +11,8 @@ public sealed class GameClock
     public int Year = 1372, Month = 1, Day = 1, Hour = 13, Minute, Second, Millisecond;
     public int MinutesPerHour = 2;
     public int DawnHour = 6, DuskHour = 18;
+    /// <summary>The DM stopped the calendar (request 388, dm-action set-time-scale value 0): the real-time step adds nothing; SetTime and scripts still move it.</summary>
+    public bool Paused;
     double _carry;
 
     public void Load(GffStruct ifo)

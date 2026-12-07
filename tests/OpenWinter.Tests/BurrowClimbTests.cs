@@ -57,6 +57,20 @@ public class BurrowClimbTests
     }
 
     [Fact]
+    public void AClimberIsStoppedByAPlaceableLikeAnyoneOnFoot()
+    {
+        // a brazier's footprint (Nonwalk faces owned by a placeable) on the way: not a rock face, not a way through
+        var m = Strip(x => Quad(x, 4, 6, 0, 0, Stone, true));
+        m.SetPlaceableOwner(7);
+        m.Add(new(4.5f, 0, 0), new(5.5f, 0, 0), new(5.5f, 4, 0), Nonwalk, false, 7);
+        m.Add(new(4.5f, 0, 0), new(5.5f, 4, 0), new(4.5f, 4, 0), Nonwalk, false, 7);
+        Assert.Null(m.GroundHeight(5, 2, 0));
+        Assert.Null(m.Climbing.GroundHeight(5, 2, 0));                   // so nobody is "climbing" there
+        Assert.False(Crosses(m.Climbing, 0, 8f));
+        Assert.True(Crosses(m.Flying, 0, 4f));                          // a flier still goes over it
+    }
+
+    [Fact]
     public void AClimberGoesUpASteepRockFace()
     {
         var m = Strip(x => Quad(x, 4, 6, 0, 3, Nonwalk, false), farHeight: 3);   // 56 degrees

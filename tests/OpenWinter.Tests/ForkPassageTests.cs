@@ -105,6 +105,27 @@ public class ForkPassageTests
     }
 
     [Fact]
+    public void ARouteGoesRoundADifficultPatchWhenTheWayAroundIsCheaper()
+    {
+        var (w, area) = Make();
+        var start = new System.Numerics.Vector3(5, 5, 0);
+        var goal = new System.Numerics.Vector3(5, 30, 0);
+        bool Mud(float x, float y) => x is > 3 and < 8 && y is > 15 and < 20;
+        var straight = area.Pathfinder.FindPath(start, goal);
+        Assert.Single(straight!);
+        var round = area.Pathfinder.FindPath(start, goal, 60000, null, 0, (x, y) => Mud(x, y) ? 1 : 0);
+        Assert.NotNull(round);
+        Assert.True(round!.Count > 1);
+        var from = start;
+        foreach (var to in round)
+        {
+            for (int i = 0; i <= 40; i++) Assert.False(Mud(from.X + (to.X - from.X) * i / 40f, from.Y + (to.Y - from.Y) * i / 40f));
+            from = to;
+        }
+        Assert.Single(area.Pathfinder.FindPath(start, goal, 60000, null, 0, null)!);          // nothing marked: as before
+    }
+
+    [Fact]
     public void FindThePathPointsTheWayAndTellsTheTrapsOnIt()
     {
         var (w, area) = Make();

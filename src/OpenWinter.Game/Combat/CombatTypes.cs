@@ -55,6 +55,8 @@ public sealed class PlannedAttack
     public bool NoStep;
     /// <summary>An attack of opportunity at this creature, made as the round's first swing (<see cref="CombatSystem"/>).</summary>
     public uint OpportunityTarget = GameObject.InvalidId;
+    /// <summary>One of the two rake attacks a grappling creature makes besides its round (request 340): a real blow, not a grapple action.</summary>
+    public bool Rake;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";
 }
 
@@ -66,6 +68,8 @@ public sealed class AttackContext
 {
     /// <summary>Fortification turned this blow: no critical hit and no sneak attack (set when it is resolved).</summary>
     public bool Fortified;
+    /// <summary>A feat's ward (fork_feat_ward, request 380) turned this blow's critical hit / sneak attack (rolled when it is resolved).</summary>
+    public bool WardCrit, WardSneak;
     public required World World;
     public required Creature Attacker;
     public required GameObject Target;
@@ -105,6 +109,12 @@ public sealed class AttackContext
     /// <summary>Extra damage on every damage roll of this attack (multiplied on a critical hit), 0 for none: a charge's
     /// circumstance bonus (Lion's Charge).</summary>
     public int ExtraDamage;
+    /// <summary>
+    /// The attack is one of a full attack (request 322): a round's own swings in real time, and a pounce's. In
+    /// turn-based play only filled where it matters (<see cref="CombatSystem.UnarmedObjectFullLocal"/>), where asking
+    /// makes the turn's attacks a full attack.
+    /// </summary>
+    public bool FullAttack;
     /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
     public int Mighty;
     /// <summary>Dice of extra damage this attack alone does (what a charge adds: <see cref="ForkBodyMods.Charge"/>), with a flat amount.</summary>

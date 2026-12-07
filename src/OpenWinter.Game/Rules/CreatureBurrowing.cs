@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static partial class CreatureRules
 {
-    public const string ClimbLocal = "OW_CLIMB", BurrowSpeedLocal = "OW_BURROW", BurrowWantLocal = "OW_BURROW_WANT",
+    public const string ClimbLocal = "OW_CLIMB", BurrowSpeedLocal = "OW_BURROW", BurrowWantLocal = "OW_BURROW_WANT", CrushLocal = "OW_BURROW_CRUSH",
         BurrowingLocal = "OW_BURROWING";
     /// <summary>Ledge height a spider climber crosses in one step (m).</summary>
     public const float ClimbStep = 8f;
@@ -27,6 +27,7 @@ public static partial class CreatureRules
 
     /// <summary>The same, counting a climb speed (<see cref="Climbs"/>) as well as spider climbing.</summary>
     public static float LedgeStep(World world, Creature c, float walker) =>
+        ForkPlaneLayer.CrossesWalls(world, c) ? FlyStep :   // 接口 330: the ethereal float up and down
         !IsBurrowing(c) && Climbs(world, c) ? ClimbStep : LedgeStep(c, walker);
 
     /// <summary>Burrowing speed against a human's walk; half speed under classic rules, which keep no speeds of their own.</summary>
@@ -89,7 +90,10 @@ public static partial class CreatureRules
                 // Taken somewhere it can't stay under: come up at the nearest open ground; else wait until it is on some.
                 if (mayStay && !c.IsDead && !ForkBurrow.Forced(c)) return;
                 if (walk.NearestWalkable(c.Position) is not { } open) return;
+                float pushed = System.Numerics.Vector3.Distance(c.Position, open);
                 c.Position = open;
+                if (c.Locals.Ints.GetValueOrDefault(CrushLocal) != 0 && pushed > 0.1f)   // request 456 item 24: 1d6 for every 5 feet it is thrown out
+                    HitPoints.Damage(world, c, c.Id, new Dictionary<int, int> { [Combat.CombatK.DamageBludgeoning] = Combat.DiceExtensions.Roll(world.System<Combat.CombatSystem>().Dice, (int)Math.Ceiling(pushed / 1.524f), 6) });
                 c.Area!.CreatureGrid.Update(c);
             }
             c.Locals.Ints.Remove(BurrowingLocal);

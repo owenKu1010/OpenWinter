@@ -224,6 +224,30 @@ public class ForkDragonTests
         Assert.Equal(NwRules.ClassCleric, ForkExtraCasterLevels.DragonClass(w, pc));
         Assert.Equal((2, 2), (CreatureRules.CasterLevel(w, pc, NwRules.ClassSorcerer), CreatureRules.CasterLevel(w, pc, NwRules.ClassCleric)));
 
+        // request 445: with a second divine class the player chooses where the levels go; a class it lacks is refused
+        pc.Classes.Add(new CreatureClass { Class = 3, Level = 1 });
+        Assert.Equal(NwRules.ClassCleric, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.True(ForkExtraCasterLevels.Choose(w, pc, 3));
+        Assert.Equal(3, ForkExtraCasterLevels.DragonClass(w, pc));
+        Assert.False(ForkExtraCasterLevels.Choose(w, pc, NwRules.ClassSorcerer));
+        Assert.True(ForkExtraCasterLevels.Choose(w, pc, -1));
+        Assert.Equal(NwRules.ClassCleric, ForkExtraCasterLevels.DragonClass(w, pc));
+
+        // request 412: a spell-like ability whose CL is AGE takes the higher of the age category and the sorcerer levels
+        var like = new MemorySource("fork spelllike age");
+        like.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 1 1 AGE|"));
+        w.Resources.AddFirst(like); w.Resources.ClearCaches();
+        ForkSpellLikeTable.Sync(w, pc);
+        var ability = pc.SpellAbilities.First(x => x.TableRow >= 0);
+        Assert.Equal(Math.Max(Math.Max(1, ForkDragons.Age(w, pc)), 2), ability.CasterLevel);
+
+        // request 460: Uses may be AGE, as many uses a day as the age category number
+        var uses = new MemorySource("fork spelllike age uses");
+        uses.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 AGE 1|"));
+        w.Resources.AddFirst(uses); w.Resources.ClearCaches();
+        ForkSpellLikeTable.Sync(w, pc);
+        Assert.Equal(Math.Max(1, ForkDragons.Age(w, pc)), pc.SpellAbilities.Count(x => x.TableRow >= 0));
+
         // other systems add theirs
         Func<World, Creature, int, int> more = (_, _, cls) => cls == NwRules.ClassCleric ? 5 : 0;
         ForkExtraCasterLevels.Providers.Add(more);
@@ -249,6 +273,19 @@ public class ForkDragonTests
         var source = new MemorySource("dragon row casts");
         source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines)));
         w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void ADragonBelowItsCastingAgeLearnsNoSpellsFromItsHitDice()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 2);                             // a wyrmling: no sorcery yet
+        SorcererTablesOnTheDragonRow(w);
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].Level = 3;                                      // Hit Dice of the racial row are not sorcerer levels
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass }).Spells);
+        Assert.Null(SpellRelearn.Owed(w, pc, pc.Classes[0]));
     }
 
     [DataFact]

@@ -8,6 +8,9 @@
     <ProjectReference Include="..\OpenWinter.Net\OpenWinter.Net.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Content\ow_home\*" LogicalName="ow_home/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="OpenWinter.Game.Tests" />
   </ItemGroup>
   <ItemGroup>

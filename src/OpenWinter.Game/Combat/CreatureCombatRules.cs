@@ -171,7 +171,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         else if (main == null && leftArmed) main = left; // weapon only in the left hand
         else if (main == null && right == null && ForkShieldBash.Bashing(_w, c, left)) off = left; // a bare hand and a shield that bashes
         var creature = new List<Item>();
-        if (main == null)
+        if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0)   // request 446: a form without its own claws and bite
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
                 // A creature that sang a spell this round can't bite (Rules.ForkBeholder).
                 if (c.Equipment.TryGetValue(slot, out var cw) && !(slot == EquipSlot.CreatureBite && Rules.ForkBeholder.Sang(_w, c))) creature.Add(cw);
@@ -207,7 +207,24 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     // ------------------------------------------------------------------ the round
 
+    /// <summary>Creature local int: attacks a round it has beyond its base attack bonus, haste and the rest (request 393, E19; tabletop rules only).</summary>
+    public const string ExtraAttackLocal = "OW_EXTRA_ATTACK";
+
     public IReadOnlyList<PlannedAttack> PlanRound(Creature c)
+    {
+        var plan = PlanBaseRound(c);
+        // Natural weapons that are one or the other (request 376): the target is the one it is fighting.
+        if (plan.Any(p => p.Weapon != null && p.Weapon.Locals.Ints.ContainsKey(NaturalWeapons.AltLocal)))
+        {
+            uint t = _w.System<CombatSystem>().AttemptedTarget(c);
+            plan = NaturalWeapons.Alternatives(_w, c, plan.ToList(), t != GameObject.InvalidId ? _w.Get(t) as Creature : null);
+        }
+        // Rake (request 340): the grappler's two hind-claw attacks come after the round's own.
+        if (NaturalWeapons.Rake(_w, c, onlyHolding: true) is { Count: > 0 } rake) return plan.Concat(rake).ToList();
+        return plan;
+    }
+
+    IReadOnlyList<PlannedAttack> PlanBaseRound(Creature c)
     {
         CreatureRules.EnsureInit(_w, c);
         var list = new List<PlannedAttack>();
@@ -235,6 +252,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count);
         if (RapidShotActive(c, main)) extra++;
         if (FlurryActive(c, main)) extra++;
+        // Request 393 (E19): the creature local int OW_EXTRA_ATTACK gives that many more attacks a round (tabletop rules), at the extra attacks' penalties.
+        if (ForkClassRules.Pnp(_w)) extra += Math.Max(0, c.Locals.Ints.GetValueOrDefault(ExtraAttackLocal));
+        extra += ForkRage.ExtraAttacks(_w, c);                              // request 401: fork_rage ExtraAttack
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
         // A phase arrow takes the whole round.
@@ -325,6 +345,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
     public void Prepare(AttackContext a)
     {
         var att = a.Attacker;
+        // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
+        if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }

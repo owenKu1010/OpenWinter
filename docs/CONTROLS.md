@@ -215,3 +215,52 @@ with the old/new positions; the client moves the visible model over a directiona
 Shift + left-click buys a store item immediately without confirmation. Normal
 left-click still asks. This deliberately extends the original game; see
 [Quality-of-life upgrades](QUALITY_OF_LIFE.md) for the purchase and sound rules.
+
+## WASD mode and true third-person mode (OpenWinter additions)
+
+Both are client-only: they send the existing `MoveInputMessage` (a world direction), so the server needs nothing new.
+The original's tank keys stay the default for the Classic interface.
+
+### WASD mode (camera relative)
+
+Options → Gameplay → Movement → **Movement keys**: *Auto* (default), *Original keys*, *WASD (camera relative)*.
+*Auto* gives WASD to the Modern interface and the original's keys to the Classic one (`PlayerInput.ModernMove`).
+
+- W goes where the camera looks, S away from it, A / D to its left / right. A diagonal is normalised, so it is no faster.
+- Letting go of every key stops at once (a zero direction is sent), unlike the original's fixed-length tap.
+- Shift (the Walk binding) and *Always walk* work as for clicks. Walk is read every frame.
+- Keys are the `wasd_forward / wasd_back / wasd_left / wasd_right` actions (Options → Controls → Movement), default
+  W / S / A / D. While the mode is on, the six classic movement actions (`move_*`, `turn_*`) do nothing.
+  The two sets are never live together, so sharing a key is not reported as a conflict and rebinding one set
+  does not take the key from the other.
+- Nothing moves while chat or any text box has focus, a full-screen menu is open (`PlayerInput.Blocked`), or the quick-chat
+  menu is capturing keys. Held keys stop the moment that happens.
+- Pressing a key cancels click-to-walk and queued actions (the server does this for any key steering). If a mouse button is
+  still held for mouse driving when the keys are released, mouse driving carries on.
+- The chase cameras do not swing round while A / D / S are held (same rule as the original's sidestep and back-up).
+
+### True third-person mode
+
+Toggle: **Num /** (`third_person`, Options → Controls → Camera) or Options → Gameplay → Movement →
+*True third-person mode* (saved as `Gameplay.ThirdPerson`). It switches on:
+
+1. WASD mode, whatever *Movement keys* says.
+2. The driving camera: it stays right behind the character at a fixed distance. The saved camera mode is not changed, and
+   Num * only says so while this mode is on.
+3. Mouse look: the pointer is captured and hidden, and moving the mouse turns and tilts the camera
+   (0.003 rad per pixel × *Mouse sensitivity*, *Invert vertical* applies). Arrow keys and Page Up / Down still work.
+
+Because the pointer is captured, a click acts on the **screen centre** (the pointer is put there when it is captured).
+It is released, and comes back on its own, when:
+
+- **Alt** is held;
+- any window in the window stack is open, chat or another text box is typing, or a full-screen menu is open (`Blocked`);
+- the game window loses focus.
+
+Overlays that are not in the window stack (conversation, confirm boxes, the right-click radial menu) do not release it by
+themselves: hold Alt.
+
+Code: `PlayerInput` (`ModernMove`, `WasdAxes`, `ToggleThirdPerson`), `OrbitCamera` (`UpdateMouseLook`).
+
+Not tested in a running game yet (built, and the key-binding rules covered by `ControlsTests`): how centre-click targeting and the
+mouse-look speed feel, and chase-camera behaviour on diagonals.

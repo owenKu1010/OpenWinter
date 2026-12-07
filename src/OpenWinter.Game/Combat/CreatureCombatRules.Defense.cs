@@ -36,6 +36,8 @@ public sealed partial class CreatureCombatRules
         // Weapon combat retains Dexterity under paralysis/stun/sleep; scripted touch attacks use the
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
+        // An ectoplasmic cocoon is an inanimate object around the creature (XPH p.94; SRD, objects: 10 + size, Dexterity 0 is -5, inanimate another -2): the blows fall on it.
+        if (ForkClassRules.Pnp(_w) && ForkEncase.Encased(t)) return 10 + parts.Size - 7;
         int insight = ForkRaceWords.ArmorClass(_w, t);
         // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
         insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker, a.TargetDeniedDex));
@@ -48,6 +50,9 @@ public sealed partial class CreatureCombatRules
         if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
         // Brilliant energy passes through armour and shields (not natural armour).
         if (KensaiRules.Brilliant(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
+        // 接口 165: an incorporeal attacker's blows ignore armour, shield and natural armour (MM p.310), but not deflection and force bonuses.
+        if (ForkClassRules.Pnp(_w) && ForkIncorporeal.Is(_w, a.Attacker) && !ForkIncorporeal.Is(_w, t))
+            parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
         // A defending mind blade's bonus stacks with every other (Dungeon Master's Guide 225).
         int defending = SoulknifeRules.Defending(_w, t);
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight + defending;
@@ -95,6 +100,8 @@ public sealed partial class CreatureCombatRules
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
+        if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
+        if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)
         if (a.TargetUnseen)
             best = Math.Max(best, HasEffect(a.Attacker, CombatK.EffectBlindness) || HasEffect(a.Attacker, CombatK.EffectDarkness)
                 ? RI("BLIND_MISS_CHANCE", 50) : RI("INVISIBILITY_CONCEALMENT_CHANCE", 50));
@@ -106,6 +113,8 @@ public sealed partial class CreatureCombatRules
         return Math.Clamp(best, 0, 100);
     }
 
+    public const string NaturalCritLocal = "OW_NATURAL_CRIT", NaturalCritMultLocal = "OW_NATURAL_CRITMULT";
+
     /// <summary>
     /// Threat range (baseitems CritThreat, plus as much again for Improved Critical and again for Keen: they stack in
     /// the original; +2 with Ki Critical on the weapon of choice) and multiplier (baseitems CritHitMult, +1 with
@@ -115,6 +124,9 @@ public sealed partial class CreatureCombatRules
     {
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var c = a.Attacker;
+        // Request 442: a creature's own weapon (creature weapon, bare hands) with a threat roll (OW_NATURAL_CRIT, 19 = 19-20) and multiplier (OW_NATURAL_CRITMULT) of its own.
+        if ((s.Creature || s.Unarmed) && c.Locals.Ints.GetValueOrDefault(NaturalCritLocal) is > 1 and var natural)
+            s = s with { CritThreat = Math.Max(s.CritThreat, 21 - Math.Min(natural, 20)), CritMult = Math.Max(s.CritMult, c.Locals.Ints.GetValueOrDefault(NaturalCritMultLocal)) };
         int range = s.CritThreat;
         bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
@@ -136,6 +148,7 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatKiCritical)) range += RI("KI_CRITICAL_BONUS", 2);
             if (Has(c, CombatK.FeatIncreaseMultiplier)) mult += 1;
         }
+        range += ForkBonuses.ToCritThreat(_w, c);   // request 396: OW_Grant "CritThreat", added once whatever else widens it
         int threat = Math.Clamp(21 - range, 2, 20);
         if (c.Overrides is { } o)
         {
@@ -159,7 +172,9 @@ public sealed partial class CreatureCombatRules
         d.TryGetValue((hand, item), out int v) || d.TryGetValue((0, item), out v) || d.TryGetValue((hand, -1), out v) || d.TryGetValue((0, -1), out v) ? v : null;
 
     /// <summary>Undead, constructs and objects ignore critical hits, as does anything with the critical hit immunity.</summary>
-    public bool IsCriticalImmune(AttackContext a) => a.Target is not Creature t || a.Fortified
+    public bool IsCriticalImmune(AttackContext a) => CriticalImmuneCore(a) || a.WardCrit;
+
+    bool CriticalImmuneCore(AttackContext a) => a.Target is not Creature t || a.Fortified
         || t.Race is CombatK.RaceUndead or CombatK.RaceConstruct
         || CreatureRules.IsImmune(_w, t, NwRules.ImmunityCriticalHit, a.Attacker);
 
@@ -167,6 +182,8 @@ public sealed partial class CreatureCombatRules
     /// Undead, constructs and objects ignore sneak attacks, as does anything immune to sneak attacks or, as in the
     /// original, to critical hits, and a plot creature (stealthself: "Bandit : Immune to Sneak Attacks." on a plot dummy).
     /// </summary>
-    public bool IsSneakImmune(AttackContext a) => IsCriticalImmune(a) && !Nwnx.Plugins.NwnxTweaks.Of(_w).SneakAttackIgnoreCritImmunity || a.Target.Plot
-        || CreatureRules.IsImmune(_w, (Creature)a.Target, NwRules.ImmunitySneakAttack, a.Attacker);
+    public bool IsSneakImmune(AttackContext a) =>
+        a.Target is not Creature t || a.Target.Plot || a.Fortified || a.WardSneak
+        || CreatureRules.IsImmune(_w, t, NwRules.ImmunitySneakAttack, a.Attacker)
+        || CriticalImmuneCore(a) && !Nwnx.Plugins.NwnxTweaks.Of(_w).SneakAttackIgnoreCritImmunity && !ForkSneak.Overrides(_w, a.Attacker, t);
 }

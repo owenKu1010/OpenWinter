@@ -15,7 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// permanent structures and stabilized regions (about half a mile across) work so.</item>
 /// <item>Special "wild20": the wild magic check is DC 20 + spell level, not 15 (Limbo).</item>
 /// <item>Special "wind" (Pandemonium): the howling winds give ranged attacks −2, and a Tiny or smaller creature makes
-/// Fortitude DC 10 each round or is blown away (knocked down, here). Shelter (OW_PLANE_SHELTER) keeps the wind off.</item>
+/// Fortitude DC 10 each round or is blown away (knocked down, here). Shelter (OW_PLANE_SHELTER) keeps the wind off.
+/// The size is the one the wind takes it as (接口 323, ForkWindBlown: OW_WIND_SIZE, OW_WIND_BLOWN).</item>
 /// <item>Special "trap" (Hades, Elysium): a creature that is not an outsider makes a Will save each week it stays, DC 10 +
 /// the weeks it has been there in a row; failing, it is bound to the plane (local string OW_PLANE_TRAPPED = the plane) and
 /// can't leave it by its own will: plane travel led by it goes nowhere, and it stays behind when its party goes. Only
@@ -33,7 +34,7 @@ public sealed class ForkPlaneHazards(World world)
     public const int ElementRandom = 6, ElementCold = 7;
     /// <summary>How big a drifting region of raw Limbo is (metres).</summary>
     public const float LimboCell = 12f;
-    const int HoursPerWeek = 168, WindDc = 10, SizeTiny = 1;
+    const int HoursPerWeek = 168, WindDc = 10;
     const double RoundSeconds = 6.0;
     const int RaceOutsider = 20;
 
@@ -130,7 +131,7 @@ public sealed class ForkPlaneHazards(World world)
     /// <summary>One round of the wind on a small creature.</summary>
     public void Blow(Creature c)
     {
-        if (c.Size > SizeTiny || !Windy(world, c) || ForkProne.Prone(c)) return;
+        if (ForkWindBlown.Effect(c, ForkWindBlown.Strong) < ForkWindBlown.KnockedDown || !Windy(world, c) || ForkProne.Prone(c)) return;   // 接口 323
         if (CreatureRules.RollSave(world, c, NwRules.SaveFort, WindDc, NwRules.SaveTypeAll, null, n => Dice(n) - 1) != CreatureRules.SaveFailed) return;
         var k = EffectConstants.Of(world);
         var down = new Effect { Type = CombatK.EffectKnockdown, SubType = k.Extraordinary, Creator = c.Id };

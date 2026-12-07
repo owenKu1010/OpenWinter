@@ -119,6 +119,45 @@ public partial class Main
         await Shot(dir, "08c_languages_chosen");
     }
 
+    /// <summary>
+    /// --verify-relief: raised and lowered ground (request 146). Lays a round mound, a pit and a long bank near the player on the
+    /// local server (ForkHeight, what HeightPatch does), hands them to the client as the ground-heights notify would, and shoots
+    /// the ground, then the player standing on the mound and in the pit.
+    /// </summary>
+    async Task VerifyRelief(string dir)
+    {
+        if (_server?.World.Get<Creature>(_session.ControlledId) is not { Area: { } area } pc || _session.Relief is not { } relief) { GD.PrintErr("[verify] relief: no creature"); return; }
+        var at = pc.Position;
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X + 5, at.Y), 2.5f, 1.5f);
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X - 5, at.Y), 2f, -1.2f);
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X - 3, at.Y + 4), new System.Numerics.Vector2(at.X + 3, at.Y + 5.5f), 0.8f);
+        // A ground patch (OW_RaiseGround): the server moves the walkmesh and z itself, so the client only draws it.
+        OpenWinter.Game.Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(at.X, at.Y - 6), 2f, 1f);
+        // What OW_HeightPatch / OW_RaiseGround do next (request 399): tell the area's players; the client draws from that notify.
+        int got = 0;
+        _session.NotifyReceived += n => { if (n.Kind == "ground-heights") got++; };
+        GD.Print($"[verify] relief: tabletop environment {_server.World.Pnp(OpenWinter.Game.PnpRule.Environment)}");
+        OpenWinter.Game.Rules.ForkHeight.Announce(_server.World, area);
+        await Wait(1.0);
+        GD.Print($"[verify] relief: {got} ground-heights notices, {relief.GetChildCount()} meshes; rise at the mound {relief.Rise(at.X + 5, at.Y):0.00}, in the pit {relief.Rise(at.X - 5, at.Y):0.00}, on the raised ground {relief.Rise(at.X, at.Y - 6):0.00} (want 0, drawn only), here {relief.Rise(at.X, at.Y):0.00}");
+        await Wait(1.5);
+        await Shot(dir, "47_relief");
+        async Task Stand(string name, float dx, float dy)
+        {
+            _server.World.Jump(pc, new Location(area.Id, at + new System.Numerics.Vector3(dx, dy, 0), 0));
+            await Wait(2.5);
+            var view = _session.Objects.GetValueOrDefault(pc.Id);
+            GD.Print($"[verify] relief {name}: server z {pc.Position.Z:0.00}, drawn z {view?.Position.Z:0.00}, lift {relief.Lift(pc.Position.X, pc.Position.Y):0.00}");
+            await Shot(dir, "47_relief_" + name);
+        }
+        await Stand("mound", 5, 0);
+        await Stand("pit", -5, 0);
+        await Stand("bank", 0, 4.7f);
+        await Stand("ground", 0, -6);
+        _server.World.Jump(pc, new Location(area.Id, at, 0));
+        await Wait(1.5);
+    }
+
     /// <summary>A creature from a blueprint put in an area, as a script's CreateObject does.</summary>
     static Creature? VerifySpawn(World world, string resref, Game.Areas.Area area, NVec3 at, float facing)
     {
@@ -470,6 +509,52 @@ public partial class Main
                 GD.Print($"[verify] eq{step}: cast {resref[3..]} = spell {id}");
                 if (id >= 0) _session.Request("cast-spell", new { spell = id, target = pc.Id });
                 await Wait(4);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
+            if (resref == "drop")
+            {
+                // Request 448: the right-hand weapon dropped, its visual effects lying with it on the ground; a close shot from above.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r1) ? r1 : null;
+                GD.Print($"[verify] eq{step}: drop {(held == null ? "nothing (no weapon in the right hand)" : held.Name.Resolve(world.Resources.Talk) + " fx " + string.Join("/", held.Properties.Where(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect).Select(p => p.SubType)))}");
+                if (held != null) _session.Request("drop", new { item = held.Id });
+                await Wait(3);
+                _camera.Distance = 2.0f;
+                _camera.HeightOffset = 0.2f;
+                _camera.Pitch = Mathf.DegToRad(-50);
+                _camera.Snap();
+                await Wait(2);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
+            if (resref.StartsWith("vfx="))
+            {
+                // Request 448: a visual effect property (iprp_visualfx row) laid on the right-hand weapon for a minute, as a
+                // spell would; "vfx=-" takes them all off. The server sends the wearer's look again.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r0) ? r0 : null;
+                var fxs = world.System<OpenWinter.Game.Rules.EffectSystem>();
+                if (held == null) GD.Print($"[verify] eq{step}: no weapon in the right hand");
+                else if (resref == "vfx=-")
+                {
+                    held.Properties.RemoveAll(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect);
+                    world.MarkChanged(pc);
+                    GD.Print($"[verify] eq{step}: visual effects off");
+                }
+                else
+                {
+                    int row = int.Parse(resref[4..]);
+                    held.Properties.RemoveAll(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect);
+                    fxs.AddItemProperty(held, new OpenWinter.Game.Scripting.ItemProperty { Type = OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect, SubType = row }, 1, 60);
+                    GD.Print($"[verify] eq{step}: visual effect {row} on {held.Name.Resolve(world.Resources.Talk)}");
+                }
+                // The notice off the screen and the camera close in front, so the blade is seen.
+                foreach (var notice in GetTree().Root.FindChildren("PrcOptionsNotice", "", true, false)) notice.QueueFree();
+                _camera.Yaw = (_session.Controlled?.Rotation.Z ?? 0) + Mathf.Pi;
+                _camera.Distance = 2.4f;
+                _camera.HeightOffset = 1.1f;
+                _camera.Pitch = Mathf.DegToRad(-8);
+                _camera.Snap();
+                await Wait(3);
                 await Shot(dir, $"30_eq{step}");
                 continue;
             }

@@ -64,6 +64,10 @@ public partial class SpellRelearnWindow : UiTheme.Window
         Render();
     }
 
+    /// <summary>The Recommended button and Learn, for the verify run.</summary>
+    public void PressRecommend() => _f.Recommend.EmitSignal(BaseButton.SignalName.Pressed);
+    public void PressLearn() => Apply();
+
     void Validate(bool auto = false) => Session.Request("spell-relearn-data", new { choice = _choice.ToJson(), auto });
 
     void Apply()
@@ -150,7 +154,18 @@ public partial class SpellRelearnWindow : UiTheme.Window
     {
         if (!IsInsideTree()) return;
         string cls = _model != null && _choice.Class >= 0 ? NwnText.Strip(_model.ClassName(_choice.Class)) : "";
-        _f.SetSteps(new List<StepRail.Entry> { new("Spells", false, true, true) }, 0, cls.Length > 0 ? UiLanguage.F("Relearn spells  —  {0}", cls) : Title, Hint);
+        // Invocations, utterances, mysteries still to learn (a new character's first level): the system's own words.
+        string kind = _plan?.Spells.FirstOrDefault(p => p.Kind.Length > 0)?.Kind ?? "";
+        string heading = kind switch { "invocation" => "Learn invocations", "utterance" => "Learn utterances", "mystery" => "Learn mysteries", _ => "" };
+        if (heading.Length > 0)
+        {
+            TitleLabel.Text = UiLanguage.T(heading);
+            _f.Caption.Text = UiLanguage.T(heading).ToUpperInvariant();
+            _f.SetSteps(new List<StepRail.Entry> { new(heading, false, true, true) }, 0,
+                cls.Length > 0 ? UiLanguage.F("{0}  —  {1}", UiLanguage.T(heading), cls) : UiLanguage.T(heading),
+                UiLanguage.T("Choose what your class may learn now. Hover one to read it; closing the window asks again the next time you play."));
+        }
+        else _f.SetSteps(new List<StepRail.Entry> { new("Spells", false, true, true) }, 0, cls.Length > 0 ? UiLanguage.F("Relearn spells  —  {0}", cls) : Title, Hint);
         var content = _f.Content;
         foreach (var c in content.GetChildren()) { content.RemoveChild(c); c.QueueFree(); }
         if (_model == null || _steps == null) content.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));

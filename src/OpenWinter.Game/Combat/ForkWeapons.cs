@@ -39,6 +39,14 @@ public static class ForkWeapons
     public static int DisarmBonus(World w, Item? weapon) => Use(w, weapon, "Disarm");
     public static bool DropsToStayUp(World w, Item? weapon) => Use(w, weapon, "Drop") == 1;
 
+    /// <summary>
+    /// Whether the weapon's damage is nonlethal by nature rather than by a script's local int (fork_weaponuse Nonlethal):
+    /// a sap, a whip, bolas or a net, PHB p.113. Read only under the tabletop rules, so the classics keep hitting for
+    /// lethal damage with a sap.
+    /// </summary>
+    public static bool Nonlethal(World w, Item? weapon) =>
+        weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "Nonlethal") == 1;
+
     const float MetresPerFoot = 0.3048f;
 
     /// <summary>fork_weaponuse ReachFeet under the tabletop rules: how far the weapon reaches in a Medium wielder's hands (10; a whip 15). 0: no reach weapon.</summary>

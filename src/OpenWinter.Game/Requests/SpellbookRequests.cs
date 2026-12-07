@@ -84,6 +84,32 @@ public static class SpellbookRequests
         SendBook(r);
     }
 
+    /// <summary>
+    /// Invocations, utterances and mysteries still owed (a new character's first level, or missed before), learnt from the book in
+    /// place of PRC8's level-up window: {action} "learn" {class, spell or real: its real spell}; "path" opens the rite of a completed path's bonus feat.
+    /// Answers with the book.
+    /// </summary>
+    [ClientRequest("prc-known")]
+    static void PrcKnown(Request r)
+    {
+        var w = r.World; var pc = r.Player;
+        switch (r.Str("action"))
+        {
+            case "learn":
+                int cls = r.Int("class"), spell = r.Int("spell");
+                // {real}: the one whose script is that spell (tools and checks name an invocation by its real spell)
+                if (r.Element("real") != null && PrcKnownLearning.Offer(w, pc, pc, cls) is { } offer)
+                    spell = offer.Choices.FirstOrDefault(p => PrcKnownLearning.RealSpell(w, cls, p.Spell) == r.Int("real")).Spell;
+                if (!pc.IsPC || spell <= 0 || !PrcKnownLearning.Learn(w, pc, cls, [spell]))
+                    w.Output?.SendMessage(pc, "现在不能学习这一项。");
+                else PrcKnownLearning.OfferPathBonus(w, pc);
+                break;
+            case "path": PrcKnownLearning.OfferPathBonus(w, pc); break;
+            default: return;
+        }
+        SendBook(r);
+    }
+
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
     [ClientRequest("psi-augment")]
     static void Augment(Request r)
@@ -137,6 +163,22 @@ public static class SpellbookRequests
     {
         int spell = r.Int("spell", -1);
         if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null) ForkPsionics.SetAmount(r.Player, spell, r.Int("value", 0));
+        SendBook(r);
+    }
+
+    /// <summary>接口 197: how the amount is burned across the abilities ({spell, burn:[Str,Dex,Con,Int,Wis,Cha]}; empty or no burn clears it). Checked when the power is manifested.</summary>
+    [ClientRequest("psi-split")]
+    static void PowerSplit(Request r)
+    {
+        int spell = r.Int("spell", -1);
+        if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null)
+        {
+            string text = "";
+            if (r.Element("burn") is { ValueKind: System.Text.Json.JsonValueKind.Array } a && a.GetArrayLength() == 6
+                && a.EnumerateArray().All(x => x.ValueKind == System.Text.Json.JsonValueKind.Number && x.TryGetInt32(out int n) && n is >= 0 and <= 100))
+                text = string.Join(',', a.EnumerateArray().Select(x => x.GetInt32()));
+            ForkPsionics.SetSplit(r.Player, spell, text);
+        }
         SendBook(r);
     }
 
@@ -223,27 +265,60 @@ public static class SpellbookRequests
         bool own = Preparable(w, c, ci, baseLevel).Contains(spell);
         bool domain = Preparable(w, c, ci, baseLevel, domainSlot: true).Contains(spell);
         if (!own && !domain) return "You can't prepare that spell in this slot.";
-        if (own && domain) domain = DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
+        // The domain slots of a level are its last slots, fixed: a spell kept for them goes into a free one (whichever slot
+        // was asked for), and any other spell is refused there.
+        var reserved = ReservedSlots(w, c, ci, level);
+        bool forDomainSlot = domain || ForkSpellLists.FeatSlotFeats(c, cls, level).Any(f => ForkSpellLists.IsFeatSpell(w, f, spell));
+        if (reserved.Count > 0)
+        {
+            if (forDomainSlot && !reserved.Contains(slot) && reserved.FirstOrDefault(i => i >= list.Count || list[i].Spell < 0, -1) is >= 0 and var free && CreatureRules.EnsureSlot(w, c, cls, level, free)) slot = free;
+            else if (!forDomainSlot && reserved.Contains(slot)) return "That slot is kept for a domain spell.";
+        }
+        if (own && domain) domain = reserved.Contains(slot) && DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
         if (DomainSlots.Refuses(w, c, ci, level, slot, domain) is { } kept) return kept;
         if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
+        if (!domain && !ForkSpellLists.FitsFeatSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your domain's spells.";
         list[slot] = (spell, meta, false);
         if (domain) c.DomainSlots.Add((ci, level, slot)); else c.DomainSlots.Remove((ci, level, slot));
         return null;
+    }
+
+    /// <summary>
+    /// The slots of a spell level that are kept for domain spells: the last ones, one for a cleric's domains (when the domain
+    /// slot rule is on) and one for each feat-only slot a variant gave (the Domain Wizard's). None under 5th edition preparation.
+    /// </summary>
+    public static IReadOnlyList<int> ReservedSlots(World w, Creature c, int classIndex, int level)
+    {
+        if (w.FiveESpellPrep) return [];
+        var cc = c.Classes[classIndex];
+        int n = (DomainSlots.Reserves(w, c, classIndex, level) ? 1 : 0) + ForkSpellLists.FeatSlotFeats(c, cc.Class, level).Count;
+        int max = CreatureRules.SpellSlots(w, c, cc.Class, level);
+        if (n == 0 || max == 0) return [];
+        n = Math.Min(n, max);
+        return Enumerable.Range(max - n, n).ToList();
+    }
+
+    /// <summary>Spells of a level that go in its domain slots: the cleric's domain spells and the feats' own.</summary>
+    static List<int> KeptSpells(World w, Creature c, int classIndex, int level, IEnumerable<int> available)
+    {
+        var domain = DomainSpells(w, c, c.Classes[classIndex], level).ToHashSet();
+        var feats = ForkSpellLists.FeatSlotFeats(c, c.Classes[classIndex].Class, level);
+        return available.Where(s => domain.Contains(s) || feats.Any(f => ForkSpellLists.IsFeatSpell(w, f, s))).ToList();
     }
 
     /// <summary>Spells a class could prepare at a spell level: its spellbook (wizards), its class list, or a domain slot's domain spells.</summary>
     public static IReadOnlyList<int> Preparable(World w, Creature c, int classIndex, int level, bool domainSlot = false)
     {
         var cc = c.Classes[classIndex];
-        if (domainSlot) return DomainSpells(w, cc, level).ToList();
+        if (domainSlot) return DomainSpells(w, c, cc, level).ToList();
         IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School);
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
 
-    static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level)
+    static IEnumerable<int> DomainSpells(World w, Creature c, CreatureClass cc, int level)
     {
         if (level < 1) yield break;
-        foreach (var d in new[] { cc.Domain1, cc.Domain2 })
+        foreach (var d in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class)))   // 416 (9) / 393: a variant's domain
             if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
                 yield return spell;
     }
@@ -540,6 +615,7 @@ public static class SpellbookRequests
             sb.Append(one).Append('/').Append(two).Append(';');
         }
         PrcPsionics.Sign(w, c, sb);
+        if (c.Classes.Any(k => PrcKnownLearning.SystemOf(k.Class) != null)) PrcKnownControls.Sign(c, sb);
         // The form's abilities are in the payload: a new form is a new book.
         sb.Append("poly:").Append(c.PolymorphForm?.Row ?? -1).Append(';');
         // Spell-like abilities come and go (a timed grant, ForkTempSpellLike) and get spent: the special abilities tab follows.
@@ -585,11 +661,11 @@ public static class SpellbookRequests
     }
 
     /// <summary>The ability a class casts with (its bonus slots' for an archivist is Wisdom); PRC's classes leave the 2da column empty.</summary>
-    static int CastingAbility(World w, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
+    static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
         if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
-        return bonusSlots ? PrcCastingAbility.Slots(w, cls) : PrcCastingAbility.DC(w, cls);
+        return bonusSlots ? PrcCastingAbility.Slots(w, c, cls) : PrcCastingAbility.DC(w, c, cls);
     }
 
     /// <summary>
@@ -600,7 +676,7 @@ public static class SpellbookRequests
     static object SpellDc(World w, Creature c, int cls, ForkPsionics.Book? manifest)
     {
         var res = w.Resources;
-        int ability = CastingAbility(w, cls, manifest);
+        int ability = CastingAbility(w, c, cls, manifest);
         int mod = ability >= 0 ? CreatureRules.AbilityModifier(w, c, ability) : 0;
         var schools = res.TwoDA("spellschools");
         var focus = CreatureRules.SpellFocusBySchool(w, c).Select(f => new
@@ -625,7 +701,7 @@ public static class SpellbookRequests
     /// </summary>
     static object SlotBonuses(World w, Creature c, int cls, ForkPsionics.Book? manifest)
     {
-        int ability = CastingAbility(w, cls, manifest, bonusSlots: true);
+        int ability = CastingAbility(w, c, cls, manifest, bonusSlots: true);
         var levels = new List<object>();
         for (int level = 1; level <= 9; level++)
         {
@@ -649,7 +725,8 @@ public static class SpellbookRequests
         var res = w.Resources;
         var spells = SpellTable.Table(w);
         var classTable = res.TwoDA("classes");
-        string Name(int spell) => spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
+        string Name(int spell) => PrcKnownLearning.NameRef(w, spell) is var own and >= 0 ? res.TlkString(unchecked((uint)own))
+            : spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
         var used = new HashSet<int>();
         // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
         var maneuverLevels = new Dictionary<int, (int Level, string Discipline)>();
@@ -660,8 +737,12 @@ public static class SpellbookRequests
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
             var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
             bool prcPsi = manifest == null && PrcPsionics.Active(w, cl.Class); // PRC8's psionics: powers cast by their feats
-            if (manifest == null && !prcPsi && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
-            bool memorizes = !prcPsi && CreatureRules.MemorizesSpells(w, cl.Class);
+            // PRC8's invocations, utterances and mysteries: the class's own known spells, used at will (PRC8's scripts count the uses)
+            bool prcKnown = manifest == null && !prcPsi && PrcKnownLearning.Handles(w, cl.Class);
+            if (manifest == null && !prcPsi && !prcKnown && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
+            bool memorizes = !prcPsi && !prcKnown && CreatureRules.MemorizesSpells(w, cl.Class);
+            var knownPrc = prcKnown ? PrcKnownLearning.Known(w, c, cl.Class) : [];
+            bool atWill = prcKnown && PrcKnownLearning.AtWill(w, cl.Class);   // the engine casts them itself (ForkAtWill)
             var powers = prcPsi ? PrcPsionics.Known(w, c, cl.Class) : [];
             var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
             // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
@@ -697,7 +778,7 @@ public static class SpellbookRequests
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell, c, cl.Class),
-                            amount = AmountEntry(w, c, ci, cl.Class, spell),
+                            amount = AmountEntry(w, c, ci, cl.Class, spell), split = ForkPsionics.CanSplit(w, spell) ? c.Locals.Strings.GetValueOrDefault(ForkPsionics.LocalSplit + spell, "") : null,
                         });
                     }
                 }
@@ -710,6 +791,24 @@ public static class SpellbookRequests
                         used.Add(p.Spell);
                         // always offered: PRC's script works out the cost with the augmentation and refuses it itself
                         entries.Add(new { spell = p.Spell, meta = 0, ready = 1, total = 1, psiFeat = p.Feat, psiSub = p.Sub });
+                    }
+                }
+                else if (prcKnown)
+                {
+                    max = left = 0;
+                    var spellRows = res.TwoDA("spells");
+                    foreach (var (_, spell, feat) in knownPrc.Where(k => k.Level == level && SpellTable.Exists(w, k.Spell)))
+                    {
+                        // Law of Sequence: an utterance still in effect can't be spoken again (true_inc_trufunc CheckLawOfSequence).
+                        bool sequence = PrcKnownControls.InSequence(w, c, cl.Class, spell);
+                        // a radial one (an utterance's normal and reversed) as its choices
+                        var subs = Enumerable.Range(1, 5).Select(i => spellRows.GetInt(spell, "SubRadSpell" + i, 0)).Where(x => x > 0 && SpellTable.Exists(w, x)).ToList();
+                        foreach (var (shown, sub) in subs.Count > 0 ? subs.Select(x => (x, x)) : [(spell, 0)])
+                        {
+                            used.Add(shown);
+                            // ForkAtWill: an ordinary cast of the known spell, no slot spent; without it PRC8's feat casts it
+                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence });
+                        }
                     }
                 }
                 else if (memorizes)
@@ -733,18 +832,19 @@ public static class SpellbookRequests
                     }
                     // Every slot in order, empty ones included, for preparing spells.
                     if (!fiveE) left = 0;
+                    var reservedSlots = ReservedSlots(w, c, ci, level);
                     for (int i = 0; i < max; i++)
                     {
                         var m = i < mem.Count ? mem[i] : (Spell: -1, Meta: 0, Ready: false);
                         bool exists = SpellTable.Exists(w, m.Spell);
                         if (!fiveE && exists && m.Ready) left++;
-                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) });
+                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) || reservedSlots.Contains(i) });
                     }
                     // 没有法术位也列出已学法术（PRC 的书就是这样），方便查看整本书
                     if (true)
                     {
                         available.AddRange(Preparable(w, c, ci, level));
-                        foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
+                        foreach (var s in DomainSpells(w, c, cl, level)) if (!available.Contains(s)) available.Add(s);
                     }
                     foreach (var s in available) used.Add(s);
                 }
@@ -759,13 +859,14 @@ public static class SpellbookRequests
                     }
                 }
                 if (entries.Count > 0 || slots.Count > 0)
-                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE });
+                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE, domainKept = !fiveE && slots.Count > 0 && ReservedSlots(w, c, ci, level).Count > 0, keptSpells = slots.Count > 0 ? KeptSpells(w, c, ci, level, available) : new List<int>() });
             }
             // 等级标签的悬浮提示：把这一项的等级拆成「谁给了多少」。
             // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。
             bool martialClass = manSummary != null;
             int shownLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class)
                 : prcPsi ? PrcPsionics.ManifesterLevel(w, c, cl.Class)
+                : prcKnown ? PrcKnownLearning.Level(w, c, cl.Class)
                 : martialClass ? PrcManeuvers.InitiatorLevel(w, c, cl.Class)
                 : SpellSlots.ClassCasterLevel(w, c, cl.Class);
             List<LevelSource> levelSources;
@@ -786,7 +887,7 @@ public static class SpellbookRequests
                 int half = shownLevel - martial;
                 if (half != 0) levelSources.Add(new LevelSource("initiatorHalf", Math.Max(0, c.TotalLevel - martial).ToString(), half));
             }
-            else if (manifest != null || prcPsi)
+            else if (manifest != null || prcPsi || prcKnown)
             {
                 int own = CreatureRules.ClassLevel(c, cl.Class);
                 levelSources = new List<LevelSource> { new("class", ProgressionRules.ClassName(w, cl.Class), own) };
@@ -805,6 +906,8 @@ public static class SpellbookRequests
             foreach (var x in conversions) used.Add(x.Spell);
             var learn = prcPsi ? PrcPsionicLearning.Offer(w, c, c, cl.Class) : null;
             if (learn is { Count: > 0 }) foreach (var choice in learn.Choices) used.Add(choice.Spell);
+            var knownLearn = prcKnown && c.IsPC ? PrcKnownLearning.Offer(w, c, c, cl.Class) : null;
+            if (knownLearn is { Count: > 0 }) foreach (var choice in knownLearn.Choices) used.Add(choice.Spell);
             classes.Add(new
             {
                 @class = cl.Class,
@@ -819,6 +922,16 @@ public static class SpellbookRequests
                 casterLevelSources = levelSources.Select(x => new { kind = x.Kind, name = x.Name, amount = x.Amount }).ToArray(),
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
+                knownControls = prcKnown ? PrcKnownControls.State(w, c, cl.Class, used) : null,
+                // what is still owed, learnt from the book (no PRC8 window): by group for a truenamer's lexicons
+                knownLearn = knownLearn is { Count: > 0, Choices.Count: > 0 } ? new
+                {
+                    count = knownLearn.Count,
+                    groups = knownLearn.PerGroup.Where(g => g.Value > 0).Select(g => new { group = g.Key, count = g.Value }).ToArray(),
+                    choices = knownLearn.Choices.Select(p => new { spell = p.Spell, level = p.Level, group = p.Group }).ToArray(),
+                } : null,
+                pathBonus = prcKnown && PrcKnownLearning.SystemOf(cl.Class) == PrcKnownSystem.Mystery ? PrcKnownLearning.PathBonusesOwed(w, c) : 0,
+                knownKind = prcKnown && PrcKnownLearning.SystemOf(cl.Class) is { } knownSystem ? PrcKnownLearning.Kind(knownSystem) : null,
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
                     : prcPsi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[PrcPsionics.Ability(cl.Class)]

@@ -25,6 +25,10 @@ public sealed class ItemCreationJobs : IWorldSystem
         public long StartMs;
         public string Resref = "";
         public bool Waiting;
+        /// <summary>An enchanting work (not a spell item): the item being enchanted, what it gets ("type,sub,cost,costValue,param,paramValue" joined by ';'), the prerequisite spell groups ("a,b;c": one of each group each day), and the masterwork quality row to add (-1 none).</summary>
+        public uint Item = GameObject.InvalidId;
+        public string Props = "", Groups = "";
+        public int MasterworkRow = -1;
         public long DueMs(long dayMs) => StartMs + Done * dayMs;
         public long FinishMs(long dayMs) => StartMs + Days * dayMs;
     }
@@ -61,6 +65,8 @@ public sealed class ItemCreationJobs : IWorldSystem
                 Maker = uint.Parse(f[0], c), Spell = int.Parse(f[1], c), SpellRow = int.Parse(f[2], c), Kind = int.Parse(f[3], c),
                 CasterLevel = int.Parse(f[4], c), Charges = int.Parse(f[5], c), Days = int.Parse(f[6], c), Done = int.Parse(f[7], c),
                 StartMs = long.Parse(f[8], c), Resref = f[9], Waiting = f[10] == "1",
+                Item = f.Length >= 14 ? uint.Parse(f[11], c) : GameObject.InvalidId, Props = f.Length >= 14 ? f[12] : "",
+                Groups = f.Length >= 14 ? f[13] : "", MasterworkRow = f.Length >= 15 ? int.Parse(f[14], c) : -1,
             });
         }
     }
@@ -70,7 +76,8 @@ public sealed class ItemCreationJobs : IWorldSystem
         var c = CultureInfo.InvariantCulture;
         string text = string.Join('\n', _jobs.Select(j => string.Join('|',
             j.Maker.ToString(c), j.Spell.ToString(c), j.SpellRow.ToString(c), j.Kind.ToString(c), j.CasterLevel.ToString(c),
-            j.Charges.ToString(c), j.Days.ToString(c), j.Done.ToString(c), j.StartMs.ToString(c), j.Resref, j.Waiting ? "1" : "0")));
+            j.Charges.ToString(c), j.Days.ToString(c), j.Done.ToString(c), j.StartMs.ToString(c), j.Resref, j.Waiting ? "1" : "0",
+            j.Item.ToString(c), j.Props, j.Groups, j.MasterworkRow.ToString(c))));
         _loadedFrom = text;
         if (text.Length > 0) _world.Module.Locals.Strings[Variable] = text; else _world.Module.Locals.Strings.Remove(Variable);
         _world.Module.Locals.Touch(Variable);
@@ -105,9 +112,34 @@ public sealed class ItemCreationJobs : IWorldSystem
         if (changed) Save();
     }
 
-    /// <summary>One cast of the work's spell for a day: the dearest-to-keep source first.</summary>
+    /// <summary>One day's casts of the work: its spell, or for an enchanting every prerequisite group (any one spell of each); nothing is spent unless all can be had.</summary>
     bool CastForDay(Creature maker, Job j)
     {
+        if (j.Groups.Length == 0) return Supply(maker, j.Spell, true);
+        var chosen = new List<int>();
+        foreach (var group in ParseGroups(j.Groups))
+        {
+            int spell = group.FirstOrDefault(s => Supply(maker, s, false), -1);
+            if (spell < 0) return false;
+            chosen.Add(spell);
+        }
+        foreach (int s in chosen) Supply(maker, s, true);
+        return true;
+    }
+
+    /// <summary>The casts of one day of an enchanting (groups as in <see cref="Job.Groups"/>): false, spending nothing, when one can't be had.</summary>
+    public bool CastDay(Creature maker, string groups) => CastForDay(maker, new Job { Item = 1, Groups = groups });
+
+    public static List<int[]> ParseGroups(string text) =>
+        text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(g => g.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()).ToList();
+
+    /// <summary>Whether the maker can supply the spell for one day (nothing is spent).</summary>
+    public bool CanCast(Creature maker, int spell) => Supply(maker, spell, false);
+
+    /// <summary>One cast of a spell for a day: the dearest-to-keep source first; with <paramref name="consume"/> false only looks.</summary>
+    bool Supply(Creature maker, int spell, bool consume)
+    {
+        var j = new Job { Spell = spell };
         var inv = _world.Inventory;
         // an item that casts it every day
         foreach (var it in inv.AllItems(maker))
@@ -116,18 +148,18 @@ public sealed class ItemCreationJobs : IWorldSystem
         // a scroll of it (used up)
         foreach (var it in inv.AllItems(maker))
             if (it.BaseItem is ItemRules.SpellScrollBaseItem or 105 && it.Properties.Any(p => p.Type == ItemRules.PropCastSpell && SpellOf(p) == j.Spell))
-            { if (it.StackSize > 1) it.StackSize--; else inv.DestroyItem(it); return true; }
+            { if (consume) { if (it.StackSize > 1) it.StackSize--; else inv.DestroyItem(it); } return true; }
         // a charge of a wand
         foreach (var it in inv.AllItems(maker))
             if (it.Charges > 0 && it.BaseItem is not (ItemRules.SpellScrollBaseItem or 105 or 49 or 104) && it.Properties.Any(p => p.Type == ItemRules.PropCastSpell && SpellOf(p) == j.Spell))
-            { it.Charges--; return true; }
+            { if (consume) it.Charges--; return true; }
         // a helper: one of the maker's followers, nearby, with the spell prepared
         foreach (var helper in Society.AssociateService.AllAssociates(_world, maker))
             if (helper != maker && helper.Area == maker.Area && !helper.IsDead && System.Numerics.Vector3.Distance(helper.Position, maker.Position) <= HelperRange
                 && CreatureRules.SpellCount(_world, helper, j.Spell) > 0)
-            { CreatureRules.SpendSpell(_world, helper, j.Spell); return true; }
+            { if (consume) CreatureRules.SpendSpell(_world, helper, j.Spell); return true; }
         // the maker's own spell
-        if (CreatureRules.SpellCount(_world, maker, j.Spell) > 0) { CreatureRules.SpendSpell(_world, maker, j.Spell); return true; }
+        if (CreatureRules.SpellCount(_world, maker, j.Spell) > 0) { if (consume) CreatureRules.SpendSpell(_world, maker, j.Spell); return true; }
         return false;
     }
 
@@ -135,10 +167,14 @@ public sealed class ItemCreationJobs : IWorldSystem
 
     void Finish(Creature maker, Job j)
     {
+        if (j.Item != GameObject.InvalidId) { ItemEnchanting.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Staff) { StaffMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Rod) { RodMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Construct) { ConstructMaking.Finish(_world, maker, j); return; }
         var made = _world.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { _world.Output?.SendMessage(maker, "The item could not be finished."); return; }
         made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);
-        made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = j.SpellRow, CostTable = 3, CostTableValue = 1, OnItem = true });
+        made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = j.SpellRow, CostTable = 3, CostTableValue = ItemCreation.UseValue((CraftKind)j.Kind), OnItem = true });
         if (j.Charges > 0) made.Charges = j.Charges;
         _world.Output?.SendMessage(maker, "The item is finished.");
         _world.Output?.Notify("craft-done", maker, new { spell = j.Spell, kind = j.Kind }, maker);

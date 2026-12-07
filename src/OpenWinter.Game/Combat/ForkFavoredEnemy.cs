@@ -57,7 +57,7 @@ public static class ForkFavoredEnemy
         return k;
     }
 
-    /// <summary>fork_favored.2da (Feat, Race, Kind) adds feats to the game's own and PRC8's oozes and plants.</summary>
+    /// <summary>fork_favored_enemy.2da (Feat, Race, Kind) adds feats to the game's own and PRC8's oozes and plants.</summary>
     static IEnumerable<Foe> Foes(World w)
     {
         foreach (var (feat, race) in CombatK.FavoredEnemies) yield return new(feat, race, FoeKind.None);
@@ -76,8 +76,8 @@ public static class ForkFavoredEnemy
 
     /// <summary>
     /// Under the tabletop rules a ranger can't pick a favoured enemy the book doesn't have: half-elves, half-orcs, beasts and
-    /// shapechangers (those already taken still count, half-elves as elves and so on); and once fork_favored.2da has outsider
-    /// subtypes, not the plain outsider either. Classic rules keep the game's list, without the feats only fork_favored.2da
+    /// shapechangers (those already taken still count, half-elves as elves and so on); and once fork_favored_enemy.2da has outsider
+    /// subtypes, not the plain outsider either. Classic rules keep the game's list, without the feats only fork_favored_enemy.2da
     /// gives (they only work under the tabletop rules).
     /// </summary>
     public static bool Hidden(World w, int feat)
@@ -137,14 +137,34 @@ public static class ForkFavoredEnemy
     public static bool Helps(World w, int skill) =>
         skill >= 0 && SkillLabels.Contains(w.Resources.TwoDA("skills").Get(skill, "Label"), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The skills it helps this creature: the book's, or the ones its variants name instead (request 379, fork_variant FoeSkills).</summary>
+    public static bool Helps(World w, Creature c, int skill) =>
+        skill >= 0 && (ForkClassRules.Pnp(w) && ForkVariantEffects.FoeSkills(w, c) is { } own ? own.Contains(skill) : Helps(w, skill));
+
     public static int SkillBonus(World w, Creature c, GameObject? target, int skill) =>
-        target is Creature && ForkClassRules.Pnp(w) && Helps(w, skill) ? Bonus(w, c, target) : 0;
+        target is Creature && ForkClassRules.Pnp(w) && Helps(w, c, skill) ? Bonus(w, c, target) : 0;
 
     /// <summary>What one favoured enemy feat gives: 2, and 2 more for each time it was chosen to rise.</summary>
-    public static int Amount(World w, Creature c, int feat) => Step + Step * Chosen(w, c).Count(f => f == feat);
+    public static int Amount(World w, Creature c, int feat) => StepOf(w, c, feat) * (1 + Chosen(w, c).Count(f => f == feat));
+
+    /// <summary>
+    /// What this enemy starts at and each rise adds: 2, or a variant's FoeStep for the races it lists in FoeBoost (request 379, the
+    /// kobold ranger's +3 against elves, dwarves and gnomes).
+    /// </summary>
+    public static int StepOf(World w, Creature c, int feat)
+    {
+        if (!ForkClassRules.Pnp(w)) return Step;
+        int step = ForkVariantEffects.FoeStep(w, c);
+        if (step <= 0) return Step;
+        var boosted = ForkVariantEffects.FoeBoost(w, c);
+        return boosted.Count > 0 && Foes(w).Any(f => f.Feat == feat && f.Race >= 0 && boosted.Contains(f.Race)) ? step : Step;
+    }
 
     /// <summary>How many rises the ranger levels give.</summary>
-    public static int Steps(Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / LevelsPerStep;
+    public static int Steps(World w, Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / Every(w, c);
+
+    /// <summary>Ranger levels between rises: 5, or the smallest FoeEvery of the creature's variants (request 393).</summary>
+    public static int Every(World w, Creature c) => ForkClassRules.Pnp(w) && ForkVariantEffects.FoeEvery(w, c) is > 0 and var n ? n : LevelsPerStep;
 
     static bool Chooses(Creature c) => c.IsPC || HenchmanChoice.IsManual(c);
 
@@ -154,7 +174,7 @@ public static class ForkFavoredEnemy
     /// <summary>The rises in effect. An NPC that was never asked puts them all on its first favoured enemy.</summary>
     static List<int> Chosen(World w, Creature c)
     {
-        int steps = Steps(c);
+        int steps = Steps(w, c);
         var list = Stored(c);
         if (list.Count > steps) list.RemoveRange(steps, list.Count - steps);
         if (steps > list.Count && !Chooses(c) && Owned(w, c).FirstOrDefault(-1) is >= 0 and var first)
@@ -171,9 +191,13 @@ public static class ForkFavoredEnemy
 
     // ------------------------------------------------------------------ choosing
 
+    /// <summary>The favoured enemies a rise may go to: all of them, or only the feats a variant's FoeTypes lists (request 393).</summary>
+    public static List<int> Raisable(World w, Creature c) =>
+        ForkClassRules.Pnp(w) && ForkVariantEffects.FoeTypes(w, c) is { } only ? Owned(w, c).Where(only.Contains).ToList() : Owned(w, c);
+
     /// <summary>Rises the creature's player has still to place.</summary>
     public static int Open(World w, Creature c) =>
-        ForkClassRules.Pnp(w) && Chooses(c) && Owned(w, c).Count > 0 ? Math.Max(0, Steps(c) - Stored(c).Count) : 0;
+        ForkClassRules.Pnp(w) && Chooses(c) && Raisable(w, c).Count > 0 ? Math.Max(0, Steps(w, c) - Stored(c).Count) : 0;
 
     /// <summary>Whether the feat for all outsiders still needs its subtype.</summary>
     public static bool OpenKind(World w, Creature c) =>
@@ -182,8 +206,8 @@ public static class ForkFavoredEnemy
     /// <summary>A level was taken: a level lost and taken again is chosen again, and the player is asked.</summary>
     public static void LevelTaken(World w, Creature c, int cls)
     {
-        if (cls == NwRules.ClassRanger && CreatureRules.ClassLevel(c, cls) % LevelsPerStep == 0 && Stored(c) is var list && list.Count >= Steps(c))
-            Store(c, list.Take(Steps(c) - 1));
+        if (cls == NwRules.ClassRanger && CreatureRules.ClassLevel(c, cls) % Every(w, c) == 0 && Stored(c) is var list && list.Count >= Steps(w, c))
+            Store(c, list.Take(Steps(w, c) - 1));
         Offer(w, c);
     }
 
@@ -225,12 +249,12 @@ public static class ForkFavoredEnemy
         }
         else if (pick < 0)
         {
-            Line($"选一种宿敌，加值 +{Step}（还有 {open} 次）");
-            foreach (int f in Owned(w, c)) Button($"feat{f}", $"{FeatName(w, c, f)}  +{Amount(w, c, f)} → +{Amount(w, c, f) + Step}");
+            Line($"选一种宿敌，加值 +{Step}（还有 {open} 次）");   // the rise each shows is its own (StepOf)
+            foreach (int f in Raisable(w, c)) Button($"feat{f}", $"{FeatName(w, c, f)}  +{Amount(w, c, f)} → +{Amount(w, c, f) + StepOf(w, c, f)}");
         }
         else
         {
-            Line($"{FeatName(w, c, pick)} 提高到 +{Amount(w, c, pick) + Step}，确定吗？");
+            Line($"{FeatName(w, c, pick)} 提高到 +{Amount(w, c, pick) + StepOf(w, c, pick)}，确定吗？");
             Button($"setfeat{pick}", "确定");
             Button("back", "返回");
         }
@@ -264,7 +288,7 @@ public static class ForkFavoredEnemy
         string what = element[..at].TrimEnd("0123456789".ToCharArray());
         int n = int.TryParse(element[what.Length..at], out int parsed) ? parsed : -1;
         bool kind = OpenKind(w, c);
-        bool valid = kind ? KindNames.Any(k => (int)k.Kind == n) : Open(w, c) > 0 && Owned(w, c).Contains(n);
+        bool valid = kind ? KindNames.Any(k => (int)k.Kind == n) : Open(w, c) > 0 && Raisable(w, c).Contains(n);
         if (what == "back") n = -1;
         else if (!valid || what is not ("kind" or "feat" or "setkind" or "setfeat") || what.EndsWith("kind") != kind) n = -1;
         else if (what == "setkind")

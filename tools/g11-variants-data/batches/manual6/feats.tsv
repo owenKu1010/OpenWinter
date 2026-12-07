@@ -1,0 +1,41 @@
+Feat	English	Chinese	Prerequisite	Kind
+29010	Bardic Knack	百变花招	吟游诗人变体：百变花招（PHB2）	SKILL
+29011	Dungeon Specialist Climb Speed	地城专家攀爬速度	斥候变体：地城专家（PHB2），3 级：攀爬速度＝陆地速度一半	SPEED
+29012	Dungeon Specialist Cornered	地城专家贴墙	斥候变体：地城专家（PHB2），5 级：贴墙 AC +2、免受夹击	MARKER
+29013	Dungeon Specialist Climb Speed (full)	地城专家攀爬速度（11 级）	斥候变体：地城专家（PHB2），11 级：攀爬速度＝陆地速度	SPEED
+29014	Iron Constitution	刚硬体力	德鲁伊变体：刚硬体力（City），4 级：对疾病的豁免 +2	SAVE
+29015	Urban Sense	城市感知	德鲁伊变体：城市感知（City）：察言观色 +2	SKILL
+29016	Aquatic Speed I	水生速度 I	水生快速移动：游泳速度 +10 尺	SPEED
+29017	Aquatic Speed II	水生速度 II	水生快速移动：游泳速度再 +10 尺	SPEED
+29018	Frostfell Terrain Mastery	霜落地形掌握	游荡者变体：霜落地形掌握（Frost），10 级：寒冷地形先攻 +2、速度 +10 尺	SPEED
+29019	Charging Smite	冲锋痛击	圣武士变体：冲锋痛击（PHB2），5 级	MARKER
+29020	Distracting Attack (Ranger)	扰乱攻击（游侠）	游侠变体：扰乱攻击（PHB2），4 级	MARKER
+29021	Spontaneous Rejuvenation	自发回春	德鲁伊变体：自发回春（PHB2）	MARKER
+29022	Shapeshift	自然化身	德鲁伊变体：自然化身（PHB2），五种形态	MARKER
+29023	Elusive Attack	躲闪攻击	战士变体：躲闪攻击（PHB2），6 级	MARKER
+29024	Counterattack	反击（战士）	战士变体：反击（PHB2），12 级	MARKER
+29025	Overpowering Attack	会心一击	战士变体：会心一击（PHB2），16 级	MARKER
+29026	Adrenaline Boost	底力爆发	元戎变体：底力爆发（PHB2），4 级	MARKER
+29027	Eclectic Learning	学无定式	战法师变体：学无定式（PHB2），3/6/11/16 级	MARKER
+29028	Decisive Strike	乾坤一击	武僧变体：乾坤一击（PHB2），1 级	MARKER
+29029	Shield of Blades	剑刃之盾	游荡剑客变体：剑刃之盾（PHB2），5 级	MARKER
+29030	Spontaneous Domain Casting	自发领域法术	牧师变体：自发领域法术（PHB2）	MARKER
+29031	Fiendish Flamewreath	炼狱火环	邪术师变体：炼狱火环（PHB2），8 级	MARKER
+29032	Dark Companion	黑暗伙伴	魔剑客变体：黑暗伙伴（PHB2），4 级	MARKER
+29033	Deity's Favor	神之惠	天佑者变体：神之惠（PHB2），3 级	MARKER
+29034	Trap Killer	陷阱杀手	野蛮人变体：陷阱杀手（DScape），3 级	MARKER
+29035	Mimicry Song	拟声歌曲	吟游诗人变体：拟声歌曲（DScape）	MARKER
+29036	Divine Restoration	神圣复苏	牧师变体：神圣复苏（DScape），3 级	MARKER
+29037	Underdark Walker	地底行者	德鲁伊变体：地底行者（DScape）	MARKER
+29038	Dungeon Crasher	地城横行者	战士变体：地城横行者（DScape），2 级	MARKER
+29039	Standing Leap	旱地拔葱	武僧变体：旱地拔葱（DScape），3 级	MARKER
+29040	Wall Runner	飞檐走壁	武僧变体：飞檐走壁（DScape），4 级	MARKER
+29041	Spirits of the Paladin	圣魂	圣武士变体：圣魂（DScape），5 级	MARKER
+29042	Nimble Fingers	巧指	游荡者变体：巧指（DScape），3 级	MARKER
+29043	Spell Shield	法术护盾	术士变体：法术护盾（DScape）	MARKER
+29044	Sun and Moon Slots	日月法术位	法师变体：日月法师（DScape）	MARKER
+29045	Hazard Trap Sense	灾害陷阱感知	野蛮人变体：陷阱感知用于自然灾害（Sand、Frost），3 级	MARKER
+29046	Wasteland Damage Reduction	废土伤害减免	野蛮人变体：废土伤害减免（Sand），8 级	MARKER
+29047	Wild Shape (Wasteland Vermin)	自然变身（废土害虫）	德鲁伊变体：废土害虫形态（Sand），10 级	MARKER
+29048	Alternate Companion or Mount List	替代伙伴／坐骑选单	标记：动物伙伴或特殊坐骑改从环境专用名单选取	MARKER
+29049	Wasteland Hunter	废土猎人	游侠变体：废土猎人（Sand），10 级	MARKER

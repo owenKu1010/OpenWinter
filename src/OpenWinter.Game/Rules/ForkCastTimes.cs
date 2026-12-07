@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// fork_casttime.2da: spells and feats whose casting takes longer than a round (PHB 3.5 ch.10: Identify 1 hour,
 /// Planar Binding 10 minutes, Speak with Dead 10 minutes...), a fork addition under the tabletop rules only. Columns:
 /// Spell (a spells.2da row) or Feat (a feat whose spell it is), Seconds (the casting time), Skip (1: the time may be
-/// passed at once in a safe place) and the optional Local (the row counts only while the caster's int local of that name isn't 0).
+/// passed at once in a safe place) and the optional Local (the row counts only while the caster's int local of that name isn't 0), and Class with MinLevel and MaxLevel (request 461, 6: the row counts only for a caster with that many levels of the class, so an hour's casting can end at a level).
 /// <para>
 /// The caster conjures as ever, then keeps casting for the rest of the time: the slot is spent as the long casting
 /// begins, the script runs only at its end, and anything that takes the cast out of the action queue (moving,
@@ -42,6 +42,8 @@ public static class ForkCastTimes
         {
             if (t.Get(i, "Local").Trim() is { Length: > 0 } local and not "****"
                 && (caster == null || caster.Locals.Ints.GetValueOrDefault(local) == 0)) continue;
+            if (caster is Creature lc && t.GetInt(i, "Class", -1) is >= 0 and var cls
+                && (CreatureRules.ClassLevel(lc, cls) < t.GetInt(i, "MinLevel", 0) || t.GetInt(i, "MaxLevel", 0) is > 0 and var most && CreatureRules.ClassLevel(lc, cls) > most)) continue;   // request 461, 6
             if (feat >= 0 && t.GetInt(i, "Feat", -1) == feat) return Row(t, i);
             if (bySpell < 0 && spell >= 0 && t.GetInt(i, "Spell", -1) == spell && t.GetInt(i, "Feat", -1) < 0) bySpell = i;
         }

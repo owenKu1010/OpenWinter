@@ -146,4 +146,23 @@ public class PrestigeClassTests
         Assert.DoesNotContain(Dodge, after.BonusFeatChoices);
         Assert.Contains(Mobility, after.BonusFeatChoices);
     }
+
+    /// <summary>An ability bonus written on the skin (a template's) counts for skill points and for feat requirements.</summary>
+    [DataFact]
+    public void ASkinAbilityBonusCountsForSkillPointsAndFeatRequirements()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        var c = new Creature { Race = 6, RulesInitialised = true };
+        c.Player = new PlayerSession { Connection = null!, PlayerName = "pc" };
+        for (int a = 0; a < 6; a++) c.Abilities[a] = 10;
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        int Points() => ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter }, player: true).SkillPointsGained;
+        int plain = Points();
+        var skin = new Item();
+        skin.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = NwRules.IpAbilityBonus, SubType = NwRules.AbilityInt, CostTableValue = 4 });
+        c.Equipment[EquipSlot.CreatureArmour] = skin;
+        Assert.Equal(plain + 2, Points());       // Intelligence 14 is +2
+    }
 }

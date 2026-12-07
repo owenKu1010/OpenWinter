@@ -195,6 +195,9 @@ public sealed partial class World
             catch (FileNotFoundException e) { Console.Error.WriteLine($"[world] {e.Message}"); }
         }
 
+        // Before any item event runs: PRC8's item scripts need their store chest.
+        Nwnx.PrcLimbo.Ensure(this);
+
         // Like the original: for each placed creature OnAcquireItem for what it carries and the area's OnEnter, then
         // OnModuleLoad, the events it queued, then OnSpawn.
         foreach (var area in Areas)
@@ -559,7 +562,7 @@ public sealed partial class World
         float rule = RuleStep?.Invoke(dt) ?? dt;
         Time += dt;
         RuleTime += rule;
-        Clock.Advance(rule);
+        if (!Clock.Paused) Clock.Advance(rule);
         _actGates?.Begin(dt, rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).

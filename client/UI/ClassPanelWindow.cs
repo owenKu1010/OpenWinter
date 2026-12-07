@@ -30,7 +30,13 @@ public partial class ClassPanelWindow : UiTheme.Window
         public int DragSub { get; init; } = -1;
         public bool NoDrag { get; init; }
     }
-    public sealed record Group(string Id, string Title, Row[] Rows);
+    public sealed record Group(string Id, string Title, Row[] Rows)
+    {
+        /// <summary>The class's emblem: a texture resref from the game's art (the class icon, or its first feat's); "" for none.</summary>
+        public string Icon { get; init; } = "";
+        /// <summary>What kind of class it is (arcane, divine, finesse, martial; "" for none): tints the seal and the line after the title.</summary>
+        public string Tone { get; init; } = "";
+    }
 
     /// <summary>
     /// The notify that carries the panel, and the request that asks for it (OpenWinter.Game.Rules.ClassPanelFeed): once asked,
@@ -55,7 +61,10 @@ public partial class ClassPanelWindow : UiTheme.Window
     string _raw = "";
     double _serverTime, _elapsed;
     VBoxContainer _list = null!;
+    ScrollContainer _scroll = null!;
+    float _fitted;
     readonly List<(Label Label, double Until)> _timers = new();
+    bool _emblemMissing;
 
     public static ClassPanelWindow Create()
     {
@@ -64,13 +73,50 @@ public partial class ClassPanelWindow : UiTheme.Window
         w._list = Ui.VBox(Palette.Space2);
         w._list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(w._list);
+        w._scroll = scroll;
         w.Body.AddChild(scroll);
         // Drag the bottom-right corner to resize; the －／＋ buttons draw the whole panel smaller or larger. Both are remembered.
         w.MinSize = new Vector2(360, 240);
         w.MaxSize = new Vector2(1200, 1400);
         w.AddResizeHandle();
         w.Rebuild();
+        w.CallDeferred(MethodName.FitHeight);
         return w;
+    }
+
+    /// <summary>
+    /// A panel that is shorter than the window shrinks the window to it (a class with one small block no longer sits in a tall empty
+    /// box). Only while the player has not resized it: it follows the size it set itself, or the default height.
+    /// </summary>
+    void FitHeight()
+    {
+        if (_scroll == null || !IsInsideTree()) return;
+        if (_fitted > 0 && Mathf.Abs(Size.Y - _fitted) > 1f) return;                 // the player resized it
+        if (_fitted == 0 && Mathf.Abs(Size.Y - 560) > 1f) return;                    // a saved size from the player
+        float chrome = Size.Y - _scroll.Size.Y;
+        float want = Math.Clamp(_list.GetCombinedMinimumSize().Y + chrome + 8, 240, 560);
+        if (Mathf.Abs(want - Size.Y) < 1f) { _fitted = Size.Y; return; }
+        ResizeTo(new Vector2(Size.X, want));
+        _fitted = want;
+    }
+
+
+    uint _askedFor;
+    double _askAgain;
+
+    /// <summary>
+    /// Asks the server for the panel once the controlled character is known (and again when control moves to another one), whichever
+    /// interface is up; the action bar used to be the only one that asked, so the classic interface never got a panel in a real game.
+    /// Asks again every few seconds until the first answer, in case the first request came before the character was in the world.
+    /// </summary>
+    void AskWhenKnown(double delta)
+    {
+        var session = User?.Session;
+        if (session == null || Poll == null || (session.Controlled?.DisplayName ?? "").Length == 0) return;
+        uint id = session.ControlledId;
+        _askAgain -= delta;
+        if (id != _askedFor) { _askedFor = id; _askAgain = 5; _raw = ""; Poll(); }
+        else if (_raw.Length == 0 && _askAgain <= 0) { _askAgain = 5; Poll(); }
     }
 
     public void Toggle()
@@ -78,6 +124,7 @@ public partial class ClassPanelWindow : UiTheme.Window
         if (Visible) { Close(); return; }
         if (Position == Vector2.Zero) Position = ((GetViewportRect().Size - Size) / 2).Floor();
         Poll?.Invoke();
+        if (_emblemMissing) Rebuild();   // built before the game's art was there
         Visible = true;
     }
 
@@ -91,6 +138,7 @@ public partial class ClassPanelWindow : UiTheme.Window
         _raw = raw;
         _groups = Parse(gs);
         Rebuild();
+        CallDeferred(MethodName.FitHeight);
         Changed?.Invoke();
     }
 
@@ -129,7 +177,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                     At = r.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Array && at.GetArrayLength() == 3
                         ? at.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [],
                 }).ToArray()
-                : [])).ToArray();
+                : []) { Icon = S(g, "icon"), Tone = S(g, "tone") }).ToArray();
     }
 
     /// <summary>A key with its {0}, {1} filled; the key is translated, the arguments are shown as they came.</summary>
@@ -158,6 +206,7 @@ public partial class ClassPanelWindow : UiTheme.Window
     void Rebuild()
     {
         _timers.Clear();
+        _emblemMissing = false;
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
         if (_groups.Length == 0 && _extra.Length == 0)
         {
@@ -170,18 +219,88 @@ public partial class ClassPanelWindow : UiTheme.Window
             // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
             if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
             first = false;
-            _list.AddChild(GroupHeader(UiLanguage.T(g.Title)));
-            foreach (var row in g.Rows) _list.AddChild(Draw(row));
+            if (g.Id.StartsWith("locked:"))
+            {
+                // A class of yours whose panel has nothing to show yet: greyed, with what it is waiting for.
+                var locked = Ui.VBox(Palette.Space1);
+                locked.Modulate = new Color(1, 1, 1, 0.55f);
+                locked.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon, g.Tone));
+                foreach (var r in g.Rows)
+                    locked.AddChild(Wrapped("🔒 " + (r.Label == "Locked" ? "" : UiLanguage.T(r.Label) + "：") + UiLanguage.T(r.Value), Palette.TextMuted));
+                _list.AddChild(locked);
+                continue;
+            }
+            _list.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon, g.Tone));
+            if (g.Id == "class:lycanthrope" && LycanBlock(g) is { } lycan) _list.AddChild(lycan);
+            foreach (var row in g.Rows) if (!(g.Id == "class:lycanthrope" && LycanHidden(row))) _list.AddChild(Draw(row));
         }
     }
 
-    /// <summary>A class's heading: the display face in the bright accent at a readable size, with a hairline after it (the shared section label is too small to carry a class).</summary>
-    static Control GroupHeader(string title)
+    // The lycanthrope's group draws its forms as medallions (LycanForms) instead of the form, moon and three button rows.
+    static readonly string[] LycanForm = ["Human form", "Hybrid form", "Animal form"];
+    static bool LycanHidden(Row r) => r.Label is "Form" or "Moon" or "Control Shape" or "Animal" || r.Label.StartsWith("Traits ") || (r.Kind == "action" && LycanForm.Contains(r.Label));
+
+    Control? LycanBlock(Group g)
     {
+        var form = g.Rows.FirstOrDefault(r => r.Label == "Form"); var moon = g.Rows.FirstOrDefault(r => r.Label == "Moon");
+        if (form == null || moon == null) return null;
+        int current = Math.Max(0, Array.IndexOf(LycanForm, form.Value));
+        int phase = Math.Max(0, Array.IndexOf(MoonDial.PhaseNames, moon.Value));
+        var control = g.Rows.FirstOrDefault(r => r.Label == "Control Shape");
+        string?[] checks = new string?[3]; string?[] reasons = new string?[3]; Action?[] press = new Action?[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var row = g.Rows.FirstOrDefault(r => r.Kind == "action" && r.Label == LycanForm[i]);
+            if (row == null) continue;
+            reasons[i] = row.Disabled;
+            press[i] = () => Use(row);
+        }
+        // The server sends the three numbers as the Control Shape row's args (hybrid, animal, human); none at all for a born lycanthrope.
+        if (control != null && control.Args.Length == 3)
+        {
+            (checks[0], checks[1], checks[2]) = ("DC " + control.Args[2], "DC " + control.Args[0], "DC " + control.Args[1]);
+        }
+        else checks[0] = checks[1] = checks[2] = UiLanguage.T("at will");
+        checks[current] = "";
+        var traits = LycanForm.Select(f => g.Rows.FirstOrDefault(r => r.Label == "Traits " + f)?.Args ?? []).ToArray();
+        var theme = LycanForms.ThemeOf(g.Rows.FirstOrDefault(r => r.Label == "Animal")?.Value ?? "");
+        return new LycanForms(current, moon.Severity == "bad", phase, moon.Value, checks, reasons, press, theme, traits);
+    }
+
+    /// <summary>A class's heading: the display face in the bright accent at a readable size, with a hairline after it (the shared section label is too small to carry a class).</summary>
+    /// <summary>The colour of a class's kind, from the game's own colours: spells of the arcane are blue, the divine gold, the martial red, the nimble green.</summary>
+    static Color ToneColor(string tone) => tone switch
+    {
+        "arcane" => Palette.Magic, "divine" => Palette.AccentBright, "martial" => Palette.HealthBright, "finesse" => Palette.Success, _ => Palette.AccentDim,
+    };
+
+    Control GroupHeader(string title, string icon, string tone = "")
+    {
+        var toneColor = ToneColor(tone);
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
-        row.AddChild(Ui.Text(title, Ui.TextStyle.Heading, null, 16));
-        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        // The class's emblem, framed like a seal on a character sheet; the game's own icon, so each class is known at a glance.
+        if (CharGen.ChargenModel.Icon(User?.Session.Content, icon) is { } tex)
+        {
+            var seal = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            seal.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = Palette.Bg1, BorderColor = toneColor, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
+                CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6, BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1,
+                BorderWidthBottom = 1, ContentMarginLeft = 2, ContentMarginTop = 2, ContentMarginRight = 2, ContentMarginBottom = 2,
+            });
+            seal.AddChild(new TextureRect
+            {
+                Texture = tex, CustomMinimumSize = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+            });
+            row.AddChild(seal);
+        }
+        else if (icon.Length > 0) _emblemMissing = true;
+        var name = Ui.Text(title, Ui.TextStyle.Heading, null, 16);
+        name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(name);
+        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = tone.Length > 0 ? toneColor with { A = 0.55f } : Palette.LineStrong });
         return row;
     }
 
@@ -215,6 +334,8 @@ public partial class ClassPanelWindow : UiTheme.Window
         string label = Fill(r.Label, r.Args), value = Fill(r.Value, r.Args);
         switch (r.Kind)
         {
+            case "bar" when r.Max is > 0 and <= UseTicks.Most:
+                return Line(label, new UseTicks(r.Current, r.Max));
             case "bar":
             {
                 var bar = new Bar
@@ -259,7 +380,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                 button.AutowrapMode = Wrap;
                 MakeDraggable(button, r);
                 line.AddChild(button);
-                if (r.Max > 0) line.AddChild(Ui.Text($"{r.Current}/{r.Max}", Ui.TextStyle.Number, r.Current > 0 ? Palette.Text : Palette.Danger));
+                if (r.Max is > 0 and <= UseTicks.Most) line.AddChild(new UseTicks(r.Current, r.Max) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+                else if (r.Max > 0) line.AddChild(Ui.Text($"{r.Current}/{r.Max}", Ui.TextStyle.Number, r.Current > 0 ? Palette.Text : Palette.Danger));
                 box.AddChild(line);
                 if (r.Disabled.Length > 0) box.AddChild(Wrapped(UiLanguage.T(r.Disabled), Palette.TextMuted));
                 else if (r.Items.Length > 0) box.AddChild(Wrapped(string.Join(" · ", r.Items.Select(UiLanguage.T)), Palette.TextSecondary));
@@ -357,8 +479,53 @@ public partial class ClassPanelWindow : UiTheme.Window
 
     public override void _Process(double delta)
     {
+        AskWhenKnown(delta);
         if (!Visible) return;
         _elapsed += delta;
         foreach (var (label, until) in _timers) label.Text = Countdown(until - (_serverTime + _elapsed));
+    }
+}
+
+/// <summary>
+/// Uses left drawn as the boxes a player ticks on a paper character sheet: a filled gold box for each use left, a crossed-out empty
+/// one for each used. Up to <see cref="Most"/> boxes; more than that the panel shows a bar.
+/// </summary>
+public partial class UseTicks : Control
+{
+    public const int Most = 10;
+    const float Box = 13, Gap = 4;
+    readonly int _left, _max;
+
+    public UseTicks(int left, int max)
+    {
+        (_left, _max) = (Math.Clamp(left, 0, max), max);
+        CustomMinimumSize = new Vector2(max * Box + (max - 1) * Gap, Box + 2);
+        TooltipText = UiLanguage.F("{0} of {1} uses left", _left, _max);
+        MouseFilter = MouseFilterEnum.Pass;
+    }
+
+    public UseTicks() : this(0, 1) { }
+
+    public override void _Draw()
+    {
+        float y = (Size.Y - Box) / 2;
+        for (int i = 0; i < _max; i++)
+        {
+            var rect = new Rect2(i * (Box + Gap), y, Box, Box);
+            if (i < _left)
+            {
+                DrawRect(rect, Palette.Accent);
+                DrawRect(rect.Grow(-3), Palette.AccentBright);
+                DrawRect(rect, Palette.AccentDim, false, 1);
+            }
+            else
+            {
+                DrawRect(rect, Palette.Bg1);
+                DrawRect(rect, Palette.TextMuted, false, 1);
+                var r = rect.Grow(-3);
+                DrawLine(r.Position, r.End, Palette.TextMuted, 1.5f, true);
+                DrawLine(new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y), Palette.TextMuted, 1.5f, true);
+            }
+        }
     }
 }

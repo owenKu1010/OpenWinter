@@ -118,7 +118,8 @@ public class SpellbookTests
                 new { @class = cls, level = 2, slot = 0, spell = 13, meta = 0 })
             }.Write());
             server.Tick(1f / 30);
-            Assert.Equal(cls == ClassCleric, pc.Classes[0].Memorized[2][0].Spell == 13);
+            // A cleric's domain spell asked for slot 0 lands in the level's kept domain slot (the last one).
+            Assert.Equal(cls == ClassCleric, pc.Classes[0].Memorized[2].Any(m => m.Spell == 13));
         }
     }
 

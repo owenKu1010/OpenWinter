@@ -244,6 +244,21 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void TheClassicRulesCanReadAnotherBonusFeatTable()
+    {
+        // Request 461, 2: the book's table is BonusFeatsTable, the old numbers ForkClassicBonusFeats
+        var w = Make(classic: false,
+            ("classes", "Label Name BonusFeatsTable ForkClassicBonusFeats EpicLevel\r\n" +
+                        "0 Arms 1 cls_bfeat_book cls_bfeat_old -1\r\n"),
+            ("cls_bfeat_book", "Bonus\r\n0 0\r\n1 0\r\n2 0\r\n"),
+            ("cls_bfeat_old", "Bonus\r\n0 1\r\n1 0\r\n2 4\r\n"));
+        Assert.Equal(0, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(4, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        Assert.Equal("cls_bfeat_old", ForkPnpClassTables.TwoDAOverride(w, "classes", "BonusFeatsTable", 0));
+    }
+
+    [DataFact]
     public void TheMonsterTableFillsUnsetLocals()
     {
         // Request 200: blueprint row first, then appearance; a creature's own locals stay; Large+ takes the book's reach
@@ -321,6 +336,28 @@ public class ForkRaceSystemsTests
         w.Register(c);
         c.Experience = CreatureRules.XPForLevel(w, 20);
         return (w, c);
+    }
+
+    [DataFact]
+    public void AMonsterClassLevelGivesItsRegenerationAsATaggedEffect()
+    {
+        var table = ("fork_monclass",
+            "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave DRBypass Regen\r\n"
+            + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0 **** 0\r\n"
+            + $"1 {Fighter} 2 0 **** **** **** 2 0 0 0 0 0 1 0 **** 0 0 0 4 sword 0\r\n"
+            + $"2 {Fighter} 3 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100 Silver|good 2\r\n");
+        var w = Make(false, table);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Classes.Single().Level = 3;
+        Assert.Equal(2, ForkMonsterClass.Regeneration(w, c));
+        ForkFeatGifts.Sync(w, c);
+        Assert.Contains(c.Effects, e => e.Tag == ForkFeatGifts.RegenTag && e.Ints[0] == 2);
+        c.Classes.Single().Level = 2;
+        ForkFeatGifts.Sync(w, c);
+        Assert.DoesNotContain(c.Effects, e => e.Tag == ForkFeatGifts.RegenTag);
     }
 
     [DataFact]
@@ -414,6 +451,11 @@ public class ForkRaceSystemsTests
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));
         Assert.Equal(armor - 1, CreatureRules.ArmorClass(w, c).Size);
         Assert.Equal(10, CreatureRules.ReachFeet(w, c));
+        float space = PersonalSpace.Radius(w, c);
+        Assert.Equal(space, PersonalSpace.Radius(w, c));
+        ForkSizeChange.End(w, c);
+        Assert.Equal(space / ForkSizeChange.ScaleStep, PersonalSpace.Radius(w, c), 4);   // request 72: the room it takes follows its size
+        Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));
         Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));   // the same again: no further
         Assert.Equal(4, c.Size);
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));
@@ -501,6 +543,16 @@ public class ForkRaceSystemsTests
         c.Feats.Add(Feat);
         Assert.Equal(90, Feet(7));                 // it has it already: the feat's 30 more
         Assert.Equal(60, Feet(3));
+    }
+
+    [DataFact]
+    public void AReplacesColumnLetsAClassFeatNotCountAsDarkvisionAlreadyHad()
+    {
+        var w = Make(false, ("fork_darkvision", $"Feat Class MinLevel Feet Extra Replaces\r\n0 **** {Fighter} 1 60 30 228\r\n"));
+        var c = new Creature { Race = Human };
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        c.Feats.Add(228);                                                  // the class's feat table gives it
+        Assert.Equal(60, CreatureRules.DarkvisionFeetOf(w, c));            // not 60 + 30: the human had none of its own
     }
 
     [DataTheory]
@@ -591,6 +643,48 @@ public class ForkRaceSystemsTests
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ADeityGrantsOnlyItsOwnDomainsToAClericAndTheRacesMustHaveToBeAmongThem(bool classic)
+    {
+        const int Cleric = 2, Air = 0, Animal = 1, War = 2, Death = 3;
+        var w = Make(classic, ("fork_race_domain", $"Race Must Only\r\n0 {Human} {Air} ****\r\n"),
+            ("fork_deitydomain", $"Deity Domain\r\n0 Kossuth|Flame {Animal}\r\n1 Kossuth|Flame {Death}\r\n2 Akadi {Air}\r\n3 Akadi {Animal}\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        bool Refused(int d1, int d2) => ProgressionRules.Plan(w, c, new LevelChoice { Class = Cleric, Domain1 = d1, Domain2 = d2 }, player: true).Errors.Any(e => e.Code == "domains");
+        c.Deity = "Akadi";
+        Assert.False(Refused(Air, Animal));
+        Assert.Equal(!classic, Refused(Air, Death));
+        c.Deity = "flame";                                   // an alias, any case; the race's Air is not his
+        Assert.Equal(!classic, Refused(Animal, Death));
+        c.Deity = "Unlisted";
+        Assert.False(Refused(Air, Death));                           // a deity the table doesn't list holds nothing back
+        Assert.Equal(classic ? 0 : 2, ForkRaceDomain.OfDeity(w, "Kossuth").Count);
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PowerResistanceIsItsOwnNumberAndBreachingWearsOnlyIt(bool classic)
+    {
+        var w = Make(classic, ("fork_powerres", "Feat Race Class MinLevel Value PerLevel\r\n0 **** **** 2 3 10 1\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 5 });
+        Assert.Equal(classic ? 0 : 15, ForkPowerResistance.Value(w, c));                    // 10 + 1 a level of class 2
+        c.Locals.Ints[ForkPowerResistance.Local] = 30;
+        Assert.Equal(classic ? 0 : 30, ForkPowerResistance.Value(w, c));                    // the best of the sources
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectSpellResistanceDecrease, Tag = ForkPowerResistance.BreachTag, Ints = { [0] = 4 }, Creator = c.Id }, k.Permanent, c, 0);
+        Assert.Equal(classic ? 0 : 26, ForkPowerResistance.Value(w, c));
+        c.Locals.Ints.Remove(ForkPowerResistance.Local);
+        Assert.Equal(0, classic ? 0 : CreatureRules.SpellResistance(w, c));                // spell resistance has none to lose
+        Assert.False(ForkPowerResistance.Answers(w, 0));                                    // spell 0 is no power
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void HarmingWhatTheRaceSworeToSpareCosts(bool classic)
     {
         const int Dragon = 11, GreenLook = 44, TreeWalk = 5402;
@@ -614,6 +708,7 @@ public class ForkRaceSystemsTests
         Assert.Equal(!classic, ForkRacePact.IsPaying(elf));
         Assert.Equal(classic, CreatureRules.HasFeat(w, elf, TreeWalk, ignoreUses: true));
         Assert.Equal(classic ? 0 : 1, ForkRacePact.CasterPenalty(w, elf));
+        Assert.Equal(classic ? 0 : 1, ForkRacePact.ManifesterPenalty(w, elf));   // request 452: no Manifester column, so the Caster number
         Assert.Equal(classic ? will : will - 1, CreatureRules.SavingThrow(w, elf, NwRules.SaveWill));
         Assert.Equal(classic ? 0 : 1, elf.Effects.Count(e => e.Type == NwRules.EffectAttackDecrease && e.Ints[0] == 1));
         OpenWinter.Game.Society.SocietyService.SetLastHostileActor(w, green, elf);          // again: the time starts over, the price stays one

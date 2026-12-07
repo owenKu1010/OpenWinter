@@ -162,7 +162,7 @@ public static class SpontaneousLearning
     {
         var cc = c.Classes.FirstOrDefault(k => k.Class == cls);
         if (cc == null || level is < 0 or > 9) return;
-        cc.KnownSpells[level].Remove(learnt);
+        foreach (var known in cc.KnownSpells) known.Remove(learnt);   // an invocation taken in exchange may be of a lower grade
         if (forgot >= 0 && !cc.KnownSpells[level].Contains(forgot)) cc.KnownSpells[level].Add(forgot);
         ClearForgotten(c, cls, forgot);
     }
@@ -173,11 +173,11 @@ public static class SpontaneousLearning
     public static int FillKnowsAll(World w, Creature c, CreatureClass cc)
     {
         if (!KnowsAll(w, cc.Class)) return 0;
-        int caster = w.ClassicRules ? cc.Level : Math.Max(cc.Level, CreatureRules.CasterLevel(w, c, cc.Class));
+        int caster = w.ClassicRules ? cc.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(c, cc.Class), CreatureRules.CasterLevel(w, c, cc.Class));
         int added = 0;
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl) <= 0) continue;
+            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl, c) <= 0) continue;
             foreach (int sp in ProgressionRules.ClassSpells(w, cc.Class, lvl))
                 if (!cc.KnownSpells[lvl].Contains(sp) && !IsForgotten(c, cc.Class, sp)) { cc.KnownSpells[lvl].Add(sp); added++; }
         }

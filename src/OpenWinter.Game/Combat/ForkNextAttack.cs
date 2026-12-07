@@ -8,7 +8,9 @@ namespace OpenWinter.Game.Combat;
 /// Bonuses for the next attack only (both rule sets; smite, Power Strike): an EffectAttackIncrease or
 /// EffectDamageIncrease tagged (TagEffect) OW_NEXT_ATTACK counts for its bearer's next attack roll and that attack's
 /// damage, and is removed once that attack is over, hit or miss. Tagged OW_NEXT_ATTACK:&lt;ObjectToString(target)&gt;
-/// it counts only against that target, and is spent only by an attack on it.
+/// it counts only against that target, and is spent only by an attack on it. Request 345: a tag may end in |NOT:Good (or
+/// Evil, Lawful, Chaotic, ";" between several): then it counts only against a target that is none of those, and an attack on
+/// one that is neither uses it nor spends it (OW_NEXT_ATTACK|NOT:Evil, OW_NEXT_ATTACK:&lt;ObjectToString&gt;|NOT:Good).
 /// </summary>
 public static class ForkNextAttack
 {
@@ -20,8 +22,31 @@ public static class ForkNextAttack
     public static bool Fits(Effect e, GameObject? target)
     {
         if (!Is(e) || e.Tag.Length == Tag.Length) return true;
-        if (e.Tag[Tag.Length] != ':') return true;
-        return target != null && uint.TryParse(e.Tag.AsSpan(Tag.Length + 1), System.Globalization.NumberStyles.HexNumber, null, out uint id) && id == target.Id;
+        string rest = e.Tag[Tag.Length..];
+        int bar = rest.IndexOf('|');
+        if (bar >= 0)
+        {
+            if (rest[(bar + 1)..] is var cond && cond.StartsWith("NOT:", StringComparison.OrdinalIgnoreCase) && Excluded(cond[4..], target)) return false;
+            rest = rest[..bar];
+        }
+        if (rest.Length == 0 || rest[0] != ':') return true;
+        return target != null && uint.TryParse(rest.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out uint id) && id == target.Id;
+    }
+
+    /// <summary>The target is of one of the alignments named ("Good;Lawful"): Good, Evil, Lawful, Chaotic (request 345).</summary>
+    public static bool Excluded(string alignments, GameObject? target)
+    {
+        if (target is not Creature t) return false;
+        foreach (var name in alignments.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (name.ToLowerInvariant() switch
+            {
+                "good" => CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignGood,
+                "evil" => CreatureRules.GoodEvil(t.GoodEvil) == NwRules.AlignEvil,
+                "lawful" => CreatureRules.LawChaos(t.LawfulChaotic) == NwRules.AlignLawful,
+                "chaotic" => CreatureRules.LawChaos(t.LawfulChaotic) == NwRules.AlignChaotic,
+                _ => false,
+            }) return true;
+        return false;
     }
 
     /// <summary>An attack of <paramref name="attacker"/> on <paramref name="target"/> is over: its next-attack bonuses are gone.</summary>

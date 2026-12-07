@@ -43,6 +43,18 @@ public static class PrcCastingAbility
     public static int DCOf(string column, int cls) =>
         NwRules.AbilityFromLabel(column) is >= 0 and var filled ? filled : ForDC(cls);
 
+    /// <summary>The creature's own casting ability for the bonus slots: a taken variant's CastAbility, else the class's (E12).</summary>
+    public static int Slots(World w, Creature c, int cls) =>
+        Progression.ForkVariantEffects.CastAbility(w, c, cls) is >= 0 and var v ? v : Slots(w, cls);
+
+    /// <summary>The creature's own ability for the spells' DC: a taken variant's CastAbility, else the class's (E12).</summary>
+    public static int DC(World w, Creature c, int cls) =>
+        Progression.ForkVariantEffects.CastAbility(w, c, cls) is >= 0 and var v ? v : DC(w, cls);
+
+    /// <summary>The creature's own ability that must be 10 + the spell level: a taken variant's CastAbility, else the class's (E12).</summary>
+    public static int Required(World w, Creature c, int cls) =>
+        Progression.ForkVariantEffects.CastAbility(w, c, cls) is >= 0 and var v ? v : Required(w, cls);
+
     /// <summary>这个世界里职业的奖励法术位属性，-1 没有。</summary>
     public static int Slots(World w, int cls) => SlotsOf(w.Resources.TwoDA("classes").Get(cls, "SpellcastingAbil"), cls);
 

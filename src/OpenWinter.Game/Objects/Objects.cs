@@ -68,7 +68,9 @@ public sealed partial class Creature : GameObject
     /// <summary>A player's own character or the creature a player is driving: what is told to it reaches a connection, and it moves and acts on a player's orders.</summary>
     public bool HasPlayer => Player != null || FamiliarController is { PartyControl: true };
     /// <summary>A player character at 0 to -9 hit points: lying down and uncommandable, not yet dead (docs/DEATH_AND_DYING.md).</summary>
-    public bool IsDying => IsPC && !IsDead && CurrentHitPoints <= 0;
+    public bool IsDying => IsPC && !IsDead && CurrentHitPoints <= 0 && Ferocious?.Invoke(this) != true;
+    /// <summary>Fights on below 0 hit points (request 341, tabletop rules): set by the world's rules.</summary>
+    public Func<Creature, bool>? Ferocious;
 
     // Movement state (server-authoritative).
     public Vector3 MoveDirection;

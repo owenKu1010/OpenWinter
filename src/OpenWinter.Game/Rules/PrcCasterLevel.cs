@@ -54,7 +54,7 @@ public static class PrcCasterLevel
             int add = Math.Clamp(c.TotalLevel - engineLevel, 0, 4);
             if (add > 0) list.Add(new Line("practiced", "", add));
         }
-        bool arcane = w.Resources.TwoDA("classes").GetInt(cls, "Arcane") != 0;
+        bool arcane = Progression.ForkVariantEffects.IsArcane(w, c, cls);
         if (arcane)
         {
             for (int f = FeatSpellPowerV; f >= FeatSpellPowerI; f--)

@@ -434,6 +434,11 @@ public partial class ObjectFx : Node
 
     // ---- mouse-over highlight ----
 
+    /// <summary>The highlight of the one acting in a turn-based encounter (gold).</summary>
+    static readonly Color TurnHilite = new(1f, 0.78f, 0.22f);
+    /// <summary>The creature of the initiative portrait under the pointer (pale cyan).</summary>
+    static readonly Color BoardHilite = new(0.55f, 0.85f, 1f);
+
     /// <summary>Forces the highlight on an object (scripted captures); null follows the mouse again.</summary>
     public ObjectView? ForcedHilite;
 
@@ -447,6 +452,10 @@ public partial class ObjectFx : Node
             want.Add(hovered);
         // Holding the highlight key (Tab) lights up everything usable.
         if (_interaction != null) want.UnionWith(_interaction.HighlightedAll);
+        var turnView = _interaction?.TurnHighlight;
+        var boardView = _interaction?.BoardHover;
+        if (turnView != null && IsInstanceValid(turnView)) want.Add(turnView);
+        if (boardView != null && IsInstanceValid(boardView)) want.Add(boardView);
         want.RemoveWhere(v => !IsInstanceValid(v));
         if (want.Count == 0 && _hilited.Count == 0) return;
         foreach (var v in _hilited.Keys.Where(v => !want.Contains(v)).ToList())
@@ -469,8 +478,10 @@ public partial class ObjectFx : Node
             if (_hilited.TryGetValue(v, out var was) && was != rgb) Rendering.Hilite.Remove(v);
             _hilited[v] = rgb;
             // Repeated every frame: models rebuild (equipment, appearance) with fresh materials.
-            Rendering.Hilite.Apply(v, rgb switch { >= 0 => J.Rgb(rgb), -3 => HostileHilite, -2 => FriendlyHilite, -4 => ObjectHilite, _ => DefaultHilite },
-                flatLight: v.ObjectId == Session.ControlledId && rgb == 0xFFFFFF);
+            var colour = rgb switch { >= 0 => J.Rgb(rgb), -3 => HostileHilite, -2 => FriendlyHilite, -4 => ObjectHilite, _ => DefaultHilite };
+            if (v == turnView) colour = TurnHilite;            // the one acting: gold, over the usual colour
+            else if (v == boardView) colour = BoardHilite;     // the one under the pointer on the bar
+            Rendering.Hilite.Apply(v, colour, flatLight: v.ObjectId == Session.ControlledId && rgb == 0xFFFFFF);
         }
     }
 }

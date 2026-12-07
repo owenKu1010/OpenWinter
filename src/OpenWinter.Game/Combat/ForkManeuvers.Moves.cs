@@ -40,10 +40,25 @@ public sealed partial class CombatSystem
         if (run < 10 * Foot) return "You are too close to charge.";
         // Its speed on the ground; on the wing, its flying speed.
         int speed = CreatureRules.IsFlying(c) && ForkFlight.SpeedFeet(_world, c) is > 0 and var wing ? wing : CreatureRules.LandSpeedFeet(_world, c);
-        if (run > 2 * speed * Foot) return "Your target is too far away to charge.";
+        if (run > 2 * speed * Foot && !(Sprinting(c) is > 0 and var times && run <= times * speed * Foot)) return "Your target is too far away to charge.";
         if (!LineOfSight.Between(_world, c, t)) return "You can't see your target.";
         if (!ClearWay(c, t)) return "There is no clear way to charge.";
         return null;
+    }
+
+    /// <summary>
+    /// Creature local int: its Sprint (接口 343; MM cheetah): a charge may cover this many times its speed (10), once an hour.
+    /// <see cref="SprintAtLocal"/> is the game time (seconds) of the last such charge. Tabletop rules only.
+    /// </summary>
+    public const string SprintLocal = "OW_SPRINT", SprintAtLocal = "OW_SPRINT_AT";
+    public const int SprintHour = 3600;
+
+    /// <summary>The multiple of its speed the creature's next charge may cover (0: no Sprint, not tabletop rules, or used within the hour).</summary>
+    public int Sprinting(Creature c)
+    {
+        int times = c.Locals.Ints.GetValueOrDefault(SprintLocal);
+        if (times <= 0 || !ForkClassRules.Pnp(_world)) return 0;
+        return c.Locals.Ints.TryGetValue(SprintAtLocal, out int at) && _world.GameTime < at + SprintHour ? 0 : times;
     }
 
     /// <summary>Straight to the target over open ground with nothing slowing it and nobody standing in the way (the helpless don't stop a charge).</summary>
@@ -90,12 +105,22 @@ public sealed partial class CombatSystem
     public void BeginCharge(Creature c, Creature? target = null)
     {
         _charges[c.Id] = _world.Time;
+        // 接口 343: a charge longer than the ordinary two-speed run-up spends the Sprint (the hour starts now).
+        if (target != null && Sprinting(c) > 0 && RunUp(c, target) > 2 * CreatureRules.LandSpeedFeet(_world, c) * Foot)
+        {
+            c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
+            c.Locals.Touch(SprintAtLocal);
+            // The run-up itself goes at the multiple of its speed (request 343, 'sprint speed during the charge'): a speed effect for the round.
+            var fast = new Effect { Type = NwRules.EffectMovementSpeedIncrease, SubType = EffectConstants.Of(_world).Extraordinary, Creator = c.Id, Tag = CreatureRules.SprintRunTag };
+            fast.Ints[0] = c.Locals.Ints.GetValueOrDefault(SprintLocal) * 100;
+            _world.System<EffectSystem>().Apply(fast, EffectConstants.Of(_world).Temporary, c, RoundSeconds);
+        }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);
         var k = EffectConstants.Of(_world);
         var e = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Creator = c.Id, Tag = ChargeTag };
         e.Ints[0] = 2 + (target == null ? 0 : ChargeOf(c, target).Armor);
-        e.Ints[1] = NwRules.AcDodge;
+        e.Ints[1] = NwRules.AcDeflection;   // a plain penalty, not a dodge one: it stays when the charger is caught flat-footed or touched
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 
@@ -127,6 +152,8 @@ public sealed partial class CombatSystem
             .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
         if (pounce == 2 && plan != null)
             plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
+        // The pounce's full attack includes the two rake attacks (request 340; MM "Rake").
+        if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
@@ -152,6 +179,7 @@ public sealed partial class CombatSystem
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
+            a.FullAttack = true;   // a pounce is a full attack
             if (Resolve(a, 1f).Hit) hit = true;
             number++;
         }
@@ -207,6 +235,12 @@ public sealed partial class CombatSystem
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
                 if (follows) Movement.StepTo(_world, c, way * Square);
             TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
+            if (pushed < squares && Progression.ForkVariantEffects.WallSlam(_world, c) is var (dice, sides, factor))   // DS-06: stopped by a wall, the momentum drives it in
+            {
+                int slam = Dice.Roll(dice, sides) + factor * Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr));
+                HitPoints.Damage(_world, target, c.Id, Math.Max(1, slam), CombatK.DamageBludgeoning);
+                TellBoth(c, target, $"Bull rush: slammed into the wall for {slam} damage.");
+            }
             if (rampaging && pushed > 0 && CanFall(target, c)) KnockProne(c, target);
             return pushed > 0;
         }

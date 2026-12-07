@@ -78,7 +78,9 @@ static class CreatureAbilityFunctions
         return null;
     }
 
-    [NwFunc("GetSpellLevelByClass")] static object? SpellLevel(Call c) => CreatureRules.SpellLevelForClass(c.World, c.I(0), c.I(1));
+    /// <summary>The level a class casts a spell at; a script's own creature with a variant that swaps spells in that class (request 379, ReplaceSpells) gets its own list.</summary>
+    [NwFunc("GetSpellLevelByClass")]
+    static object? SpellLevel(Call c) => CreatureRules.SpellLevelForCaller(c.World, c.Self, c.I(0), c.I(1));
 
     [NwFunc("GetSpellUsesLeft")]
     static object? SpellUsesLeft(Call c) =>
@@ -247,6 +249,8 @@ static class CreatureAbilityFunctions
 public sealed class UseFeatAction : GameAction
 {
     public int Feat, SubFeat;
+    /// <summary>The feat is not the creature's: its class panel offers it on a button (<see cref="Rules.ClassPanels.Offers"/>), so it is used with no uses to spend.</summary>
+    public bool Granted;
     /// <summary>这个专长消耗哪类回合动作（0 = 用默认的标准动作；1 标准 / 3 迅捷 / 4 立即…）。</summary>
     public int CostOverride;
     public override int TurnCost => CostOverride != 0 ? CostOverride : 1;
@@ -275,6 +279,10 @@ public sealed class UseFeatAction : GameAction
     /// </summary>
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
+        // Request 326: the creature tries a feat it has a use of.
+        if (CreatureRules.HasFeat(world, self, feat))
+            Rules.ForkFeatUseEvent.Fire(world, self, feat, subFeat, target,
+                Rules.ForkFeatActions.Cost(world, self, feat, subFeat) is not Combat.TurnEconomy.None and var cost ? cost : Combat.TurnEconomy.Standard);
         if (subFeat > 0 && CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkManeuvers.Use(world, self, feat, target, subFeat)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && ForkSpellthief.Use(world, self, feat, subFeat, target, location)) return;
@@ -317,7 +325,7 @@ public sealed class UseFeatAction : GameAction
     {
         if (_cast != null) return _cast.Step(world, owner, dt);
         if (_attack != null) return _attack.Step(world, owner, dt);
-        if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c) || !CreatureRules.HasFeat(world, c, Feat)) return ActionStatus.Failed;
+        if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c) || (!Granted && !CreatureRules.HasFeat(world, c, Feat))) return ActionStatus.Failed;
         if (!UseFeatEvent(world, c, Feat, SubFeat, Target, TargetLocation)) return ActionStatus.Failed;
         var feats = world.Resources.TwoDA("feat");
         if (Feat == Combat.ForkCompanion.FeatKnack && SubFeat <= 0 && Combat.ForkClassRules.Pnp(world)) SubFeat = Math.Max(0, Combat.ForkCompanion.KnackSpell(c));
@@ -337,7 +345,7 @@ public sealed class UseFeatAction : GameAction
         }
         // Native turn_queue: Turn Undead spends its use at the end of preparation,
         // not when it enters the queue. Other feat families remain unmeasured.
-        if (Feat != NwRules.FeatTurnUndead || spell < 0)
+        if (!Granted && (Feat != NwRules.FeatTurnUndead || spell < 0))
             CreatureRules.AdjustFeatUses(world, c, Feat, -1);
         Started = true;
         // Attack feats (knockdown, disarm, called shot, smite, stunning fist, ...) become the next attack, and the action

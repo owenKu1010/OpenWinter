@@ -20,6 +20,10 @@ public partial class EffectPlayer
     const long SelfTranslucentLook = long.MinValue + 103;
     uint _translucentSelf;
     CanvasLayer? _blindLayer;
+    /// <summary>接口 330: the veil over the view on the ethereal (misty grey-blue) or shadow (dim) layer of an area.</summary>
+    CanvasLayer? _planeLayer;
+    ColorRect? _planeVeil;
+    static readonly Color EtherealVeil = new(0.60f, 0.64f, 0.70f, 0.38f), ShadowVeil = new(0.10f, 0.10f, 0.14f, 0.50f);
 
     /// <summary>
     /// What the player sees of her own conditions (parity/visual scene conditions, p13, p19-p22): invisible, in
@@ -47,6 +51,22 @@ public partial class EffectPlayer
             AddChild(_blindLayer);
         }
         if (_blindLayer != null) _blindLayer.Visible = blind;
+        var veil = me == null || (me.Flags & ObjectFlags.Dead) != 0 ? (Color?)null
+            : (me.Flags & ObjectFlags.EtherealView) != 0 ? EtherealVeil : (me.Flags & ObjectFlags.ShadowView) != 0 ? ShadowVeil : null;
+        if (veil != null && _planeLayer == null)
+        {
+            // Over the 3D view, under the blind shade and every interface layer.
+            _planeLayer = new CanvasLayer { Name = "PlaneLayerView", Layer = -60 };
+            _planeVeil = new ColorRect { MouseFilter = Control.MouseFilterEnum.Ignore };
+            _planeVeil.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            _planeLayer.AddChild(_planeVeil);
+            AddChild(_planeLayer);
+        }
+        if (_planeLayer != null)
+        {
+            _planeLayer.Visible = veil != null;
+            if (veil is { } colour) _planeVeil!.Color = colour;
+        }
     }
 
     public override void _Process(double delta)

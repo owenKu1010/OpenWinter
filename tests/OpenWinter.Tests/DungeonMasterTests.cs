@@ -6,6 +6,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.DungeonMaster;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.WorldObjects;
 using OpenWinter.Net;
 using Xunit;
 using Xunit.Abstractions;
@@ -394,5 +395,81 @@ public class DungeonMasterTests
         alice.Connection.Send(new ChatSendMessage { Text = "can anyone hear me" }.Write());
         Tick(server, 2, alice, dm);
         Assert.DoesNotContain(dm.Chat, c => c.Text == "can anyone hear me");
+    }
+
+    /// <summary>Requests 387, 388, 389: the DM's object edits, area environment and jump-to / copy / count.</summary>
+    [DataFact]
+    public void TheDmEditsObjectsTheAreaAndMovesPeople()
+    {
+        var (world, server) = MakeServer();
+        var dm = Join(server, "Dana", dm: true, password: "secret");
+        var alice = Join(server, "Alice");
+        Tick(server, 3, dm, alice);
+        var avatar = world.Get<Creature>(dm.Me)!;
+        var area = avatar.Area!;
+        var npc = Npc(world, area);
+        void Do(object data) { dm.Request("dm-action", data); Tick(server, 2, dm); }
+
+        // 387
+        Do(new { action = "set-faction", target = npc.Id, value = 2 });
+        Assert.Equal(world.Factions.StandardFaction(2), npc.Faction);
+        Do(new { action = "set-tag", target = npc.Id, name = "dm edit-1" });
+        Assert.Equal("dmedit1", npc.Tag);
+        Do(new { action = "set-local", target = npc.Id, name = "a", type = "int", text = "7" });
+        Do(new { action = "set-local", target = npc.Id, name = "b", type = "string", text = "hi" });
+        Do(new { action = "set-local", target = npc.Id, name = "c", type = "float", text = "1.5" });
+        Assert.Equal(7, npc.Locals.Ints["a"]);
+        Assert.Equal("hi", npc.Locals.Strings["b"]);
+        Assert.Equal(1.5f, npc.Locals.Floats["c"]);
+        Do(new { action = "set-local", target = npc.Id, name = "a", type = "delete", text = "" });
+        Assert.False(npc.Locals.Ints.ContainsKey("a"));
+        Do(new { action = "set-local", target = npc.Id, name = "x", type = "int", text = "nope" });
+        Assert.False(npc.Locals.Ints.ContainsKey("x"));
+        Do(new { action = "set-appearance", target = npc.Id, value = 6, scale = 2.0 });
+        Assert.Equal(6, npc.AppearanceType);
+        Assert.Equal(2f, npc.VisualTransforms![(0, 10)].To);
+        Do(new { action = "set-reputation", target = alice.Me, value = 2, amount = 5 });
+        Assert.Equal(5, world.Factions.Standing(world.Factions.StandardFaction(2), world.Get<Creature>(alice.Me)!));
+        Do(new { action = "set-faction", target = alice.Me, value = 1 });                         // never a player
+        Assert.NotEqual(world.Factions.StandardFaction(1), world.Get<Creature>(alice.Me)!.Faction);
+
+        // 389
+        Do(new { action = "give-item", target = npc.Id, resref = "nw_it_mpotion001", count = 3 });
+        Assert.Equal(3, world.Inventory.Items(npc).Where(i => i.ResRef == "nw_it_mpotion001").Sum(i => i.StackSize));
+        var at = avatar.Position + new Vector3(0, 1.5f, 0);                                       // on the walkmesh: 3,3 off the start is outside the area's ground
+        Do(new { action = "copy", target = npc.Id, pos = new[] { at.X, at.Y, at.Z } });
+        var copy = Assert.Single(world.ByTag("dmedit1").OfType<Creature>(), c => c != npc);
+        Assert.Equal("hi", copy.Locals.Strings["b"]);
+        var alicePc = world.Get<Creature>(alice.Me)!;
+        Assert.NotNull(area.Walkmesh.HighestGround(at.X + 1, at.Y + 1));
+        Do(new { action = "jump-to", target = alice.Me, pos = new[] { at.X + 1, at.Y + 1, at.Z } });
+        Tick(server, 3, dm, alice);
+        Assert.True(Vector3.Distance(alicePc.Position with { Z = 0 }, new Vector3(at.X + 1, at.Y + 1, 0)) < 1f);
+
+        // 388
+        Do(new { action = "set-time-scale", value = 5 });
+        Assert.Equal(5, world.Clock.MinutesPerHour);
+        Do(new { action = "set-time-scale", value = 0 });
+        Assert.True(world.Clock.Paused);
+        int minute = world.Clock.Minute;
+        world.Step(30f);
+        Assert.Equal(minute, world.Clock.Minute);
+        Do(new { action = "set-time-scale", value = 2 });
+        Assert.False(world.Clock.Paused);
+        Do(new { action = "set-fog", type = 0, amount = 40, color = 0x808080 });
+        var env = AreaSettings.Of(world, area);
+        Assert.Equal((40, 40), (env.SunFog, env.MoonFog));
+        Do(new { action = "set-ambient", type = 2, color = 0xFF0000 });
+        Assert.Equal(0xFFu << 0, (uint)area.Are.GetInt("SunAmbientColor") & 0xFF);              // red is stored as the file does: swapped
+        Do(new { action = "set-sound", day = 3, night = 4, volume = 50, play = 0 });
+        Assert.Equal((3, 4, 50, false), (env.AmbientDay, env.AmbientNight, env.AmbientDayVolume, env.AmbientPlaying));
+        dm.Notifies.Clear();
+        Do(new { action = "reload-area" });
+        Assert.Contains(dm.Notifies, n => n.Kind == "area-reload");
+
+        // Players cannot.
+        alice.Request("dm-action", new { action = "set-tag", target = npc.Id, name = "nope" });
+        Tick(server, 2, alice);
+        Assert.Equal("dmedit1", npc.Tag);
     }
 }

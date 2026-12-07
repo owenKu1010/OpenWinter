@@ -87,11 +87,13 @@ public static class ActionCatalog
 
     public const string StopAttack = "stop_attack";
     public const string MoveForward = "move_forward", MoveBack = "move_back", MoveLeft = "move_left", MoveRight = "move_right", TurnLeft = "turn_left", TurnRight = "turn_right", Walk = "walk";
+    /// <summary>WASD mode's keys: camera-relative, they replace the six classic movement actions while that mode is on.</summary>
+    public const string WasdForward = "wasd_forward", WasdBack = "wasd_back", WasdLeft = "wasd_left", WasdRight = "wasd_right", ThirdPerson = "third_person";
     public const string CameraLeft = "camera_left", CameraRight = "camera_right", CameraUp = "camera_up", CameraDown = "camera_down", ZoomIn = "camera_zoom_in", ZoomOut = "camera_zoom_out";
     public const string ZoomInFull = "camera_zoom_in_full", ZoomOutFull = "camera_zoom_out_full", CameraUpFull = "camera_up_full", CameraDownFull = "camera_down_full", CameraMode = "camera_mode";
     public const string Attack = "attack", ToggleStance = "toggle_stance", Gesture = "gesture", Rest = "rest", Stealth = "stealth", Detect = "detect", HighlightObjects = "highlight_objects", Pause = "pause";
     public const string RadialSelf = "radial_self", RadialBack = "radial_back";
-    public const string Inventory = "inventory", Character = "character", Journal = "journal", Map = "map", Spellbook = "spellbook", PlayerList = "player_list", QuickChat = "quick_chat", SaveLoad = "save_load", Options = "options", Chat = "chat", QuickCast = "quick_cast", ClassPanel = "class_panel";
+    public const string Inventory = "inventory", Character = "character", Journal = "journal", Map = "map", Spellbook = "spellbook", PlayerList = "player_list", DmBoard = "dm_board", QuickChat = "quick_chat", SaveLoad = "save_load", Options = "options", Chat = "chat", QuickCast = "quick_cast", ClassPanel = "class_panel", Abilities = "abilities";
     public const string InventoryPrevious = "inventory_previous", InventoryNext = "inventory_next", ToggleGui = "toggle_gui", ToggleKeyhole = "toggle_keyhole";
     public const string QuickSave = "quicksave", QuickLoad = "quickload", Screenshot = "screenshot", GameMenu = "game_menu";
     public const string QuickbarRow2 = "quickbar_row_2", QuickbarRow3 = "quickbar_row_3";
@@ -110,6 +112,12 @@ public static class ActionCatalog
         (RadialDirection.W, "Kp4", "left"), (RadialDirection.NW, "Kp7", "top left"),
     ];
 
+    static bool IsWasd(string id) => id is WasdForward or WasdBack or WasdLeft or WasdRight;
+    static bool IsClassicMove(string id) => id is MoveForward or MoveBack or MoveLeft or MoveRight or TurnLeft or TurnRight;
+
+    /// <summary>The WASD-mode keys and the classic movement keys are never live together (a setting picks one set), so sharing a key is no conflict.</summary>
+    public static bool NeverTogether(string a, string? b) => b != null && (IsWasd(a) && IsClassicMove(b) || IsWasd(b) && IsClassicMove(a));
+
     static KeyBind K(string key, bool ctrl = false) => new(key, ctrl);
 
     public static readonly IReadOnlyList<ActionDef> All = Build();
@@ -126,6 +134,11 @@ public static class ActionCatalog
             new(MoveLeft, "Strafe left", "Movement", [K("Q")]),
             new(MoveRight, "Strafe right", "Movement", [K("E")]),
             new(Walk, "Walk (hold)", "Movement", [K("Shift")]),
+            // Ours: WASD relative to the camera (Options, Gameplay, Movement keys). While it is on, the keys above do nothing.
+            new(WasdForward, "WASD mode: forward", "Movement", [K("W")]),
+            new(WasdBack, "WASD mode: backward", "Movement", [K("S")]),
+            new(WasdLeft, "WASD mode: left", "Movement", [K("A")]),
+            new(WasdRight, "WASD mode: right", "Movement", [K("D")]),
 
             new(CameraLeft, "Rotate camera left", "Camera", [K("Left")]),
             new(CameraRight, "Rotate camera right", "Camera", [K("Right")]),
@@ -138,6 +151,8 @@ public static class ActionCatalog
             new(CameraUpFull, "Camera up full", "Camera", [K("Insert")]),
             new(CameraDownFull, "Camera down full", "Camera", [K("Delete")]),
             new(CameraMode, "Toggle camera mode", "Camera", [K("KpMultiply")]),
+            // Ours: WASD + driving camera + mouse look (Alt held frees the mouse). Takes nothing from the original.
+            new(ThirdPerson, "True third-person mode (WASD + mouse look)", "Camera", [K("KpDivide")]),
 
             new(Attack, "Attack", "Actions", [K("Y")]),
             new(ToggleStance, "Combat stance", "Actions", [K("X")]),
@@ -161,8 +176,11 @@ public static class ActionCatalog
             new(Map, "Map", "Windows", [K("M")]),
             new(Spellbook, "Spellbook", "Windows", [K("B")]),
             new(QuickCast, "Quick cast", "Windows", [K("F")]),
-            new(ClassPanel, "Class abilities", "Windows", [K("K")]),
+            new(Abilities, "Abilities (feats, skills, items, emotes)", "Windows", [K("K")]),
+            new(ClassPanel, "Class abilities", "Windows", [K("L")]),
             new(PlayerList, "Player list (PvP)", "Windows", [K("P")]),
+            // Ours: the DM tool board. The original has no DM interface for players, so this takes nothing from it.
+            new(DmBoard, "DM tool board", "Windows", [K("D", ctrl: true)]),
             new(QuickChat, "Quick chat", "Windows", [K("V")]),
             new(Options, "Options", "Windows", [K("O")]),
             new(SaveLoad, "Save / Load", "Windows", []),
@@ -207,7 +225,7 @@ public sealed class BindingSet
 
     /// <summary>The action (other than <paramref name="except"/>) a key is bound to, if any.</summary>
     public string? Owner(KeyBind bind, string? except = null) =>
-        ActionCatalog.All.FirstOrDefault(a => a.Id != except && Get(a.Id).Contains(bind))?.Id;
+        ActionCatalog.All.FirstOrDefault(a => a.Id != except && !ActionCatalog.NeverTogether(a.Id, except) && Get(a.Id).Contains(bind))?.Id;
 
     /// <summary>
     /// Binds a key to an action's slot (null clears it). The key is taken away from any other action
@@ -225,7 +243,7 @@ public sealed class BindingSet
             if (owner != null && ActionCatalog.Find(owner) is { Rebindable: false }) return null;
             foreach (var other in ActionCatalog.All)
             {
-                if (other.Id == action || !Get(other.Id).Contains(bind)) continue;
+                if (other.Id == action || ActionCatalog.NeverTogether(other.Id, action) || !Get(other.Id).Contains(bind)) continue;
                 Set(other.Id, Get(other.Id).Where(b => b != bind).ToList());
                 displaced.Add(other.Id);
             }
@@ -257,7 +275,7 @@ public sealed class BindingSet
         for (int i = 0; i < all.Count; i++)
             foreach (var bind in Get(all[i].Id))
                 for (int j = i + 1; j < all.Count; j++)
-                    if (Get(all[j].Id).Contains(bind)) result.Add((all[i].Id, all[j].Id, bind));
+                    if (!ActionCatalog.NeverTogether(all[i].Id, all[j].Id) && Get(all[j].Id).Contains(bind)) result.Add((all[i].Id, all[j].Id, bind));
         return result;
     }
 }

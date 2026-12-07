@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Progression;
@@ -10,11 +11,12 @@ namespace OpenWinter.Game.Progression;
 /// Class (Level empty: every level), with Feat if given, Count extra spells known for a casting class, chosen from Lists
 /// (spells.2da columns; OWN or empty: the learner's own list; *: every class list), up to MaxLevel and the highest level
 /// the learner casts, of one of the School letters or with one of the Descriptor bits (prc_spells.2da) when either is
-/// given. A spell off the learner's list is learnt at its lowest level there and stays on the list (Hellbred, Exalted
+/// given; optional MinLevel (the lowest spell level) and Highest (1: only spells of exactly the highest level, MaxLevel and what the learner casts taken in). A spell off the learner's list is learnt at its lowest level there and stays on the list (Hellbred, Exalted
 /// Arcanist).</item>
 /// <item>fork_extraslot.2da (Class, Level, Count, CountArcane, MinSpellLevel, HighestOnce): at a level of Class, Count
 /// extra slots (CountArcane for an arcane class) for one casting class that casts MinSpellLevel, each at a level the
-/// player picks, at most one at the highest level when HighestOnce. The first choice fixes the class (Wonderworker).</item>
+/// player picks, at most one at the highest level when HighestOnce. The first choice fixes the class (Wonderworker).
+/// Request 401/402 add Feat (only with that feat) and OnlyFeatSpells 1 (a slot at exactly MinSpellLevel, for that feat's fork_spelllist spells only).</item>
 /// </list>
 /// </summary>
 public static partial class ProgressionRules
@@ -77,13 +79,18 @@ public static partial class ProgressionRules
                     level[sp] = mine >= 0 ? mine : low;
                 }
 
+            int minLevel = Math.Max(0, t.GetInt(row, "MinLevel", 0));   // request 456, 7
+            // request 456, 11 (Universal Spells): AsSchool, a school letter: what is chosen counts as that school for this character
+            // for good, and may be a spell of a barred school or one already known.
+            string asSchool = t.Get(row, "AsSchool").Trim() is { Length: > 0 } letter && letter != "****" ? letter : "";
+            bool highest = t.GetInt(row, "Highest", 0) != 0;
             var pick = new ExtraSpellPick { Row = row, LearnInto = learner, MaxLevel = max };
             int available = 0;
             foreach (var (sp, l) in level.OrderBy(k => k.Value).ThenBy(k => k.Key))
             {
-                if (l > max || !Spells.SpellTable.Exists(w, sp) || spells.GetInt(sp, "UserType", 1) != 1) continue;
-                if (lc.KnownSpells.Any(k => k.Contains(sp)) || chosenAll.Contains(sp)) continue;
-                if (!PickMatches(w, sp, schools, descriptor) || !ForkSchools.MayLearn(w, s, learner, sp)) continue;
+                if (l > max || l < minLevel || (highest && l != max) || !Spells.SpellTable.Exists(w, sp) || spells.GetInt(sp, "UserType", 1) != 1) continue;
+                if (asSchool.Length == 0 && lc.KnownSpells.Any(k => k.Contains(sp)) || chosenAll.Contains(sp)) continue;
+                if (!PickMatches(w, sp, schools, descriptor) || asSchool.Length == 0 && !ForkSchools.MayLearn(w, s, learner, sp)) continue;
                 (pick.Choices.TryGetValue(l, out var list) ? list : pick.Choices[l] = new List<int>()).Add(sp);
                 available++;
             }
@@ -101,7 +108,8 @@ public static partial class ProgressionRules
                 if (l < 0) { plan.Errors.Add(new("extra-spells", $"{SpellName(w, sp)} can't be learnt as an extra spell now.")); continue; }
                 if (++took > pick.Count) continue;
                 if (CreatureRules.SpellLevelFor(w, s, learner, sp) < 0) ForkSpellLists.RecordPicked(s, learner, sp, l);
-                lc.KnownSpells[l].Add(sp);
+                if (!lc.KnownSpells[l].Contains(sp)) lc.KnownSpells[l].Add(sp);
+                if (asSchool.Length > 0) Spells.SpellTable.SetSchool(s, sp, asSchool);
             }
             if (took > pick.Count) plan.Errors.Add(new("extra-spells", $"Only {pick.Count} extra spell(s) can be learnt."));
             else if (took < pick.Count) plan.Errors.Add(new("extra-spells", $"Choose {pick.Count - took} more extra spell(s)."));
@@ -126,8 +134,22 @@ public static partial class ProgressionRules
     {
         var t = w.Resources.TwoDA("fork_extraslot");
         var rows = new List<int>();
+        var granted = ForkVariants.GrantedFeats(w, s, ch.Class, cc.Level);
         for (int row = 0; row < t.RowCount; row++)
-            if (t.GetInt(row, "Class", -1) == ch.Class && (t.Get(row, "Level").Length == 0 || t.GetInt(row, "Level") == cc.Level)) rows.Add(row);
+        {
+            if (t.GetInt(row, "Class", -1) != ch.Class || t.Get(row, "Level").Length != 0 && t.GetInt(row, "Level") != cc.Level) continue;
+            // request 401/402: Feat = only with that feat (held, or given by a variant taken now)
+            if (t.GetInt(row, "Feat", -1) is >= 0 and var feat && !CreatureRules.HasFeat(w, s, feat, ignoreUses: true) && !granted.Contains(feat)) continue;
+            // OnlyFeatSpells 1: a slot at exactly MinSpellLevel, kept for that feat's fork_spelllist spells, nothing for the player to choose
+            if (t.GetInt(row, "OnlyFeatSpells", 0) == 1 && t.GetInt(row, "Feat", -1) is >= 0 and var only)
+            {
+                if (CreatureRules.IsSpellCaster(w, ch.Class) && t.GetInt(row, "MinSpellLevel") is >= 0 and <= 9 and var lv)
+                    for (int i = 0; i < Math.Max(1, t.GetInt(row, "Count", 1)); i++) plan.FeatSlots.Add((ch.Class, lv, only));
+                continue;
+            }
+            rows.Add(row);
+        }
+        foreach (var (fc, fl, ff) in plan.FeatSlots) ForkSpellLists.RecordFeatSlot(s, fc, fl, ff);
         if (rows.Count == 0)
         {
             if (ch.ExtraSlots.Count > 0 || ch.ExtraSlotClass >= 0) plan.Errors.Add(new("extra-slots", "This level gives no extra spell slots."));
@@ -168,8 +190,9 @@ public static partial class ProgressionRules
     }
 
     /// <summary>Takes the level's extra spells known and extra slots (<see cref="LevelApplier"/>), as the plan worked them out.</summary>
-    internal static void ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
+    internal static ExtrasTaken ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
     {
+        var taken = new ExtrasTaken();
         for (int i = 0; i < plan.ExtraSpellPicks.Count && i < ch.ExtraSpells.Count; i++)
         {
             var pick = plan.ExtraSpellPicks[i];
@@ -179,11 +202,48 @@ public static partial class ProgressionRules
             {
                 int l = pick.Choices.FirstOrDefault(k => k.Value.Contains(sp), new(-1, new())).Key;
                 if (l < 0) continue;
-                if (CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
+                bool off = CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0;
+                if (off) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
                 learn(into, l, sp);
+                taken.Spells.Add((pick.LearnInto, sp, l, off));
             }
         }
         if (plan.ExtraSlots is { Target: >= 0 } xs)
-            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count));
+        {
+            bool first = ForkSpellLists.SlotTarget(c, ch.Class) < 0;
+            var levels = ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count).ToList();
+            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, levels);
+            taken.SlotClass = xs.Target; taken.SlotRaiser = ch.Class; taken.SlotFirst = first; taken.Slots.AddRange(levels);
+        }
+        foreach (var (fc, fl, ff) in plan.FeatSlots)
+        {
+            ForkSpellLists.RecordFeatSlot(c, fc, fl, ff);
+            taken.FeatSlots.Add((fc, fl, ff));
+        }
+        return taken;
+    }
+
+    /// <summary>What a level took by fork_spellpick and fork_extraslot, written on the level's history entry so taking the level back can give it back.</summary>
+    internal sealed class ExtrasTaken
+    {
+        public readonly List<(int Class, int Spell, int Level, bool Off)> Spells = new();
+        public int SlotClass = -1, SlotRaiser = -1;
+        public bool SlotFirst;
+        public readonly List<int> Slots = new();
+        /// <summary>Feat-only slots (fork_extraslot OnlyFeatSpells): class, spell level, feat.</summary>
+        public readonly List<(int Class, int Level, int Feat)> FeatSlots = new();
+
+        public const string FeatSlotsField = "OwExtraFeatSlots";
+        public const string SpellsField = "OwExtraSpells", SlotClassField = "OwExtraSlotClass", SlotRaiserField = "OwExtraSlotRaiser", SlotFirstField = "OwExtraSlotFirst", SlotsField = "OwExtraSlots";
+
+        public void Write(GffStruct e)
+        {
+            if (Spells.Count > 0)
+                e.SetString(SpellsField, string.Join(" ", Spells.Select(s => $"{s.Class}:{s.Spell}:{s.Level}:{(s.Off ? 1 : 0)}")));
+            if (FeatSlots.Count > 0) e.SetString(FeatSlotsField, string.Join(" ", FeatSlots.Select(s => $"{s.Class}:{s.Level}:{s.Feat}")));
+            if (Slots.Count == 0) return;
+            e.SetInt(SlotClassField, SlotClass); e.SetInt(SlotRaiserField, SlotRaiser); e.SetInt(SlotFirstField, SlotFirst ? 1 : 0);
+            e.SetString(SlotsField, string.Join(" ", Slots));
+        }
     }
 }

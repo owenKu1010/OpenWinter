@@ -160,6 +160,7 @@ public partial class EditorScreen
         _code.AddThemeColorOverride("word_highlighted_color", Palette.AccentGlow);
         _code.AddThemeColorOverride("caret_color", Palette.AccentBright);
         _code.AddThemeColorOverride("selection_color", Palette.Accent with { A = 0.3f });
+        _code.GuttersDrawBreakpointsGutter = true;
         _code.TextChanged += ScriptTyped;
         _code.CaretChanged += RefreshScriptHint;
         _code.CodeCompletionRequested += OfferWords;
@@ -273,11 +274,13 @@ public partial class EditorScreen
             _drafts[name] = draft = new Draft { Name = item.Name, Stored = source.Text, Text = source.Text, CrLf = source.CrLf, Kind = source.Kind };
         }
         bool other = _script != draft;
+        if (other) SyncBreakpoints();
         _script = draft;
         Definitions();
         if (other)
         {
             LoadScriptText(draft.Text);
+            ShowBreakpoints();
             _code.ClearUndoHistory();
             ShowFindings([]);
         }
@@ -314,6 +317,7 @@ public partial class EditorScreen
     {
         if (!_scriptPanel.Visible) return;
         _scriptPanel.Visible = false;
+        SyncBreakpoints();
         _script = null;
         RefreshScriptTools();
         _view.GrabFocus();
@@ -640,19 +644,25 @@ public partial class EditorScreen
 
     // ---- compiling and storing ----
 
-    /// <summary>Compiles source bytes as the game would read them. Includes come from the module as it is now, then from the game.</summary>
-    (byte[]? Ncs, ScriptFinding? Finding) Compile(string name, byte[] source, string? changedName = null, byte[]? changed = null)
+    /// <summary>Where an include comes from: the changed one, then the module as it is now, then the game.</summary>
+    Func<string, string?> IncludeResolver(string? changedName = null, byte[]? changed = null, ModuleFile? from = null)
     {
-        if (_module == null) return (null, new ScriptFinding(name, 0, "no module"));
-        if (Definitions() is not { } defs) return (null, new ScriptFinding(name, 0, T("The game's nwscript.nss could not be read, so nothing can be compiled.")));
-        var module = _module;
-        string? Include(string inc)
+        var module = from ?? _module!;
+        return inc =>
         {
             byte[]? bytes = changedName != null && inc.Equals(changedName, StringComparison.OrdinalIgnoreCase) ? changed
                 : module.Archive.Find(inc, ScriptEdit.Nss) is { } item ? module.Archive.Read(item)
                 : Stage.Read(rm => rm.Read(inc, ResType.Nss));
             return bytes == null ? null : Aurora.Text.Windows1252.GetString(bytes);
-        }
+        };
+    }
+
+    /// <summary>Compiles source bytes as the game would read them. Includes come from the module as it is now, then from the game.</summary>
+    (byte[]? Ncs, ScriptFinding? Finding) Compile(string name, byte[] source, string? changedName = null, byte[]? changed = null)
+    {
+        if (_module == null) return (null, new ScriptFinding(name, 0, "no module"));
+        if (Definitions() is not { } defs) return (null, new ScriptFinding(name, 0, T("The game's nwscript.nss could not be read, so nothing can be compiled.")));
+        var Include = IncludeResolver(changedName, changed);
         try
         {
             byte[]? ncs = NssCompiler.Compile(Aurora.Text.Windows1252.GetString(source), name, defs, Include, out string error);

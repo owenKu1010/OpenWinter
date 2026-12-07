@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Spells;
@@ -60,4 +61,8 @@ public static class ForkDomainSpells
     /// <summary>One of the two domains grants the spell at exactly this level.</summary>
     public static bool Grants(World w, int domain1, int domain2, int level, int spell)
         => spell >= 0 && (Spell(w, domain1, level) == spell || Spell(w, domain2, level) == spell);
+
+    /// <summary>Request 416 (9): <see cref="Grants(World, int, int, int, int)"/> for a creature's class, counting the extra domains its variants give it (fork_variant DomainGive).</summary>
+    public static bool Grants(World w, Creature c, CreatureClass cc, int level, int spell)
+        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Spell(w, d, level) == spell);
 }

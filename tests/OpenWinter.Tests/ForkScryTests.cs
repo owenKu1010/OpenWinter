@@ -50,6 +50,18 @@ public class ForkScryTests
     }
 
     [DataFact]
+    public void NobodyCanScryIntoSigilFromOutsideButThoseInsideCan()
+    {
+        var (w, area, pc) = Make();
+        var outsider = new Creature { RulesInitialised = true, Name = new LocString("Far") };
+        var target = Person(w, area, "Target", 40);
+        Assert.False(ForkScry.Notify(w, outsider, target, Location.Invalid, 5, null));       // an ordinary area
+        area.Locals.Ints[ForkSigil.SigilLocal] = 1;
+        Assert.True(ForkScry.Notify(w, outsider, target, Location.Invalid, 5, null));        // Sigil: nothing looks in from outside
+        Assert.False(ForkScry.Notify(w, pc, target, Location.Invalid, 5, null));             // someone already in the city can
+    }
+
+    [DataFact]
     public void OnlyThoseWhoSeeTheInvisiblePerceiveASensor()
     {
         var (w, area, pc) = Make();
@@ -139,6 +151,48 @@ public class ForkScryTests
         Assert.False(sensor.IsDestroyed || sensor.Destroying);
         for (int i = 0; i <= ForkRemoteView.LingerSeconds; i++) w.Step(1f);
         Assert.True(sensor.IsDestroyed || sensor.Destroying);
+    }
+
+    [DataFact]
+    public void ThoseWhoNoticedASensorPerceiveItAndItsPowersAtItselfAreTheBodys()     // 接口 328
+    {
+        var (w, area, pc) = Make();
+        var view = ForkRemoteView.Of(w);
+        var sharp = Person(w, area, "Sharp", 41);
+        var plain = Person(w, area, "Plain", 42);
+        plain.Abilities[NwRules.AbilityInt] = 10;
+        var sensor = view.Start(pc, null, sharp.Location, 0)!;
+        sensor.Position = new Vector3(40.5f, 15, 0);
+        ForkRemoteView.Dice = () => 18;
+        try
+        {
+            Assert.True(view.Configure(pc, 20, 5, 7, 5));
+            view.Step(0.1f);
+        }
+        finally { ForkRemoteView.Dice = null; }
+        Assert.True(ForkRemoteView.Noticed(sharp, sensor));
+        Assert.False(ForkRemoteView.Noticed(plain, sensor));
+        var perception = w.System<PerceptionSystem>();
+        perception.Update(sharp);
+        perception.Update(plain);
+        Assert.Contains(sensor.Id, sharp.Society.Seen);                         // it may now be targeted
+        Assert.DoesNotContain(sensor.Id, sharp.Society.Heard);
+        Assert.DoesNotContain(sensor.Id, plain.Society.Seen);
+
+        // A power the sensor manifests at itself goes onto the body; one at another stays the sensor's.
+        sensor.Locals.Ints["OW_PSI_ML"] = 9;
+        pc.Locals.Ints["OW_PSI_PEN"] = 4;                                        // stale from an earlier power
+        var at = new OpenWinter.Game.Objects.SpellCastInfo { SpellId = 1, Target = sharp.Id };
+        Assert.Same(sensor, ForkRemoteView.OntoBody(w, sensor, at));
+        Assert.Equal(sharp.Id, at.Target);
+        var self = new OpenWinter.Game.Objects.SpellCastInfo { SpellId = 1, Target = sensor.Id };
+        Assert.Same(pc, ForkRemoteView.OntoBody(w, sensor, self));
+        Assert.Equal(pc.Id, self.Target);
+        Assert.Equal(pc.Area?.Id, self.TargetLocation.Area);
+        Assert.Equal(9, pc.Locals.Ints["OW_PSI_ML"]);
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_PSI_PEN"));
+        var own = new OpenWinter.Game.Objects.SpellCastInfo { SpellId = 1, Target = pc.Id };
+        Assert.Same(pc, ForkRemoteView.OntoBody(w, pc, own));                    // not a sensor: unchanged
     }
 
     [DataFact]
@@ -257,5 +311,51 @@ public class ForkScryTests
         Assert.Equal(4, ForkRangedWind.Of(alone, null));
         area.Locals.Ints[ForkRangedWind.AreaLocal] = -1;
         Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(alone, null));
+    }
+
+    [DataFact]
+    public void AShotThroughAZoneOfWindTakesItsWind()                                      // 接口 327
+    {
+        var (w, area, attacker) = Make();                                         // at x 30
+        var target = Person(w, area, "Target", 50);
+        var aside = new Placeable();
+        w.AddToArea(aside, area, new Vector3(40, 20, 0), 0, exact: true, enterEvent: false);
+        aside.Locals.Ints[ForkRangedWind.ZoneLocal] = 4;
+        aside.Locals.Floats[ForkRangedWind.ZoneRadiusLocal] = 3;                  // 5 m off the line
+        Assert.Equal(0, ForkRangedWind.Of(attacker, target));
+        aside.Locals.Floats[ForkRangedWind.ZoneRadiusLocal] = 5.5f;
+        Assert.Equal(4, ForkRangedWind.Of(attacker, target));
+        Assert.Equal(0, ForkRangedWind.Of(attacker, null));
+        var behind = Person(w, area, "Behind", 20);                               // the line from 30 to 20 misses it
+        Assert.Equal(0, ForkRangedWind.Of(attacker, behind));
+
+        var cloud = new AreaOfEffect { Radius = 2 };                              // its own shape, no radius local
+        w.AddToArea(cloud, area, new Vector3(45, 16, 0), 0, exact: true, enterEvent: false);
+        cloud.Locals.Ints[ForkRangedWind.ZoneLocal] = -1;
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(attacker, target));
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(target, attacker));
+        cloud.Position = new Vector3(45, 18, 0);
+        Assert.Equal(4, ForkRangedWind.Of(attacker, target));
+    }
+
+    [DataFact]
+    public void TheWindTakesSomeCreaturesAsSmallerOrBlowsThemAway()                         // 接口 323
+    {
+        var (w, area, pc) = Make();
+        pc.Size = 3;                                                              // Medium
+        Assert.Equal(ForkWindBlown.None, ForkWindBlown.Effect(pc, ForkWindBlown.Strong));
+        Assert.Equal(ForkWindBlown.Checked, ForkWindBlown.Effect(pc, ForkWindBlown.Severe));
+        Assert.Equal(ForkWindBlown.KnockedDown, ForkWindBlown.Effect(pc, ForkWindBlown.Windstorm));
+        Assert.Equal(ForkWindBlown.BlownAway, ForkWindBlown.Effect(pc, ForkWindBlown.Hurricane));
+        pc.Locals.Ints[ForkWindBlown.SizeLocal] = 2;                              // as Tiny
+        Assert.Equal(1, ForkWindBlown.Size(pc));
+        Assert.Equal(ForkWindBlown.KnockedDown, ForkWindBlown.Effect(pc, ForkWindBlown.Strong));
+        Assert.Equal(ForkWindBlown.BlownAway, ForkWindBlown.Effect(pc, ForkWindBlown.Severe));
+        pc.Locals.Ints.Remove(ForkWindBlown.SizeLocal);
+        pc.Locals.Ints[ForkWindBlown.BlownLocal] = 1;
+        Assert.Equal(ForkWindBlown.None, ForkWindBlown.Effect(pc, ForkWindBlown.Moderate));
+        Assert.Equal(ForkWindBlown.BlownAway, ForkWindBlown.Effect(pc, ForkWindBlown.Strong));
+        Assert.Equal(10, ForkWindBlown.SaveDc(ForkWindBlown.Strong));
+        Assert.Equal(30, ForkWindBlown.SaveDc(ForkWindBlown.Tornado));
     }
 }

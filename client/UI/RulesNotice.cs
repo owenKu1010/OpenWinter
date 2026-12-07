@@ -21,7 +21,7 @@ public partial class RulesNotice : Control
         "Races follow the books: darkvision has a range, races have their own land speeds, anyone can swim by Swim checks, water races dry out, winged races really fly, and characters feel their age.",
         "Monks and barbarians are faster by the book's feet per round; medium and heavy armour slow everyone but dwarves to two thirds.",
         "Clerics keep one slot of each level for a domain spell; good ones convert prepared spells into cures, evil ones into inflict spells, druids into summons.",
-        "Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a 16th-level monk's fists count as adamantine against golems.",
+        "Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a monk's fists count as magic from 4th level, lawful from 10th and adamantine from 16th.",
         "Combat: there is a 5-foot step; sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules; grapples go on round after round. Not every button is there yet.",
         "Skills have their tabletop uses; Tumble gives no AC, and Spellcraft no bonus on saves against spells.",
         "New familiars are the 3.5 ones where the module has them.",
@@ -35,6 +35,7 @@ public partial class RulesNotice : Control
 
     static readonly string[] Classic =
     {
+        "The new systems that replace PRC8's (psionics, incarnum and the like) are off by default: PRC8's own are played.",
         "Only the game's six metamagic feats, and casting as the game plays it.",
         "Spell Focus gives +2, +4 and +6, and spells reach as far as the game's table says.",
         "Known spells are exchanged as the game does it, and prestige classes add spell slots only.",

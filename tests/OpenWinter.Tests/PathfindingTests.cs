@@ -88,6 +88,10 @@ public class PathfindingTests
         Assert.Null(area.Walkmesh.GroundHeight(spot.X, spot.Y, 0, 0.9f)); // inside a footprint
         // Put it there directly (a jump moves creatures out of footprints; landing spots and scripts may not).
         pc.Position = spot;
+        // A footprint is not a rock face: no Climb check (random) may slow or stop the way out (the climbing view
+        // ignores footprints, so it once counted as one).
+        Assert.False(OpenWinter.Game.Rules.ForkClimb.Climbing(world, pc));
+        Assert.True(OpenWinter.Game.Movement.MaxSpeed(world, pc, out _) > 0);
         var open = new Vector3(36f, 32.8f, 0);
         Assert.NotNull(area.Walkmesh.GroundHeight(open.X, open.Y, 0, 0.9f));
         client.Send(new OpenWinter.Net.ActionRequestMessage { Action = OpenWinter.Net.ActionKind.MoveTo, Position = open }.Write());

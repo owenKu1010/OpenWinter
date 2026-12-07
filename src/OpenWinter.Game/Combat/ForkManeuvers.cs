@@ -35,11 +35,12 @@ public static class ForkManeuvers
         Kind.SunderWeapon or Kind.SunderShield or Kind.ImprovedSunder or Kind.RepairItem => PnpRule.Sunder,
         Kind.Trip or Kind.ImprovedTrip => PnpRule.Trip,
         Kind.Disarm or Kind.ImprovedDisarm => PnpRule.Disarm,
-        Kind.BullRush or Kind.ImprovedBullRush or Kind.Overrun or Kind.ImprovedOverrun => PnpRule.BullRushAndOverrun,
-        Kind.Charge or Kind.ChargeBullRush => PnpRule.Charge,
+        Kind.BullRush or Kind.ImprovedBullRush or Kind.Overrun or Kind.ImprovedOverrun or Kind.AwesomeBlow => PnpRule.BullRushAndOverrun,
+        Kind.Charge or Kind.ChargeBullRush or Kind.ShieldCharge => PnpRule.Charge,
         Kind.TotalDefense or Kind.FightDefensively => PnpRule.FightingDefensively,
         Kind.AidAnother => PnpRule.AidAnother,
-        Kind.ShieldBash or Kind.ImprovedShieldBash => PnpRule.ShieldBash,
+        Kind.ShieldBash or Kind.ImprovedShieldBash or Kind.ShieldSlam or Kind.ShieldWard => PnpRule.ShieldBash,
+        Kind.EarthsEmbrace or Kind.ScorpionsGrasp => PnpRule.Grapple,
         Kind.Feint or Kind.ImprovedFeint => PnpRule.Feint,
         _ => null,
     };
@@ -105,6 +106,10 @@ public static class ForkManeuvers
     /// </summary>
     public static bool Use(World w, Creature c, int feat, uint target, int sub = 0)
     {
+        // A feat that fork_breath.2da gives a breath that grows with Hit Dice (request 426).
+        if (w.System<CombatSystem>().BreathByFeat(c, feat, sub, target)) return true;
+        // A feat that fork_specialatk.2da gives an area attack (a dragon's crush, tail sweep; request 403).
+        if (sub == 0 && w.System<CombatSystem>().SpecialAttackByFeat(c, feat, target)) return true;
         var kind = KindOf(w, feat, sub);
         if (IsPassive(kind)) return false;
         bool played = Played(w, kind);

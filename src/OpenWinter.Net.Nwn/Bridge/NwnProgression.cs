@@ -349,10 +349,12 @@ public sealed class NwnProgression(NwnRules rules, Action<NwnMessage> send)
                 Added = [.. ch.Spells.GetValueOrDefault(l, []).Select(s => (uint)s)],
                 Removed = [],
             })],
+            // A level that offers the associate again (a wizard's every level) and keeps the one the character has:
+            // nwmain sends its kind with the name left empty (recorded), not the name the server gave it.
             FamiliarCreatureType = plan.PickFamiliar && ch.Familiar >= 0 ? ch.Familiar : c.FamiliarType,
-            FamiliarName = plan.PickFamiliar && ch.Familiar >= 0 ? ch.FamiliarName : c.FamiliarName,
+            FamiliarName = plan.PickFamiliar ? ch.FamiliarName : c.FamiliarName,
             AnimalCompanionCreatureType = plan.PickCompanion && ch.Companion >= 0 ? ch.Companion : c.CompanionType,
-            AnimalCompanionName = plan.PickCompanion && ch.Companion >= 0 ? ch.CompanionName : c.CompanionName,
+            AnimalCompanionName = plan.PickCompanion ? ch.CompanionName : c.CompanionName,
         };
         var existing = c.Classes.FirstOrDefault(k => k.Class == ch.Class);
         m.Domain1 = (byte)Math.Max(0, plan.PickDomains ? ch.Domain1 : existing?.Domain1 ?? 0);

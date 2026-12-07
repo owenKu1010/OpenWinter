@@ -125,6 +125,16 @@ public static class ItemTooltip
         public string? Hint;
     }
 
+    /// <summary>The weight class of armour in the interface language (the server sends it as an English word).</summary>
+    static string ArmourWeight(string weight) => weight switch
+    {
+        "Clothing" => UiLanguage.T("Clothing (armour)"),
+        "Light" => UiLanguage.T("Light (armour)"),
+        "Medium" => UiLanguage.T("Medium (armour)"),
+        "Heavy" => UiLanguage.T("Heavy (armour)"),
+        _ => UiLanguage.T(weight),
+    };
+
     const int Width = 310;
 
     public static Control Build(ItemEntry item, ClientContent? content, Extra? extra = null) => TooltipCard.Wrap(Content(item, content, extra));
@@ -152,14 +162,19 @@ public static class ItemTooltip
         head.AddChild(titles);
         titles.AddChild(ItemUi.NameLabel(item, 17, Width - 66));
         var sub = new List<string>();
-        if (info?.Type is { Length: > 0 } type) sub.Add(info.HasArmor && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield" ? $"{aw} {type.ToLowerInvariant()}" : type);
+        if (info?.Type is { Length: > 0 } type)
+            sub.Add(info.HasArmor && info.ArmorName.Length > 0
+                ? info.ArmorWeight is { Length: > 0 } kind && kind != "Shield" ? $"{info.ArmorName} · {ArmourWeight(kind)}" : info.ArmorName
+                : info.HasArmor && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield" ? $"{ArmourWeight(aw)} {type.ToLowerInvariant()}" : type);
         if (item.Stack > 1) sub.Add(info?.MaxStack > 1 ? $"Stack {item.Stack} / {info.MaxStack}" : $"Stack {item.Stack}");
         if (sub.Count > 0) titles.AddChild(Ui.Text(string.Join("  ·  ", sub), Ui.TextStyle.Small));
-        if (info?.Plot == true || !item.Identified)
+        if (info?.Plot == true || !item.Identified || info?.ArmorExotic == true || info?.ArmorDruid == true)
         {
             var tags = Ui.HBox(6);
             if (info?.Plot == true) tags.AddChild(Tag("PLOT", Palette.Plot));
             if (!item.Identified) tags.AddChild(Tag("UNIDENTIFIED", Palette.TextSecondary));
+            if (info?.ArmorExotic == true) tags.AddChild(Tag("EXOTIC", Palette.Warning));
+            if (info?.ArmorDruid == true) tags.AddChild(Tag("DRUID", Palette.AccentBright));
             titles.AddChild(tags);
         }
 

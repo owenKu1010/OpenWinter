@@ -16,6 +16,10 @@ namespace OpenWinter.Client.UI;
 public partial class DialogPanel : Control
 {
     public Action<int>? Reply;
+    /// <summary>Opens the Curio Bazaar (request 435), for the handbook's shop card when the server runs it.</summary>
+    public Action? OpenBazaar;
+    /// <summary>Opens the dragonblood rebirth (request 425), a card of the handbook's "Your character" under the tabletop rules.</summary>
+    public Action? OpenDragonRite;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>
@@ -35,6 +39,7 @@ public partial class DialogPanel : Control
     Label _monogram = null!, _speaker = null!;
     RichTextLabel _text = null!;
     VBoxContainer _replies = null!;
+    ScrollContainer _replyScroll = null!;
     readonly List<int> _indexes = new();
     Tween? _reveal;
     bool _revealing;
@@ -93,11 +98,17 @@ public partial class DialogPanel : Control
         column.AddChild(_text);
         _replies = Ui.VBox(1);
         _replies.MouseFilter = MouseFilterEnum.Ignore;
-        column.AddChild(Ui.Pad(_replies, -12, 18, 0, 0));
+        // A long list (the crafting-skills hub's 24 lines) scrolls instead of running off the top of the screen.
+        _replyScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _replies.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _replyScroll.AddChild(_replies);
+        column.AddChild(Ui.Pad(_replyScroll, -12, 18, 0, 0));
 
         Resized += Layout;
         Layout();
         Visible = false;
+        ListenForRites();
+        ListenForRiteChoices();
     }
 
     Control BuildPortrait()
@@ -161,6 +172,7 @@ public partial class DialogPanel : Control
     /// <summary>Darkens the bottom of the screen from a little above the conversation, and the top edge slightly.</summary>
     void DrawScrim()
     {
+        if (DrawRiteScrim()) return;
         var s = _scrim.Size;
         float top = Math.Clamp(_content.Position.Y - 120, 0, s.Y);
         var ink = new Color(0.015f, 0.016f, 0.024f);
@@ -175,11 +187,16 @@ public partial class DialogPanel : Control
         _scrim.DrawPolygon([new(0, 0), new(s.X, 0), new(s.X, 96), new(0, 96)], [shade, shade, clear, clear]);
     }
 
+    DialogMessage? _step;
+
     public void ShowStep(DialogMessage m)
     {
+        _step = m.Ended ? null : m;
         if (m.Ended) { EndConversation(); return; }
         bool opening = !Visible;
         Visible = true;
+        if (InRite) { ShowRite(m, opening); return; }
+        HideRite();
         _speaker.Text = m.SpeakerName.Length > 0 ? m.SpeakerName : "—";
         SetPortrait(m);
         _text.Text = Markup(ChatPhrases.Dialog(m.Text, UiLanguage.T));
@@ -212,6 +229,8 @@ public partial class DialogPanel : Control
         _revealing = false;
         Visible = false;
         _speakerId = 0;
+        _riteKind = _riteTitle = "";
+        HideRite();
     }
 
     void FinishReveal()
@@ -261,6 +280,16 @@ public partial class DialogPanel : Control
             _indexes.Add(choice);
             n++;
         }
+        _replyScroll.ScrollVertical = 0;
+        Callable.From(FitReplies).CallDeferred();
+        GetTree().CreateTimer(0.05).Timeout += FitReplies;   // once the rows have wrapped
+    }
+
+    void FitReplies()
+    {
+        if (!IsInstanceValid(this)) return;
+        float most = Math.Max(160, GetViewportRect().Size.Y * 0.5f);
+        _replyScroll.CustomMinimumSize = new Vector2(0, Math.Min(_replies.GetCombinedMinimumSize().Y, most));
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -280,16 +309,43 @@ public partial class DialogPanel : Control
         }
         // In cutscene mode Esc doesn't end the conversation: it is the cutscene's (CutsceneAbortInput), as on the
         // original (visual scene cutsceneconvo).
-        else if (key == Key.Escape && !_cutscene) { Reply?.Invoke(-1); GetViewport().SetInputAsHandled(); }
+        // A rite (PRC8's conversations, the handbook) leaves by its own 离开: aborted, it would open again.
+        else if (key == Key.Escape && !_cutscene) { Reply?.Invoke(_rite is { Visible: true } && LeaveChoice() is { } leave ? leave : -1); GetViewport().SetInputAsHandled(); }
+    }
+
+    /// <summary>
+    /// A window of the game's own opened over the conversation (the workshop): the conversation ends, as Esc would, so the
+    /// window isn't left under it with its buttons out of reach (the user, 12-06: "彈窗跳出的製作介面很難關掉 按鈕失靈").
+    /// </summary>
+    public void LeaveFor()
+    {
+        if (!Visible || _cutscene) return;
+        // The conversation's own way out when it has one: PRC8's conversations (the handbook) start again when
+        // aborted, so an Esc-like -1 left the handbook over the window.
+        Reply?.Invoke(LeaveChoice() ?? -1);
+        EndConversation();   // at once: the server's end comes a moment later
+    }
+
+    /// <summary>The reply that leaves the conversation (离开, Exit, End ...), if this step offers one.</summary>
+    int? LeaveChoice()
+    {
+        if (_step == null) return null;
+        string[] words = ["离开", "結束", "结束", "Exit", "Leave", "End"];
+        foreach (var (index, text) in _step.Replies)
+        {
+            string shown = ChatPhrases.Dialog(ParseReply(text).Text, UiLanguage.T).Trim().Trim('[', ']', '.', '。');
+            if (words.Any(w => shown.StartsWith(w, StringComparison.OrdinalIgnoreCase) && shown.Length <= w.Length + 5)) return index;
+        }
+        return null;
     }
 
     /// <summary>The middle of reply <paramref name="i"/> on screen, if shown (scripted captures).</summary>
-    public Vector2? ReplyPosition(int i) => _replies.GetChildOrNull<Control>(i) is { } c ? c.GetGlobalRect().GetCenter() : null;
+    public Vector2? ReplyPosition(int i) => (_rite is { Visible: true } ? _riteGrid.GetChildOrNull<Control>(i) : _replies.GetChildOrNull<Control>(i)) is { } c ? c.GetGlobalRect().GetCenter() : null;
 
     void Choose(int i)
     {
         if (_replies.GetChildOrNull<ReplyRow>(i) is { } row) row.Flash();
-        Reply?.Invoke(_indexes[i]);
+        Reply?.Invoke(_indexes[i]);   // a rite's tablets answer the same way
     }
 
     // ---- text

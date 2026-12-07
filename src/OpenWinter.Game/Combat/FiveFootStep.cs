@@ -20,6 +20,14 @@ public static class FiveFootStep
     public const float Reach = 1.524f, Round = 6f;
     const float TooShort = 0.05f;
 
+    /// <summary>Creature local: until when (whole seconds of world time) a step as a swift action is owed (a feat's two-weapon hit, fork_twoweapon SwiftStep).</summary>
+    public const string SwiftLocal = "OW_SWIFT_STEP";
+
+    /// <summary>Owes the creature a 5-foot step as a swift action for the rest of this round: it counts neither as the round's step nor as moving.</summary>
+    public static void GrantSwift(World w, Creature c) { c.Locals.Ints[SwiftLocal] = (int)Math.Ceiling(w.Time + Round); c.Locals.Touch(SwiftLocal); }
+
+    static bool SwiftOwed(World w, Creature c) => c.Locals.Ints.GetValueOrDefault(SwiftLocal) > w.Time;
+
     /// <summary>Whether the step holds the creature where it is for the rest of this round.</summary>
     public static bool Rooted(World w, Creature c) => c.InCombat && w.Time < c.StepRootUntil;
 
@@ -30,6 +38,7 @@ public static class FiveFootStep
         if (!pnp && !capricious) return "The classic rules have no 5-foot step.";
         if (c.IsDead || !c.Commandable || c.Area == null || Movement.MaxSpeed(w, c, out _, rooted: false) <= 0) return "You can't move.";
         if (pnp && w.System<CombatSystem>().Charged(c)) return "You can't take a 5-foot step in the round of a charge.";
+        if (pnp && SwiftOwed(w, c)) return null;                                                // a swift-action step ignores the round's movement
         int taken = w.Time - c.StepRoundStart < Round ? c.StepsThisRound : 0;
         if (taken >= (pnp && capricious ? 2 : 1)) return "You have already taken your 5-foot step this round.";
         if (pnp && c.InCombat && w.Time - c.LastWalkAt < Round) return "You have already moved this round.";
@@ -56,6 +65,7 @@ public static class FiveFootStep
             if (c.HasPlayer) w.Output?.SendMessage(c, why);
             return false;
         }
+        if (w.Pnp(PnpRule.FiveFootStep) && SwiftOwed(w, c)) { c.Locals.Ints.Remove(SwiftLocal); c.Locals.Touch(SwiftLocal); return true; }   // swift: not the round's step
         if (w.Time - c.StepRoundStart >= Round) { c.StepRoundStart = w.Time; c.StepsThisRound = 0; }
         c.StepsThisRound++;
         if (w.Pnp(PnpRule.FiveFootStep)) c.StepRootUntil = c.StepRoundStart + Round;

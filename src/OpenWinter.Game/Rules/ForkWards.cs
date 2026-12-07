@@ -30,7 +30,7 @@ public static class ForkWards
     public const string LocalTags = "OW_WARD_TAGS", LocalPrefix = "OW_WARD_", TagLocal = "OW_WARD_TAG", OwnerLocal = "OW_WARD_OWNER";
     /// <summary>NWNX event on the barred creature found inside: TAG, OWNER. Not skippable.</summary>
     public const string Event = "OW_ON_WARD_INSIDE";
-    public const int AnyAlign = 0, Evil = 1, NotGood = 2, Good = 3, NotEvil = 4;
+    public const int AnyAlign = 0, Evil = 1, NotGood = 2, Good = 3, NotEvil = 4, Chaotic = 5, Lawful = 6, NotChaotic = 7, NotLawful = 8;
     const float Foot = 0.3048f;
 
     public sealed class Ward
@@ -62,13 +62,17 @@ public static class ForkWards
             if (c == owner || c.IsDead || c.Master == owner.Id) return false;
             if (Race >= 0 && c.Race != Race) return false;
             if (MaxHD > 0 && c.TotalLevel >= MaxHD) return false;
-            if (SummonedOnly && c.AssociateType != AssociateService.Summoned) return false;
+            if (SummonedOnly && !Combat.CombatSystem.Conjured(c)) return false;
             return Align switch
             {
                 Evil => c.GoodEvil <= 30,
                 NotGood => c.GoodEvil < 70,
                 Good => c.GoodEvil >= 70,
                 NotEvil => c.GoodEvil > 30,
+                Chaotic => c.LawfulChaotic <= 30,
+                NotLawful => c.LawfulChaotic < 70,
+                Lawful => c.LawfulChaotic >= 70,
+                NotChaotic => c.LawfulChaotic > 30,
                 _ => true,
             };
         }
@@ -149,6 +153,36 @@ public static class ForkWards
                     return owner;
         }
         return null;
+    }
+
+    /// <summary>The circles (centre, metres) of the wards that bar the creature, for its path to go round (request 122; PnP only). A circle that holds the creature is left out.</summary>
+    public static List<(Vector2 Centre, float Radius)>? Circles(World w, Creature c)
+    {
+        if (c.Area == null || !Combat.ForkClassRules.Pnp(w)) return null;
+        var owners = Owners(w);
+        if (owners.Count == 0) return null;
+        List<(Vector2, float)>? list = null;
+        foreach (var owner in owners)
+        {
+            if (owner.Area != c.Area || owner is Creature { IsDead: true }) continue;
+            foreach (string tag in Tags(owner))
+                if (Get(owner, tag) is { } ward && !ward.Holds(owner, c.Position) && ward.Bars(owner, c))
+                    (list ??= new()).Add((new Vector2(owner.Position.X, owner.Position.Y), ward.Feet * Foot));
+        }
+        return list;
+    }
+
+    /// <summary>Whether a ward keeps <paramref name="attacker"/> from touching <paramref name="defender"/> (request 432): the defender stands in a circle that bars the attacker, wherever the attacker is. PnP only.</summary>
+    public static bool BlocksContact(World w, Creature attacker, Creature defender)
+    {
+        if (defender.Area == null || attacker.Area != defender.Area || !Combat.ForkClassRules.Pnp(w)) return false;
+        foreach (var owner in Owners(w))
+        {
+            if (owner.Area != defender.Area || owner is Creature { IsDead: true }) continue;
+            foreach (string tag in Tags(owner))
+                if (Get(owner, tag) is { SummonedOnly: true } ward && ward.Holds(owner, defender.Position) && ward.Bars(owner, attacker)) return true;
+        }
+        return false;
     }
 
     /// <summary>Once a second: barred creatures newly inside a ward get its event and script.</summary>

@@ -1,0 +1,7 @@
+2DA V2.0
+
+  Feat Str Con Will AC Fatigue Duration Trigger Ref AttackPenalty ExtraAttack Evasion
+0 28806 0 -4 -2 4 0 0 **** 2 -2 1 0
+1 28806 0 -2 -1 1 0 0 Class:0:11 0 0 0 0
+2 28806 0 -2 -1 1 0 0 Class:0:20 0 0 0 0
+3 28806 0 0 0 0 0 0 Class:0:14 0 0 0 2

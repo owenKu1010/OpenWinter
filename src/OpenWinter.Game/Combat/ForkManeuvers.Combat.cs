@@ -63,7 +63,10 @@ public sealed partial class CombatSystem
             return target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 ? "The target is too large." : HasKnockdown(target) ? "The target is already down." : null;
         if (kind == ForkManeuvers.Kind.Grapple) return GrappleRefusal(c, target);
         if (kind == ForkManeuvers.Kind.Disarm)
-            return DisarmedItem(target) is not { } held ? "The target holds no weapon." : !target.Disarmable || held.Plot ? "The target can't be disarmed." : null;
+            return DisarmedItem(target) is not { } held ? "The target holds no weapon."
+                : !target.Disarmable || held.Plot ? "The target can't be disarmed."
+                : OpenWinter.Game.Rules.ForkGear.LockedHand(target) ? "Its gauntlet is locked; the weapon stays in its hand."
+                : null;
         if (main == null || r.Stats(main).Type == 1) return "You need a slashing or bludgeoning weapon to sunder.";
         bool shield = kind == ForkManeuvers.Kind.SunderShield;
         if (SunderedItem(target, shield) is not { } item) return shield ? "The target holds no shield." : "The target holds no weapon.";

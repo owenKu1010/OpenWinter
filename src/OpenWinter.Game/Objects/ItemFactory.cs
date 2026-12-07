@@ -124,6 +124,8 @@ public sealed class ItemFactory
 
     /// <summary>itempropdef.2da row of the Light property (ITEM_PROPERTY_LIGHT).</summary>
     public const int PropertyLight = 44;
+    /// <summary>itempropdef.2da row of the Visual Effect property (ITEM_PROPERTY_VISUALEFFECT); its subtype is the iprp_visualfx.2da row.</summary>
+    public const int PropertyVisualEffect = 84;
 
     public static ItemVisual Visual(int slot, Item item, int lightScale = 1)
     {
@@ -134,6 +136,7 @@ public sealed class ItemFactory
         {
             LightColor = light != null ? (byte)light.Param1Value : ItemVisual.NoLight,
             LightLevel = light != null ? (byte)(Math.Clamp(light.CostTableValue, 0, 126) | (lightScale >= 2 ? ItemVisual.DoubleLightFlag : 0)) : (byte)0,
+            VisualEffects = item.Properties.Where(p => p.Type == PropertyVisualEffect && p.SubType is >= 0 and <= ushort.MaxValue).Select(p => (ushort)p.SubType).Distinct().ToArray(),
             Slot = slot,
             BaseItem = item.BaseItem,
             ModelParts = new[] { (ushort)CreatureFactory.Wide(t, "ModelPart1"), (ushort)CreatureFactory.Wide(t, "ModelPart2"), (ushort)CreatureFactory.Wide(t, "ModelPart3") },

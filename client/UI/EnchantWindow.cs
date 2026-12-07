@@ -1,0 +1,709 @@
+using System.Text.Json;
+using Godot;
+using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.Kit;
+
+namespace OpenWinter.Client.UI;
+
+/// <summary>
+/// 附魔物品页（W005 第三期）：从自己身上挑一件武器、护甲、戒指或可穿戴的物品，挑要加的能力，右边的「订制单」算金币、
+/// 经验、工期和做不成的原因，按「开始制作」开工。所有数字与条件都由服务端算（ItemEnchanting），这里只摆。
+/// 左：先是可附魔的物品，选定后是能加的能力种类；中：这一种能力的取值与已选清单；右：订制单。Esc 或「关闭」收起。
+/// </summary>
+public partial class EnchantWindow : Control
+{
+    public required ClientSession Session;
+
+    PanelContainer _panel = null!;
+    VBoxContainer _left = null!, _middle = null!, _right = null!;
+    ParchmentSlip _slip = null!;
+    HBoxContainer _slipFoot = null!;
+    PanelContainer? _standBox;
+    DM.DmBlueprintPreview? _stand;
+    CharGen.CreaturePreview? _creatureStand;
+    readonly List<JsonElement> _constructs = new();
+    int _construct = -1;
+    bool _rods;
+    uint _item;
+    string _itemName = "", _kind = "";
+    readonly List<(string Wire, string Text)> _chosen = new();
+    string[] _have = [];
+    JsonElement? _quote;
+    int _masterworkGold;
+    // the type being set up
+    int _type = -1;
+    OptionButton? _sub, _cost, _param;
+    string _typeName = "";
+    string _filter = "";
+    string _mode = "item";   // item | staff | construct | charm (a potion, scroll or wand)
+    string _charmKind = "Potion";
+    (int Spell, string Name, int Level)? _charmSpell;
+    string[] _blanks = [];
+    readonly int[] _grisPicks = Enumerable.Repeat(-1, 10).ToArray();   // the grisgol's ten spells, by level (-1: none yet)
+    string _constructKey = "";   // the construct shown on the slip, kept when the page is asked for again
+    readonly Dictionary<string, (int Hd, bool Larger)> _evolve = new();   // the extra hit dice and size chosen for each construct
+    readonly List<(int Spell, string Name, int Level, bool Half)> _picks = new();
+    List<(int Spell, string Name, int Level)> _spells = new();
+
+    public override void _Ready()
+    {
+        Visible = false;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        Theme = GameTheme.Theme;
+        _panel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -480, OffsetRight = 480, OffsetTop = -270, OffsetBottom = 270,
+        };
+        _panel.AddThemeStyleboxOverride("panel", CraftArt.Window());
+        AddChild(_panel);
+        Session.NotifyReceived += OnNotify;
+    }
+
+    public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
+
+    /// <summary>The HUD's Crafting button: the page that leads to every kind of making (the server answers with "enchant-pick").</summary>
+    public void Open() => Session.Request("enchant-pick");
+
+    static string KindName(string kind) => kind switch
+    {
+        "ArmsArmor" => UiLanguage.T("Arms and armor"), "Ring" => UiLanguage.T("Ring"), "Wondrous" => UiLanguage.T("Wondrous item"), _ => kind,
+    };
+
+    void OnNotify(OpenWinter.Net.NotifyMessage m)
+    {
+        if (m.Subject != Session.ControlledId) return;
+        switch (m.Kind)
+        {
+            case "enchant-pick": using (var d = JsonDocument.Parse(m.Json)) ShowPick(d.RootElement); break;
+            case "enchant-item": using (var d = JsonDocument.Parse(m.Json)) ShowItem(d.RootElement); break;
+            case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
+            case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
+            case "staff-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement); break;
+            case "mithral-open": using (var d = JsonDocument.Parse(m.Json)) ShowMithral(d.RootElement); break;
+            case "charm-open": using (var d = JsonDocument.Parse(m.Json)) ShowCharm(d.RootElement); break;
+            case "construct-open": using (var d = JsonDocument.Parse(m.Json)) ShowConstructs(d.RootElement); break;
+            case "enchant-started": Visible = false; break;
+        }
+    }
+
+    // ------------------------------------------------------------------ frame
+
+    VBoxContainer Column(Control into, int width, bool pocket = true)
+    {
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(width, 0), SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        var box = Ui.VBox(Palette.Space2);
+        box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(box);
+        if (pocket)
+        {
+            var bag = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            bag.AddThemeStyleboxOverride("panel", CraftArt.Pocket());
+            bag.AddChild(scroll);
+            into.AddChild(bag);
+        }
+        else into.AddChild(scroll);
+        return box;
+    }
+
+    void Frame(string subtitle, string icon = "wand")
+    {
+        foreach (var c in _panel.GetChildren()) c.QueueFree();
+        var root = Ui.VBox(Palette.Space3);
+        _panel.AddChild(root);
+        var head = Ui.HBox(Palette.Space3);
+        head.AddChild(CraftArt.Plate(icon, UiLanguage.T("Workshop"), subtitle));
+        head.AddChild(Ui.Spacer());
+        var close = Ui.Ghost(UiLanguage.T("Close"), () => Visible = false);
+        close.Name = "CraftClose";
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(close);
+        root.AddChild(head);
+        root.AddChild(new CraftArt.Stitching { CustomMinimumSize = new Vector2(0, 4) });
+        var cols = Ui.HBox(Palette.Space4);
+        cols.SizeFlagsVertical = SizeFlags.ExpandFill;
+        root.AddChild(cols);
+        _left = Column(cols, 260);
+        var mid = Ui.VBox(Palette.Space2);
+        mid.CustomMinimumSize = new Vector2(330, 0);
+        mid.SizeFlagsVertical = SizeFlags.ExpandFill;
+        cols.AddChild(mid);
+        _stand = null;
+        _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 190), Visible = false };
+        _standBox.AddThemeStyleboxOverride("panel", Styles.Box(new Color("120d09"), 6, CraftArt.Stitch with { A = 0.5f }, 1, 2));
+        if (Session.Content is { } content)
+        {
+            _stand = DM.DmBlueprintPreview.Make(content);
+            _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+            _standBox.AddChild(_stand);
+            _creatureStand = new CharGen.CreaturePreview { Content = content, Visible = false, TooltipText = UiLanguage.T("Drag to turn · wheel to zoom · double-click to reset") };
+            _standBox.AddChild(_creatureStand);
+        }
+        mid.AddChild(_standBox);
+        _middle = Column(mid, 330);
+        _slip = new ParchmentSlip { CustomMinimumSize = new Vector2(290, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
+        cols.AddChild(_slip);
+        _right = Column(_slip.Body, 250, pocket: false);
+        _slipFoot = Ui.HBox(Palette.Space2);
+        _slip.Body.AddChild(_slipFoot);
+        Visible = true;
+        MoveToFront();
+    }
+
+    /// <summary>The display stand above the middle column: the thing being made, turning slowly (an item or a creature blueprint).</summary>
+    void ShowModel(string kind, string? resref)
+    {
+        if (_stand == null || _standBox == null) return;
+        if (string.IsNullOrEmpty(resref)) { _standBox.Visible = false; return; }
+        _standBox.Visible = true;
+        if (kind == "creature" && _creatureStand != null && Session.Content is { } content)
+        {
+            // A golem: its blueprint's look, or else the appearance.2da row named after it; shown alive, as the familiars are.
+            var look = DM.DmCreatureLook.FromUtc(content, resref);
+            if (look == null)
+            {
+                string word = resref.Replace("nw_gol", "", StringComparison.OrdinalIgnoreCase);
+                var table = content.Resources.TwoDA("appearance");
+                for (int row = 0; row < table.RowCount && look == null; row++)
+                {
+                    string label = table.Get(row, "LABEL");
+                    if (label.Contains("golem", StringComparison.OrdinalIgnoreCase) && label.Contains(word, StringComparison.OrdinalIgnoreCase))
+                        look = new OpenWinter.Net.Appearance { Type = row };
+                }
+            }
+            _stand.Visible = false;
+            _creatureStand.Visible = look != null;
+            if (look != null) _creatureStand.Show(look);
+            _standBox.Visible = look != null;
+            GD.Print($"[craft] stand creature {resref}: look {(look == null ? "none" : look.Type.ToString())}");
+            return;
+        }
+        if (_creatureStand != null) _creatureStand.Visible = false;
+        _stand.Visible = true;
+        _stand.Show(kind, resref);
+        _standBox.Visible = _stand.HasModel;
+        GD.Print($"[craft] stand {kind} {resref}: model {_stand.HasModel}");
+    }
+
+    static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    /// <summary>The slip's heading: the word "order" and what it's for.</summary>
+    void SlipHead(string what)
+    {
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("Order"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
+        if (what.Length > 0) _right.AddChild(CraftArt.InkText(what, CraftArt.Ink, 19, style: Ui.TextStyle.Title));
+        _right.AddChild(CraftArt.Rule());
+    }
+
+    void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
+    {
+        foreach (var c in _right.GetChildren()) c.QueueFree();
+        foreach (var c in _slipFoot.GetChildren()) c.QueueFree();
+        _slip.Stamp(seal);
+    }
+
+    // ------------------------------------------------------------------ step 1: the item
+
+    void ShowPick(JsonElement d)
+    {
+        _item = 0; _chosen.Clear(); _quote = null; _type = -1;
+        _mode = "item";
+        Frame(UiLanguage.T("Choose what to make"));
+        _left.AddChild(CraftArt.Heading(UiLanguage.T("Recipes")));
+        _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a potion, scroll or wand"), UiLanguage.T("Spends a spell you have ready"), () => Session.Request("charm-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a staff"), UiLanguage.T("Several spells share its charges"), () => Session.Request("staff-open")));
+        _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
+        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of mithral"), UiLanguage.T("Light, strong metal; the price is gold"), () => Session.Request("mithral-open")));
+        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a construct"), UiLanguage.T("A golem that takes your orders"), () => Session.Request("construct-open")));
+        var trap = CraftArt.Recipe("trap", UiLanguage.T("Crafting skills (hub)"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; Session.Request("craft"); });
+        trap.Name = "CraftTrapHub";
+        _left.AddChild(trap);
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Enchant what you carry")));
+        var items = d.GetProperty("items").EnumerateArray().ToList();
+        if (items.Count == 0)
+            _middle.AddChild(Ui.Text(UiLanguage.T("Nothing you carry can be enchanted."), Ui.TextStyle.Body, Palette.TextSecondary));
+        foreach (var it in items)
+        {
+            uint id = it.GetProperty("id").GetUInt32();
+            string name = it.GetProperty("name").GetString() ?? "";
+            string resref = Str(it, "resref");
+            var line = CraftArt.Line(name, () => Session.Request("enchant-open", new { item = id }));
+            line.Name = "CraftItem";
+            line.MouseEntered += () => ShowModel("item", resref);
+            _middle.AddChild(line);
+        }
+        if (items.Count > 0) ShowModel("item", Str(items[0], "resref"));
+        ClearSlip();
+        SlipHead("");
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a recipe on the left, or an item to give more abilities. The cost is written here before any work begins.")));
+        _right.AddChild(CraftArt.InkText(UiLanguage.T("A weapon, armor or shield must be masterwork first; if it isn't, the work makes it so and you pay for that too."), CraftArt.InkMuted, 13));
+    }
+
+    // ------------------------------------------------------------------ step 2: the abilities
+
+    void ShowItem(JsonElement d)
+    {
+        _mode = "item";
+        _item = d.GetProperty("item").GetUInt32();
+        _itemName = d.GetProperty("name").GetString() ?? "";
+        _kind = d.GetProperty("kind").GetString() ?? "";
+        _masterworkGold = d.GetProperty("masterworkGold").GetInt32();
+        _have = d.GetProperty("have").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        _chosen.Clear(); _quote = null; _type = -1; _filter = "";
+        _types = d.GetProperty("types").EnumerateArray().Select(t => (t.GetProperty("type").GetInt32(), t.GetProperty("name").GetString() ?? "")).ToList();
+        Frame($"{_itemName} · {KindName(_kind)}", "aura");
+        ShowModel("item", Str(d, "resref"));
+        BuildLeft();
+        BuildMiddle();
+        BuildRight();
+        RequestQuote();
+    }
+
+    List<(int Type, string Name)> _types = new();
+
+    void BuildLeft()
+    {
+        foreach (var c in _left.GetChildren()) c.QueueFree();
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search abilities"), Text = _filter, ClearButtonEnabled = true };
+        search.TextChanged += t => { _filter = t; FillTypes(); };
+        _left.AddChild(search);
+        _typesBox = Ui.VBox(Palette.Space1);
+        _left.AddChild(_typesBox);
+        FillTypes();
+    }
+
+    VBoxContainer _typesBox = null!;
+
+    void FillTypes()
+    {
+        foreach (var c in _typesBox.GetChildren()) c.QueueFree();
+        foreach (var (type, name) in _types.Where(t => _filter.Length == 0 || t.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)))
+        {
+            int tp = type;
+            var b = CraftArt.Line(name, () => Session.Request("enchant-type", new { item = _item, type = tp }), chosen: tp == _type);
+            if (tp == _type) b.Disabled = true;
+            _typesBox.AddChild(b);
+        }
+    }
+
+    void BuildMiddle()
+    {
+        foreach (var c in _middle.GetChildren()) c.QueueFree();
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("To add")));
+        if (_chosen.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("Nothing chosen yet. Pick a kind of ability on the left."), Ui.TextStyle.Caption, Palette.TextMuted));
+        for (int i = 0; i < _chosen.Count; i++)
+        {
+            int at = i;
+            var row = Ui.HBox(Palette.Space2);
+            var t = Ui.Text(_chosen[i].Text, Ui.TextStyle.Body, Palette.Text);
+            t.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            row.AddChild(t);
+            row.AddChild(Ui.Ghost("×", () => { _chosen.RemoveAt(at); BuildMiddle(); RequestQuote(); }));
+            _middle.AddChild(row);
+        }
+        if (_type >= 0) _middle.AddChild(_pickerBox ??= Ui.VBox(Palette.Space2));
+        else _pickerBox = null;
+    }
+
+    VBoxContainer? _pickerBox;
+
+    OptionButton Picker(string label, JsonElement rows)
+    {
+        var box = Ui.VBox(Palette.Space1);
+        box.AddChild(Ui.Text(label, Ui.TextStyle.Caption, Palette.TextMuted));
+        var o = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, FitToLongestItem = false };
+        foreach (var r in rows.EnumerateArray())
+        {
+            o.AddItem(r.GetProperty("name").GetString() ?? "");
+            o.SetItemMetadata(o.ItemCount - 1, r.GetProperty("row").GetInt32());
+        }
+        box.AddChild(o);
+        _pickerBox!.AddChild(box);
+        return o;
+    }
+
+    int Value(OptionButton? o) => o == null || o.ItemCount == 0 ? 0 : (int)o.GetItemMetadata(o.Selected);
+
+    void ShowType(JsonElement d)
+    {
+        _type = d.GetProperty("type").GetInt32();
+        _typeName = d.GetProperty("name").GetString() ?? "";
+        int costTable = d.GetProperty("costTable").GetInt32(), paramTable = d.GetProperty("paramTable").GetInt32();
+        _pickerBox = null;
+        BuildMiddle();
+        _pickerBox = Ui.VBox(Palette.Space2);
+        _middle.AddChild(CraftArt.Heading(_typeName));
+        _middle.AddChild(_pickerBox);
+        var subs = d.GetProperty("subs"); var costs = d.GetProperty("costs"); var pars = d.GetProperty("params");
+        _sub = subs.GetArrayLength() > 0 ? Picker(UiLanguage.T("Kind"), subs) : null;
+        _cost = costs.GetArrayLength() > 0 ? Picker(UiLanguage.T("Ability strength"), costs) : null;
+        _param = pars.GetArrayLength() > 0 ? Picker(UiLanguage.T("Detail"), pars) : null;
+        var add = Ui.Primary(UiLanguage.T("Add"), () =>
+        {
+            var p = new[] { _type, _sub == null ? 0 : Value(_sub), costTable > 0 ? costTable : 0, _cost == null ? 0 : Value(_cost), paramTable >= 0 ? paramTable : 255, _param == null ? 0 : Value(_param) };
+            string text = string.Join(" ", new[] { _typeName, _sub?.GetItemText(_sub.Selected), _cost?.GetItemText(_cost.Selected), _param?.GetItemText(_param.Selected) }.Where(s => !string.IsNullOrEmpty(s)));
+            _chosen.Add((string.Join(',', p), text));
+            _type = -1;
+            FillTypes();
+            BuildMiddle();
+            RequestQuote();
+        });
+        _pickerBox.AddChild(add);
+        FillTypes();
+    }
+
+    void RequestQuote() => Session.Request("enchant-quote", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
+
+    // ------------------------------------------------------------------ the order slip
+
+    void BuildRight()
+    {
+        if (_mode == "construct") return;
+        if (_mode == "item" && _item == 0) return;
+        if (_mode == "charm" && _charmSpell == null)
+        {
+            ClearSlip();
+            SlipHead(KindLabel(_charmKind));
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
+            return;
+        }
+        string title = _mode == "staff" ? UiLanguage.T("Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _picks.Count == 0))
+        {
+            ClearSlip();
+            SlipHead(title);
+            foreach (var h in _mode == "staff" ? [] : _have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("Choose abilities to see the cost."), CraftArt.InkMuted, 14));
+            return;
+        }
+        var problems = q.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
+        var needs = q.GetProperty("spells").EnumerateArray().Select(g => string.Join(UiLanguage.T(" or "), g.EnumerateArray().Select(x => x.GetString() ?? ""))).ToList();
+        WriteSlip(title, _mode == "staff" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
+            q.GetProperty("xp").GetInt32(), q.GetProperty("days").GetInt32(), q.GetProperty("casterLevel").GetInt32(), needs, 0, problems, () =>
+        {
+            if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
+            else if (_mode == "staff") Session.Request("staff-start", new { picks = PickWire() });
+            else Session.Request("enchant-start", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
+        });
+    }
+
+    /// <summary>The order written out: what, the ledger (price, gold, experience, days), the spells it needs, what's missing, and the seal.</summary>
+    void WriteSlip(string title, IEnumerable<string> have, long market, int masterwork, int gold, int xp, int days, int casterLevel,
+        IReadOnlyList<string> needs, int waived, IReadOnlyList<string> problems, Action start)
+    {
+        ClearSlip(problems.Count > 0 ? ParchmentSlip.Seal.Missing : ParchmentSlip.Seal.Ready);
+        SlipHead(title);
+        foreach (var h in have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.InkMuted, 13));
+        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Market price"), UiLanguage.F("{0} gp", market)));
+        if (masterwork > 0) _right.AddChild(CraftArt.Ledger(UiLanguage.T("Masterwork"), UiLanguage.F("{0} gp", masterwork)));
+        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Gold"), UiLanguage.F("{0} gp", gold), CraftArt.InkGold));
+        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Experience"), UiLanguage.F("{0} XP", xp), CraftArt.InkXp));
+        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Time"), days > 0 ? UiLanguage.F("{0} days of work", days) : UiLanguage.T("Done at once")));
+        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Caster level"), $"{casterLevel}"));
+        if (needs.Count > 0 || waived > 0)
+        {
+            _right.AddChild(CraftArt.Rule());
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("Needs each day"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
+            foreach (var n in needs) _right.AddChild(CraftArt.InkText("· " + n, CraftArt.Ink, 14));
+            if (waived > 0) _right.AddChild(CraftArt.InkText(UiLanguage.F("Not asked yet (the game has no such spell): {0}", waived), CraftArt.InkMuted, 12));
+        }
+        if (problems.Count > 0)
+        {
+            _right.AddChild(CraftArt.Rule());
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("Still missing"), CraftArt.InkRed, 13, style: Ui.TextStyle.Heading));
+            foreach (var p in problems) _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p), CraftArt.InkRed, 14));
+        }
+        var go = Ui.Primary(UiLanguage.T("Start work"), start);
+        go.Disabled = problems.Count > 0;
+        go.CustomMinimumSize = new Vector2(150, 40);
+        _slipFoot.AddChild(go);
+    }
+
+    Button BackButton()
+    {
+        var b = Ui.Ghost("‹ " + UiLanguage.T("Back to the recipes"), () => Session.Request("enchant-pick"));
+        b.Alignment = HorizontalAlignment.Left;
+        return b;
+    }
+
+    // ------------------------------------------------------------------ mithral
+
+    void ShowMithral(JsonElement d)
+    {
+        _mode = "mithral"; _item = 0; _quote = null;
+        Frame(UiLanguage.T("Make an item of mithral"));
+        _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
+        _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
+        var items = d.GetProperty("items").EnumerateArray().ToList();
+        bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
+        if (items.Count == 0)
+        {
+            var none = Ui.Text(UiLanguage.T(classic ? "Working mithral follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or metal weapon to make of mithral."), Ui.TextStyle.Body, Palette.TextSecondary);
+            none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _middle.AddChild(none);
+        }
+        foreach (var it in items)
+        {
+            uint id = it.GetProperty("id").GetUInt32();
+            int gold = it.GetProperty("gold").GetInt32();
+            string why = it.TryGetProperty("why", out var whyElement) ? whyElement.GetString() ?? "" : "";
+            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id }));
+            b.Alignment = HorizontalAlignment.Left;
+            b.ClipText = true;
+            b.Disabled = !it.GetProperty("afford").GetBoolean();
+            _middle.AddChild(b);
+        }
+        _right.AddChild(Ui.Section(UiLanguage.T("Mithral")));
+        _right.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{d.GetProperty("gold").GetInt32()}", Palette.Accent));
+        foreach (var line in new[]
+        {
+            "Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.",
+            "Anything of mithral weighs half and counts as masterwork (the cost is included).",
+            "The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.",
+        })
+        {
+            var t = Ui.Text(UiLanguage.T(line), Ui.TextStyle.Caption, Palette.TextMuted);
+            t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _right.AddChild(t);
+        }
+    }
+
+    // ------------------------------------------------------------------ a potion, scroll or wand
+
+    static string KindLabel(string kind) => kind switch { "Potion" => UiLanguage.T("Potion"), "Scroll" => UiLanguage.T("Scroll"), "Wand" => UiLanguage.T("Wand"), _ => kind };
+
+    void ShowCharm(JsonElement d)
+    {
+        _mode = "charm"; _item = 0; _quote = null; _charmSpell = null;
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        _blanks = d.GetProperty("blanks").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        if (!_blanks.Contains(_charmKind) && _blanks.Length > 0) _charmKind = _blanks[0];
+        Frame(UiLanguage.T("Make a potion, scroll or wand"), "potion");
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in an item."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                box.AddChild(CraftArt.Line(spell.Name, () => { _charmSpell = spell; Fill(); BuildCharmMiddle(); RequestCharmQuote(); },
+                    chosen: _charmSpell?.Spell == spell.Spell, badge: UiLanguage.F("Circle {0}", spell.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        BuildCharmMiddle();
+        BuildRight();
+    }
+
+    void BuildCharmMiddle()
+    {
+        foreach (var c in _middle.GetChildren()) c.QueueFree();
+        ShowModel("item", _charmKind switch { "Potion" => OpenWinter.Game.Rules.ItemCreation.PotionBlueprint, "Scroll" => OpenWinter.Game.Rules.ItemCreation.ScrollBlueprint, _ => OpenWinter.Game.Rules.ItemCreation.WandBlueprint });
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("What to make")));
+        foreach (var (k, icon, sub) in new[] { ("Potion", "potion", "Spell level 3 or lower"), ("Scroll", "scroll", "Any spell you can cast"), ("Wand", "wand", "Spell level 4 or lower, 50 charges") })
+        {
+            string kind = k;
+            var b = CraftArt.Recipe(icon, KindLabel(kind), UiLanguage.T(sub), () => { _charmKind = kind; BuildCharmMiddle(); RequestCharmQuote(); }, chosen: _charmKind == kind);
+            b.Disabled = !_blanks.Contains(kind);
+            if (b.Disabled) b.TooltipText = UiLanguage.T("You need a blank item of that kind.");
+            _middle.AddChild(b);
+        }
+        if (_blanks.Length == 0) _middle.AddChild(Ui.Text(UiLanguage.T("You carry no blank potion, scroll or wand."), Ui.TextStyle.Caption, Palette.Danger));
+        var note = Ui.Text(UiLanguage.T("The spell you pick is used up from those you have ready, as if you had cast it."), Ui.TextStyle.Caption, Palette.TextMuted);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _middle.AddChild(note);
+    }
+
+    void RequestCharmQuote()
+    {
+        if (_charmSpell is { } s) Session.Request("charm-quote", new { kind = _charmKind, spell = s.Spell });
+        BuildRight();
+    }
+
+    // ------------------------------------------------------------------ a staff
+
+    string[] PickWire() => _picks.Select(p => $"{p.Spell}:{(p.Half ? 1 : 0)}").ToArray();
+
+    void ShowStaff(JsonElement d)
+    {
+        _mode = "staff"; _item = 0; _picks.Clear(); _quote = null; _filter = "";
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        Frame(UiLanguage.T("Make a staff"), "magic");
+        ShowModel("item", OpenWinter.Game.Rules.StaffMaking.Blueprint);
+        _left.AddChild(BackButton());
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in a staff."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                box.AddChild(CraftArt.Line(spell.Name, () =>
+                {
+                    if (_picks.Any(p => p.Spell == spell.Spell)) return;
+                    _picks.Add((spell.Spell, spell.Name, spell.Level, false));
+                    Fill(); BuildStaffMiddle(); RequestStaffQuote();
+                }, chosen: _picks.Any(p => p.Spell == spell.Spell), badge: UiLanguage.F("Circle {0}", spell.Level)));
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        BuildStaffMiddle();
+        BuildRight();
+    }
+
+    void BuildStaffMiddle()
+    {
+        foreach (var c in _middle.GetChildren()) c.QueueFree();
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Spells in the staff")));
+        if (_picks.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("Pick the spells on the left. Each one uses a charge; at half cost it takes two."), Ui.TextStyle.Caption, Palette.TextMuted));
+        for (int i = 0; i < _picks.Count; i++)
+        {
+            int at = i;
+            var p = _picks[i];
+            var row = Ui.HBox(Palette.Space2);
+            var t = Ui.Text(UiLanguage.F("Circle {0}", p.Level) + "   " + p.Name, Ui.TextStyle.Body, Palette.Text);
+            t.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(t);
+            var half = new CheckBox { Text = UiLanguage.T("Half cost"), ButtonPressed = p.Half, FocusMode = FocusModeEnum.None };
+            half.Toggled += on => { _picks[at] = (p.Spell, p.Name, p.Level, on); RequestStaffQuote(); };
+            row.AddChild(half);
+            row.AddChild(Ui.Ghost("×", () => { _picks.RemoveAt(at); BuildStaffMiddle(); RequestStaffQuote(); }));
+            _middle.AddChild(row);
+        }
+    }
+
+    void RequestStaffQuote() => Session.Request("staff-quote", new { picks = PickWire() });
+
+    // ------------------------------------------------------------------ a construct
+
+    void AskConstructs() => Session.Request("construct-open", new { evolve = _evolve.Select(e => $"{e.Key}:{e.Value.Hd}:{(e.Value.Larger ? 1 : 0)}").ToArray(), spells = _grisPicks.Where(x => x >= 0).ToArray() });
+
+    void ShowConstructs(JsonElement d)
+    {
+        string keep = _mode == "construct" ? _constructKey : "";
+        _mode = "construct"; _item = 0; _quote = null; _construct = -1;
+        _rods = d.TryGetProperty("rods", out var rodFlag) && rodFlag.GetBoolean();
+        _constructs.Clear();
+        _constructs.AddRange(d.GetProperty("constructs").EnumerateArray().Select(k => k.Clone()));
+        Frame(UiLanguage.T(_rods ? "Make a rod" : "Make a construct"), _rods ? "power" : "cog");
+        _left.AddChild(BackButton());
+        var about = Ui.Text(UiLanguage.T(_rods ? "A rod is made like a magic item. What it does comes from the game's rod table." : "A construct is made like a magic item. The golem then takes your orders."), Ui.TextStyle.Caption, Palette.TextSecondary);
+        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _left.AddChild(about);
+        if (_rods) ShowModel("item", OpenWinter.Game.Rules.RodMaking.Blueprint);
+        else if (_constructs.Count > 0) ShowModel("creature", BlueprintOf(_constructs[0]));
+        if (keep.Length > 0 && !_rods)
+            for (int i = 0; i < _constructs.Count; i++)
+            {
+                var ke = _constructs[i].GetProperty("key");
+                if ((ke.ValueKind == JsonValueKind.Number ? ke.GetInt32().ToString() : ke.GetString()) == keep) _construct = i;
+            }
+        FillConstructs();
+        if (_construct >= 0) { WriteConstruct(); return; }
+        ClearSlip();
+        SlipHead(UiLanguage.T(_rods ? "Make a rod" : "Make a construct"));
+        _right.AddChild(CraftArt.InkText(UiLanguage.T(_constructs.Count == 0 ? "No rods can be made yet." : "Pick one in the middle to see its cost."), CraftArt.InkMuted, 14));
+    }
+
+    void FillConstructs()
+    {
+        foreach (var c in _middle.GetChildren()) c.QueueFree();
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T(_rods ? "Rods" : "Constructs")));
+        if (_constructs.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("No rods can be made yet."), Ui.TextStyle.Body, Palette.TextSecondary));
+        for (int i = 0; i < _constructs.Count; i++)
+        {
+            int at = i;
+            var k = _constructs[i];
+            bool ready = k.GetProperty("problems").GetArrayLength() == 0;
+            var b = CraftArt.Line(UiLanguage.T(k.GetProperty("name").GetString() ?? ""), () => { _construct = at; if (!_rods) ShowModel("creature", BlueprintOf(_constructs[at])); FillConstructs(); WriteConstruct(); }, chosen: at == _construct,
+                badge: ready ? "◆" : "◇");
+            b.TooltipText = UiLanguage.F("Market price {0} gp", k.GetProperty("price").GetInt32());
+            _middle.AddChild(b);
+        }
+    }
+
+    static string BlueprintOf(JsonElement k)
+    {
+        var key = k.GetProperty("key");
+        return OpenWinter.Game.Rules.ConstructMaking.Find(key.ValueKind == JsonValueKind.Number ? key.GetInt32().ToString() : key.GetString() ?? "")?.Blueprint ?? "";
+    }
+
+    void WriteConstruct()
+    {
+        if (_construct < 0 || _construct >= _constructs.Count) return;
+        var k = _constructs[_construct];
+        var keyElement = k.GetProperty("key");
+        string key = keyElement.ValueKind == JsonValueKind.Number ? keyElement.GetInt32().ToString() : keyElement.GetString() ?? "";
+        var needs = k.GetProperty("spells").EnumerateArray().Select(x => x.GetString() ?? "").ToList();
+        var problems = k.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
+        bool rods = _rods;
+        _evolve.TryGetValue(key, out var ev);
+        WriteSlip(UiLanguage.T(k.GetProperty("name").GetString() ?? ""), [], k.GetProperty("price").GetInt32(), 0, k.GetProperty("gold").GetInt32(), k.GetProperty("xp").GetInt32(),
+            k.GetProperty("days").GetInt32(), k.GetProperty("casterLevel").GetInt32(), needs, k.GetProperty("waived").GetArrayLength(), problems,
+            rods ? () => Session.Request("rod-start", new { key = int.Parse(key) })
+                 : () => Session.Request("construct-start", new { key, extraHd = ev.Hd, larger = ev.Larger ? 1 : 0, spells = _grisPicks.Where(x => x >= 0).ToArray() }));
+        if (rods) return;
+        _constructKey = key;
+        _right.AddChild(CraftArt.Rule());
+        if (k.TryGetProperty("maxExtra", out var maxExtra) && maxExtra.GetInt32() > 0)
+        {
+            var row = Ui.HBox(Palette.Space2);
+            row.AddChild(CraftArt.InkText(UiLanguage.T("Extra hit dice"), CraftArt.InkMuted, 13));
+            var spin = new SpinBox { MinValue = 0, MaxValue = maxExtra.GetInt32(), Value = ev.Hd, Step = 1 };
+            spin.ValueChanged += v => { _evolve[key] = ((int)v, _evolve.GetValueOrDefault(key).Larger); AskConstructs(); };
+            row.AddChild(spin);
+            if (k.GetProperty("canLarger").GetBoolean())
+            {
+                var big = new CheckBox { Text = UiLanguage.T("A size larger"), ButtonPressed = ev.Larger, FocusMode = FocusModeEnum.None };
+                big.Toggled += on => { _evolve[key] = (_evolve.GetValueOrDefault(key).Hd, on); AskConstructs(); };
+                row.AddChild(big);
+            }
+            _right.AddChild(row);
+        }
+        if (key == "grisgol" && k.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array)
+        {
+            _right.AddChild(CraftArt.InkText(UiLanguage.T("Its ten spells, one of each level (from those you have ready):"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
+            int level = 0;
+            foreach (var spellsOfLevel in choices.EnumerateArray())
+            {
+                int lv = level++;
+                var pick = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                pick.AddItem($"{lv}  —");
+                pick.SetItemMetadata(0, -1);
+                int selected = 0;
+                foreach (var sp in spellsOfLevel.EnumerateArray())
+                {
+                    pick.AddItem($"{lv}  {sp.GetProperty("name").GetString()}");
+                    pick.SetItemMetadata(pick.ItemCount - 1, sp.GetProperty("spell").GetInt32());
+                    if (_grisPicks[lv] == sp.GetProperty("spell").GetInt32()) selected = pick.ItemCount - 1;
+                }
+                pick.Select(selected);
+                pick.ItemSelected += i => { _grisPicks[lv] = (int)pick.GetItemMetadata((int)i); AskConstructs(); };
+                _right.AddChild(pick);
+            }
+        }
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (Visible && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { Visible = false; GetViewport().SetInputAsHandled(); }
+    }
+}

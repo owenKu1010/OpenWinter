@@ -203,6 +203,29 @@ public class PolymorphFormTests
     }
 
     [DataFact]
+    public void AFormAbilityCanBeLimitedInUsesAndGivenItsOwnSaveDc()
+    {
+        var s = Make();
+        var pc = s.Spawn(player: true);
+        s.Polymorph(pc, 68);                                                         // SPELL2 is 741
+        Assert.Equal(0, ForkFormAbility.Dc(s.World, pc));
+        pc.Locals.Ints[ForkFormAbility.DcLocal] = 19;
+        Assert.Equal(19, ForkFormAbility.Dc(s.World, pc));
+        pc.Locals.Ints[ForkFormAbility.UsesLocal + "2"] = 1;
+        var first = new CastSpellAction { Spell = 741, Target = pc.Id, FormAbility = true, FromPlayer = true };
+        Assert.Equal(ActionStatus.InProgress, first.Step(s.World, pc, .01f));
+        first.Cancel(s.World, pc);
+        Assert.Equal(0, pc.Locals.Ints[ForkFormAbility.UsesLocal + "2"]);
+        Assert.Equal(ActionStatus.Failed, new CastSpellAction { Spell = 741, Target = pc.Id, FormAbility = true, FromPlayer = true }.Step(s.World, pc, .01f));
+        pc.Locals.Ints.Remove(ForkFormAbility.UsesLocal + "2");                      // no limit again
+        var again = new CastSpellAction { Spell = 741, Target = pc.Id, FormAbility = true, FromPlayer = true };
+        Assert.Equal(ActionStatus.InProgress, again.Step(s.World, pc, .01f));
+        again.Cancel(s.World, pc);
+        s.World.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, ForkFormAbility.Dc(s.World, pc));
+    }
+
+    [DataFact]
     public void PolymorphedPlayersCannotLevelUp()
     {
         var s = Make();

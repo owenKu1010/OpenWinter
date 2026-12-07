@@ -525,11 +525,12 @@ public class SpellTests
         f.World.Module.Scripts["Mod_OnPlrRest"] = "spells_rest";
         CreatureRules.SyncHitPoints(f.World, f.Pc);
         int max = f.Pc.MaxHitPoints;
-        f.Pc.CurrentHitPoints = max - 30;
+        f.Pc.CurrentHitPoints = Math.Max(1, max - 11);                       // hurt but up: a cure of 4-11 never runs past the maximum
+        OpenWinter.Game.WorldObjects.AreaSettings.Of(f.World, f.Pc.Area!).NoRest = false;   // the fixture area forbids resting
 
         f.Run("spells_cure");
         f.Tick(6f);
-        int healed = f.Pc.CurrentHitPoints - (max - 30);
+        int healed = f.Pc.CurrentHitPoints - Math.Max(1, max - 11);
         _out.WriteLine($"cure light wounds healed {healed}");
         Assert.InRange(healed, 1 + 3, 8 + 3); // d8 + caster level 3
         Assert.False(cleric.Memorized[1][0].Ready); // the Bless slot was converted

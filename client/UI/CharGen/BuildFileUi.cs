@@ -37,7 +37,7 @@ static class BuildFileUi
     }
 
     /// <summary>Asks for a build file and hands over what this module can use of it.</summary>
-    public static void Load(Node window, ClientSession session, Action<ImportedBuild> use)
+    public static void Load(Node window, ClientSession session, Action<ImportedBuild> use, int levelsTaken = -1)
     {
         if (session.Content?.Resources is not { } resources) return;
         Pick(window, FileDialog.FileModeEnum.OpenFile, "Import build", "", path =>
@@ -49,7 +49,7 @@ static class BuildFileUi
                 text = System.IO.File.ReadAllText(path);
             }
             catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Tell(window, "Import build", e.Message); return; }
-            if (BuildFile.Import(text, resources.TwoDA, out var error) is not { } build) { Tell(window, "Import build", UiLanguage.T(error)); return; }
+            if (BuildFile.Import(text, resources.TwoDA, out var error, levelsTaken) is not { } build) { Tell(window, "Import build", UiLanguage.T(error)); return; }
             use(build);
         });
     }
@@ -58,6 +58,7 @@ static class BuildFileUi
     public static void Report(Node window, ImportedBuild build, IEnumerable<string> notes)
     {
         var lines = new List<string> { UiLanguage.T("The build is filled in. Check each step: choices the rules refuse are marked there.") };
+        if (build.PlanLevel > 0) lines.Add(UiLanguage.F("Taken from level {0} of the plan.", build.PlanLevel));
         lines.AddRange(notes);
         if (build.Missing.Count > 0)
             lines.Add(UiLanguage.T("Left out, not in this module:") + "\n" + string.Join("\n", build.Missing.Take(12)) + (build.Missing.Count > 12 ? "\n…" : ""));

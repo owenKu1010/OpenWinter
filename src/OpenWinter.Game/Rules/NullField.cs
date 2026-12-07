@@ -35,7 +35,7 @@ namespace OpenWinter.Game.Rules;
 /// <para>
 /// 接口 305: a creature with an effect tagged OW_NO_SUPERNATURAL has lost its supernatural abilities while it lasts:
 /// the supernatural effects it gave itself are held still the same way (those of the tagging effect's own spell stay),
-/// the spells fork_supernatural.2da lists (column Spell) can't be used, and its beholder rays don't fire.
+/// the spells fork_supernat.2da lists (column Spell) can't be used, and its beholder rays don't fire.
 /// </para>
 /// </summary>
 public sealed class NullField : IWorldSystem
@@ -47,7 +47,7 @@ public sealed class NullField : IWorldSystem
     /// <summary>Local string of a winked-out summoned creature: the area and place it comes back to.</summary>
     public const string WinkedLocal = "OW_NULLFIELD_WINKED";
     public const int KindMagic = 1, KindPsionic = 2;
-    public const string NoSupernaturalTag = "OW_NO_SUPERNATURAL", SupernaturalTable = "fork_supernatural";
+    public const string NoSupernaturalTag = "OW_NO_SUPERNATURAL", SupernaturalTable = "fork_supernat";
     const float MetresPerFoot = 0.3048f, Every = 0.5f, FindEvery = 10f;
 
     readonly World _world;
@@ -128,20 +128,43 @@ public sealed class NullField : IWorldSystem
     public static bool Magic(World w, Creature c) => In(w, c.Area, c.Position, KindMagic);
     /// <summary>Whether psionics fail for the creature where it stands.</summary>
     public static bool Psionic(World w, Creature c) => In(w, c.Area, c.Position, KindPsionic);
+    public static bool Magic(World w, Areas.Area? area, Vector3 position) => In(w, area, position, KindMagic);
     public static bool Magic(World w, Location at) => In(w, w.Get(at.Area) as Areas.Area, at.Position, KindMagic);
     public static bool Psionic(World w, Location at) => In(w, w.Get(at.Area) as Areas.Area, at.Position, KindPsionic);
 
     /// <summary>Whether the creature has lost its supernatural abilities (接口 305).</summary>
     public static bool NoSupernatural(Creature c) => c.Effects.Any(e => e.Tag == NoSupernaturalTag);
 
-    /// <summary>Whether the spell is a supernatural ability the creature can't use now.</summary>
+    /// <summary>Whether the spell is a supernatural ability the creature can't use now: it lost them (接口 305), or it
+    /// stands in a field that holds things still (接口 321).</summary>
     public static bool Barred(World w, Creature c, int spell)
     {
-        if (!NoSupernatural(c)) return false;
+        if (!NoSupernatural(c) && At(w, c.Area, c.Position, suppressing: true) == 0) return false;
         var t = w.Resources.TwoDA(SupernaturalTable);
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Spell", -1) == spell) return true;
         return false;
+    }
+
+    /// <summary>
+    /// 接口 321: whether an area of effect leaves the object alone for now because the object stands in a field that
+    /// holds things still (the part of the area inside the field does nothing; the rest works). The object is out of
+    /// the area while so (its exit event, no heartbeat for it) and comes in again once the field is gone or it steps out.
+    /// Not held: a field's own area, one made by no spell (an always-on aura excepted), an extraordinary one, and one
+    /// whose effect is tagged OW_NO_SUPPRESS.
+    /// </summary>
+    public static bool HoldsArea(World w, AreaOfEffect aoe, GameObject o)
+    {
+        if (aoe.Area is not { } area || aoe.Locals.Ints.GetValueOrDefault(Local) > 0) return false;
+        var made = aoe.PlacedBy ?? w.Get(aoe.AttachedTo)?.Effects.FirstOrDefault(e => e.UniqueId == aoe.EffectId);
+        if (made != null)
+        {
+            if (made.Tag == EffectSystem.NoSuppressTag) return false;
+            if ((made.SubType & ~7) == Scripting.EffectConstants.Of(w)["SUBTYPE_EXTRAORDINARY"]) return false;
+        }
+        bool aura = made?.Tag.StartsWith(ForkAuras.TagPrefix, StringComparison.Ordinal) == true;
+        if (aoe.SpellId < 0 && !aura) return false;
+        return Of(w).Stops(At(w, area, o.Position, suppressing: true), aoe.SpellId);
     }
 
     void Find()
@@ -195,7 +218,8 @@ public sealed class NullField : IWorldSystem
             foreach (var e in c.Effects.ToList())
             {
                 if (e.SuppressedType != 0) { if (!Holds(e)) effects.SetSuppressed(c, e, false); }
-                else if (Holds(e) && effects.CanSuppress(e)) effects.SetSuppressed(c, e, true);
+                // A shape is held only by the field (接口 321), not by a creature's own loss of its supernatural abilities.
+                else if (Holds(e) && effects.CanSuppress(e, shapes: Stops(bits, e.SpellId))) effects.SetSuppressed(c, e, true);
             }
             if (c.Effects.Any(e => e.SuppressedType != 0)) _held.Add(id); else _held.Remove(id);
         }

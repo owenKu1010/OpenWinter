@@ -1,0 +1,316 @@
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>W005 third stage: enchanting a finished item (ItemEnchanting), by the DMG 3.5 pp.282-288.</summary>
+public class ItemEnchantingTests
+{
+    const int Longsword = 1, Armor = 16, Ring = 52, Cloak = 80, Potion = 49;
+    const int IpEnhancement = 6, IpQuality = 86;
+
+    static World Make()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame();
+        var w = new World(rm);
+        w.Register(w.Module);
+        return w;
+    }
+
+    static Item Thing(World w, int baseItem)
+    {
+        var item = new Item { BaseItem = baseItem };
+        w.Register(item);
+        return item;
+    }
+
+    [Fact]
+    public void TheFeatDependsOnWhatTheItemIs()
+    {
+        var w = Make();
+        Assert.Equal(CraftKind.ArmsArmor, ItemEnchanting.KindOf(w, Thing(w, Longsword)));
+        Assert.Equal(CraftKind.ArmsArmor, ItemEnchanting.KindOf(w, Thing(w, Armor)));
+        Assert.Equal(CraftKind.Ring, ItemEnchanting.KindOf(w, Thing(w, Ring)));
+        Assert.Equal(CraftKind.Wondrous, ItemEnchanting.KindOf(w, Thing(w, Cloak)));
+        Assert.Null(ItemEnchanting.KindOf(w, Thing(w, Potion)));
+    }
+
+    [Fact]
+    public void AWeaponOrArmorNeedsMasterworkFirstAndPaysForIt()
+    {
+        var w = Make();
+        var sword = Thing(w, Longsword);
+        Assert.True(ItemEnchanting.NeedsMasterwork(w, sword));
+        Assert.Equal(300, ItemEnchanting.MasterworkGold(w, sword));
+        Assert.Equal(150, ItemEnchanting.MasterworkGold(w, Thing(w, Armor)));
+        Assert.False(ItemEnchanting.NeedsMasterwork(w, Thing(w, Ring)));   // a ring has no masterwork
+        sword.Properties.Add(new ItemProperty { Type = IpEnhancement, CostTableValue = 1, DurationType = 2, OnItem = true });
+        Assert.False(ItemEnchanting.NeedsMasterwork(w, sword));   // a magic weapon is masterwork
+        Assert.True(ItemEnchanting.MasterworkRow(w) >= 0);
+    }
+
+    [Fact]
+    public void ApplyAddsTheQualityOnceAndTheAbilities()
+    {
+        var w = Make();
+        var sword = Thing(w, Longsword);
+        var plus1 = ItemEnchanting.Parse($"{IpEnhancement},0,2,1,255,0")!;
+        ItemEnchanting.Apply(w, sword, [plus1], ItemEnchanting.MasterworkRow(w), 5);
+        Assert.Contains(sword.Properties, p => p.Type == IpQuality);
+        Assert.Contains(sword.Properties, p => p.Type == IpEnhancement && p.CasterLevel == 5);
+        ItemEnchanting.Apply(w, sword, [], ItemEnchanting.MasterworkRow(w), 5);
+        Assert.Single(sword.Properties.Where(p => p.Type == IpQuality));
+    }
+
+    [Fact]
+    public void APropertyTravelsAsText()
+    {
+        var p = new ItemProperty { Type = 6, SubType = 2, CostTable = 2, CostTableValue = 3, Param1 = 255, Param1Value = 0 };
+        var back = ItemEnchanting.Parse(ItemEnchanting.Wire(p))!;
+        Assert.Equal((6, 2, 2, 3, 255), (back.Type, back.SubType, back.CostTable, back.CostTableValue, back.Param1));
+        Assert.Null(ItemEnchanting.Parse("6,2,x,3,255,0"));
+        Assert.Null(ItemEnchanting.Parse("6,2"));
+    }
+
+    [Fact]
+    public void ASweetItemYouDoNotHaveSaysSo()
+    {
+        var w = Make();
+        var maker = new Creature();
+        w.Register(maker);
+        var plan = ItemEnchanting.Evaluate(w, maker, Thing(w, Longsword), [ItemEnchanting.Parse($"{IpEnhancement},0,2,1,255,0")!]);
+        Assert.Contains("The item has to be yours.", plan.Problems);
+        Assert.Equal(300, plan.MasterworkGold);
+        Assert.True(plan.Quote.Gold >= 300 + 1000);   // masterwork plus half of the +1 price
+        var none = ItemEnchanting.Evaluate(w, maker, Thing(w, Longsword), []);
+        Assert.Contains("Choose at least one ability to add.", none.Problems);
+    }
+
+    [Fact]
+    public void AnEnchantingWorkSurvivesASave()
+    {
+        var w = Make();
+        var jobs = new ItemCreationJobs(w);
+        jobs.Add(new ItemCreationJobs.Job { Maker = 5, Days = 3, Done = 1, Item = 77, Props = "6,0,2,1,255,0;1,0,2,2,255,0", Groups = "10,11;12", MasterworkRow = 4 });
+        var again = new ItemCreationJobs(w).Jobs.Single();
+        Assert.Equal((77u, "6,0,2,1,255,0;1,0,2,2,255,0", "10,11;12", 4), (again.Item, again.Props, again.Groups, again.MasterworkRow));
+        Assert.Equal([10, 11], ItemCreationJobs.ParseGroups(again.Groups)[0]);
+    }
+
+    [Fact]
+    public void AStaffPriceIsTheDearestSpellThenThreeQuartersThenHalf()
+    {
+        Assert.Equal(9000m, StaffMaking.Market([(3, false)], 8));                       // 375 x 3 x 8
+        Assert.Equal(9000m + 3000m * 0.75m, StaffMaking.Market([(1, false), (3, false)], 8));
+        Assert.Equal(9000m + 3000m * 0.75m + 3000m * 0.5m, StaffMaking.Market([(3, false), (1, false), (1, false)], 8));
+        Assert.Equal(4500m, StaffMaking.Market([(3, true)], 8));                        // at half cost, paid at half
+        Assert.Equal(1500m, StaffMaking.Market([(0, false)], 8));                       // a 0-level spell counts as half a level
+    }
+
+    [Fact]
+    public void AWandTakesAChargeAUseAndAPotionIsUsedUp()
+    {
+        Assert.Equal(6, ItemCreation.UseValue(CraftKind.Wand));
+        Assert.Equal(1, ItemCreation.UseValue(CraftKind.Potion));
+        Assert.Equal(1, ItemCreation.UseValue(CraftKind.Scroll));
+    }
+
+    [Fact]
+    public void ConstructsCostWhatTheBookSays()
+    {
+        var w = Make();
+        var flesh = ConstructMaking.Find("flesh")!;
+        Assert.Equal((20000, 10500, 780, 8), (flesh.Price, flesh.Gold, flesh.Xp, flesh.CasterLevel));
+        Assert.True(ConstructMaking.SpellNamed(w, "animatedead") >= 0);
+        Assert.Equal(-1, ConstructMaking.SpellNamed(w, "nosuchspell"));
+        var maker = new Creature();
+        w.Register(maker);
+        var plan = ConstructMaking.Evaluate(w, maker, flesh);
+        Assert.Equal(10500, plan.Gold);
+        Assert.Equal(20, plan.Days);        // a day for each 1000 gp
+        Assert.Contains("Craft Construct needs Craft Magic Arms and Armor and Craft Wondrous Item.", plan.Problems);
+        Assert.Contains("This needs caster level 8.", plan.Problems);
+    }
+
+    [Fact]
+    public void AStaffNeedsAtLeastOneSpellAndItsOwnFeat()
+    {
+        var w = Make();
+        var maker = new Creature();
+        w.Register(maker);
+        Assert.Contains("Choose at least one spell to put in the staff.", StaffMaking.Evaluate(w, maker, []).Problems);
+        var plan = StaffMaking.Evaluate(w, maker, [new StaffMaking.Pick(58, false)]);   // fireball
+        Assert.Contains("You don't have the feat to make this.", plan.Problems);
+        Assert.True(plan.CasterLevel >= 8);
+    }
+
+    [Fact]
+    public void TheEnginesOwnRodsCanBeMadeAndAskForTheirMetamagicFeat()
+    {
+        var w = Make();
+        var rods = RodMaking.All(w);
+        Assert.Equal(38, rods.Count);   // 33 metamagic rods, then Splendor, Negation, Withering, the Viper and Enemy Detection
+        Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
+        Assert.Contains(rods, r => r.Feats.Length > 0);
+    }
+
+    static Creature Maker(World w)
+    {
+        var maker = new Creature();
+        w.Register(maker);
+        var area = new Area(); w.Register(area); w.Areas.Add(area);
+        w.AddToArea(maker, area, new System.Numerics.Vector3(10, 10, 0), 0, exact: true, enterEvent: false);
+        return maker;
+    }
+
+    [Fact]
+    public void AFinishedStaffHasItsSpellsAndFiftyCharges()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var j = new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Staff, CasterLevel = 8, Resref = StaffMaking.Blueprint, Props = "58:6;59:5" };
+        StaffMaking.Finish(w, maker, j);
+        var staff = w.Inventory.AllItems(maker).Single(i => i.BaseItem == StaffMaking.StaffBase);
+        Assert.Equal(50, staff.Charges);
+        Assert.Equal(2, staff.Properties.Count);
+        Assert.All(staff.Properties, p => Assert.Equal(ItemRules.PropCastSpell, p.Type));
+    }
+
+    [Fact]
+    public void AFinishedRodRemembersItsRow()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var rod = RodMaking.All(w)[1];
+        RodMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Rod, CasterLevel = 17, Resref = RodMaking.Blueprint, Props = rod.Props, Spell = rod.Row });
+        var made = w.Inventory.AllItems(maker).Single(i => i.BaseItem == RodMaking.RodBase);
+        Assert.Equal(rod.Row + 1, ForkRods.RowOf(made) + 1);
+        Assert.NotEmpty(made.Properties);
+    }
+
+    [Fact]
+    public void AGolemBlueprintsAllSpawnBesideTheMaker()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        foreach (var k in ConstructMaking.Table)
+        {
+            int before = maker.Area!.Objects.OfType<Creature>().Count();
+            ConstructMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Construct, Resref = k.Blueprint });
+            Assert.True(maker.Area.Objects.OfType<Creature>().Count() > before, k.Key);
+        }
+    }
+
+    [Fact]
+    public void AnEnchantWorkFinishesOnTheItemAndUnlocksIt()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var sword = Thing(w, Longsword);
+        ForkItemLock.Set(w, sword, true);
+        var j = new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.ArmsArmor, CasterLevel = 5, Item = sword.Id, Props = "6,0,2,1,255,0", MasterworkRow = ItemEnchanting.MasterworkRow(w) };
+        ItemEnchanting.Finish(w, maker, j);
+        Assert.False(ForkItemLock.Locked(sword));
+        Assert.Contains(sword.Properties, p => p.Type == IpEnhancement);
+    }
+
+    [Fact]
+    public void ThePageNeedsABlankAndASpellTheMakerCanCast()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = ItemCreation.EvaluateChosen(w, maker, CraftKind.Potion, 58);   // fireball
+        Assert.Contains("You can't cast this spell.", plan.Problems);
+        Assert.Contains("You need a blank item of that kind.", plan.Problems);
+        Assert.False(ItemCreation.BeginChosen(w, maker, CraftKind.Potion, 58));
+        Assert.Null(ItemCreation.BlankFor(w, maker, CraftKind.Scroll));
+    }
+
+    [Fact]
+    public void MithralCostsTheBooksSurchargeAndMarksTheItem()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plate = w.Inventory.CreateOn("nw_aarcl012", maker, 1, "");   // full plate
+        var sword = Thing(w, Longsword);
+        Assert.Equal(-1, ItemMithral.Gold(w, Thing(w, Potion)));
+        Assert.Equal(ItemMithral.PerPound * 4, ItemMithral.Gold(w, sword));   // a longsword weighs 4 lb
+        Assert.Contains("The item has to be yours.", ItemMithral.Problems(w, maker, sword));
+        if (plate != null)
+        {
+            int price = ItemMithral.Gold(w, plate);
+            Assert.Contains(price, new[] { ItemMithral.Light, ItemMithral.Medium, ItemMithral.Heavy });
+            maker.Gold = 20000;
+            Assert.True(ItemMithral.Make(w, maker, plate));
+            Assert.True(ForkMithral.Is(w, plate));
+            Assert.Equal(20000 - price, maker.Gold);
+            Assert.Equal(-1, ItemMithral.Gold(w, plate));   // once is enough
+        }
+    }
+
+    [Fact]
+    public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
+    {
+        var shield = ConstructMaking.Find("shield")!;
+        Assert.Equal((120000, 65000, 4600, 15, 112), (shield.Price, shield.Gold, shield.Xp, shield.CasterLevel, shield.Hp));
+        var greater = ConstructMaking.Find("greaterstone")!;
+        Assert.Equal((196000, 105000, 7640, 14, 271), (greater.Price, greater.Gold, greater.Xp, greater.CasterLevel, greater.Hp));
+        var w = Make();
+        var maker = Maker(w);
+        ConstructMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Construct, Resref = shield.Blueprint, Props = shield.Key });
+        var made = maker.Area!.Objects.OfType<Creature>().First(c => c != maker);
+        Assert.Equal(90, made.AppearanceType);
+        Assert.Equal(112, made.MaxHitPoints);
+        var amulet = w.Inventory.AllItems(maker).Single(i => i.Locals.Ints.GetValueOrDefault(ConstructMaking.GolemLocal) != 0);
+        Assert.Equal((int)made.Id, amulet.Locals.Ints[ConstructMaking.GolemLocal]);
+        Assert.Equal((int)amulet.Id, made.Locals.Ints[ConstructMaking.AmuletLocal]);
+    }
+
+    [Fact]
+    public void EvolvedConstructsCostMorePerHitDieAndSize()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var stone = ConstructMaking.Find("stone")!;
+        var plain = ConstructMaking.Evaluate(w, maker, stone);
+        var evolved = ConstructMaking.Evaluate(w, maker, stone, 2, true);
+        Assert.Equal(plain.Gold + 2 * 2500 + 25000, evolved.Gold);   // price +5,000 a die and +50,000 for a size, half in gold
+        Assert.Equal(plain.Xp + 2 * 200 + 2000, evolved.Xp);
+        var hom = ConstructMaking.Find("homunculus")!;
+        var small = ConstructMaking.Evaluate(w, maker, hom);
+        Assert.Equal((1050, 78), (small.Gold, small.Xp));
+        var more = ConstructMaking.Evaluate(w, maker, hom, 3, true);   // can't be made larger; each extra die +2,000 gp, no XP
+        Assert.Equal((1050 + 3 * 2000, 78), (more.Gold, more.Xp));
+    }
+
+    [Fact]
+    public void AGrisgolWantsTenSpellsOneOfEachLevelAndAPhylactery()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var grisgol = ConstructMaking.Find("grisgol")!;
+        var plan = ConstructMaking.Evaluate(w, maker, grisgol);
+        Assert.Contains("Choose one spell of each level, 0 to 9, for it to carry.", plan.Problems);
+        Assert.Contains("You need a lich's phylactery.", plan.Problems);
+        Assert.Equal((210000 / 2 * 0 + 110000, 8000), (plan.Gold + 0, plan.Xp) is var x ? (x.Item1, x.Item2) : (0, 0));
+        Assert.Equal(10, ConstructMaking.GrisgolChoices(w, maker).Length);
+    }
+
+    [Fact]
+    public void TheBooksConstructsHaveUniqueKeysAndBlueprintNamesThatFit()
+    {
+        var table = ConstructMaking.Table;
+        Assert.Equal(table.Length, table.Select(k => k.Key).Distinct().Count());
+        Assert.All(table, k => Assert.InRange(k.Blueprint.Length, 1, 16));
+        Assert.True(table.Length >= 50);
+        Assert.Equal(3, ConstructMaking.Find("soulbreaker")!.Count);
+        Assert.All(table.Where(k => k.Key.StartsWith("topiary")), k => Assert.True(k.NeedsBlueprint));
+    }
+}

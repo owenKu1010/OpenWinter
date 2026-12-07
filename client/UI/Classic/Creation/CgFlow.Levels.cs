@@ -218,6 +218,8 @@ public abstract partial class CgFlow
     /// <summary>Whether the language screen carries the language system's switch (character creation).</summary>
     protected virtual bool OffersLanguageRule => false;
 
+    bool _otherLanguagesOpen;
+
     /// <summary>A new character's languages, on the feat screen's two lists: those to choose from, and those spoken.</summary>
     void OpenLanguages()
     {
@@ -275,9 +277,23 @@ public abstract partial class CgFlow
             int topA = available.Top, topK = known.Top;
             available.Clear();
             known.Clear();
-            foreach (var (id, name) in plan.LanguageChoices)
-                if (!Choice.Languages.Contains(id))
-                    available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            var (main, other) = plan.LanguageGroups();
+            void Offer(List<(int Id, string Name)> list)
+            {
+                foreach (var (id, name) in list)
+                    if (!Choice.Languages.Contains(id))
+                        available.Add(Row(name, true, Left() <= 0, () => { if (Left() <= 0) return; Choice.Languages.Add(id); Validate(); Build(); }));
+            }
+            Offer(main);
+            if (other.Count > 0)
+            {
+                // the rarer ones fold away under this row
+                var fold = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.F(_otherLanguagesOpen ? "[-] Other languages ({0})" : "[+] Other languages ({0})", other.Count(l => !Choice.Languages.Contains(l.Id))));
+                fold.Name = "OtherLanguages";
+                fold.Pressed += () => { _otherLanguagesOpen = !_otherLanguagesOpen; Callable.From(Build).CallDeferred(); };
+                available.Add(fold);
+                if (_otherLanguagesOpen) Offer(other);
+            }
             foreach (var (_, name) in plan.OwnLanguages) known.Add(Row(name, false, true, () => { }));
             foreach (var l in Choice.Languages)
             {
@@ -287,6 +303,63 @@ public abstract partial class CgFlow
             available.ScrollTo(topA);
             known.ScrollTo(topK);
             Enable("OkButton", Left() == 0);
+        }
+        Build();
+        RefreshScreen = Build;
+    }
+
+    // ------------------------------------------------------------------ class variants (a fork addition)
+
+    /// <summary>The class variants and substitution levels the level can take, on the feat screen's two lists (what the original has no screen for).</summary>
+    void OpenVariants()
+    {
+        if (ShowScreen("cg_feats", Title(UiLanguage.T("Class variants"))) is not { } p) return;
+        var available = CgList.Attach(p, "AvailBox");
+        var known = CgList.Attach(p, "KnownBox");
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available variants"), ("KnownTitle", "Variants you take"), ("TGuiLabel", "Variants to choose") })
+            if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
+        if (p.Get<GuiLabel>("RemainLabel") is { } remaining) remaining.Text = "";
+        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        On("OkButton", NextStep);
+        On("CancelButton", LevelStepsCancelled);
+        On("ResetButton", () => { Choice.Variants.Clear(); Choice.SubLevel = ""; Validate(); RefreshScreen?.Invoke(); });
+        bool Taken(CharGen.LevelPlanView.VariantView v) => v.SubLevel ? Choice.SubLevel == v.Label : Choice.Variants.Contains(v.Label);
+        CgButton Row(string name, bool add, bool greyed, Action arrow)
+        {
+            var row = CgButton.Make(A, "ctl_cg_btn_feat", name, null);
+            row.Greyed = greyed;
+            RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
+            return row;
+        }
+        void Build()
+        {
+            if (Plan is not { } plan || available == null || known == null) return;
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            var taken = plan.Variants.Where(Taken).ToList();
+            foreach (var v in plan.Variants)
+            {
+                var shown = v;
+                if (Taken(v))
+                {
+                    known.Add(Row(v.Name, false, false, () => { if (shown.SubLevel) Choice.SubLevel = ""; else Choice.Variants.Remove(shown.Label); Validate(); Build(); }));
+                    continue;
+                }
+                // greyed when it clashes with one already taken, or the server holds it back
+                var with = taken.Select(o => (o, on: v.ClashWith(o))).FirstOrDefault(t => t.on != null);
+                bool greyed = v.Blocked || with.on != null;
+                string name = v.SubLevel ? UiLanguage.F("{0} (level {1})", v.Name, v.Level) : v.Name;
+                if (with.on != null) name += " " + UiLanguage.T("(clashes)");
+                available.Add(Row(name, true, greyed, () =>
+                {
+                    if (greyed) return;
+                    if (shown.SubLevel) Choice.SubLevel = shown.Label; else Choice.Variants.Add(shown.Label);
+                    Validate(); Build();
+                }));
+            }
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
         }
         Build();
         RefreshScreen = Build;
@@ -706,7 +779,7 @@ public abstract partial class CgFlow
         GuiLabel? swapLine = null;
         if (Plan?.CanSwapSpells == true && known != null)
         {
-            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T("Exchange a known spell"));
+            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T(Plan.Spells.Any(k => k.Class == Plan.SpellSwapClass && k.Kind == "invocation") ? "Exchange a known invocation" : "Exchange a known spell"));
             swapToggle.Position = known.Position + new Vector2(0, known.Size.Y + 8);
             swapToggle.ClickSound = "gui_select";
             swapToggle.Pressed += () => { _swapMode = !_swapMode; _spellLevel = -1; RefreshScreen?.Invoke(); };
