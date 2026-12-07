@@ -288,6 +288,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Command your armour to flare"), UiLanguage.T("Burning elemental armour only: flames hurt those who strike you"), () => Session.Request("elem-flare")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Become a whirlwind"), UiLanguage.T("Whirlwind elemental armour only: once a day; use it again to stop"), () => Session.Request("elem-whirl")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
@@ -875,10 +876,12 @@ public partial class EnchantWindow : Control
 
     uint _bindItem;
     string _bindProp = "";
+    readonly HashSet<string> _vessels = new();
 
     void BindQuote()
     {
-        _contSpell = _bindItem != 0 && _bindProp.Length > 0 ? 0 : -1;
+        // a vessel is built whole, so it needs no item of yours picked
+        _contSpell = _bindProp.Length > 0 && (_bindItem != 0 || _vessels.Contains(_bindProp)) ? 0 : -1;
         if (_contSpell == 0) Session.Request("bind-quote", new { item = _bindItem, prop = _bindProp }); else BuildRight();
     }
 
@@ -888,6 +891,9 @@ public partial class EnchantWindow : Control
         var looks = Looks(d, "items");
         var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
         var props = d.GetProperty("props").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("armor").GetBoolean(), x.GetProperty("price").GetInt32())).ToList();
+        _vessels.Clear();
+        foreach (var x in d.GetProperty("props").EnumerateArray())
+            if (x.TryGetProperty("vessel", out var v) && v.GetBoolean()) _vessels.Add(x.GetProperty("label").GetString() ?? "");
         Frame(UiLanguage.T("Bind an elemental"), "magic");
         _left.AddChild(BackButton());
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Your weapon or armour")));
@@ -911,7 +917,7 @@ public partial class EnchantWindow : Control
             {
                 var prop = pr;
                 propBox.AddChild(CraftArt.Line(prop.Item2, () => { _bindProp = prop.Item1; Fill(); BindQuote(); }, chosen: _bindProp == prop.Item1,
-                    badge: UiLanguage.T(prop.Item3 ? "Armour" : "Weapon")));
+                    badge: UiLanguage.T(_vessels.Contains(prop.Item1) ? "Vessel" : prop.Item3 ? "Armour" : "Weapon")));
             }
         }
         Fill();
@@ -1066,6 +1072,7 @@ public partial class EnchantWindow : Control
             x.GetProperty("kind").GetString() ?? "", x.GetProperty("max").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Design a relic"), "magic");
         _left.AddChild(BackButton());
+        AddRelicRules();
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Your item")));
         var itemBox = Ui.VBox(Palette.Space1);
         _left.AddChild(itemBox);
@@ -1142,6 +1149,42 @@ public partial class EnchantWindow : Control
     string _relicCode = "", _relicName = "";
     List<(string Code, string Name, int Price, string Text)> _relics = new();
 
+    // ------------------------------------------------------------------ relics: the short hint, the long one, the rules
+
+    static readonly string[] RelicRules =
+    [
+        "A relic's base effect works for anyone of its god's alignment or one step from it.",
+        "Its relic powers work only for a worshipper with the divine connection: give up a spell slot of the tier's level until you rest (a paladin only a slot of level 4 or more).",
+        "With the feat True Believer, a character of high enough level has the connection without giving up a slot.",
+        "Making one takes Sanctify Relic and the feat for that kind of item: half the price in gold, 1/25 in experience, a day for each 1,000 gp, at caster level 20.",
+        "These are the tabletop rules; under the classic rules a relic is an item like any other.",
+    ];
+
+    /// <summary>A button that lays the rules of relics out in the middle column, and takes them away again.</summary>
+    void AddRelicRules()
+    {
+        var box = Ui.VBox(Palette.Space2);
+        bool open = false;
+        _left.AddChild(CraftArt.Line(UiLanguage.T("Relic rules"), () =>
+        {
+            open = !open;
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (!open) return;
+            box.AddChild(CraftArt.Heading(UiLanguage.T("Relic rules")));
+            foreach (var line in RelicRules) box.AddChild(Wrapped(UiLanguage.T(line)));
+        }));
+        _middle.AddChild(box);
+    }
+
+    /// <summary>Two stages: resting the pointer gives the name, price and first line; with Shift held, everything.</summary>
+    static Control RelicTip(string name, int price, string basics, string text)
+    {
+        var all = string.Join(System.Environment.NewLine + System.Environment.NewLine, new[] { basics, text }.Where(x => x.Length > 0));
+        if (Input.IsKeyPressed(Key.Shift)) return Tip.Card(name, UiLanguage.F("{0} gp", price), all, width: 440);
+        var first = all.Split('\n')[0].Trim();
+        return Tip.Card(name, UiLanguage.F("{0} gp", price), first.Length > 0 ? Tip.Trim(first, 90) : null, footer: UiLanguage.T("Hold Shift, then point at it, for the full text"));
+    }
+
     void ShowRelic(JsonElement d)
     {
         _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
@@ -1150,6 +1193,7 @@ public partial class EnchantWindow : Control
         var looks = d.GetProperty("relics").EnumerateArray().Select(x => Str(x, "resref")).ToList();
         Frame(UiLanguage.T("Sanctify a relic"), "magic");
         _left.AddChild(BackButton());
+        AddRelicRules();
         var box = Ui.VBox(Palette.Space1);
         _left.AddChild(box);
         void Fill()
@@ -1160,8 +1204,10 @@ public partial class EnchantWindow : Control
             {
                 int row = i;
                 var relic = _relics[i];
-                box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; ShowModel("item", looks[row]); Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
-                    chosen: _contSpell == row, badge: $"{relic.Price}"));
+                var line = CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; ShowModel("item", looks[row]); Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
+                    chosen: _contSpell == row, badge: $"{relic.Price}");
+                if (line is TipButton tip) tip.Tooltip = () => RelicTip(relic.Name, relic.Price, basics[row], relic.Text);
+                box.AddChild(line);
                 if (_contSpell == row && basics[row].Length > 0) box.AddChild(Wrapped(UiLanguage.T("Base effect:") + System.Environment.NewLine + basics[row]));
                 if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
             }

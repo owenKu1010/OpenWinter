@@ -56,6 +56,58 @@ public static class ItemMaterials
         return -1;
     }
 
+    // What each material's own book lets be made of it (the table's Note). Armour is told apart by its base AC, the only thing an NWN armor says
+    // of its kind: 1 padded, 2 leather, 3 studded or hide, 4 chain shirt or scale, 5 chainmail or breastplate, 6 splint or banded, 7 half plate, 8 full plate.
+    const int MetalArmorFrom = 3;
+    enum Weapons { Metal, NotMetal, Any, Bow, MetalMelee, MetalEdge, Edge }
+
+    static readonly Dictionary<string, (int[] Armor, bool Shield)> ArmorOf = new()
+    {
+        ["leafweave"] = ([1, 2, 3], false), ["shadowsilk"] = ([1, 2, 3], false), ["thistledown"] = ([1], false),
+        ["ysgardian_heartwire"] = ([4, 5, 6, 7, 8], false), ["bronzewood"] = ([5, 6, 7, 8], false), ["chitin"] = ([5, 7, 8], true),
+        ["dragoncraft_armor"] = ([2, 4, 7, 8], true), ["duskwood"] = ([5], false), ["wildwood"] = ([4, 5, 6, 7, 8], false),
+        ["darkwood"] = ([], true), ["livewood"] = ([], true),                      // wooden: no NWN armor is, a shield may be
+        ["coldwood"] = ([3, 4, 5, 6, 7, 8], true), ["bluewood"] = ([3, 4, 5, 6, 7, 8], true),   // grown to stand in for metal
+    };
+
+    static readonly Dictionary<string, Weapons> WeaponOf = new()
+    {
+        ["darkwood"] = Weapons.NotMetal, ["livewood"] = Weapons.NotMetal, ["densewood"] = Weapons.NotMetal,
+        ["coldwood"] = Weapons.Metal, ["bluewood"] = Weapons.Metal, ["duskwood"] = Weapons.Metal,
+        ["serren"] = Weapons.Bow, ["thinaun"] = Weapons.MetalMelee, ["pandemonic_silver"] = Weapons.MetalEdge, ["dragonfang"] = Weapons.Edge,
+        ["bone"] = Weapons.Any, ["stone"] = Weapons.Any, ["shapesand"] = Weapons.Any,
+    };
+
+    /// <summary>Whether the material can be made into this item; one with no rule of its own goes by metal against not metal.</summary>
+    static bool Suits(World w, Item item, string material, ItemPricing.ItemKind kind, bool notMetalMaterial)
+    {
+        if (kind == ItemPricing.ItemKind.Weapon)
+        {
+            bool metal = MetalWeapon(w, item);
+            var baseItems = w.Resources.TwoDA("baseitems");
+            bool edge = baseItems.GetInt(item.BaseItem, "WeaponType", 0) is 1 or 3 or 4;   // piercing or slashing
+            bool ranged = baseItems.Get(item.BaseItem, "RangedWeapon") is { Length: > 0 } r && r != "****";
+            string label = baseItems.Get(item.BaseItem, "label").ToLowerInvariant();
+            return WeaponOf.GetValueOrDefault(material, notMetalMaterial ? Weapons.NotMetal : Weapons.Metal) switch
+            {
+                Weapons.Metal => metal,
+                Weapons.NotMetal => !metal,
+                Weapons.Bow => label.Contains("bow") && !label.Contains("cross"),
+                Weapons.MetalMelee => metal && !ranged,
+                Weapons.MetalEdge => metal && edge,
+                Weapons.Edge => edge,
+                _ => true,
+            };
+        }
+        if (ArmorOf.TryGetValue(material, out var rule))
+            return kind == ItemPricing.ItemKind.Shield ? rule.Shield : rule.Armor.Contains(CreatureRules.ArmourItemAC(w, item));
+        if (kind == ItemPricing.ItemKind.Shield) return true;
+        return CreatureRules.ArmourItemAC(w, item) >= (notMetalMaterial ? 1 : MetalArmorFrom);
+    }
+
+    /// <summary>Sentira is worked only by a psionic creature, and the work takes a power point (its entry's note).</summary>
+    const string Sentira = "sentira";
+
     /// <summary>The surcharge of a table material: the item's price with the material, less without it, as the engine prices it (the table's own columns).</summary>
     static int TableGold(World w, Item item, string material)
     {
@@ -66,10 +118,7 @@ public static class ItemMaterials
         var kind = ItemPricing.KindOf(w, item.BaseItem);
         bool armor = kind is ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield;
         if (!(armor ? t.Get(row, "Armor").Trim() == "1" : kind == ItemPricing.ItemKind.Weapon && t.Get(row, "Weap").Trim() == "1")) return -1;
-        // Metal against not metal (the table's Druid column: 1 = not metal): a metal material is for metal weapons and armor, a wooden one for what is wooden or hide.
-        bool notMetalMaterial = t.Get(row, "Druid").Trim() == "1";
-        if (kind == ItemPricing.ItemKind.Weapon && notMetalMaterial == MetalWeapon(w, item)) return -1;
-        if (armor && !notMetalMaterial && kind == ItemPricing.ItemKind.Armor && CreatureRules.ArmourItemAC(w, item) <= 0) return -1;
+        if (!Suits(w, item, material, kind, notMetalMaterial: t.Get(row, "Druid").Trim() == "1")) return -1;
         int before = w.Inventory.Rules.GoldValue(item);
         item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
         try { return Math.Max(0, w.Inventory.Rules.GoldValue(item) - before); }
@@ -114,7 +163,7 @@ public static class ItemMaterials
                 if (kind == ItemPricing.ItemKind.Armor)
                 {
                     int ac = CreatureRules.ArmourItemAC(w, item);
-                    return ac <= 0 ? -1 : ac <= 3 ? AdamantineLight : ac <= 5 ? AdamantineMedium : AdamantineHeavy;
+                    return ac < MetalArmorFrom ? -1 : ac <= 3 ? AdamantineLight : ac <= 5 ? AdamantineMedium : AdamantineHeavy;
                 }
                 return MetalWeapon(w, item) ? AdamantineWeapon : -1;
             case ColdIron:
@@ -155,6 +204,7 @@ public static class ItemMaterials
         if (gold < 0) { why.Add("This item can't be made of that material."); return why; }
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
+        if (material == Sentira && ForkPsionics.PointsLeft(w, maker) < 1) why.Add($"You need {1} power points today.");
         return why;
     }
 
@@ -165,6 +215,7 @@ public static class ItemMaterials
         var why = Problems(w, maker, item, material);
         if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
         int gold = Gold(w, item, material);
+        if (material == Sentira) ForkPsionics.Spend(w, maker, 1);
         w.Inventory.ChangeGold(maker, -gold);
         ApplyMaterial(w, item, material);
         w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
