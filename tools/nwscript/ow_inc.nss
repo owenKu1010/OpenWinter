@@ -9068,3 +9068,46 @@ int OW_AiDmAsk(object oPlayer, string sKind, string sWords, int nCasterLevel, st
     NWNXCall("NWNX_OpenWinter", "AiDmAsk");
     return NWNXPopInt();
 }
+
+// Request 766 item 3: oWorker sets to a job of fSeconds (rules time, as a casting time: 10 minutes = 600.0). Another order,
+// moving, a fight, death, or oTarget going away or getting beyond fReach metres (0: any distance) breaks it off. Either way
+// sScript then runs on oWorker with the locals int OW_WORK_RESULT (1 done, 0 broken off), int OW_WORK_LEFT (seconds not
+// worked), string OW_WORK_NAME and object OW_WORK_TARGET. bSkip: the player may pass the time at once where one could rest.
+// sName is what the player is shown. Returns 1 started, 0 bad, 2 working already, 3 not now (dead, fighting), 4 too far.
+int OW_WorkBegin(object oWorker, string sName, float fSeconds, string sScript, object oTarget = OBJECT_INVALID, float fReach = 3.0, int bSkip = TRUE)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushString(sName);
+    NWNXPushFloat(fSeconds);
+    NWNXPushString(sScript);
+    NWNXPushObject(oTarget);
+    NWNXPushFloat(fReach);
+    NWNXPushInt(bSkip);
+    NWNXCall("NWNX_OpenWinter", "WorkBegin");
+    return NWNXPopInt();
+}
+
+// The seconds of work oWorker has left, 0 without a job.
+int OW_WorkLeft(object oWorker)
+{
+    NWNXPushObject(oWorker);
+    NWNXCall("NWNX_OpenWinter", "WorkLeft");
+    return NWNXPopInt();
+}
+
+// Gives the job up (the script runs with OW_WORK_RESULT 0). 1 when there was one.
+int OW_WorkStop(object oWorker)
+{
+    NWNXPushObject(oWorker);
+    NWNXCall("NWNX_OpenWinter", "WorkStop");
+    return NWNXPopInt();
+}
+
+// Passes the rest of the job at once: the clock moves on. bForce: whatever the place and the players. 1 done, 2 refused.
+int OW_WorkSkip(object oWorker, int bForce = FALSE)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushInt(bForce);
+    NWNXCall("NWNX_OpenWinter", "WorkSkip");
+    return NWNXPopInt();
+}

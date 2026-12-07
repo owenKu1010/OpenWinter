@@ -195,6 +195,30 @@ public class ForkApiTests
         Assert.Equal(3, w.Module.Locals.Ints["ask"]);
     }
 
+    /// <summary>Request 766: the include's work calls, and the script told how the job ended.</summary>
+    [DataFact]
+    public void TheIncludeGivesALongJobAndTheScriptHearsOfIt()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        w.Register(c);
+        w.Module.Locals.Objects["c"] = c.Id;
+        var heard = NssCompiler.Compile("void main(){SetLocalInt(GetModule(),\"heard\",1+GetLocalInt(OBJECT_SELF,\"OW_WORK_RESULT\"));}", "ow_done", w.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(heard != null, error);
+        w.Scripts.Register("ow_done", new NcsProgram("ow_done", heard!));
+        Run(w, """
+            object o = GetModule(); object c = GetLocalObject(o, "c");
+            SetLocalInt(o, "begin", OW_WorkBegin(c, "x", 600.0, "ow_done"));
+            SetLocalInt(o, "left", OW_WorkLeft(c));
+            SetLocalInt(o, "skip", OW_WorkSkip(c, TRUE));
+            SetLocalInt(o, "stop", OW_WorkStop(c));
+            """);
+        var i = w.Module.Locals.Ints;
+        Assert.Equal((1, 600, 1, 0), (i["begin"], i["left"], i["skip"], i["stop"]));
+        w.Step(0.1f);
+        Assert.Equal(2, i["heard"]);
+    }
+
     const int OW_SIZE_DONE = 1, OW_SIZE_NOT_APPLICABLE = 2, OW_SIZE_CANCELLED = 3;
 
     static World Scripted()
