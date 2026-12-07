@@ -29,4 +29,26 @@ public class ForkRequest727Tests
         Assert.DoesNotContain("base Will save", Errors(1));
         Assert.Contains("base Reflex save of 20", Errors(1));
     }
+
+    [DataFact]
+    public void AFeatCanAskForAnyTwoOfALongList()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var src = new MemorySource("feats736");
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n  LABEL ForkAnyFeats ForkAnyCount\n0 a 2;3;4;5;6;7;8 2\n1 b 2;3;4;5;6;7;8 ****\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var pc = f.Join("Lucky").Item1.Creature!;
+        pc.Feats.Clear();
+
+        bool Short(int feat) => ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, pc.Feats.ToList()).Any(e => e.Message.Contains("requires one of") || e.Message.Contains("of these feats"));
+        Assert.True(Short(0));
+        Assert.True(Short(1));
+        pc.Feats.Add(7);
+        Assert.True(Short(0));
+        Assert.False(Short(1));
+        pc.Feats.Add(8);
+        Assert.False(Short(0));
+    }
 }

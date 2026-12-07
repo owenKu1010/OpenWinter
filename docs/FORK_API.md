@@ -26,6 +26,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 528 | 需求 736 第 1 项：feat.2da 先决新栏 `ForkAnyFeats`（`id;id;…`）与选填 `ForkAnyCount`（要其中几个，缺省 1），供超过 OrReqFeat 五栏或「任两个」的专长 |
 | 527 | 需求 731 第 4、9 项（只 PnP 模板用）：灵魂毁灭（`OW_SOUL_DESTROYED`）或被灵魂束缚的死者，命匣／返魂复生与转生也一律拒绝（复活效果与重生钮原本就拒绝）；`fork_rebirth` 的 Days 与 `OW_REBIRTH_DAYS` 可在末尾加 `w` 表示按周（`1d6w`），多个物件共用命匣标签时留一个就够（旱巫妖五个卡诺皮克罐）；`fork_template_cond` 新条件字 `wet`（见下节） |
 | 526 | 需求 729（只 PnP）：`OW_Grant` 的 `AC` 项可带条件 `AC\|Subtype:Cold,Align:Evil`（`Type:`、`Race:` 同样可用），只对符合条件的攻击者算 |
 | 525 | 需求 727：feat.2da 先决新栏 `MinRefSave`、`MinWillSave`（基础反射／意志豁免，读法同 `MinFortSave`） |
