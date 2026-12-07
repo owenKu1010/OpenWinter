@@ -2864,8 +2864,10 @@ effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
 // creature: the spell's other targets roll as usual. Damage made without dice is left alone. Apply it on its own,
 // temporary, for as long as it should wait (until the end of your next turn: 12 seconds). On the old engine: an
 // effect that does nothing.
-effect OW_EffectMinimizeNext()
+// Request 565 item 8: nFeet above 0 makes the same cast's dice minimum for every creature within nFeet of the bearer too.
+effect OW_EffectMinimizeNext(int nFeet = 0)
 {
+    NWNXPushInt(nFeet);
     NWNXCall("NWNX_OpenWinter", "EffectMinimizeNext");
     if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
     return NWNXPopEffect();

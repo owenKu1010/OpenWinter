@@ -15,7 +15,9 @@ namespace OpenWinter.Game.Rules;
 /// minimum to a running excess of that script's object (<see cref="NoteRoll"/>); EffectDamage and EffectHeal take the
 /// excess with them (<see cref="Effect.DiceExcess"/>) and start it again at 0, and the minimized effect has that much
 /// less (not below 0). Damage made without dice is left alone, and the effect stays.
-/// Kept in the effect's fourth string: <see cref="Mark"/>.
+/// Request 565 item 8 (the augment of Energy Dampening): OW_EffectMinimizeNext(feet) with feet above 0 minimizes the dice of that spell for every
+/// creature within that many feet of the bearer as it landed on the bearer, not only the bearer; the bearer's own still uses the effect up.
+/// Kept in the effect's fourth string: <see cref="Mark"/>, or <see cref="Mark"/>|feet.
 /// </summary>
 public static class ForkMinimizeNext
 {
@@ -24,21 +26,25 @@ public static class ForkMinimizeNext
     sealed class State
     {
         public readonly Dictionary<uint, int> Excess = new();
-        public readonly List<(uint Target, uint Creator, int Spell, double Until)> Using = new();
+        public readonly List<(uint Target, uint Creator, int Spell, double Until, System.Numerics.Vector3 Centre, float Reach)> Using = new();
     }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, State> States = new();
     static State Of(World w) => States.GetValue(w, _ => new State());
 
-    public static Effect Make(World w)
+    const float FeetToMetres = 0.3048f;
+
+    public static Effect Make(World w, int feet = 0)
     {
         var k = EffectConstants.Of(w);
         var e = new Effect { Type = k.Icon, SubType = k.Magical };
         e.Ints[0] = 0;   // no icon
-        e.Strings[3] = Mark;
+        e.Strings[3] = feet > 0 ? Mark + "|" + feet : Mark;
         return e;
     }
 
-    static bool Is(Effect e) => e.Strings.Length >= 4 && e.Strings[3] == Mark;
+    static bool Is(Effect e) => e.Strings.Length >= 4 && e.Strings[3] is { } m && m.StartsWith(Mark, StringComparison.Ordinal);
+
+    static float ReachOf(Effect e) => e.Strings[3].Split('|') is { Length: > 1 } p && int.TryParse(p[1], out int feet) && feet > 0 ? feet * FeetToMetres : 0f;
 
     /// <summary>A script rolled <paramref name="count"/> dice for <paramref name="total"/>: what it came to above the minimum is kept.</summary>
     public static void NoteRoll(World w, uint self, int count, int total)
@@ -60,14 +66,15 @@ public static class ForkMinimizeNext
         var st = Of(w);
         double now = w.Time;
         st.Using.RemoveAll(u => u.Until <= now);
-        if (!st.Using.Exists(u => u.Target == c.Id && u.Creator == e.Creator && u.Spell == e.SpellId))
+        bool inArea = st.Using.Exists(u => u.Reach > 0 && u.Creator == e.Creator && u.Spell == e.SpellId && c.Area != null && System.Numerics.Vector3.Distance(u.Centre, c.Position) <= u.Reach);
+        if (!inArea && !st.Using.Exists(u => u.Target == c.Id && u.Creator == e.Creator && u.Spell == e.SpellId))
         {
             var k = EffectConstants.Of(w);
             double rule = w.RuleTime;
             var carrier = c.Effects.FirstOrDefault(x => Is(x) && !(x.DurationType == k.Temporary && x.ExpiresAt > 0 && x.ExpiresAt <= rule));
             if (carrier == null) return e;
             w.System<EffectSystem>().Remove(c, carrier);
-            st.Using.Add((c.Id, e.Creator, e.SpellId, now + Spells.SpellSystem.ContextSeconds));
+            st.Using.Add((c.Id, e.Creator, e.SpellId, now + Spells.SpellSystem.ContextSeconds, c.Position, ReachOf(carrier)));
         }
         var copy = e.Clone();
         copy.Ints[0] = Math.Max(0, copy.Ints[0] - e.DiceExcess);
@@ -75,11 +82,12 @@ public static class ForkMinimizeNext
         return copy;
     }
 
-    /// <summary>EffectMinimizeNext (pops OW_YES, then the effect).</summary>
+    /// <summary>EffectMinimizeNext (push the feet, 0 for the bearer only; pops OW_YES, then the effect).</summary>
     [Nwnx.NwnxFunc("OpenWinter", "EffectMinimizeNext")]
     static void EffectCall(Nwnx.NwnxCall n)
     {
-        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, Make(n.World)));
+        int feet = n.PopInt();
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, Make(n.World, feet)));
         n.Push(1);
     }
 }

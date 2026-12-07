@@ -29,6 +29,7 @@
 | 280 | 需求 549（模板职业：一级一级拿到模板，只 PnP 且用新模板）：新表 `fork_templateclass`（Class、Template、Levels、Stage、Empty、GateLocal、GateFrom）。该职业每升一级：套 fork_template 里标签 `Stage`＋级数 的阶段列并拿掉前一级的，最后一级改套完整模板 `Template`；一级照模板的 CanTake（种族、类型、阵营、互斥），已有这个完整模板的不能拿，后面几级不再问；`Empty`（默认 1）＝这职业的级不给生命骰、生命值、技能点、专长（取代贝诺巫妖寫死的那套，攻击与豁免照 classes.2da 的表）；`GateLocal`／`GateFrom`＝生物整数要先达到已有级数才能拿下一级（巫妖命匣阶段）。职业给的模板不再另算 TemplateLA（级数本身就是调整）。阶段列写 Kind 4：不进手册模板一览、template-pick 也不列出。降级退回上一阶段。没有新脚本函数。需求 549、ApiLevel 280 |
 | 281 | 需求 551（事迹记账，职业先决「做过某事」）：新表 `fork_deed`（Deed、Event、Param、Count、Party、Area、Text），先决种类新增 `DEED`（ReqParam1＝Deed 标签），记在角色与外皮的 `ZH_DEED_<标签>`＝1（同 ForkDeeds）。Event：`Script`（脚本调 `OW_DeedDone(oPC,"标签")`）、`KillType`（杀死符合 Param 的生物）、`KillCR`（同，可只写挑战等级）、`FightType`（符合的生物伤到玩家或被玩家伤到）、`SaveFail`（玩家对 Param 的豁免类型豁免失败，如 fear）、`HoardValue`（身上金币加物品价值≥Param gp，吞食由脚本做）。Param 的生物条件用 `;` 连起来全要成立：`type:outsider`、`evil`／`align:evil`、`outsider:evil`、`race:7,8`、`appearance:413,414`、`tag:前缀`、数字或 `cr:10`。Count 次数；Party＞0 时队伍（含随从）不超过这个数，在场（Area＝1 要同区域）的队友也算；0 只算本人。只管玩家角色。新函数 OpenWinter.DeedDone、OpenWinter.DeedHas（ow_inc：OW_DeedDone、OW_HasDeed）。需求 551、ApiLevel 281 |
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
+| 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 304 | 需求 563 第 2 项：`OpenWinter.CanTeleport`（ow_inc `OW_CanTeleport(生物, 地点)`），次元锚与区域禁传一起判；传送类脚本改调它，不再自己读 PRC 变量。 |
 | 303 | 需求 565 第 6 项：`OW_EffectUndeadTraits` 加部分 64＝只免力量／敏捷／体质的属性伤害（`OW_UNDEAD_PHYSICAL`）。565 第 2 项、563 第 1 项不用新接口：`OW_NEXT_ROLL_BONUS_SAVE` 设负数＝下一次豁免减值（用掉即清），`OW_NEXT_ROLL_BONUS_SPELLRESISTANCE` 设正数＝下一次穿透检定加值。 |
 | 302 | 需求 598 第二批（只 PnP）：圣物效果代号 `Fear:尺:DC:轮`，穿着者攻击／冲锋时对生命骰较少的敌人做光环恐惧（说明见 297 行）。 |
@@ -471,7 +472,7 @@
 | `OpenWinter.FeatSpeedBonus` | 生物、字符串 | 专长（`fork_feat_speed`）给某种移动动作（Kind：Withdraw、Run、Charge……）的速度加值，单位尺，只 PnP，经典规则回 0。ow_inc 的 `OW_FeatSpeedBonus`（需求 378） |
 | `OpenWinter.FavoredEnemyBonus` | 生物、对象 | 对那个对象的宿敌加值（武器伤害；规则书里每种宿敌各自的，经典规则 1＋游侠等级÷5），不是宿敌取 0。ow_inc 的 `OW_FavoredEnemyBonus`（见“对某个对象的数值”） |
 | `OpenWinter.SkillRankVersus` | 生物、技能、对象 | 含只对那个对象才算的加值（宿敌、种族对种族、只对某生物的效果等）的技能总值，用不了的技能取 -1。ow_inc 的 `OW_SkillRankVersus` |
-| `OpenWinter.EffectMinimizeNext` | （无） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
+| `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
 | `OpenWinter.EffectUndeadTraits` | 部分（相加，0＝全部） | 给非不死生物不死特性的效果，再取 1。ow_inc 的 `OW_EffectUndeadTraits`（见“不死特性效果”） |
 | `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
@@ -1584,7 +1585,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 
 接口 236（CPsi 能量抑制：到你下回合结束前，影响你的下一个法术、异能、类法术或类灵能能力，骰子全当 1；被 5d6 射线打中只受 5 点；两套规则都有）。
 
-- OW_EffectMinimizeNext（）：不显示图示的效果，单独套用、给期限（到下回合结束＝12 秒）。第一个伤害或治疗落到带效果者身上的法术／异能把它用掉（效果移除），那个法术 12 秒内落到这个生物身上的伤害、治疗都取最小。只算带效果的这个生物，同一法术的其他目标照常。
+- OW_EffectMinimizeNext（尺＝0）：尺大于 0（需求 565 第 8 项，能量抑制增幅）时，同一次施放对带效果者身边这么多尺内的所有生物也取最小（效果仍由带效果者用掉）。不显示图示的效果，单独套用、给期限（到下回合结束＝12 秒）。第一个伤害或治疗落到带效果者身上的法术／异能把它用掉（效果移除），那个法术 12 秒内落到这个生物身上的伤害、治疗都取最小。只算带效果的这个生物，同一法术的其他目标照常。
 - 「可变数值」＝法术脚本掷的骰：脚本每掷一次 d2–d12，超过最小值（骰数）的部分累加在掷骰的物件上；EffectDamage、EffectHeal 造出来时带走累积的这份（`Effect.DiceExcess`）并归零；取最小＝减掉这份，最少 0。没掷骰的伤害不动，效果也留着。
 - 先扣这份，再算引擎做的强效（Empower）、能量操控等；脚本自己乘的强效不会跟着缩。只管伤害与治疗，属性伤害等其他可变数值没管。
 - 效果第四个字符串：OW_MINIMIZE_NEXT。旧引擎给一个什么都不做的效果。
