@@ -16,7 +16,7 @@ public static partial class ForkIncarnum
     /// <summary>Creature local int: essentia damage. Other receptacles: <see cref="OtherPrefix"/> and a name, the essentia in it.</summary>
     public const string LocalDamage = "OW_INC_DAMAGE", OtherPrefix = "OW_INC_R_";
 
-    public enum InvestError { None, Off, DeadMagic, NoAction, Count, Capacity, Pool, NoName }
+    public enum InvestError { None, Off, DeadMagic, NoAction, Count, Capacity, Pool, NoName, FeatLocked }
 
     public readonly record struct InvestResult(InvestError Error, int Index)
     {
@@ -94,17 +94,29 @@ public static partial class ForkIncarnum
         var r = CheckInvest(w, c, melds, others);
         if (!r.Ok) return r;
         if (InDeadMagic(w, c)) return new(InvestError.DeadMagic, -1);
+        // An incarnum feat takes its essentia once a day and keeps it for 24 hours (Magic of Incarnum, chapter 3): a rest frees it.
+        var before = Others(c);
+        var changed = (others ?? new Dictionary<string, int>()).Where(p => IsFeatContainer(p.Key) && p.Value != before.GetValueOrDefault(p.Key)).Select(p => p.Key)
+            .Concat(before.Keys.Where(k => IsFeatContainer(k) && !(others?.ContainsKey(k) ?? false) && before[k] > 0)).Distinct().Where(k => !IsReceptacle(w, c, k)).ToList();
+        if (changed.Any(k => c.Locals.Ints.GetValueOrDefault(FeatLockPrefix + k) != 0)) return new(InvestError.FeatLocked, -1);
         if (spend && !TurnEconomy.Spend(w, c, TurnEconomy.Swift)) return new(InvestError.NoAction, -1);
+        foreach (var k in changed) c.Locals.Ints[FeatLockPrefix + k] = 1;
         var have = ShapedMelds(c);
         for (int i = 0; i < have.Count; i++) have[i] = have[i] with { Essentia = i < melds.Count ? melds[i] : 0 };
         Store(c, have);
         foreach (var name in Others(c).Keys) c.Locals.Ints.Remove(OtherPrefix + name);
         foreach (var (name, v) in others ?? new Dictionary<string, int>())
             if (v > 0) c.Locals.Ints[OtherPrefix + name] = v;
+        foreach (var k in changed) FeatInvested(w, c, k, others?.GetValueOrDefault(k) ?? 0);
         ApplyBonuses(w, c);
         w.MarkChanged(c);
         return r;
     }
+
+    /// <summary>Creature local int (prefix, then the receptacle's name): the incarnum feat took its essentia today.</summary>
+    public const string FeatLockPrefix = "OW_INC_FLOCK_";
+
+    static bool IsFeatContainer(string name) => name.Length > 1 && name[0] == 'F' && name[1..].All(char.IsAsciiDigit);
 
     // ------------------------------------------------------------------ losing essentia
 

@@ -16,7 +16,7 @@ namespace OpenWinter.Game.Rules;
 /// cast and an instant one (a swift feat, a contingency going off) take their usual time.
 /// </para>
 /// <para>
-/// Passing the time (<see cref="Skip"/>): only for a row with Skip, a caster out of combat and a game with one
+/// Passing the time (<see cref="Skip"/>): only for a row with Skip, a caster where it could rest (no enemy near, nothing forbidding rest: the rest check) and a game with one
 /// player in it; the module's clock moves on by what was left and the spell goes off. It is asked for by script
 /// (OW_LongCastSkip), or happens by itself for a caster, or in a module, with the local int OW_LONGCAST_AUTO.
 /// </para>
@@ -81,7 +81,7 @@ public static class ForkCastTimes
         if (caster is not Creature c || Casting(c) is not { } cast) return "No long casting is under way.";
         if (force) return null;
         if (!Of(w, cast.Spell, cast.FeatId, c).Skip) return "That casting cannot be hurried.";
-        if (c.InCombat) return "Not while in combat.";
+        if (c.InCombat || !Spells.RestAction.CanRest(w, c, true, out _)) return "Not while enemies are near, or where you can't rest.";   // request 563 item 19: the same test as resting
         if (Players.FamiliarPossession.Players(w).Count() > 1) return "Not with other players in the game.";
         return null;
     }

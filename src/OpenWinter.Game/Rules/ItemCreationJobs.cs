@@ -160,12 +160,24 @@ public sealed class ItemCreationJobs : IWorldSystem
             { if (consume) CreatureRules.SpendSpell(_world, helper, j.Spell); return true; }
         // the maker's own spell
         if (CreatureRules.SpellCount(_world, maker, j.Spell) > 0) { if (consume) CreatureRules.SpendSpell(_world, maker, j.Spell); return true; }
-        return false;
+        // request 625: a skill check in place of the spell (the warlock's Imbue Item), the last way
+        return ForkCraftSkill.Supply(_world, maker, j.Spell, consume);
     }
 
     int SpellOf(ItemProperty p) => _world.Resources.TwoDA("iprp_spells").GetInt(p.SubType, "SpellIndex", -1);
 
     void Finish(Creature maker, Job j)
+    {
+        // Request 627: what the job leaves in the maker's pack is the work; its recipe tags (OW_SPECIAL) are what the Craft deeds read.
+        var before = _world.Inventory.AllItems(maker).Select(i => i.Id).ToHashSet();
+        FinishWork(maker, j);
+        var specials = _world.Inventory.AllItems(maker).Where(i => !before.Contains(i.Id) && !i.IsDestroyed)
+            .Select(i => i.Locals.Strings.GetValueOrDefault("OW_SPECIAL", "")).Where(s => s.Length > 0).ToList();
+        if (_world.Inventory.AllItems(maker).Any(i => !before.Contains(i.Id) && !i.IsDestroyed) || j.Item != GameObject.InvalidId)
+            Combat.ForkDeedTable.Crafted(_world, maker, true, specials);
+    }
+
+    void FinishWork(Creature maker, Job j)
     {
         if (j.Item != GameObject.InvalidId) { ItemEnchanting.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Staff) { StaffMaking.Finish(_world, maker, j); return; }

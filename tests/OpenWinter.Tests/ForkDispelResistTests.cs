@@ -190,6 +190,21 @@ public class ForkDispelResistTests
     }
 
     [DataFact]
+    public void ADispelNoHigherThanTheEffectLeavesAHigherOnlyEffect()                          // request 577 item 5
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_INCREASE"], SubType = k.Magical, SpellId = 9, CasterLevel = 10, Tag = EffectSystem.DispelHigherTag };
+        e.Ints[1] = 2;
+        fx.Apply(e, k.Temporary, pc, 600);
+        for (int i = 0; i < 40; i++) Assert.Equal(0, fx.DispelSpells(pc, 10, _ => true));
+        int ended = 0;
+        for (int i = 0; i < 200 && ended == 0; i++) ended = fx.DispelSpells(pc, 11, _ => true);
+        Assert.Equal(1, ended);
+    }
+
+    [DataFact]
     public void AFieldHoldsAShapeStillAndItComesBackAsItWas()                                 // 接口 321
     {
         var (w, pc) = Make();
@@ -212,11 +227,19 @@ public class ForkDispelResistTests
         Assert.Equal(own, pc.AppearanceType);
         Assert.Equal(EffectSystem.Suppressed, Assert.Single(pc.Effects, x => x.SpellId == 106 && !x.Hidden).Type);
 
+        w.EnableScripts();
+        ForkCombatApiTests.Script(w, "t_resumed", "void main() { SetLocalInt(OBJECT_SELF, \"resumed\", 1); }");
+        var reg = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_resumed"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(EffectSystem.ShapeResumedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
         NullField.Set(w, field, 0, 0);
         Wait(w, 1);
         Assert.NotNull(pc.PolymorphForm);
         Assert.Equal(shape, pc.AppearanceType);
         Assert.Equal(left, fx.PolymorphBonusLeft(pc));                                         // not a fresh set of bonus hit points
+        Wait(w, 2);
+        Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault("resumed"));                           // request 564 item 15
         Assert.False(pc.Locals.Ints.ContainsKey(EffectSystem.HeldShapeHitPoints));
     }
 

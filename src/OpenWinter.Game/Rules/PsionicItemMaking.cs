@@ -118,6 +118,7 @@ public static class PsionicItemMaking
             OnItem = true, CasterLevel = j.CasterLevel,
         });
         if (kind == Kind.Dorje) made.Charges = DorjeCharges;
+        made.Locals.Ints[ForkPsionicItem.Local] = Math.Max(1, j.CasterLevel);   // request 596 item 5: a psionic item, its manifester level
         made.Name = new OpenWinter.Aurora.Formats.LocString($"{Label(kind)}: {ItemCreation.SpellName(w, j.Spell)}");
         w.Output?.SendMessage(maker, "The item is finished.");
         w.Output?.Notify("craft-done", maker, new { spell = j.Spell, kind = j.Kind }, maker);

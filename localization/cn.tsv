@@ -4714,7 +4714,7 @@ End turn	结束回合
 Its turns: leave to the computer	回合制：交给电脑
 Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
-Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
 This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
@@ -6031,6 +6031,59 @@ Weapon Augmentation	强化武器
 Choose the option to cast	选择要施放的分项
 Arcane magic	奥术
 Choose one	择一
+Bound now	已缔结
+Vestiges	契灵
+No vestige is bound to you.	目前没有缔结的契灵。
+No vestige answers your call now.	现在没有契灵回应你的召唤。
+Nothing to choose.	没有可选的项目。
+Vestige pacts	契灵契约
+Cut a new runescar: choose the place, the tier and the spell.	刻一道新符痕：选部位、等级和法术。
+Contact and bind vestiges, or expel one.	联系并缔结契灵，或解除契约。
+Never mind	放弃
+Dimension Door	任意门
+How far, in metres, in the direction you face?	朝你面向的方向传送多远（米）？
+Name the item	为物品命名
+Type the item's new name.	输入物品的新名字。
+Mark this place	标记此地
+Type a name for this place, to teleport back to it later.	给这里取个名字，以后可以传送回来。
+Type here	在此输入
+Scribe a runescar	刻写符痕
+Where to cut it	刻在哪里
+Rune tier (cuts left today)	符痕等级（今日剩余次数）
+Tier {0} ×{1}	{0} 级 ×{1}
+Spells of this tier	这一级的法术
+The rune	这道符痕
+Pick a place, a tier and a spell.	先选部位、等级和法术。
+Scribe the runescar	刻下符痕
+Pick a tier to see its spells.	选一个等级，查看能刻的法术。
+Left-click to choose; right-click for the spell's description.	左键选择；右键查看法术说明。
+{0} is empty. Left-click to place the new runescar here.	{0}还空着。左键把新符痕刻在这里。
+{0} already holds {1} (caster level {2}).	{0}已刻有{1}（施法者等级 {2}）。
+Level {0} runescars: {1} left to scribe today.	{0} 级符痕：今天还能刻 {1} 道。
+This runescar tier has not been unlocked.	这一级符痕还没解锁。
+No level {0} runescars remain to be scribed today.	今天不能再刻 {0} 级符痕了。
+Wisdom {0} is required for this runescar tier.	这一级符痕需要感知 {0}。
+This runescar tier is unavailable.	这一级符痕现在不能刻。
+Location: {0}	部位：{0}
+Rune tier: {0}	符痕等级：{0}
+Cost: {0} gp and {1} XP	花费：{0} 金币与 {1} 点经验
+Scribing damage: {0}d6	刻写伤害：{0}d6
+Ready to scribe. This change is immediate.	可以刻了。刻下立即生效。
+Select a valid runescar spell.	请选一个能刻成符痕的法术。
+You have not unlocked that runescar tier.	你还没解锁这一级符痕。
+You have no level {0} runescars left to scribe today.	你今天不能再刻 {0} 级符痕了。
+Your Wisdom is too low to scribe that runescar tier.	你的感知不够刻这一级符痕。
+Select a caster level from {0} to {1}.	施法者等级请选 {0} 到 {1}。
+You need {0} gp to scribe this runescar.	刻这道符痕需要 {0} 金币。
+You cannot spend {0} XP without losing your current level.	花掉 {0} 点经验会让你掉级，不能刻。
+Runescar scribing is no longer available.	现在不能刻写符痕了。
+The minimum caster level for this tier is {0}.	这一级符痕的施法者等级最低是 {0}。
+Your Runescarred Berserker level is {0}.	你的符痕狂战士等级是 {0}。
+Immediately spend the listed gold and XP, take the listed damage, and place this scar.	立即付出所列金币与经验、承受所列伤害，刻下这道符痕。
+That body location is no longer empty.	那个部位已经刻过了。
+That runescar tier is no longer available.	这一级符痕已经不能刻了。
+All seven runescar locations are occupied.	七个部位都已刻满符痕。
+No runescar tier is currently available. Check your remaining scribing uses and Wisdom.	现在没有能刻的符痕等级。请检查今日剩余次数与感知。
 Power points: {0} / {1}	灵能点：{0} / {1}
 {0}: spell slots left	{0}：剩余施法位
  · level {0}: {1} / {2}	 · {0} 环：{1} / {2}
@@ -8357,6 +8410,9 @@ Incarnum radiance	魂能光辉
 Perfect meldshaper	完美塑魂
 Totem embodiment	图腾化身
 Share incarnum defense	共享魂能防护
+Smite opposition	破对斩
+Detect opposition	侦测对立
+Smites the creature you are fighting.	对正在交战的目标使用破对斩。
 {0} (active)	{0}（生效中）
 {0} ({1} left)	{0}（剩 {1} 次）
 Share with allies	分享给盟友
@@ -9372,6 +9428,63 @@ Make a lich's phylactery	制作巫妖命匣
 The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience	巫妖生命的容器；需要施法者等级 11，120,000 金币与 4,800 经验值
 Lich's phylactery	巫妖命匣
 A small vessel that holds a lich's life force. Needs Craft Wondrous Item and caster level 11.	盛放巫妖生命力的小型容器。需要制造奇物专长与施法者等级 11。
+Repair	修理
+Masterwork +2	精制 +2
+None -2	没有 -2
+Nothing you carry is damaged.	你身上没有损坏的物品。
+Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials.	修理按制作时的 DC 做一次手艺检定，花物品价格的五分之一；差 5 以上会浪费一半材料。
+Dragoncraft	龙类工艺
+Dragoncraft component	龙类工艺成分
+Dragoncraft DC	龙类工艺 DC
+Your dragon part is used up (a third off).	自带的龙部位会用掉（该成分便宜三分之一）。
+Bring the dragon part yourself to pay a third less.	自备龙的部位，该成分便宜三分之一。
+You need the Dragoncrafter feat.	你需要「龙匠」专长。
+This item can't be made as dragoncraft.	这件不能做成龙类手工艺品。
+Acid line	酸液线
+Lightning line	闪电线
+Disrupting touch	瓦解之触
+Blood burst	血战爆发
+Roar	咆哮
+Spit acid	吐酸
+Ray of frost	寒冰射线
+Trill	颤音
+Shocking touch	电击之触
+Cone of fire	火焰锥
+Flame burst	烈焰爆发
+Necrotic touch	死魂之触
+Necrotic ray	死魂射线
+Ring of fire	火环
+Screech	尖啸
+Petrifying gaze	石化凝视
+Petrifying breath	石化吐息
+Fearsome gaze	骇人凝视
+{0} (recharging)	{0}（冷却中）
+Click a creature to aim at.	点选一个生物作为目标。
+No such soulmeld ability.	没有这项灵魂融合能力。
+That soulmeld is not shaped or not linked.	那个灵魂融合没有塑造，或没有链接到需要的脉轮。
+It needs essentia invested.	需要先投入魂能点。
+Still recharging.	还在冷却中。
+Choose a creature.	请选择一个生物。
+Too far away.	距离太远。
+Missed.	没有命中。
+That ability does not work on this creature.	这项能力对这个生物无效。
+Suggestion	暗示术
+Blink	闪现术
+Charm animal	魅惑动物
+Detect magic	侦测魔法
+That incarnum feat already took its essentia today.	这个魂能专长今天已经注入过魂能点了。
+Healing soul	治愈之魂
+You choke and cough on the smoke!	你被烟呛得咳个不停！
+You struggle in the quicksand.	你在流沙中挣扎。
+The quicksand pulls you under!	流沙把你拖了下去！
+The lava burns you!	熔岩灼烧着你！
+The lava scorches you!	熔岩烫伤了你！
+The long march wears you out.	长途行军让你筋疲力尽。
+Leave Body	离开身体
+Forsakers cannot use invocations.	弃魔者不能使用邪术。
+Become incorporeal	化为虚体
+Turn ethereal	化为灵体
+Phase step	相位穿行
 Make a special item	制作特定奇物
 Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
 You know no special item you can make.	你没有能制作的特定奇物。

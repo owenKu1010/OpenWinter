@@ -53,6 +53,15 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "PlaneEntryCount")]
     static void PlaneEntryCount(NwnxCall n) => Answer(n, ForkPlaneRules.Of(n.World).Entries(n.PopString()).Count);
 
+    /// <summary>CanTeleport (push the creature, the location; pops OW_YES, then 1 or 0): whether anchoring or an area's teleport bar leaves it free to go there. Request 563 item 2.</summary>
+    [NwnxFunc("OpenWinter", "CanTeleport")]
+    static void CanTeleportCall(NwnxCall n)
+    {
+        var loc = n.PopLocation();
+        n.Push(n.PopObject<Creature>() is { } c && ForkPlanes.CanTeleport(n.World, c, loc) ? 1 : 0);
+        n.Push(1);
+    }
+
     /// <summary>PlaneEntry (push the plane, then the index from 0; pops the entry, invalid past the end).</summary>
     [NwnxFunc("OpenWinter", "PlaneEntry")]
     static void PlaneEntry(NwnxCall n)
@@ -118,5 +127,29 @@ public static partial class OpenWinterPlugin
         n.PushObject(d.Entry?.Id ?? GameObject.InvalidId);
         n.Push(d.Plane ?? "");
         n.Push(found ? 1 : 2);
+    }
+
+    /// <summary>AbilityPoints (push the creature, the ability 0-5, the kind 0 damage, 1 drain, 2 both; pops OW_YES, then the points). Request 563 item 3.</summary>
+    [NwnxFunc("OpenWinter", "AbilityPoints")]
+    static void AbilityPointsCall(NwnxCall n)
+    {
+        int kind = n.PopInt(), ability = n.PopInt();
+        var c = n.PopObject<Creature>();
+        int points = c == null || ability is < 0 or > 5 ? 0
+            : (kind != 1 ? ForkAbilityRecovery.Points(c, ability, false) : 0) + (kind != 0 ? ForkAbilityRecovery.Points(c, ability, true) : 0);
+        n.Push(points);
+        n.Push(1);
+    }
+
+    /// <summary>HealAbilityDamage (push the creature, the ability 0-5 or -1 for each, the points; pops OW_YES, then the points healed; drain is never healed). Request 563 item 3.</summary>
+    [NwnxFunc("OpenWinter", "HealAbilityDamage")]
+    static void HealAbilityDamageCall(NwnxCall n)
+    {
+        int points = n.PopInt(), ability = n.PopInt();
+        int healed = 0;
+        if (n.PopObject<Creature>() is { } c)
+            healed = ability < 0 ? ForkAbilityRecovery.Recover(n.World, c, points) : ForkAbilityRecovery.Heal(n.World, c, ability, points);
+        n.Push(healed);
+        n.Push(1);
     }
 }

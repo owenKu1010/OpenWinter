@@ -25,6 +25,15 @@ public static partial class OpenWinterPlugin
     static void RuneCircleLabel(NwnxCall n) =>
         n.Push(n.PopObject<Placeable>() is { IsDestroyed: false, Tag: ForkRuneCircle.Tag } p && p.Locals.Strings.TryGetValue(ForkRuneCircle.LabelLocal, out string? l) ? l : "");
 
+    /// <summary>CanSeeExactHitPoints (push the viewer, then the creature; pops 1 when the viewer knows its exact hit points by Combat Awareness, request 573).</summary>
+    [NwnxFunc("OpenWinter", "CanSeeExactHitPoints")]
+    static void CanSeeExactHitPoints(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var viewer = n.PopObject<Creature>();
+        n.Push(viewer != null && target != null && Combat.ForkCombatFocus.SeesExactHitPoints(n.World, viewer, target) ? 1 : 0);
+    }
+
     /// <summary>RuneCircleCount (push a creature; pops how many rune circles it stands in and gets the effect of).</summary>
     [NwnxFunc("OpenWinter", "RuneCircleCount")]
     static void RuneCircleCount(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkRuneCircle.Inside(n.World, c).Count : 0);

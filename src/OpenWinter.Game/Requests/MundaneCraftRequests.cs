@@ -1,3 +1,4 @@
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Skills;
@@ -13,8 +14,7 @@ static class MundaneCraftRequests
 {
     /// <summary>
     /// The materials the window offers: the four with their own rules, then every other row of fork_material.2da that an armor, shield or weapon may be made of
-    /// (the Armor and Weap columns; Note is the table's own words on what it is for). 待 zh 同步: pricing and making of the table rows is K2's ItemMaterials
-    /// (branch claude/k2-craft-b08153); until it is in zh the server answers "can't be made of that material" for them.
+    /// (the Armor and Weap columns; Note is the table's own words on what it is for).
     /// </summary>
     static object[] MaterialList(World w)
     {
@@ -65,6 +65,7 @@ static class MundaneCraftRequests
             {
                 key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
                 rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
+                dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
         {
@@ -80,7 +81,7 @@ static class MundaneCraftRequests
 
     static string Describe(World w, string key) => MundaneCraft.Find(w, key)?.Name ?? "?";
 
-    /// <summary>A material key: one of the four, or a Label of fork_material.2da (待 zh 同步: until K2's ItemMaterials is in zh those answer "can't be made of that material").</summary>
+    /// <summary>A material key: one of the four, or a Label of fork_material.2da.</summary>
     static string Material(Request r)
     {
         string m = r.Str("material");
@@ -94,11 +95,11 @@ static class MundaneCraftRequests
     static void Quote(Request r)
     {
         var w = r.World;
-        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
+        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
-            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
+            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Pnp(PnpRule.CraftTools), mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
         }, r.Player);
     }
 
@@ -106,7 +107,7 @@ static class MundaneCraftRequests
     static void Start(Request r)
     {
         if (!ActionQueues.Accepts(r.Player)) return;
-        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
+        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
         Send(r);
     }
 
@@ -137,5 +138,37 @@ static class MundaneCraftRequests
         if (!ActionQueues.Accepts(r.Player)) return;
         if (r.Obj<Item>("item") is { } template) MundaneClone.Begin(r.World, r.Player, template);
         CloneOpen(r);
+    }
+
+    // ------------------------------------------------------------------ repair (the rule is the combat module's ForkSunder.Repair; this is its page)
+
+    /// <summary>The damaged items the player carries or wields, with the cost and the check (notification <c>mcraft-repair</c>).</summary>
+    [ClientRequest("mcraft-repair-open")]
+    static void RepairOpen(Request r)
+    {
+        var w = r.World;
+        var items = w.Inventory.AllItems(r.Player).Where(i => ForkSunder.Of(w, i) != null && ForkSunder.DamageTaken(i) > 0).Select(i =>
+        {
+            var (skill, dc) = ForkSunder.RepairCheck(w, i);
+            int cost = ForkSunder.RepairCost(w, i), rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, skill));
+            var problems = new List<string>();
+            if (r.Player.InCombat) problems.Add("You can't repair anything in combat.");
+            if (!ForkSunder.MayRepair(w, r.Player, i)) problems.Add("Only its owner can repair that.");
+            if (r.Player.Gold < cost) problems.Add($"You need {cost} gold.");
+            return new
+            {
+                id = i.Id, model = i.ResRef, name = ItemName(w, i), gold = cost, dc, skill, skillName = SkillName(w, skill), rank,
+                have = new[] { $"{ForkSunder.DamageTaken(i)} / {ForkSunder.Of(w, i)!.Value.HitPoints}" }, problems,
+            };
+        }).ToArray();
+        w.Output?.Notify("mcraft-repair", r.Player, new { gold = r.Player.Gold, items }, r.Player);
+    }
+
+    [ClientRequest("mcraft-repair-do")]
+    static void RepairDo(Request r)
+    {
+        if (!ActionQueues.Accepts(r.Player)) return;
+        if (r.Obj<Item>("item") is { } item && r.World.Inventory.Owner(item) == r.Player) r.World.Output?.SendMessage(r.Player, ForkSunder.Repair(r.World, r.Player, item));
+        RepairOpen(r);
     }
 }

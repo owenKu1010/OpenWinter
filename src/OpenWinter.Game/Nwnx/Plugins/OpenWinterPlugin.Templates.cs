@@ -6,6 +6,31 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 /// <summary>Templates on creatures (request 332, <see cref="ForkTemplates"/>; tabletop rules).</summary>
 public static partial class OpenWinterPlugin
 {
+    /// <summary>TemplatePick (push the creature, the group, the option (a Row label or feat number; "" finishes the group); pops 1 done, 2 no such group or option, 3 finished, 4 full, 5 classic rules, 6 too few): request 591.</summary>
+    [NwnxFunc("OpenWinter", "TemplatePick")]
+    static void TemplatePick(NwnxCall n)
+    {
+        string option = n.PopString();
+        string group = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkTemplatePick.Choose(n.World, c, group, option) : ForkTemplatePick.Bad);
+    }
+
+    /// <summary>TemplatePicked (push the creature, the group; pops what it picked there, "option,option", "" nothing).</summary>
+    [NwnxFunc("OpenWinter", "TemplatePicked")]
+    static void TemplatePicked(NwnxCall n)
+    {
+        string group = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? string.Join(",", ForkTemplatePick.Picked(c, group)) : "");
+    }
+
+    /// <summary>TemplateCommand (push the creature, the number of words of what it is told; pops 1 it understands it, 0 it does not (confused a round)): request 594 CommandLimit.</summary>
+    [NwnxFunc("OpenWinter", "TemplateCommand")]
+    static void TemplateCommand(NwnxCall n)
+    {
+        int words = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && !ForkTemplates.Understands(n.World, c, words) ? 0 : 1);
+    }
+
     /// <summary>
     /// ApplyTemplate (push the creature, then the template's label; pops 1 done, 0 not a creature, -1 no such template,
     /// -2 it has it already, -3 it can't stand beside one the creature has, -4 not for its race or type, -5 classic rules).
@@ -14,7 +39,7 @@ public static partial class OpenWinterPlugin
     static void ApplyTemplate(NwnxCall n)
     {
         string label = n.PopString();
-        n.Push(n.PopObject<Creature>() is { } c ? ForkTemplates.Apply(n.World, c, label) : ForkTemplates.NotApplicable);
+        n.Push(n.PopObject<Creature>() is { } c ? ForkTemplates.Apply(n.World, c, label, n.Thread != null ? n.World.Get<Creature>(n.Thread.Self) : null) : ForkTemplates.NotApplicable);
     }
 
     /// <summary>RemoveTemplate (push the creature, then the label; pops 1 taken off, 0 it hadn't it).</summary>

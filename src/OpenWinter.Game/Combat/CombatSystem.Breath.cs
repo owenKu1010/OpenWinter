@@ -144,7 +144,7 @@ public sealed partial class CombatSystem
         int type = damageType != 0 ? damageType : c.Locals.Ints.GetValueOrDefault(BreathTypeLocal);
         if (!types.Contains(type)) type = types[0];
         string cool = BreathNextLocal + t.Get(row, "Label").ToLowerInvariant();
-        if (!free && c.Locals.Floats.GetValueOrDefault(cool) > _world.Time) return BreathCooling;
+        if (!free && (c.Locals.Floats.GetValueOrDefault(cool) > _world.Time || ForkBreathSteal.Blocked(_world, c))) return BreathCooling;
         if (!free && GrappleBreath(c) == 0) return BreathGrappled;
 
         if (hurl && toward == null) return BreathCannot;

@@ -719,6 +719,28 @@ public static class ForkPsionics
     /// </summary>
     public const string BonusManifest = "OW_BONUS_MANIFEST", ManifestedThisRound = "OW_POWER_THIS_ROUND";
 
+    /// <summary>
+    /// Request 599 (Multitasking, Complete Psionic p.141): a manifestation with the round's extra swift action
+    /// (<see cref="TurnEconomy.ExtraSwift"/>) and one with a normal action cannot both happen in one round, in either order.
+    /// <see cref="ExtraManifested"/> and <see cref="NormalManifested"/> record which was used; the round's end clears them.
+    /// </summary>
+    public const string ExtraManifested = "OW_POWER_EXTRA", NormalManifested = "OW_POWER_NORMAL";
+
+    /// <summary>The swift action <paramref name="cost"/> would be the extra one a script gave (the round's own swift is already used).</summary>
+    public static bool IsExtraAction(Creature c, int cost) =>
+        cost == TurnEconomy.Swift && TurnEconomy.Used(c, TurnEconomy.Swift) && c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraSwift) > 0;
+
+    /// <summary>Why a manifestation taking <paramref name="cost"/> is refused now by the extra-action rule (PnP), else null.</summary>
+    public static string? MultitaskRefusal(World w, Creature c, int cost)
+    {
+        if (!ForkClassRules.Pnp(w) || !c.InCombat) return null;
+        if (IsExtraAction(c, cost) && c.Locals.Ints.GetValueOrDefault(NormalManifested) != 0)
+            return "The extra swift action can manifest nothing: a power was already manifested with a normal action this round.";
+        if (!IsExtraAction(c, cost) && c.Locals.Ints.GetValueOrDefault(ExtraManifested) != 0)
+            return "A power was already manifested with the extra swift action: no other action of this round can manifest one.";
+        return null;
+    }
+
     /// <summary>Whether a power taking <paramref name="cost"/> (TurnEconomy) would ride the bonus action now.</summary>
     public static bool BonusReady(World w, Creature c, int cost) =>
         cost is not (TurnEconomy.FullRound or TurnEconomy.Free) && c.Locals.Ints.GetValueOrDefault(BonusManifest) > 0
@@ -728,6 +750,7 @@ public static class ForkPsionics
     public static bool NoteManifest(World w, Creature c, int cost)
     {
         bool bonus = BonusReady(w, c, cost);
+        c.Locals.Ints[IsExtraAction(c, cost) ? ExtraManifested : NormalManifested] = 1;
         if (bonus) c.Locals.Ints.Remove(BonusManifest);
         c.Locals.Ints[ManifestedThisRound] = 1;
         return bonus;
@@ -751,6 +774,7 @@ public static class ForkPsionics
         }
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
+            : MultitaskRefusal(w, c, cost) is { } multi ? multi
             : BonusReady(w, c, cost) ? null : TurnEconomy.Check(w, c, cost, pnp: true);
         var on = w.Get(target);
         if (why == null && on != null && on != c)

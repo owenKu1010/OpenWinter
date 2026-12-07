@@ -37,6 +37,13 @@ public sealed partial class CombatSystem
         int total = die + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, c, NwRules.AbilityStr)) + 4 * (c.Size - 3)
             + ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityStr, rolled: true) + Progression.ForkVariantEffects.BreakStr(_world, c);
         bool gives = die == 20 || die != 1 && total >= dc;
+        if (!gives && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, c, OpenWinter.Game.Rules.ForkOnceBonus.Check))   // request 564 item 7
+        {
+            int again = ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
+            total += again - die;
+            die = again;
+            gives = die == 20 || die != 1 && total >= dc;
+        }
         if (c.HasPlayer) _world.Output?.SendMessage(c, $"破门：{total} 对 DC {dc}，" + (gives ? "撞开了。" : "纹丝不动。"));
         if (!gives) return ForceHeld;
         lockable.IsLocked = false;

@@ -71,9 +71,11 @@ public enum PnpRule
     LegendLocations = 64,
     /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65: the second number in OW_PNP_OFF3 (64 is LegendLocations).</summary>
     PartyXpFull = 65,
-    /// <summary>Putting on and taking off body armour takes the PHB's time (Table 7-6; <see cref="Rules.ForkDonning"/>; request 579). On unless left out; off: at once, in and out of combat, with no penalty. 66: the third number in OW_PNP_OFF3.</summary>
+    /// <summary>Putting on and taking off body armour takes the PHB's time (Table 7-6; <see cref="Rules.ForkDonning"/>; request 579). Off unless chosen (it turns every armour change a player makes into minutes, and tests and scripts that change armour would all wait); off: at once, in and out of combat, with no penalty. 66: the third number in OW_PNP_OFF3.</summary>
     ArmourDonning = 66,
-    /// <summary>A temple NPC identifies relics for 110 gp (an optional service, off unless chosen). 67 is the crafting tools line's.</summary>
+    /// <summary>Crafting a mundane item without the right tools costs 2 on the check, and masterwork tools give 2 (PHB p.70; request 619). On unless left out; 66 is ArmourDonning on another line.</summary>
+    CraftTools = 67,
+    /// <summary>A temple NPC identifies relics for 110 gp (an optional service, off unless chosen).</summary>
     TempleRelicIdentify = 68,
 }
 
@@ -142,7 +144,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.TempleRelicIdentify;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.TempleRelicIdentify;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch

@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Combat;
 /// the Dodge bonus against any opponent (switching it is an immediate action) and +1 more with three or more; Combat Vigor
 /// fast healing 2 (4); Combat Awareness blindsight 5 feet with three or more. Combat Strike: using the feat (a swift
 /// action) ends the focus for +the number of combat form feats to attack and damage until the round is over. Awareness's
-/// knowing the hit points of those adjacent is not done. fork_system.2da PrcScripts (request 535) keeps PRC8's
+/// knowing the hit points of those adjacent is <see cref="SeesExactHitPoints"/> (request 573). fork_system.2da PrcScripts (request 535) keeps PRC8's
 /// prc_combatfocus from running while this is on.
 /// A script may start the focus with the local float <see cref="UntilLocal"/> (game time it ends).
 /// </summary>
@@ -34,6 +34,16 @@ public static class ForkCombatFocus
     /// <summary>Whether the creature is in combat focus now.</summary>
     public static bool Focused(World w, Creature c) =>
         On(w) && c.Locals.Floats.TryGetValue(UntilLocal, out float until) && w.Time < until;
+
+    /// <summary>
+    /// Request 573 (Combat Awareness, Player's Handbook II p.76): whether the viewer, in combat focus with the feat, knows the exact current
+    /// and maximum hit points of the creature. Only a creature that is adjacent (its centre within 7.5 feet of the viewer's: a diagonal
+    /// square counts) and alive, not the viewer itself, and only while the COMBATFORMS system plays the new version. The target frame
+    /// (HudFeed) shows the numbers when this is true; scripts ask OW_CanSeeExactHitPoints.
+    /// </summary>
+    public static bool SeesExactHitPoints(World w, Creature viewer, GameObject target) =>
+        target is Creature t && t != viewer && !t.IsDead && t.Area != null && t.Area == viewer.Area && On(w) && Has(w, viewer, FeatAwareness) && Focused(w, viewer)
+        && global::System.Numerics.Vector3.Distance(viewer.Position, t.Position) <= 7.5f * CreatureRules.FeetToMeters;
 
     /// <summary>A hit of the creature's: its first in the encounter starts the focus.</summary>
     public static void OnHit(World w, Creature c)

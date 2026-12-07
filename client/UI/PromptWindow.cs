@@ -161,7 +161,16 @@ public partial class PromptWindow : Control
         ask.CustomMinimumSize = new Vector2(420, 0);
         _body.AddChild(ask);
         var list = Ui.VBox(6);
-        _body.AddChild(list);
+        // Many lines (a skill list, a feat list: request 578, 605) scroll in a box of their own instead of making the window taller than the screen.
+        int rows = r.TryGetProperty("options", out var counted) && counted.ValueKind == JsonValueKind.Array ? counted.GetArrayLength() : 0;
+        if (rows > 8)
+        {
+            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 380), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            scroll.AddChild(list);
+            _body.AddChild(scroll);
+        }
+        else _body.AddChild(list);
         if (r.TryGetProperty("options", out var options) && options.ValueKind == JsonValueKind.Array)
             foreach (var o in options.EnumerateArray())
             {

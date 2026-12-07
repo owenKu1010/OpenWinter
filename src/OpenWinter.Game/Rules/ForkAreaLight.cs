@@ -9,21 +9,21 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// 接口 262: an area of effect that is darker or brighter inside (XPH control light). Its light is a percent of
-/// the usual: 0 pitch dark, 100 unchanged, 200 twice as bright (the power moves it in steps of 5). The mark rides
+/// the usual: 0 pitch dark, 100 unchanged, 300 three times as bright (the power moves it in steps of 5; above 200 it holds one round, the script's). The mark rides
 /// on the effect's fourth string as "OW_LIGHT:percent"; a script may change it on the live object too. What it does
 /// to a creature standing in it: at 50% or darker those who need light see it only at that share of their sight
 /// range, and at 0% not at all (low-light vision doesn't help; darkvision sees as far as it reaches; blindsight and
 /// hearing are untouched); Hide gets +1 for each 25% taken away, up to +4; at 150% or brighter it is seen that much
-/// farther, up to twice the usual range. Where zones overlap the darkest wins, else the brightest. Both rule sets alike.
+/// farther, up to three times the usual range at 300. Where zones overlap the darkest wins, else the brightest. Both rule sets alike.
 /// </summary>
 public static class ForkAreaLight
 {
     public const string Mark = "OW_LIGHT:";
-    public const int Max = 200;
+    public const int Max = 300;
 
     static readonly ConditionalWeakTable<World, HashSet<AreaOfEffect>> _zones = new();
 
-    /// <summary>Marks the area-of-effect parts of <paramref name="e"/> with a light level; null when out of 0–200.</summary>
+    /// <summary>Marks the area-of-effect parts of <paramref name="e"/> with a light level; null when out of 0–300.</summary>
     public static Effect? Light(Effect e, int percent)
     {
         if (percent is < 0 or > Max) return null;

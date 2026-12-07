@@ -55,13 +55,20 @@ public static class ForkDeedTable
     /// <summary>What the class screen says of the deed: the table's Text, else its label.</summary>
     public static string Needs(World w, string deed) =>
         deed.Contains('|') ? string.Join(" / ", deed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(d => Needs(w, d)))
+        : deed.TrimStart().StartsWith('!') ? NotNeeds(w, deed.TrimStart()[1..].Trim())
         : Find(w, deed) is { Text.Length: > 0 } row ? row.Text : $"Requires a deed: {deed}.";
+
+    static string NotNeeds(World w, string deed) =>
+        deed.Equals(RaisedDeed, StringComparison.OrdinalIgnoreCase) ? "Must never have been raised from the dead."
+        : Find(w, deed) is { Text.Length: > 0 } row ? "Must not have done: " + row.Text : $"Must not have done: {deed}.";
 
     /// <summary>Whether the character has done the deed (a hoard is counted as it is carried now).</summary>
     public static bool Has(World w, Creature c, string deed)
     {
         // Request 553: "a|b" is met by either deed (a class asks for one of two).
         if (deed.Contains('|')) return deed.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(d => Has(w, c, d));
+        // Request 623: "!a" is met when the deed was never done ("a" alone and "!a" can be asked together as separate rows).
+        if (deed.TrimStart().StartsWith('!')) return !Has(w, c, deed.TrimStart()[1..].Trim());
         if (ForkDeeds.Has(c, Local(deed))) return true;
         return Find(w, deed) is { Event: var e } row && e.Equals("HoardValue", StringComparison.OrdinalIgnoreCase)
             && int.TryParse(row.Param, out int need) && Hoard(w, c) >= need;
@@ -76,6 +83,58 @@ public static class ForkDeedTable
     {
         if (!c.IsPC || Find(w, deed) == null) return false;
         ForkDeeds.Done(c, Local(deed));
+        return true;
+    }
+
+    /// <summary>Request 623: the deed the engine notes itself when a player is brought back from the dead (any raising).</summary>
+    public const string RaisedDeed = "Raised";
+
+    /// <summary>A player was raised: notes <see cref="RaisedDeed"/> (no table row needed).</summary>
+    public static void Raised(Creature c)
+    {
+        if (c.IsPC) ForkDeeds.Done(c, Local(RaisedDeed));
+    }
+
+    /// <summary>A player died: the <c>Died</c> rows, whose Param (terms as for the creature events, read of the player: <c>align:good</c>) must hold of the one who died.</summary>
+    public static void PlayerDied(World w, Creature pc)
+    {
+        if (!pc.IsPC) return;
+        foreach (var row in Of(w, "Died").Where(r => Matches(w, pc, r.Param))) Count(w, pc, row);
+    }
+
+    /// <summary>
+    /// Request 627: a player finished making something: the <c>Craft</c> rows. Param terms joined by <c>;</c>, all of which must hold:
+    /// <c>any</c>, <c>magic</c> (a magic item, a one-use one too), <c>mundane</c>, <c>special:tag1,tag2</c> (the item made carries the string local
+    /// <c>OW_SPECIAL</c> = one of the tags, which the special-item recipe gives; a tag ending in <c>*</c> matches by its start),
+    /// <c>seal:azure</c> (a Cerulean Sign: <c>cerulean*</c>), <c>icecore:minor</c> | <c>greater</c> | <c>any</c> (the lesser or greater ice core, <c>lesserice</c> and <c>greaterice</c>).
+    /// <paramref name="specials"/> are the OW_SPECIAL tags of what was made.
+    /// </summary>
+    public static void Crafted(World w, Creature maker, bool magic, IReadOnlyCollection<string> specials)
+    {
+        if (!maker.IsPC) return;
+        foreach (var row in Of(w, "Craft").Where(r => CraftMatches(r.Param, magic, specials))) Count(w, maker, row);
+    }
+
+    static bool CraftMatches(string spec, bool magic, IReadOnlyCollection<string> specials)
+    {
+        bool Tag(IEnumerable<string> tags) => tags.Any(t => t.EndsWith('*')
+            ? specials.Any(s => s.StartsWith(t[..^1], StringComparison.OrdinalIgnoreCase)) : specials.Any(s => s.Equals(t, StringComparison.OrdinalIgnoreCase)));
+        foreach (var raw in spec.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = raw.IndexOf(':');
+            string key = (colon < 0 ? raw : raw[..colon]).Trim().ToLowerInvariant(), value = colon < 0 ? "" : raw[(colon + 1)..].Trim().ToLowerInvariant();
+            bool ok = key switch
+            {
+                "any" => true,
+                "magic" => magic,
+                "mundane" => !magic,
+                "special" => Tag(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+                "seal" => value is "azure" or "cerulean" && Tag(["cerulean*"]),
+                "icecore" => value switch { "minor" or "lesser" => Tag(["lesserice"]), "greater" => Tag(["greaterice"]), _ => Tag(["lesserice", "greaterice"]) },
+                _ => false,
+            };
+            if (!ok) return false;
+        }
         return true;
     }
 

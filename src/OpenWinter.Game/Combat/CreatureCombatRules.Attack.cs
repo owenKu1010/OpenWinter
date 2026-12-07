@@ -180,7 +180,7 @@ public sealed partial class CreatureCombatRules
         if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         if (pairedThrow) off = main;
         if (off == null) return 0;
-        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
+        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkArmorSpikes.Is(_w, off) || ForkShieldBash.Light(_w, off.BaseItem)
             : ForkWeaponRange.LightShooter(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
@@ -241,7 +241,8 @@ public sealed partial class CreatureCombatRules
         int m = 0;
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
-        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
+        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2) + (ForkClassRules.Pnp(_w) ? Math.Max(0, a.Attacker.Locals.Ints.GetValueOrDefault(FlankExtraLocal)) : 0)
+            + (a.Target is Creature flanked ? AllyFlankExtra(a.Attacker, flanked) : 0);   // 617: improved flanking
         m += Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToAttack(_w, a.Attacker, a, ForkBonusTypes.HaveFn(a.TypedAttack)) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
             + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a) + ForkWeapons.LethalAsNonlethalPenalty(_w, a)
             + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a)
@@ -254,6 +255,7 @@ public sealed partial class CreatureCombatRules
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
         }
         m += ForkProne.AttackerPenalty(_w, a) + ForkProne.DefenderBonus(_w, a);
+        m += ForkMountSystem.HigherGround(_w, a) + ForkMountSystem.ShotFromSaddle(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }

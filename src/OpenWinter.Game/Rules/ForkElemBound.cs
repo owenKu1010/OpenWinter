@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// for the crafter's table), CL (the caster level, 9 or 11), and what the property does that the engine reads: Init (initiative bonus while it is wielded or worn),
 /// Resist ("cold:10;fire:5", resistance to damage kinds while worn), GroundAtk and GroundDmg (attack and damage bonus of a weapon when neither the wielder nor the
 /// target is flying), Note. The item names its property in its local string <see cref="Local"/> (a Label); <see cref="Bind"/> sets it after the checks. Tabletop
-/// rules only. What isn't here yet (the burning ignite on a hit, the daily powers of armour, the vehicles, the Charisma contest of the binding): K2 data and later work.
+/// rules only. What isn't here yet (the daily powers of armour, the vehicles, the Charisma contest of the binding): K2 data and later work.
 /// </summary>
 public static class ForkElemBound
 {
@@ -92,5 +92,19 @@ public static class ForkElemBound
         if (r < 0) return (0, 0);
         if (CreatureRules.IsFlying(attacker) || target is Creature t && CreatureRules.IsFlying(t)) return (0, 0);
         return (Number(w, r, "GroundAtk"), Number(w, r, "GroundDmg"));
+    }
+
+    /// <summary>
+    /// The IgniteDc column of the weapon (a burning weapon, ECS p.265): a melee blow that dealt damage sets the target on fire for 1d4 rounds unless it
+    /// makes a Reflex save against that DC. Called where a blow's damage lands (<see cref="ForkElementals.OnHit"/>).
+    /// </summary>
+    public static void Ignite(World w, Combat.AttackContext a, Creature target)
+    {
+        if (a.Weapon == null || w.ClassicRules || a.Ranged) return;
+        int r = Row(w, a.Weapon);
+        int dc = r < 0 ? 0 : Number(w, r, "IgniteDc");
+        if (dc <= 0) return;
+        if (w.System<Combat.CombatSystem>().SavingThrow(target, NwRules.SaveReflex, dc, NwRules.SaveTypeFire, a.Attacker) != 0) return;
+        w.System<ForkBurning>().Ignite(target, 1 + Random.Shared.Next(4), a.Attacker);
     }
 }

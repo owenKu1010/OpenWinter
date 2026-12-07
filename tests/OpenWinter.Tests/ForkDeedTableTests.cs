@@ -23,6 +23,11 @@ public class ForkDeedTableTests
 3 BIGKILL KillCR 10 1 0 1 ****
 4 HOARD HoardValue 500 1 0 1 ****
 5 FOUGHT FightType tag:witch 1 0 1 ****
+6 MARTYR Died align:good 1 0 1 ****
+7 MAKER Craft magic 1 0 1 ****
+8 SEAL Craft seal:azure 1 0 1 ****
+9 ICE Craft icecore:greater 1 0 1 ****
+10 PLAIN Craft mundane 1 0 1 ****
 """;
 
     static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
@@ -79,5 +84,38 @@ public class ForkDeedTableTests
         Assert.False(ForkDeedTable.Has(w, pc, "HOARD"));
         pc.Gold = 600;
         Assert.True(ForkDeedTable.Has(w, pc, "HOARD"));
+    }
+
+    [DataFact]
+    public void ADeathACraftAndARaisingAreDeedsAndANotMeansNeverDone()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        pc.GoodEvil = 0;                                              // evil: its death is no martyrdom
+        ForkDeedTable.PlayerDied(w, pc);
+        Assert.False(ForkDeedTable.Has(w, pc, "MARTYR"));
+        pc.GoodEvil = 100;
+        ForkDeedTable.PlayerDied(w, pc);
+        Assert.True(ForkDeedTable.Has(w, pc, "MARTYR"));
+
+        Assert.True(ForkDeedTable.Has(w, pc, "MARTYR;!Raised".Split(';')[0]));
+        Assert.True(ForkDeedTable.Has(w, pc, "!Raised"));            // never raised
+        Assert.Equal("Must never have been raised from the dead.", ForkDeedTable.Needs(w, "!Raised"));
+        pc.IsDead = true;
+        HitPoints.Resurrect(w, pc);
+        Assert.True(ForkDeedTable.Has(w, pc, "Raised"));
+        Assert.False(ForkDeedTable.Has(w, pc, "!Raised"));
+        Assert.True(ForkDeedTable.Has(w, pc, "!Raised|MARTYR"));      // with the either-of form (553)
+
+        ForkDeedTable.Crafted(w, pc, false, []);
+        Assert.True(ForkDeedTable.Has(w, pc, "PLAIN"));
+        Assert.False(ForkDeedTable.Has(w, pc, "MAKER"));
+        ForkDeedTable.Crafted(w, pc, true, ["lesserice"]);
+        Assert.True(ForkDeedTable.Has(w, pc, "MAKER"));
+        Assert.False(ForkDeedTable.Has(w, pc, "ICE"));                // the lesser core is not the greater one
+        Assert.False(ForkDeedTable.Has(w, pc, "SEAL"));
+        ForkDeedTable.Crafted(w, pc, true, ["greaterice"]);
+        Assert.True(ForkDeedTable.Has(w, pc, "ICE"));
+        ForkDeedTable.Crafted(w, pc, true, ["cerulean3"]);
+        Assert.True(ForkDeedTable.Has(w, pc, "SEAL"));
     }
 }

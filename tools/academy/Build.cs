@@ -6,12 +6,30 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Scripting.Compiler;
 
-sealed record ModuleSpec(string Name, string Description, List<string> Haks, string Tlk, string Entry, Dictionary<string, string> Events, Dictionary<string, int> Ints);
+sealed record ModuleSpec(string Name, string Description, List<string> Haks, string Tlk, string Entry, Dictionary<string, string> Events, Dictionary<string, int> Ints,
+    string Tag = "OW_ACADEMY", string Id = "OW_ACADEMY_ZH_01", string Scripts = "scripts", List<string>? Files = null);
+/// <summary>
+/// An area's ground painted as the toolset paints it (OpenWinter.Editor's TileStroke): a terrain at every corner (Corners: one
+/// letter per corner, the northern row first, read through Legend), levels (Levels: a digit per corner, optional), crossers
+/// along paths of cells (each step from one cell to the next puts the crosser on the edge between; From/To also on the outer
+/// edge of the first/last cell: N, E, S or W) and the tileset's groups (a name, the bottom left cell, quarter turns
+/// anticlockwise). The solver fills in the tiles.
+/// </summary>
+sealed record PaintSpec(Dictionary<string, string> Legend, List<string> Corners, List<string>? Levels = null, List<CrosserPathSpec>? Paths = null, List<GroupSpec>? Groups = null);
+sealed record CrosserPathSpec(string Crosser, List<int[]> Cells, string From = "", string To = "");
+sealed record GroupSpec(string Name, int[] At, int Turns = 0);
+/// <summary>An area's light: ARE colours (0xBBGGRR) and fog, and each tile's two main and two source lights (lightcolor.2da rows).</summary>
+sealed record LightSpec(uint SunAmbient = 0x707070, uint SunDiffuse = 0xB0B0B0, uint SunFogColor = 0, int SunFog = 0, uint MoonAmbient = 0x404040,
+    uint MoonDiffuse = 0x606060, uint MoonFogColor = 0, int MoonFog = 0, float FogClip = 45, bool Shadows = true, int ShadowOpacity = 60,
+    int Main1 = 0, int Main2 = 0, int Source1 = 0, int Source2 = 0, bool DayNight = false, int SkyBox = 1, int Wind = 0);
+/// <summary>The GIT's music and ambient sound (ambientmusic.2da, ambientsound.2da rows) and the environment's reverb.</summary>
+sealed record SoundSpec(int MusicDay = 0, int MusicNight = 0, int MusicBattle = 0, int AmbientDay = 0, int AmbientNight = 0, int AmbientDayVolume = 60,
+    int AmbientNightVolume = 60, int EnvAudio = 0);
 sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk", Dictionary<string, int>? Ints = null, Dictionary<string, string>? Strings = null);
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
     string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null, int Model = -1);
 /// <summary>A creature put down just as its blueprint (from a hak) makes it: its tag, scripts, conversation and locals kept.</summary>
-sealed record PersonSpec(string Template, float[] At, float Facing = 270);
+sealed record PersonSpec(string Template, float[] At, float Facing = 270, string? Tag = null, string? Name = null, int Appearance = -1, bool Silent = false);
 /// <summary>A rectangle on the ground, by its middle; ints tell its script what it stands for.</summary>
 sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null);
 sealed record JournalEntrySpec(int Id, string Text, bool End = false);
@@ -25,9 +43,9 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
     bool Friend = false, Dictionary<string, int>? Ints = null, Dictionary<string, string>? Equip = null, int Strength = 10);
 /// <summary>A place to run one item of the field test list from: where to stand, at what, and what to see.</summary>
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
-sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
+sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string>? Terrain, List<string>? Map,
     List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
-    List<TriggerSpec>? Triggers = null, List<PersonSpec>? People = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0, Dictionary<string, string>? Strings = null);
+    List<TriggerSpec>? Triggers = null, List<PersonSpec>? People = null, PaintSpec? Paint = null, LightSpec? Light = null, SoundSpec? Sound = null, List<float[]>? Secrets = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0, Dictionary<string, string>? Strings = null);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
@@ -36,14 +54,14 @@ static class Build
 {
     static readonly string[] GitLists = ["Creature List", "Door List", "Encounter List", "List", "Placeable List", "SoundList", "StoreList", "TriggerList", "WaypointList"];
 
-    public static int Run(GamePaths paths, string source, string output)
+    public static int Run(GamePaths paths, string source, string output, string specFile = "academy.json")
     {
         var options = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         };
-        var spec = JsonSerializer.Deserialize<AcademySpec>(File.ReadAllText(Path.Combine(source, "academy.json")), options)!;
+        var spec = JsonSerializer.Deserialize<AcademySpec>(File.ReadAllText(Path.Combine(source, specFile)), options)!;
         var rm = new ResMan(paths);
         rm.AddBaseGame(includeUserOverride: false);
         CheckText(spec, rm);
@@ -54,7 +72,9 @@ static class Build
             if (name.Length > 16 || name != name.ToLowerInvariant()) throw new InvalidDataException($"bad resource name {name}");
             entries.Add(new ErfEntry(name, ResType.FromExtension(ext), data));
         }
-        AddScripts(Path.Combine(source, "scripts"), rm, Add);
+        if (spec.Module.Scripts.Length > 0) AddScripts(Path.Combine(source, spec.Module.Scripts), rm, Add);
+        foreach (var file in spec.Module.Files ?? [])
+            Add(Path.GetFileNameWithoutExtension(file), Path.GetExtension(file).TrimStart('.'), File.ReadAllBytes(Path.Combine(source, file)));
         // Each test has its own place to stand, each target the place it comes back to.
         for (int i = 0; i < spec.Areas.Count; i++)
         {
@@ -72,7 +92,8 @@ static class Build
             foreach (var target in t.Targets.Where(x => !made.Contains(x))) throw new InvalidDataException($"test {t.Id}: no target {target}");
         }
         var tags = spec.Areas.SelectMany(a => (a.Waypoints ?? []).Select(w => w.Tag).Concat((a.Placeables ?? []).Select(p => p.Tag)).Concat((a.Stores ?? []).Select(st => st.Tag)).Concat((a.Creatures ?? []).Select(c => c.Tag)).Concat((a.Triggers ?? []).Select(t => t.Tag)));
-        if (tags.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
+        // The stage's waypoints (ow_stage_*) are the same in every template: each copy of an area is a scene of its own.
+        if (tags.Where(t => !t.StartsWith("ow_stage_", StringComparison.Ordinal)).GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
         foreach (var area in spec.Areas)
         {
             var (are, git) = Area(area, area.People is { Count: > 0 } ? HakResources(paths, spec) : rm);
@@ -186,35 +207,58 @@ static class Build
     /// <summary>The map has one letter per tile corner, the northern row first: 9 by 9 letters are 8 by 8 tiles.</summary>
     static (GffStruct Are, GffStruct Git) Area(AreaSpec a, ResMan rm)
     {
-        int width = a.Map[0].Length - 1, height = a.Map.Count - 1;
-        if (a.Map.Any(r => r.Length != width + 1)) throw new InvalidDataException($"{a.Resref}: the map's rows differ in length");
-        string Corner(int x, int y) => a.Terrain[a.Map[height - y][x].ToString()].ToLowerInvariant();
-        var byCorners = TilesByCorners(rm, a.Tileset);
+        var light = a.Light ?? new LightSpec();
+        GffStruct Tile(int id, int orientation, int level) => new GffStruct(1).SetInt("Tile_ID", id).SetInt("Tile_Orientation", orientation).SetInt("Tile_Height", level)
+            .SetByte("Tile_MainLight1", (byte)light.Main1).SetByte("Tile_MainLight2", (byte)light.Main2).SetByte("Tile_SrcLight1", (byte)light.Source1).SetByte("Tile_SrcLight2", (byte)light.Source2)
+            .SetByte("Tile_AnimLoop1", 1).SetByte("Tile_AnimLoop2", 1).SetByte("Tile_AnimLoop3", 1);
         var tiles = new List<GffStruct>();
-        for (int y = 0; y < height; y++)
-            for (int x = 0; x < width; x++)
-            {
-                var key = string.Join(",", Corner(x, y + 1), Corner(x + 1, y + 1), Corner(x + 1, y), Corner(x, y));
-                if (!byCorners.TryGetValue(key, out var tile)) throw new InvalidDataException($"{a.Resref}: {a.Tileset} has no flat tile {key}");
-                tiles.Add(new GffStruct(1).SetInt("Tile_ID", tile.Tile).SetInt("Tile_Orientation", tile.Orientation).SetInt("Tile_Height", 0)
-                    .SetByte("Tile_MainLight1", 0).SetByte("Tile_MainLight2", 0).SetByte("Tile_SrcLight1", 0).SetByte("Tile_SrcLight2", 0)
-                    .SetByte("Tile_AnimLoop1", 1).SetByte("Tile_AnimLoop2", 1).SetByte("Tile_AnimLoop3", 1));
-            }
+        int width, height;
+        OpenWinter.Editor.Tiles.TileMap? painted = null;
+        if (a.Paint != null)
+        {
+            painted = Paint(a, rm);
+            (width, height) = (painted.Width, painted.Height);
+            tiles.AddRange(painted.Cells.Select(c => Tile(c.Id, c.Orientation, c.Height)));
+        }
+        else
+        {
+            var map = a.Map ?? throw new InvalidDataException($"{a.Resref}: a map or a paint");
+            width = map[0].Length - 1; height = map.Count - 1;
+            if (map.Any(r => r.Length != width + 1)) throw new InvalidDataException($"{a.Resref}: the map's rows differ in length");
+            string Corner(int x, int y) => a.Terrain![map[height - y][x].ToString()].ToLowerInvariant();
+            var byCorners = TilesByCorners(rm, a.Tileset);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    var key = string.Join(",", Corner(x, y + 1), Corner(x + 1, y + 1), Corner(x + 1, y), Corner(x, y));
+                    if (!byCorners.TryGetValue(key, out var tile)) throw new InvalidDataException($"{a.Resref}: {a.Tileset} has no flat tile {key}");
+                    tiles.Add(Tile(tile.Tile, tile.Orientation, 0));
+                }
+        }
         var are = new GffStruct()
             .SetInt("ChanceLightning", 0).SetInt("ChanceRain", 0).SetInt("ChanceSnow", 0).SetString("Comments", "").SetInt("Creator_ID", -1)
-            .SetByte("DayNightCycle", 0).SetList("Expansion_List", []).SetDWord("Flags", (uint)a.Flags).SetFloat("FogClipDist", 45)
+            .SetByte("DayNightCycle", light.DayNight ? 1 : 0).SetList("Expansion_List", []).SetDWord("Flags", (uint)a.Flags).SetFloat("FogClipDist", light.FogClip)
             .SetInt("Height", height).SetInt("ID", -1).SetByte("IsNight", a.Night ? 1 : 0).SetByte("LightingScheme", 0).SetWord("LoadScreenID", 0)
-            .SetInt("ModListenCheck", 0).SetInt("ModSpotCheck", 0).SetDWord("MoonAmbientColor", 0x404040).SetDWord("MoonDiffuseColor", 0x606060)
-            .SetByte("MoonFogAmount", 0).SetDWord("MoonFogColor", 0).SetByte("MoonShadows", 0).SetLocString("Name", new LocString(a.Name))
+            .SetInt("ModListenCheck", 0).SetInt("ModSpotCheck", 0).SetDWord("MoonAmbientColor", light.MoonAmbient).SetDWord("MoonDiffuseColor", light.MoonDiffuse)
+            .SetByte("MoonFogAmount", (byte)light.MoonFog).SetDWord("MoonFogColor", light.MoonFogColor).SetByte("MoonShadows", 0).SetLocString("Name", new LocString(a.Name))
             .SetByte("NoRest", 0).SetResRef("OnEnter", a.OnEnter).SetResRef("OnExit", "").SetResRef("OnHeartbeat", "").SetResRef("OnUserDefined", "")
-            .SetByte("PlayerVsPlayer", a.Pvp).SetResRef("ResRef", a.Resref).SetByte("ShadowOpacity", 60).SetByte("SkyBox", 1)
-            .SetDWord("SunAmbientColor", 0x707070).SetDWord("SunDiffuseColor", 0xB0B0B0).SetByte("SunFogAmount", 0).SetDWord("SunFogColor", 0)
-            .SetByte("SunShadows", 1).SetString("Tag", a.Tag).SetList("Tile_List", tiles).SetResRef("Tileset", a.Tileset)
-            .SetDWord("Version", 1).SetInt("Width", width).SetInt("WindPower", 0);
+            .SetByte("PlayerVsPlayer", a.Pvp).SetResRef("ResRef", a.Resref).SetByte("ShadowOpacity", (byte)light.ShadowOpacity).SetByte("SkyBox", (byte)light.SkyBox)
+            .SetDWord("SunAmbientColor", light.SunAmbient).SetDWord("SunDiffuseColor", light.SunDiffuse).SetByte("SunFogAmount", (byte)light.SunFog).SetDWord("SunFogColor", light.SunFogColor)
+            .SetByte("SunShadows", light.Shadows ? 1 : 0).SetString("Tag", a.Tag).SetList("Tile_List", tiles).SetResRef("Tileset", a.Tileset)
+            .SetDWord("Version", 1).SetInt("Width", width).SetInt("WindPower", light.Wind);
 
-        var git = new GffStruct().SetStruct("AreaProperties", new GffStruct(100).SetInt("AmbientSndDay", 0).SetInt("AmbientSndNight", 0)
-            .SetInt("AmbientSndDayVol", 0).SetInt("AmbientSndNitVol", 0).SetInt("EnvAudio", 0).SetInt("MusicBattle", 0)
-            .SetInt("MusicDay", 0).SetInt("MusicNight", 0).SetInt("MusicDelay", 0));
+        // Raised ground: a thing put on a raised tile stands a transition higher for each level.
+        float Z(float[] at)
+        {
+            if (at.Length > 2) return at[2]; // given: on top of a tile's raised part
+            if (painted == null) return a.Ground;
+            int x = Math.Clamp((int)(at[0] / 10), 0, width - 1), y = Math.Clamp((int)(at[1] / 10), 0, height - 1);
+            return a.Ground + painted.Cells[y * width + x].Height * painted.Set.Transition;
+        }
+        var sound = a.Sound ?? new SoundSpec(AmbientDayVolume: 0, AmbientNightVolume: 0);
+        var git = new GffStruct().SetStruct("AreaProperties", new GffStruct(100).SetInt("AmbientSndDay", sound.AmbientDay).SetInt("AmbientSndNight", sound.AmbientNight)
+            .SetInt("AmbientSndDayVol", sound.AmbientDayVolume).SetInt("AmbientSndNitVol", sound.AmbientNightVolume).SetInt("EnvAudio", sound.EnvAudio).SetInt("MusicBattle", sound.MusicBattle)
+            .SetInt("MusicDay", sound.MusicDay).SetInt("MusicNight", sound.MusicNight).SetInt("MusicDelay", 0));
         foreach (var list in GitLists) git.SetList(list, []);
         if (a.Ints != null || a.Strings != null) git.SetList("VarTable", Variables(a.Ints, a.Strings));
         foreach (var p in a.Waypoints ?? [])
@@ -222,19 +266,29 @@ static class Build
             float facing = Radians(p.Facing);
             git.GetList("WaypointList").Add(new GffStruct(5).SetString("Tag", p.Tag).SetResRef("TemplateResRef", "nw_waypoint001")
                 .SetLocString("LocalizedName", new LocString(p.Tag)).SetByte("Appearance", 1).SetByte("HasMapNote", 0).SetByte("MapNoteEnabled", 0)
-                .SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", p.Ground == "swim" ? 0 : a.Ground)
+                .SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", p.Ground == "swim" ? 0 : Z(p.At))
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing))
                 .SetList("VarTable", Variables(p.Ints, p.Strings)));
         }
+        if (painted != null) foreach (var d in Doors(a, painted, rm)) git.GetList("Door List").Add(d);
         foreach (var p in a.Placeables ?? [])
-            if (p.Model >= 0) git.GetList("Creature List").Add(Person(p, rm, a.Ground));
-            else git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
+            if (p.Model >= 0) git.GetList("Creature List").Add(Person(p, rm, Z(p.At)));
+            else git.GetList("Placeable List").Add(Placeable(p, rm, Z(p.At)));
         foreach (var p in a.People ?? [])
         {
             var g = Gff.Read(rm.Read(p.Template, ResType.Utc) ?? throw new FileNotFoundException(p.Template + ".utc"));
             float facing = Radians(p.Facing);
             g.StructType = 4;
-            g.SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", a.Ground)
+            if (p.Tag != null) g.SetString("Tag", p.Tag);
+            if (p.Name != null) g.SetLocString("FirstName", new LocString(p.Name)).SetLocString("LastName", new LocString(""));
+            if (p.Appearance >= 0) g.SetWord("Appearance_Type", (ushort)p.Appearance);
+            if (p.Silent)
+            {
+                // No conversation of its own: the game master speaks for it.
+                g.SetResRef("Conversation", "").SetResRef("ScriptDialogue", "");
+                foreach (var label in new[] { "ItemList", "SpecAbilityList" }) g.SetList(label, []);
+            }
+            g.SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", Z(p.At))
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
             git.GetList("Creature List").Add(g);
         }
@@ -254,7 +308,7 @@ static class Build
             float facing = Radians(st.Facing);
             foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("On", StringComparison.Ordinal))) f.Value = "";
             g.SetString("Tag", st.Tag).SetLocString("LocName", new LocString(st.Name))
-                .SetFloat("XPosition", st.At[0]).SetFloat("YPosition", st.At[1]).SetFloat("ZPosition", a.Ground)
+                .SetFloat("XPosition", st.At[0]).SetFloat("YPosition", st.At[1]).SetFloat("ZPosition", Z(st.At))
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
             if (st.Strings != null) g.SetList("VarTable", Variables(null, st.Strings));
             git.GetList("StoreList").Add(g);
@@ -264,7 +318,7 @@ static class Build
             var g = Creature(c, rm);
             float facing = Radians(c.Facing);
             g.StructType = 4;
-            g.SetFloat("XPosition", c.At![0]).SetFloat("YPosition", c.At[1]).SetFloat("ZPosition", a.Ground)
+            g.SetFloat("XPosition", c.At![0]).SetFloat("YPosition", c.At[1]).SetFloat("ZPosition", Z(c.At))
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
             git.GetList("Creature List").Add(g);
         }
@@ -320,6 +374,113 @@ static class Build
             .SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", ground)
             .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
         return g;
+    }
+
+    /// <summary>Paints an area's ground as the toolset does and solves it into tiles; throws when the tileset cannot show it.</summary>
+    static OpenWinter.Editor.Tiles.TileMap Paint(AreaSpec a, ResMan rm)
+    {
+        var p = a.Paint!;
+        var set = OpenWinter.Editor.Tiles.Tileset.Parse(rm.Read(a.Tileset, ResType.Set) ?? throw new FileNotFoundException(a.Tileset + ".set"), a.Tileset);
+        int width = p.Corners[0].Length - 1, height = p.Corners.Count - 1;
+        if (p.Corners.Any(r => r.Length != width + 1) || p.Levels is { } lv && (lv.Count != height + 1 || lv.Any(r => r.Length != width + 1)))
+            throw new InvalidDataException($"{a.Resref}: the paint's rows differ in length");
+        string Terrain(char c) => (p.Legend.TryGetValue(c.ToString(), out var t) ? t : throw new InvalidDataException($"{a.Resref}: no terrain for '{c}'")).ToLowerInvariant();
+        // Start from the plainest tile of the most common terrain, then ask for every corner.
+        string fill = Terrain(p.Corners.SelectMany(r => r).GroupBy(c => c).OrderByDescending(g => g.Count()).First().Key);
+        var plain = set.Tiles.FirstOrDefault(t => !t.InGroup && t.Corners.All(c => c.Equals(fill, StringComparison.OrdinalIgnoreCase)) && t.Edges.All(e => e.Length == 0) && t.Heights.All(h => h == 0))
+            ?? throw new InvalidDataException($"{a.Resref}: {a.Tileset} has no plain {fill} tile");
+        var cells = Enumerable.Repeat(new OpenWinter.Editor.Tiles.TileCell(plain.Id, 0, 0), width * height).ToArray();
+        var solver = new OpenWinter.Editor.Tiles.TileSolver(set);
+        var stroke = new OpenWinter.Editor.Tiles.TileStroke(new OpenWinter.Editor.Tiles.TileMap(set, width, height, cells), solver);
+        foreach (var g in p.Groups ?? [])
+        {
+            var group = set.Groups.FirstOrDefault(x => x.Name.Equals(g.Name, StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidDataException($"{a.Resref}: {a.Tileset} has no group {g.Name}");
+            if (!stroke.PlaceGroup(group, g.At[0], g.At[1], g.Turns)) throw new InvalidDataException($"{a.Resref}: group {g.Name} does not fit at {g.At[0]},{g.At[1]}");
+        }
+        for (int cy = 0; cy <= height; cy++)
+            for (int cx = 0; cx <= width; cx++)
+            {
+                stroke.SetTerrain(cx, cy, Terrain(p.Corners[height - cy][cx]));
+                if (p.Levels != null && p.Levels[height - cy][cx] is var d && d != '0') stroke.Raise(cx, cy, d - '0');
+            }
+        static int Side(string s) => s switch { "N" => 0, "E" => 1, "S" => 2, "W" => 3, _ => throw new InvalidDataException("side " + s) };
+        foreach (var path in p.Paths ?? [])
+        {
+            string crosser = path.Crosser.ToLowerInvariant();
+            for (int i = 1; i < path.Cells.Count; i++)
+            {
+                int[] from = path.Cells[i - 1], to = path.Cells[i];
+                int dx = to[0] - from[0], dy = to[1] - from[1];
+                if (Math.Abs(dx) + Math.Abs(dy) != 1) throw new InvalidDataException($"{a.Resref}: {path.Crosser} path jumps from {from[0]},{from[1]} to {to[0]},{to[1]}");
+                stroke.SetEdge(from[0], from[1], dx == 1 ? 1 : dx == -1 ? 3 : dy == 1 ? 0 : 2, crosser);
+            }
+            if (path.From.Length > 0) stroke.SetEdge(path.Cells[0][0], path.Cells[0][1], Side(path.From), crosser);
+            if (path.To.Length > 0) stroke.SetEdge(path.Cells[^1][0], path.Cells[^1][1], Side(path.To), crosser);
+        }
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) stroke.Demand(x, y);
+        if (!stroke.Solve())
+        {
+            var m = stroke.Map;
+            var wrong = Enumerable.Range(0, width * height).Where(i => !m.Fits(i % width, i / width))
+                .Select(i => $"{i % width},{i / width} [{string.Join(" ", Enumerable.Range(0, 4).Select(c => m.Terrain[m.CornerOf(i % width, i / width, c)] + m.Level[m.CornerOf(i % width, i / width, c)]))}]");
+            throw new InvalidDataException($"{a.Resref}: {a.Tileset} cannot show the painted ground; cells that do not fit (corners top left, top right, bottom right, bottom left): {string.Join("; ", wrong)}");
+        }
+        if (Environment.GetEnvironmentVariable("OW_PAINT_DEBUG") == "1")
+            for (int y = height - 1; y >= 0; y--)
+                Console.WriteLine($"{a.Resref} row {y}: " + string.Join(" | ", Enumerable.Range(0, width).Select(x => stroke.Map.Cells[y * width + x]).Select(c => $"{c.Id}/{c.Orientation}/{c.Height} {set.Tile(c.Id)?.Model}")));
+        return stroke.Map;
+    }
+
+    /// <summary>
+    /// A door at every door hook of the painted tiles (the tileset's [TILEnDOORk]: a doortypes.2da row, where in the tile,
+    /// which way), as the toolset's builder would hang them: a tile's doorway is a hole in its walkmesh until a door fills it.
+    /// Generic hooks (row 0) get a plain wooden door. They are left closed and unlocked.
+    /// </summary>
+    static List<GffStruct> Doors(AreaSpec a, OpenWinter.Editor.Tiles.TileMap map, ResMan rm)
+    {
+        var sections = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string>? section = null;
+        foreach (var raw in Encoding.Latin1.GetString(rm.Read(a.Tileset, ResType.Set)!).Replace("\r", "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith('[') && line.EndsWith(']')) sections[line[1..^1]] = section = new(StringComparer.OrdinalIgnoreCase);
+            else if (line.IndexOf('=') is > 0 and var eq && section != null) section[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+        }
+        static float F(Dictionary<string, string> d, string k) => float.Parse(d.GetValueOrDefault(k, "0"), System.Globalization.CultureInfo.InvariantCulture);
+        var types = rm.TwoDA("doortypes");
+        var doors = new List<GffStruct>();
+        float x0(int i, Dictionary<string, string> hook) => (i % map.Width) * 10 + 5 + F(hook, "X") * MathF.Cos(map.Cells[i].Orientation * MathF.PI / 2) - F(hook, "Y") * MathF.Sin(map.Cells[i].Orientation * MathF.PI / 2);
+        float y0(int i, Dictionary<string, string> hook) => (i / map.Width) * 10 + 5 + F(hook, "X") * MathF.Sin(map.Cells[i].Orientation * MathF.PI / 2) + F(hook, "Y") * MathF.Cos(map.Cells[i].Orientation * MathF.PI / 2);
+        for (int i = 0; i < map.Cells.Length; i++)
+        {
+            var cell = map.Cells[i];
+            for (int k = 0; sections.TryGetValue($"TILE{cell.Id}DOOR{k}", out var hook); k++)
+            {
+                int type = (int)F(hook, "Type");
+                string template = type == 0 ? "nw_door_normal" : types.Get(type, "TemplateResRef");
+                var g = Gff.Read(rm.Read(template, ResType.Utd) ?? throw new FileNotFoundException(template + ".utd"));
+                g.StructType = 8;
+                foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("On", StringComparison.Ordinal))) f.Value = "";
+                float turn = cell.Orientation * MathF.PI / 2, lx = F(hook, "X"), ly = F(hook, "Y");
+                float x = (i % map.Width) * 10 + 5 + lx * MathF.Cos(turn) - ly * MathF.Sin(turn);
+                float y = (i / map.Width) * 10 + 5 + lx * MathF.Sin(turn) + ly * MathF.Cos(turn);
+                // Out of doors a hook is a building's front or the way out: shut for good. Secrets ([x, y, Search DC]) make one
+                // hook's door a secret door (ForkHiddenThings: not shown until a Search check finds it).
+                bool outside = (a.Flags & 1) == 0;
+                var secret = a.Secrets?.FirstOrDefault(l => MathF.Abs(l[0] - x0(i, hook)) < 1.5f && MathF.Abs(l[1] - y0(i, hook)) < 1.5f);
+                g.SetString("Tag", secret != null ? "ow_stage_secret_door" : "ow_stage_door").SetResRef("TemplateResRef", template)
+                    .SetByte("Locked", outside ? 1 : 0).SetByte("Lockable", 1).SetByte("Plot", outside ? 1 : 0)
+                    .SetByte("OpenLockDC", (byte)(outside ? 250 : 0)).SetByte("KeyRequired", outside ? 1 : 0)
+                    .SetList("VarTable", Variables(secret != null ? new() { [OpenWinter.Game.Rules.ForkHiddenThings.DcLocal] = (int)secret[2] } : null, null))
+                    .SetFloat("X", x).SetFloat("Y", y).SetFloat("Z", F(hook, "Z") + cell.Height * map.Set.Transition)
+                    .SetFloat("Bearing", Radians(F(hook, "Orientation")) + turn);
+                if (type != 0) g.SetDWord("Appearance", (uint)type);
+                // Two rooms' tiles both hook the door between them: one door.
+                if (!doors.Any(o => MathF.Abs(o.GetFloat("X") - x) < 0.5f && MathF.Abs(o.GetFloat("Y") - y) < 0.5f)) doors.Add(g);
+            }
+        }
+        return doors;
     }
 
     static ResMan? _hakResources;
@@ -396,10 +557,10 @@ static class Build
             .SetFloat("Mod_Entry_X", entry.At[0]).SetFloat("Mod_Entry_Y", entry.At[1]).SetFloat("Mod_Entry_Z", area.Ground)
             .SetList("Mod_Expan_List", []).SetList("Mod_GVar_List", [])
             .SetList("Mod_HakList", m.Haks.Select(h => new GffStruct(8).SetString("Mod_Hak", h)).ToList())
-            .Set("Mod_ID", GffType.Void, Encoding.ASCII.GetBytes("OW_ACADEMY_ZH_01"))
+            .Set("Mod_ID", GffType.Void, Encoding.ASCII.GetBytes(m.Id))
             .SetByte("Mod_IsSaveGame", 0).SetString("Mod_MinGameVer", "1.89").SetByte("Mod_MinPerHour", 2).SetLocString("Mod_Name", new LocString(m.Name))
             .SetByte("Mod_StartDay", 1).SetByte("Mod_StartHour", 13).SetByte("Mod_StartMonth", 6).SetResRef("Mod_StartMovie", "")
-            .SetDWord("Mod_StartYear", 1372).SetString("Mod_Tag", "OW_ACADEMY").SetDWord("Mod_Version", 3).SetByte("Mod_XPScale", 10)
+            .SetDWord("Mod_StartYear", 1372).SetString("Mod_Tag", m.Tag).SetDWord("Mod_Version", 3).SetByte("Mod_XPScale", 10)
             .SetList("VarTable", Variables(m.Ints, null));
         foreach (var (name, script) in m.Events) ifo.SetResRef("Mod_" + name, script);
         return ifo;

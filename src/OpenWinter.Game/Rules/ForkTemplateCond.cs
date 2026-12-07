@@ -1,0 +1,213 @@
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Request 589 (template effects that only hold in some place or time, and a need that has to be met now and then; tabletop rules only):
+/// fork_template_cond.2da. A row belongs to the template Template, and while every word of Cond holds the creature has the effect of Kind and Param, an effect tagged
+/// OW_TCOND_ plus the template's label; when one stops holding the effect goes (looked at about once a second). Columns:
+/// <list type="bullet">
+/// <item>Cond, words with ";" between that must all be true, "!" in front turning a word round: area:NAME (the area's integer NAME is not 0), terrain:NAME (<see cref="Terrain"/>: Forest, Desert...),
+/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area).</item>
+/// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), speed (percent of the movement speed, negative: slower),
+/// vuln ("fire:50", damage taken more of in percent), dmg (a number; added to damage), cureblock (no hit points come back from healing while it holds; Param empty).</item>
+/// <item>Need: instead of Cond, "need:NAME" with Period (game hours) and Penalty ("Con:1d4"): every Period hours the creature has not been fed NAME it takes the Penalty,
+/// an ability penalty that stays (cured by restoration, as ability damage is). A script feeds it with <see cref="Fed"/> (OW_TemplateFed); the clock starts when the template does.</item>
+/// </list>
+/// </summary>
+public sealed class ForkTemplateCond(World world) : IWorldSystem
+{
+    public const string Table = "fork_template_cond";
+    public const string TagPrefix = "OW_TCOND_", FedPrefix = "OW_TCOND_FED_", NoCureLocal = "OW_TCOND_NOCURE";
+    const float Scan = 1f;
+    const double HourSeconds = 3600;
+    float _wait;
+    public Func<int, int> Dice = sides => Random.Shared.Next(1, sides + 1);
+
+    public static bool On(World w) => ForkTemplates.On(w) && w.Resources.TwoDA(Table).RowCount > 0;
+
+    /// <summary>Whether healing is blocked on the creature (a cureblock row holds).</summary>
+    public static bool CureBlocked(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(NoCureLocal) != 0;
+
+    /// <summary>A script has fed the creature NAME: the clock of that need starts again.</summary>
+    public static bool Fed(World w, Creature c, string name)
+    {
+        if (name.Trim().Length == 0) return false;
+        string key = FedPrefix + name.Trim().ToUpperInvariant();
+        c.Locals.Floats[key] = (float)w.GameTime + 0.001f; c.Locals.Touch(key);
+        return true;
+    }
+
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < Scan) return;
+        _wait = 0;
+        if (!On(world)) return;
+        foreach (var c in world.AllObjects.OfType<Creature>().ToList())
+            if (!c.IsDead && !c.IsDestroyed && c.Area != null && c.Locals.Strings.ContainsKey(ForkTemplates.ListLocal)) Sync(c);
+    }
+
+    public void Sync(Creature c)
+    {
+        var t = world.Resources.TwoDA(Table);
+        var k = EffectConstants.Of(world);
+        var sys = world.System<EffectSystem>();
+        var wanted = new Dictionary<string, List<Effect>>();
+        bool noCure = false;
+        var owned = ForkTemplates.Of(c);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string template = t.Get(r, "Template").Trim();
+            if (!owned.Contains(template, StringComparer.OrdinalIgnoreCase)) continue;
+            string cond = t.Get(r, "Cond").Trim();
+            if (cond.StartsWith("need:", StringComparison.OrdinalIgnoreCase)) { Need(c, t, r, template, cond[5..].Trim()); continue; }
+            if (!Holds(c, cond)) continue;
+            string kind = t.Get(r, "Kind").Trim().ToLowerInvariant(), param = t.Get(r, "Param").Trim();
+            string tag = TagPrefix + template.ToUpperInvariant();
+            if (kind == "cureblock") { noCure = true; continue; }
+            foreach (var e in Make(k, c, kind, param, tag))
+            {
+                if (!wanted.TryGetValue(tag, out var list)) wanted[tag] = list = [];
+                list.Add(e);
+            }
+        }
+        if (noCure) { if (c.Locals.Ints.GetValueOrDefault(NoCureLocal) == 0) { c.Locals.Ints[NoCureLocal] = 1; c.Locals.Touch(NoCureLocal); } }
+        else if (c.Locals.Ints.Remove(NoCureLocal)) c.Locals.Touch(NoCureLocal);
+        // Keep what is there and still wanted, add what is missing, take away what no longer holds: for every tag the creature has or is to have.
+        var tags = c.Effects.Where(e => e.Tag is { } g && g.StartsWith(TagPrefix, StringComparison.Ordinal) && !g.StartsWith(DamagePrefix, StringComparison.Ordinal)).Select(e => e.Tag!).Concat(wanted.Keys).Distinct().ToList();
+        foreach (var tag in tags)
+        {
+            var have = c.Effects.Where(e => e.Tag == tag).ToList();
+            foreach (var e in wanted.GetValueOrDefault(tag) ?? [])
+            {
+                var same = have.FirstOrDefault(h => h.Type == e.Type && h.Ints.Take(3).SequenceEqual(e.Ints.Take(3)));
+                if (same != null) { have.Remove(same); continue; }
+                sys.Apply(e, k.Permanent, c, 0);
+            }
+            foreach (var stale in have) sys.RemoveOnly(c, stale);
+        }
+    }
+
+    /// <summary>The effect tag of ability penalties a need has put on (it is not taken back by <see cref="Sync"/>).</summary>
+    public const string DamagePrefix = "OW_TCOND_DMG_";
+
+    bool Holds(Creature c, string cond)
+    {
+        foreach (var word in cond.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            bool not = word.StartsWith('!');
+            string w = not ? word[1..].Trim() : word;
+            if (Word(c, w) == not) return false;
+        }
+        return true;
+    }
+
+    bool Word(Creature c, string word)
+    {
+        var area = c.Area!;
+        int colon = word.IndexOf(':');
+        string name = (colon >= 0 ? word[..colon] : word).Trim().ToLowerInvariant(), arg = colon >= 0 ? word[(colon + 1)..].Trim() : "";
+        return name switch
+        {
+            "area" => area.Locals.Ints.GetValueOrDefault(arg) != 0,
+            "terrain" => Enum.TryParse<Terrain>(arg, true, out var terrain) && ForkTerrain.Of(world, c) == terrain,
+            "daylight" => !area.IsInterior && !area.IsUnderground && world.Clock.IsDay,
+            "dark" => area.IsUnderground || !area.IsInterior && !world.Clock.IsDay,
+            "water" => SavantForm.InWater(world, c),
+            "indoors" => area.IsInterior,
+            _ => false,
+        };
+    }
+
+    IEnumerable<Effect> Make(EffectConstants k, Creature c, string kind, string param, string tag)
+    {
+        Effect New(string type, params int[] ints)
+        {
+            var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = tag };
+            for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
+            return e;
+        }
+        string Sign(int v, string up, string down) => v >= 0 ? up : down;
+        switch (kind)
+        {
+            case "skill":
+                foreach (var pair in param.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+                    if (parts.Length == 2 && int.TryParse(parts[1], out int by) && by != 0 && ForkTemplates.SkillRow(world, parts[0]) is >= 0 and var skill)
+                        yield return New(Sign(by, "SKILL_INCREASE", "SKILL_DECREASE"), skill, Math.Abs(by));
+                }
+                break;
+            case "ability":
+                foreach (var pair in param.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+                    int a = parts.Length == 2 ? Array.FindIndex(Abilities, n => string.Equals(n, parts[0], StringComparison.OrdinalIgnoreCase)) : -1;
+                    if (a >= 0 && int.TryParse(parts[1], out int by) && by != 0) yield return New(Sign(by, "ABILITY_INCREASE", "ABILITY_DECREASE"), a, Math.Abs(by));
+                }
+                break;
+            case "ac" when int.TryParse(param, out int ac) && ac != 0: yield return New(Sign(ac, "AC_INCREASE", "AC_DECREASE"), Math.Abs(ac), NwRules.AcNatural); break;
+            case "attack" when int.TryParse(param, out int atk) && atk != 0: yield return New(Sign(atk, "ATTACK_INCREASE", "ATTACK_DECREASE"), Math.Abs(atk), CombatK.AttackBonusMisc); break;
+            case "save" when int.TryParse(param, out int sv) && sv != 0: yield return New(Sign(sv, "SAVING_THROW_INCREASE", "SAVING_THROW_DECREASE"), NwRules.SaveAll, Math.Abs(sv), NwRules.SaveTypeAll); break;
+            case "speed" when int.TryParse(param, out int sp) && sp != 0: yield return New(Sign(sp, "MOVEMENT_SPEED_INCREASE", "MOVEMENT_SPEED_DECREASE"), Math.Abs(sp)); break;
+            case "dmg" when int.TryParse(param, out int dm) && dm != 0: yield return New(Sign(dm, "DAMAGE_INCREASE", "DAMAGE_DECREASE"), Math.Abs(dm), CombatK.DamageBludgeoning); break;
+            case "vuln":
+                foreach (var pair in param.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+                    if (parts.Length == 2 && int.TryParse(parts[1], out int more) && more > 0 && ForkTemplates.Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
+                        yield return New("DAMAGE_IMMUNITY_DECREASE", type, more);
+                }
+                break;
+        }
+    }
+
+    static readonly string[] Abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+
+    /// <summary>A need: each Period hours without being fed costs the penalty.</summary>
+    void Need(Creature c, TwoDA t, int row, string template, string name)
+    {
+        double period = t.GetInt(row, "Period", 0) * HourSeconds;
+        if (period <= 0 || name.Length == 0) return;
+        string key = FedPrefix + name.ToUpperInvariant();
+        if (!c.Locals.Floats.TryGetValue(key, out float fed) || fed == 0) { Fed(world, c, name); return; }
+        string penalty = t.Get(row, "Penalty").Trim();
+        int missed = (int)((world.GameTime - fed) / period);
+        if (missed <= 0) return;
+        c.Locals.Floats[key] = (float)(fed + missed * period); c.Locals.Touch(key);          // the periods that passed are paid
+        var parts = penalty.Split(':', StringSplitOptions.TrimEntries);
+        int a = parts.Length == 2 ? Array.FindIndex(Abilities, n => string.Equals(n, parts[0], StringComparison.OrdinalIgnoreCase)) : -1;
+        if (a < 0) return;
+        var k = EffectConstants.Of(world);
+        for (int i = 0; i < missed; i++)
+        {
+            int amount = Math.Max(1, Roll(parts[1]));
+            var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = DamagePrefix + template.ToUpperInvariant() };
+            e.Ints[0] = a; e.Ints[1] = amount;
+            world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+        }
+    }
+
+    int Roll(string cell)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(cell.Replace(" ", ""), @"^(\d+)d(\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!m.Success) return int.TryParse(cell, out int n) ? n : 1;
+        int sum = 0;
+        for (int i = 0; i < int.Parse(m.Groups[1].Value); i++) sum += Dice(int.Parse(m.Groups[2].Value));
+        return sum;
+    }
+
+    /// <summary>OW_TemplateFed (push the creature, then the need's name; pops the status, then 1 fed).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "TemplateFed")]
+    static void FedCall(Nwnx.NwnxCall n)
+    {
+        string name = n.PopString();
+        var c = n.PopObject<Creature>();
+        bool ok = c != null && Fed(n.World, c, name);
+        n.Push(ok ? 1 : 0);
+        n.Push(c != null ? 1 : 2);
+    }
+}

@@ -42,6 +42,9 @@ public sealed partial class SpellSystem
     readonly List<ImpactCtx> _ctx = new();
     ImpactCtx? _running;                   // the cast whose impact script is running
 
+    /// <summary>The spell the creature is casting right now (its impact script is running), or -1.</summary>
+    public int RunningSpell(uint creator) => _running is { } now && now.Creator == creator ? now.Spell : -1;
+
     public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0)
     {
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.

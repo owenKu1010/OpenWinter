@@ -1137,6 +1137,8 @@ public partial class RadialMenu : Control
                 list[4] = ControlBackEntry();
             else if (Fact("canUnpossessFamiliar"))
                 list[4] = FamiliarEntry(false);
+            else if (Fact("canLeavePossession"))
+                list[4] = new RadialEntry { Label = "Leave Body", Glyph = "eye", Act = () => Session.Request("possession-leave") };
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
             // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
