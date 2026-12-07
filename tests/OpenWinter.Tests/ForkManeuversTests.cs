@@ -1246,6 +1246,18 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void TheTwoLightConditionWantsALightWeaponInEachHand()
+    {
+        using var s = Feats();
+        Assert.False(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(22));                                      // dagger
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(22));
+        Assert.True(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));                                       // longsword: not light
+        Assert.False(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+    }
+
+    [DataFact]
     public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
     {
         using var s = Feats();
