@@ -38,14 +38,14 @@ public partial class CheatWindow : UiTheme.Window
     public static Func<IEnumerable<(uint Id, string Name)>>? Party;
 
     /// <summary>The pages in the order of the category list on the left.</summary>
-    public enum Page { Character, Skills, Status, Feats, Spells, Powers, Items, Catalogue, Creatures, Stores, Systems, Templates, World, Transform, Log }
+    public enum Page { Character, Skills, Status, Feats, Spells, Powers, Items, Catalogue, Creatures, Arena, Stores, Systems, Templates, World, Transform, Log }
 
     /// <summary>The category list: a heading (page -1) or a page's button.</summary>
     static readonly (string Name, int Page)[] Rail =
     [
         ("Your character", -1), ("Character", (int)Page.Character), ("Skills", (int)Page.Skills), ("Status", (int)Page.Status), ("Feats", (int)Page.Feats),
         ("Spells and powers", (int)Page.Spells), ("Other systems", (int)Page.Powers),
-        ("Things", -1), ("Items", (int)Page.Items), ("Item catalogue", (int)Page.Catalogue), ("Creatures", (int)Page.Creatures), ("Stores", (int)Page.Stores),
+        ("Things", -1), ("Items", (int)Page.Items), ("Item catalogue", (int)Page.Catalogue), ("Creatures", (int)Page.Creatures), ("Arena", (int)Page.Arena), ("Stores", (int)Page.Stores),
         ("Game", -1), ("System windows", (int)Page.Systems), ("Templates and classes", (int)Page.Templates), ("World", (int)Page.World),
         ("Transform", (int)Page.Transform), ("Log", (int)Page.Log),
     ];
@@ -169,6 +169,8 @@ public partial class CheatWindow : UiTheme.Window
                     "kind" => "The two items are not of the same kind.",
                     "none" or "gone" => "There is nothing to do or undo.",
                     "no-class" => "That character has no level in that class.",
+                    "immune" => "The target is immune to it.",
+                    "saved" => "The target made its saving throw.",
                     "dead" => "Not while dead.",
                     "off" => "The new version of that system is not being played.",
                     "full" => "There is no free place left.",
@@ -215,6 +217,9 @@ public partial class CheatWindow : UiTheme.Window
             case "cheat-systems": ReadPowers(m.Json); break;
             case "cheat-nearby": ReadNearby(m.Json); break;
             case "cheat-planes": ReadPlanes(m.Json); break;
+            case "cheat-areamark": ReadMarks(m.Json); break;
+            case "cheat-effect": ReadEffects(m.Json); break;
+            case "cheat-nocost": ReadNoCost(m.Json); break;
             case "cheat-item": ReadItem(m.Json); break;
             case "cheat-itemtype": ReadItemType(m.Json); break;
         }
@@ -232,6 +237,7 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Powers: BuildPowers(); break;
             case Page.Catalogue: BuildCatalogueItems(); break;
             case Page.Creatures: BuildCreatures(); break;
+            case Page.Arena: BuildArena(); break;
             case Page.Templates: BuildTemplates(); break;
             case Page.World: BuildWorld(); break;
             case Page.Items: BuildItems(); break;
@@ -282,6 +288,20 @@ public partial class CheatWindow : UiTheme.Window
 
     void BuildCharacter()
     {
+        _body.AddChild(Ui.Section("Ready for testing"));
+        var ready = Ui.HBox(Palette.Space2);
+        ready.AddChild(Ui.Text("Level", Ui.TextStyle.Body));
+        var to = new SpinBox { Name = "CheatReadyLevel", MinValue = 1, MaxValue = 40, Value = 20, CustomMinimumSize = new Vector2(90, 0) };
+        ready.AddChild(to);
+        var make = Ui.Button("Experience, a million gold, all restored", () =>
+        {
+            Change("cheat-level", new { target = _target, level = (int)to.Value });
+            Change("cheat", new { target = _target, key = "gold", value = "1000000" });
+            Do("cheat-restore", new { target = _target });
+        });
+        make.Name = "CheatReady";
+        ready.AddChild(make);
+        _body.AddChild(ready);
         _body.AddChild(Ui.Section("Experience and gold"));
         Field("Experience", "CheatXp", "a number, e.g. 6000", v => Cheat("xp", v));
         Field("Level", "CheatLevel", "1–40", v => { if (int.TryParse(v, out int n)) Change("cheat-level", new { target = _target, level = n }); },
@@ -320,6 +340,12 @@ public partial class CheatWindow : UiTheme.Window
         pick.Select(Math.Max(0, pick.GetItemIndex((int)_item)));
         pick.ItemSelected += i => { _item = (uint)pick.GetItemId((int)i); _itemInfo = null; FillProperties(); AskItem(); };
         _body.AddChild(pick);
+        var all = Ui.Ghost("Identify everything", () =>
+        {
+            foreach (var it in _items.Where(i => !i.Identified)) Change("cheat", new { target = it.Id, key = "identify", value = "1" });
+        });
+        all.Name = "CheatIdentifyAll";
+        _body.AddChild(all);
         BuildProperties();
         _body.AddChild(Ui.Section("Charges and flags"));
         void ItemCheat(string key, string value) => Change("cheat", new { target = _item, key, value });

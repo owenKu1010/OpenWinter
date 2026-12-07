@@ -94,6 +94,70 @@ public partial class CheatWindow
         }
     }
 
+    // ---- request 687, addendum 3: conditions to test with, and nothing used up
+
+    List<(string Key, string Name)> _effects = [];
+    VBoxContainer? _effectBox;
+    CheckBox? _noCost;
+    int _effectRounds = 10;
+    bool _effectSave;
+
+    void ReadEffects(string json)
+    {
+        using var d = JsonDocument.Parse(json);
+        _effects = Each(d.RootElement, "effects").Select(e => (Str(e, "key"), NwnText.Strip(Str(e, "name")))).ToList();
+        FillEffects();
+    }
+
+    void ReadNoCost(string json)
+    {
+        using var d = JsonDocument.Parse(json);
+        var r = d.RootElement;
+        if (_noCost == null || !IsInstanceValid(_noCost) || !r.TryGetProperty("target", out var t) || t.GetUInt32() != _target) return;
+        _noCost.Disabled = false;
+        _noCost.SetPressedNoSignal(r.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True);
+    }
+
+    void FillEffects()
+    {
+        if (_effectBox == null || !IsInstanceValid(_effectBox)) return;
+        Clear(_effectBox);
+        if (_effects.Count == 0) { _effectBox.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
+        var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        foreach (var (key, name) in _effects)
+        {
+            var b = Ui.Button(name, () => Do("cheat-effect", new { target = At, effect = key, rounds = _effectRounds, save = _effectSave }));
+            b.Name = $"CheatEffect_{key}";
+            flow.AddChild(b);
+        }
+        _effectBox.AddChild(flow);
+    }
+
+    void BuildConditions()
+    {
+        _body.AddChild(Ui.Section("Nothing used up"));
+        _noCost = new CheckBox { Name = "CheatNoCost", Text = UiLanguage.T("Spells, power points and daily uses are not used up"), FocusMode = FocusModeEnum.None, Disabled = true };
+        _noCost.Toggled += on => Do("cheat-nocost", new { target = _target, on });
+        _body.AddChild(_noCost);
+        _session.Request("cheat-nocost", new { target = _target });
+
+        _body.AddChild(Ui.Section("Conditions"));
+        TargetPicker("Apply to");
+        var how = Line("Rounds");
+        Number(how, "CheatEffectRounds", 0, 1000, _effectRounds, v => _effectRounds = v);
+        how.AddChild(Ui.Text("0 = until removed", Ui.TextStyle.Caption, Palette.TextSecondary));
+        var save = new CheckBox { Name = "CheatEffectSave", Text = UiLanguage.T("Saving throws and immunities count"), ButtonPressed = _effectSave, FocusMode = FocusModeEnum.None };
+        save.Toggled += on => _effectSave = on;
+        _body.AddChild(save);
+        _effectBox = Ui.VBox(3);
+        _body.AddChild(_effectBox);
+        FillEffects();
+        _session.Request("cheat-effect", new { });
+        var off = Ui.Ghost("Clear effects", () => Do("cheat-clear", new { target = At }));
+        off.Name = "CheatEffectClear";
+        _body.AddChild(off);
+    }
+
     void BuildStatus()
     {
         _body.AddChild(Ui.Section("Flags"));
@@ -105,6 +169,7 @@ public partial class CheatWindow
         var rest = Ui.Button("Rest now", () => _session.Request("rest"));
         rest.Name = "CheatRest";
         _body.AddChild(rest);
+        BuildConditions();
     }
 
     void BuildFeats()
@@ -114,8 +179,9 @@ public partial class CheatWindow
         var top = Ui.HBox(Palette.Space2);
         _body.AddChild(top);
         var search = new LineEdit { Name = "CheatFeatSearch", PlaceholderText = UiLanguage.T("Search feats…"), Text = c.Search, ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        search.TextChanged += t => { c.Search = t; c.Page = 0; if (_ownedOnly && Self) FillFeats(c); else Later(c); };
+        search.TextChanged += t => { c.Search = t; c.Page = 0; if (_ownedOnly && Self || _shelfView.GetValueOrDefault("feat") > 0) FillFeats(c); else Later(c); };
         top.AddChild(search);
+        top.AddChild(ViewPicker("CheatView_feat", _shelfView.GetValueOrDefault("feat"), v => { _shelfView["feat"] = v; FillFeats(c); }));
         var from = new OptionButton { Name = "CheatFeatSource", FocusMode = FocusModeEnum.None };
         for (int i = 0; i < Sources.Length; i++) from.AddItem(UiLanguage.T(Sources[i].Label), i);
         from.Select(Math.Max(0, Array.FindIndex(Sources, x => x.Value == c.Source)));
@@ -174,6 +240,12 @@ public partial class CheatWindow
             foreach (var (id, name) in mine) c.Rows.AddChild(FeatRow(id, name));
             return;
         }
+        if (_shelfView.GetValueOrDefault("feat") is > 0 and var view)
+        {
+            foreach (var (kept, _) in Shelved("feat", view, c.Search)) c.Rows.AddChild(FeatRow(Int(kept, "id"), Str(kept, "name")));
+            if (c.Rows.GetChildCount() == 0) c.Rows.AddChild(Note(view == 1 ? "No favorites yet: press ☆ beside a row." : "Nothing used yet.", Palette.TextSecondary));
+            return;
+        }
         if (c.Answer is not { } a) { c.Rows.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
         var groups = Each(a, "groups").Select(g => (Key: Str(g, "key"), Name: FirstLine(NwnText.Strip(Str(g, "name"))), Count: Int(g, "count"))).ToList();
         var ofClass = groups.Where(g => g.Key == "class" || g.Key.StartsWith("class:")).ToList();
@@ -229,6 +301,7 @@ public partial class CheatWindow
             row.AddChild(give);
         }
         if (has || !Self) row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
+        Shelve(row, "feat", JsonSerializer.Serialize(new { id = feat, name = title }));
         return row;
     }
 

@@ -10625,3 +10625,44 @@ Classes of this system	该系统的职业
 Add one level	加一级
 The new version of that system is not being played.	该系统的新版规则没有开启。
 There is no free place left.	没有空位了。
+Aim	点选施放
+Then click a creature, an object or a spot on the ground; right click cancels.	接着点一个生物、物件或地面位置；右键取消。
+Cancelled.	已取消。
+Vehicle stops	载具停靠点
+Mark the area you are in so an elemental galleon or the lightning rail can set out from it and come to it. Do it in two areas to have somewhere to go.	给当前区域打标记，让元素帆船或闪电列车能从这里出发、开到这里。要在两个区域打标记才有地方可去。
+Galleon harbour	帆船港口
+Lightning rail station	闪电列车车站
+Marked	已标记
+Not marked	未标记
+Take the mark off	拿掉标记
+Mark this area	标记此区域
+Favorites	收藏
+Recently used	最近用过
+Favorite	收藏
+No favorites yet: press ☆ beside a row.	还没有收藏：点某一行前面的 ☆。
+Nothing used yet.	还没用过什么。
+Arena	战斗测试场
+Everything here reaches creatures within 20 m of you.	这里的操作作用于你 20 米内的生物。
+Fight	战斗
+Kill all hostiles	击杀所有敌人
+Switch everyone's AI	开关所有人的 AI
+Each creature's AI is switched over: pressing it again switches it back.	逐个把 AI 反过来：再按一次换回去。
+Heal everyone	治疗所有人
+Restore yourself	恢复自己
+Opponents	对手
+Find training dummies	找训练木桩
+My favorite creatures	我收藏的生物
+Doors and traps	门与陷阱
+Unlock and disarm everything near	附近全部开锁、解除陷阱
+Done to {0} creatures.	已对 {0} 个生物执行。
+Ready for testing	测试准备
+Experience, a million gold, all restored	给经验、一百万金币、全部恢复
+Identify everything	全部鉴定
+Nothing used up	不消耗
+Spells, power points and daily uses are not used up	法术位、灵能点与每日次数不消耗
+Conditions	状态
+Rounds	轮数
+0 = until removed	0 = 直到移除
+Saving throws and immunities count	照常过豁免与免疫
+The target is immune to it.	目标对此免疫。
+The target made its saving throw.	目标豁免成功。
