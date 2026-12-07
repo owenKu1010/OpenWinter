@@ -45,4 +45,80 @@ public partial class Main
         await Shot(dir, "81_native_spellbook");
         if (Spellbook.Visible) Spellbook.Toggle();
     }
+
+    /// <summary>
+    /// --verify-choice: request 654's window handed two "choice-data" bodies as ForkChoice sends them: a weapon pick
+    /// (values are baseitems rows, with their own icons: the 3D stand) with one option already known, then spells under
+    /// level headings with "at most 1 of the highest" (678). Shots 82_choice_*.
+    /// </summary>
+    async Task VerifyChoice(string dir)
+    {
+        if (_session.Content is not { } content) return;
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is not UI.Hud hud) return;
+        HidePopups(hud);
+        if (Spellbook.Visible) Spellbook.Toggle();
+        static string Tlk(OpenWinter.Client.Views.ClientContent c, string strref, string otherwise)
+            => uint.TryParse(strref, out uint s) && c.Resources.TlkString(s) is { Length: > 0 } t ? t : otherwise;
+        var items = content.Resources.TwoDA("baseitems");
+        string W(int row, string why = "") => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            value = row, name = Tlk(content, items.Get(row, "Name"), items.Get(row, "label")),
+            desc = "", icon = items.Get(row, "DefaultIcon"), why, group = -1,
+        });
+        string weapons = string.Join(",", new[] { W(1), W(2, "Already known"), W(13), W(4), W(5) });
+        var w = UI.ChoiceWindow.Show(_session, hud, $"{{\"choices\":[{{\"label\":\"verify_weapon\",\"name\":\"选择一种武器（武器专攻）\",\"count\":1,\"picked\":[],\"optional\":true,\"options\":[{weapons}]}}]}}");
+        await Wait(2);
+        GD.Print($"[verify] choice window visible {w?.Visible} at {w?.Position} size {w?.Size}");
+        await Shot(dir, "82_choice_weapon");
+        var spells = content.Resources.TwoDA("spells");
+        string Sp(int row, int level, string why = "") => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            value = row, name = Tlk(content, spells.Get(row, "Name"), spells.Get(row, "Label")),
+            desc = Tlk(content, spells.Get(row, "SpellDesc"), ""), icon = spells.Get(row, "IconResRef"), why, group = level,
+        });
+        string list = string.Join(",", new[] { Sp(100, 1), Sp(107, 1, "Already chosen"), Sp(27, 2), Sp(54, 2), Sp(56, 3), Sp(97, 3) });
+        UI.ChoiceWindow.Show(_session, hud, $"{{\"choices\":[{{\"label\":\"verify_spells\",\"name\":\"选择三个法术\",\"count\":3,\"picked\":[],\"topGroup\":3,\"topMax\":1,\"options\":[{list}]}}]}}");
+        await Wait(1.5);
+        await Shot(dir, "83_choice_spells");
+        GD.Print("[verify] choice window: " + (w != null && IsInstanceValid(w)));
+        UI.ChoiceWindow.Show(_session, hud, "{\"choices\":[]}");
+    }
+
+    /// <summary>
+    /// --verify-thematic: the Spell Thematics window handed a thematic-state as J4's 688 sends it, its look parts made of
+    /// real visualeffects.2da rows (head, impact models), to see the effects play on the stand. Shots 84_thematic_*.
+    /// </summary>
+    async Task VerifyThematic(string dir)
+    {
+        if (_session.Content is not { } content || UI.ThematicWindow.Instance is not { } w) return;
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud hud) HidePopups(hud);
+        if (Spellbook.Visible) Spellbook.Toggle();
+        var vfx = content.Resources.TwoDA("visualeffects");
+        int Row(string label) { for (int r = 0; r < vfx.RowCount; r++) if (vfx.Get(r, "Label").Equals(label, StringComparison.OrdinalIgnoreCase)) return r; return -1; }
+        string Opt(string label, string column, string name)
+        {
+            int r = Row(label);
+            string model = r >= 0 ? new[] { column, "Imp_Root_M_Node", "Imp_Impact_Node", "Imp_HeadCon_Node" }.Select(c => vfx.Get(r, c)).FirstOrDefault(m => m.Length > 0 && m != "****") ?? "" : "";
+            return System.Text.Json.JsonSerializer.Serialize(new { row = Math.Max(r, 0), name, head = column == "Imp_HeadCon_Node" ? model : "", hand = "", ground = column == "Imp_Impact_Node" ? model : "", castHand = "", model = "", sound = "", vfx = r });
+        }
+        string cast = string.Join(",", Opt("VFX_IMP_HEAD_FIRE", "Imp_HeadCon_Node", "火焰"), Opt("VFX_IMP_HEAD_COLD", "Imp_HeadCon_Node", "寒冰"));
+        string impact = string.Join(",", Opt("VFX_IMP_FLAME_M", "Imp_Impact_Node", "烈焰"), Opt("VFX_IMP_FROST_L", "Imp_Impact_Node", "霜冻"), Opt("VFX_IMP_LIGHTNING_M", "Imp_Impact_Node", "闪电"));
+        int fire = Math.Max(Row("VFX_IMP_HEAD_FIRE"), 0);
+        GD.Print($"[verify] thematic cast {cast} | head fire {Row("VFX_IMP_HEAD_FIRE")} flame {Row("VFX_IMP_FLAME_M")} frost {Row("VFX_IMP_FROST_L")}");
+        string json = "{\"has\":true,\"levels\":[{\"level\":1,\"chosen\":-1,\"chosenName\":\"\",\"options\":[{\"spell\":100,\"name\":\"光亮术\"}]},{\"level\":2,\"chosen\":27,\"chosenName\":\"疫病术\",\"options\":[]}],"
+            + $"\"parts\":[{{\"slot\":\"cast\",\"chosen\":{fire},\"options\":[{cast}]}},{{\"slot\":\"proj\",\"chosen\":-1,\"options\":[]}},{{\"slot\":\"impact\",\"chosen\":-1,\"options\":[{impact}]}}],"
+            + "\"themes\":[{\"row\":0,\"name\":\"烈焰\",\"cast\":" + fire + ",\"proj\":-1,\"impact\":-1}]}";
+        w.Visible = true;   // as if asked from the spellbook (Open's answer opens it)
+        w.OnNotify(new OpenWinter.Net.NotifyMessage { Kind = "thematic-state", Subject = _session.ControlledId, Json = json });
+        await Wait(3.2);   // 0.7 s into the stand playing the effect again (every 2.5 s), as the impact shot
+        await Shot(dir, "84_thematic_cast");
+        if (FindNode(w, n => n is OptionButton o && o.Name == "ThematicPart_impact") is OptionButton pick && pick.ItemCount > 1)
+        {
+            pick.Select(1);
+            pick.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
+        }
+        await Wait(0.6);
+        await Shot(dir, "84_thematic_impact");
+        w.Visible = false;
+    }
 }

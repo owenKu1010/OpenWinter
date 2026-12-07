@@ -553,6 +553,7 @@ public partial class Main : Node3D
         hud.AddChild(epic);
         hud.AddChild(UI.ShapeWindow.Create(_session, _interaction));   // A7 / 659: shapechange (shift-state / shift-do / shift-quick ...)
         hud.AddChild(UI.ThematicWindow.Create(_session));   // 686: Spell Thematics (thematic-list / thematic-set)
+        hud.AddChild(UI.MountShopWindow.Create(_session));   // W027 / 705: mounts bought, stabled, trained (the bazaar's Mounts button)
         var (runeCircle, runeButton) = UI.RuneCircleWindow.Create(_session);   // 669: a rune circle's active powers
         hud.AddChild(runeButton);
         hud.AddChild(runeCircle);

@@ -177,6 +177,14 @@ public partial class BazaarWindow : Control
         _purse = Ui.Text("", Ui.TextStyle.Strong, CraftArt.WaxGold, 16);
         purse.AddChild(_purse);
         head.AddChild(purse);
+        // W027 / 705: mounts bought, stabled and trained live in their own panel (they aren't wares); PnP rules only.
+        var mounts = Ui.Ghost(UiLanguage.T("Mounts"), () => MountShopWindow.Instance?.Open());
+        mounts.Name = "BazaarMounts";
+        mounts.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        mounts.TooltipText = UiLanguage.T("Buy a mount, stable it, or have it trained.");
+        mounts.Visible = RulesInfo.Current is not { Classic: true } && MountShopWindow.Instance != null;
+        VisibilityChanged += () => { if (IsInstanceValid(mounts)) mounts.Visible = RulesInfo.Current is not { Classic: true } && MountShopWindow.Instance != null; };
+        head.AddChild(mounts);
         var close = Ui.Ghost(UiLanguage.T("Close"), Shut);
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(close);

@@ -222,19 +222,21 @@ public partial class EnchantWindow : Control
             _stand.Visible = false;
             _creatureStand.Visible = look != null;
             if (look != null) _creatureStand.Show(look);
-            _standBox.Visible = look != null;
+            else { _stand.Visible = true; _stand.ShowItem(""); }   // not even a golem: the frame stays
             GD.Print($"[craft] stand creature {resref}: look {(look == null ? "none" : look.Type.ToString())}");
             return;
         }
         if (_creatureStand != null) _creatureStand.Visible = false;
         _stand.Visible = true;
-        foreach (var candidate in new[] { kind == "item" ? resref : null }.Concat(StandIns()))
+        // The thing itself by the shared order (armour worn, O5's stand-ins, its own or its kind's model), else a
+        // stand-in of this page's kind, else the bag: the frame never goes (the user, 12-07: "全部的東西都要3d 預覽").
+        bool shown = kind == "item" && !string.IsNullOrEmpty(resref) && _stand.ShowItem(resref, orBag: false);
+        foreach (var candidate in shown ? [] : StandIns())
         {
-            if (string.IsNullOrEmpty(candidate)) continue;
             _stand.Show("item", candidate);
-            if (_stand.HasModel) break;
+            if (_stand.HasModel) { shown = true; break; }
         }
-        _standBox.Visible = _stand.HasModel;
+        if (!shown) _stand.ShowItem("");
         GD.Print($"[craft] stand {kind} {resref}: model {_stand.HasModel}");
     }
 

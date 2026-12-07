@@ -323,6 +323,9 @@ public partial class Main
         if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
         if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
         if (_args.ContainsKey("verify-native")) await VerifyNativeWindows(dir);
+        if (_args.ContainsKey("verify-choice")) await VerifyChoice(dir);
+        if (_args.ContainsKey("verify-thematic")) await VerifyThematic(dir);
+        if (_args.ContainsKey("verify-mounts")) await VerifyMounts(dir);
         GD.Print("[verify] done");
         return 0;
     }
