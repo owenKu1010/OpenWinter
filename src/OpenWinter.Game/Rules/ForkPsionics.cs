@@ -241,6 +241,7 @@ public static class ForkPsionics
         }
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
+        if (total > 0) total += ForkBonuses.Extra(w, c, "PowerPoints");   // request 630: Azure Talent, only on a reserve there already is
         return Math.Max(0, total);
     }
 

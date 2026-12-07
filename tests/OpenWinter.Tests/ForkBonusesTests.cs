@@ -61,6 +61,32 @@ public class ForkBonusesTests
         Assert.Equal(10, Str(w, c));
     }
 
+    sealed class Mid : OpenWinter.Game.Combat.IDice { public int Roll(int sides) => (sides + 1) / 2; }
+
+    [DataFact]
+    public void TheHooksOfTheIncarnumFeatsCountWhereTheyBelong()
+    {
+        // request 630
+        var (w, c) = Make(); using var _ = w.Resources;
+        foreach (var item in ForkBonuses.FeatHookItems) Give(w, c, "all", item, "insight", 2);
+        foreach (var item in ForkBonuses.FeatHookItems) Assert.Equal(2, ForkBonuses.Extra(w, c, item));
+
+        var foe = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct());
+        w.Register(foe);
+        CreatureRules.EnsureInit(w, foe);
+        var rules = w.System<OpenWinter.Game.Combat.CombatSystem>().Rules;
+        int Hit(bool critical) => rules.Damage(rules.Context(c, foe, null, false, new Mid()), critical).Total;
+        int plain = Hit(false), crit = Hit(true);
+        Give(w, c, "edge", "CritDamage|Melee", "insight", 3);
+        Assert.Equal(plain, Hit(false));
+        Assert.Equal(crit + 3 * 2, Hit(true));                     // added before the doubling
+        Give(w, c, "far", "CritConfirm|Ranged,Within30", "insight", 3);
+        Assert.Equal(0, ForkBonuses.ToBlow(w, ForkBonuses.CritConfirmItem, rules.Context(c, foe, null, false, new Mid())));
+
+        Give(w, c, "fury", "Will", "insight", 4, Session + ";Rage");
+        Assert.Equal(0, ForkBonuses.ToSave(w, c, NwRules.SaveWill));
+    }
+
     [DataFact]
     public void OfOneTypeTheBestCountsAndDifferentTypesAdd()
     {

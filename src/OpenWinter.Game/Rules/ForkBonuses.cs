@@ -120,9 +120,26 @@ public static class ForkBonuses
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
-    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge" };
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
+    /// <summary>
+    /// Request 630 (incarnum feats). With conditions on the blow: "CritConfirm" (on the roll that confirms a threat), "CritDamage"
+    /// (on a critical hit's weapon damage, multiplied with it). Plain: "PrecisionDamage" (once on a blow with sneak attack, sudden
+    /// strike, skirmish or other precision dice), "StunDamage", "StunDC" (Stunning Fist), "SmiteDamage", "SmiteUses" (uses a day
+    /// of the smite feats), "FavoredSkill" (on the favoured enemy skills against a favoured enemy), "TurnDamage" (d8 of damage to
+    /// each undead a turning affects), "PowerPoints", "RunSpeed" (feet), "RunCheck", "RunKeepDex" (above 0), "RunAooAC" (armour
+    /// class against attacks of opportunity while running), "DodgeTarget" (dodge armour class against the creature local object
+    /// OW_DODGE_TARGET, or the one being attacked), "Feint", "ExpertiseAC" (no more than the Combat Expertise penalty),
+    /// "PowerAttackDamage" (no more than the Power Attack penalty), "Overrun", "Sunder" (the attacker's checks), "Dispel" (the
+    /// dispel check), and two for scripts to read: "HealingLevel" (class levels more for lay on hands), "MassiveSave".
+    /// </summary>
+    public const string CritConfirmItem = "CritConfirm", CritDamageItem = "CritDamage", DodgeTargetLocal = "OW_DODGE_TARGET";
+    public static readonly string[] FeatHookItems =
+    {
+        "PrecisionDamage", "StunDamage", "StunDC", "SmiteDamage", "SmiteUses", "FavoredSkill", "TurnDamage", "PowerPoints", "RunSpeed", "RunCheck",
+        "RunKeepDex", "RunAooAC", "DodgeTarget", "Feint", "ExpertiseAC", "PowerAttackDamage", "Overrun", "Sunder", "Dispel", "HealingLevel", "MassiveSave",
+    };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -231,7 +248,7 @@ public static class ForkBonuses
         if (BlowItem(w, item) is { } blow) return blow;
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
             return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
@@ -262,7 +279,7 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem, CritConfirmItem, CritDamageItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
         if (head == SpellDcItem)
         {
@@ -332,6 +349,8 @@ public static class ForkBonuses
                 "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
                 "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
+                "Favored" => t != null && w.System<Combat.CombatSystem>().FavoredAgainst(attacker, t) > 0,   // request 630
+                "Within30" => a != null && a.Distance <= 9.15f,
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
@@ -361,6 +380,12 @@ public static class ForkBonuses
         foreach (var part in parts)
         {
             if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
+            if (part.Equals(RageCondition, StringComparison.OrdinalIgnoreCase) || part.Equals("Mounted", StringComparison.OrdinalIgnoreCase))
+            {
+                if (all.Count >= MaxConditions) return null;
+                all.Add(part.Equals(RageCondition, StringComparison.OrdinalIgnoreCase) ? RageCondition : "Mounted");
+                continue;
+            }
             var p = part.Split(':');
             if (p.Length == 3 && p[0].Equals("Until", StringComparison.OrdinalIgnoreCase) && p[1].Equals("NextTurn", StringComparison.OrdinalIgnoreCase))
             {
@@ -503,6 +528,13 @@ public static class ForkBonuses
     /// <summary>What is granted to this attack's roll (request 335): the "Attack" items whose conditions the blow meets.</summary>
     public static int ToAttack(World w, Creature c, Combat.AttackContext a, Func<string, int>? have = null) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a), have: have) : 0;
+
+    /// <summary>Request 630: what is granted to one of the plain items of <see cref="FeatHookItems"/>.</summary>
+    public static int Extra(World w, Creature c, string item) => HasAny(w, c) ? Sum(w, c, item, null) : 0;
+
+    /// <summary>Request 630: what is granted to a "CritConfirm" or "CritDamage" item whose conditions the blow meets.</summary>
+    public static int ToBlow(World w, string head, Combat.AttackContext a) =>
+        HasAny(w, a.Attacker) ? SumWhere(w, a.Attacker, i => (i == head || i.StartsWith(head + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
 
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>

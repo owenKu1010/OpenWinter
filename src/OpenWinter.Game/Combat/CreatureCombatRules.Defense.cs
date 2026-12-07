@@ -70,6 +70,10 @@ public sealed partial class CreatureCombatRules
             var (anyFoe, focusExtra) = ForkCombatFocus.Defense(_w, t);   // PHB2 Combat Defense: switching Dodge is an immediate action
             if (Has(t, CombatK.FeatDodge) && (anyFoe || opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
                 dodge += RI("DODGE_AC_BONUS", 1) + focusExtra;
+            // request 630: Midnight Dodge, against the one creature chosen (else the one being attacked)
+            uint chosen = t.Locals.Objects.GetValueOrDefault(ForkBonuses.DodgeTargetLocal, GameObject.InvalidId);
+            if (chosen == GameObject.InvalidId || _w.Get(chosen) == null) chosen = opponent;
+            if (chosen == a.Attacker.Id || chosen == GameObject.InvalidId) dodge += ForkBonuses.Extra(_w, t, "DodgeTarget");
             if (a.Kind == AttackKind.Opportunity && Has(t, CombatK.FeatMobility)) dodge += RI("MOBILITY_DODGE_BONUS", 4);
             dodge += ForkRaceWords.DodgeAgainst(_w, t, a.Attacker);
             dodge = Math.Min(dodge, RI("MAX_AC_DODGE_MOD", 20));
@@ -77,9 +81,11 @@ public sealed partial class CreatureCombatRules
         parts.Dodge = dodge;
         int ac = parts.Total + insight;
         int eaStep = RulesToggles.PnpExpertise ? RulesToggles.ExpertiseStep(t) : 0;
-        if (eaStep > 0) ac += eaStep;
-        else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
-        else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
+        int expert = eaStep > 0 ? eaStep
+            : InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise) ? RI("IMPROVED_EXPERTISE_AC_BONUS", 10)
+            : InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise) ? RI("EXPERTISE_AC_BONUS", 5) : 0;
+        if (expert > 0) ac += expert + Math.Min(expert, Math.Max(0, ForkBonuses.Extra(_w, t, "ExpertiseAC")));   // request 630
+        if (a.Kind == AttackKind.Opportunity && OpenWinter.Game.Rules.ForkRun.Running(t)) ac += ForkBonuses.Extra(_w, t, "RunAooAC");
         if (a.Attacker.CountsAsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
         return ac + defending + ForkManeuvers.ArmorModifier(_w, a) + ForkShooting.CoverArmor(_w, a);
     }

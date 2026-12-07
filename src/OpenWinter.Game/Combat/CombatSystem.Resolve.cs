@@ -147,7 +147,7 @@ public sealed partial class CombatSystem
                 o.Threat = true;
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
-                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
+                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) + OpenWinter.Game.Rules.ForkBonuses.ToBlow(_world, OpenWinter.Game.Rules.ForkBonuses.CritConfirmItem, a) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
                 // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
                 if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical

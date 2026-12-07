@@ -188,7 +188,8 @@ public class ForkIncarnumTests
 10 Toughness 28210 CONTAINER TEMPHP:3 **** **** 0 0
 11 Healing 28211 CONTAINER **** **** **** 0 0
 12 Resist 28212 RESIST **** **** **** 0 0
-13 UndeadShaper 28213 UNDEAD **** **** **** 0 0");
+13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
+14 Talent 28214 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -203,6 +204,19 @@ public class ForkIncarnumTests
         foreach (var (cls, level) in classes) pc.Classes.Add(new CreatureClass { Class = cls, Level = level });
         CreatureRules.EnsureInit(w, pc);
         return (f, w, pc);
+    }
+
+    [DataFact]
+    public void AnIncarnumFeatStandsForAnotherAndGivesMoreToOneWhoCanLinkTheChakra()   // request 630
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        pc.Feats.Add(28214);
+        Assert.Contains(10, ForkIncarnum.CountsAsFeats(w, pc));
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));
+        Assert.Equal(2, ForkBonuses.Extra(w, pc, "PowerPoints"));      // a 4th-level incarnate links the crown
     }
 
     /// <summary>Sets the score the rules read (the test character's race adds its own adjustment to the stored one).</summary>
