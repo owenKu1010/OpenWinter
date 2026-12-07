@@ -96,6 +96,7 @@
 | 505 | 需求 624 简化处照原书补齐（Complete Mage 魔焰信徒、魔焰术师）：不洁之焰与意志之力改成只用一次（目标下一次意志豁免／自己下一次对心灵影响〔含恐惧〕的豁免，不论成败都用掉；效果第四个字符串 `OW_ONCE_FX|next|加值|豁免种类`）；守护灵光改成游戏本身的防护邪恶法阵范围效果（周围盟友也受益、挡心灵控制）；神之眷顾看角色所信神祇在 `fork_deity` 的阵营，查不到才用自己的；狂野之怒的 +2 只算近战武器与魔焰（魔焰伤害也加）；魔焰织法用能量类异变时把该目标受到的法术能量伤害改成那种能量；法术之焰、远射之焰只接施法时间不超过标准动作的法术（超魔化的自发施法与 `fork_casttime` 超过 6 秒的不接）；远射之焰传到的接触法术不再掷接触检定。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 622 | Request 740 (2, 9): `OpenWinter.SpendPrepared` and `SpendPreparedAsk` use up a prepared spell for a script; after a spell is cast, the scripts of `fork_aftercast` (Feat, Script) and of the local `OW_AFTERCAST` run with the spell, its level and the allies it reached. |
 | 621 | Request 717: classes.2da `ForkKnownDomain` 1, a spontaneous caster picks one domain at its first level, gets its granted feat and knows its spell of each level as it comes to cast it, over the table's number. And a player's level-up now gives the sect spells and asks the preferred element (requests 554, 716): only the non-player planner did. |
 | 620 | Request 716 (fork_sect, shugenja): a sect spell is on the class's list at the sect's level, off the class list or not; the preferred-element requirement never asks for more than can still be learnt; a spell of the preferred element has +1 save DC. |
 | 467 | Request 713: `fork_spellcomp` optional columns `CraftGold` and `CraftXP`, read only when a scroll, potion or wand is made (in place of `Gold` and `XP`; casting never reads them). `CraftXP` -1: the spell can't be put into such an item, and the cast at a blank is stopped before the slot is spent. A wand now pays the XP component fifty times, as it already did the gold. |
@@ -758,6 +759,8 @@
 | `OpenWinter.PickedLook` | 玩家 | 挑中生物的外观行，没挑 -1 |
 | `OpenWinter.PromptOk` | 玩家 | 1 答了，0 取消 |
 | `OpenWinter.PickFromList` | 玩家、标题、行（一行一项「键\|文字」）、回呼脚本 | 列给玩家挑的行数，-1 问不了（需求 578 第 2 项，版本表 487）。包装 `OW_PickFromList` |
+| `OpenWinter.SpendPrepared` | creature, class (-1 any), lowest level, highest (-1 9) | level of the prepared spell used up, -1 none (request 740). Wrapper `OW_SpendPrepared` |
+| `OpenWinter.SpendPreparedAsk` | player, class, lowest, highest, title, callback script | spells offered, -1 could not ask. Wrapper `OW_SpendPreparedAsk` |
 | `OpenWinter.PickedKey` | 玩家 | 挑中那行的键，取消＝"" |
 | `OpenWinter.PickedIndex` | 玩家 | 挑中那行的行号（从 0），取消＝-1 |
 | `OpenWinter.SkillMasteryAsk` | 玩家 | 开窗问一次技能精纯的挑选，1＝开了，0＝没欠或问不了；忘掉之前的取消（需求 605，版本表 488）。包装 `OW_SkillMasteryAsk` |
@@ -3882,6 +3885,17 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14）。一旦真的被复活（DM 复活等），引擎清掉它（需求 706-19） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
 | `OW_BOAT` | creature int | Request 709: above 0, over deep water the creature stands at the surface (in a boat) in place of swimming. |
+| `fork_aftercast` | table | Request 740 (9): Feat, Script; the script runs after each spell a creature with the feat casts. |
+| `OW_AFTERCAST` | creature string | Script names ("a;b") run after each spell it casts, besides the table's. |
+| `OW_CAST_SPELL` | creature int | In an after-cast script: the spell; with it `OW_CAST_LEVEL` and `OW_CAST_CLASS`. |
+| `OW_CAST_LEVEL` | creature int | In an after-cast script: the spell level cast at. |
+| `OW_CAST_CLASS` | creature int | In an after-cast script: the casting class. |
+| `OW_CAST_TARGET` | creature object | In an after-cast script: the spell's target. |
+| `OW_CAST_ALLIES` | creature int | In an after-cast script: how many allies the spell reached; they are the objects `OW_CAST_ALLY_0`, `OW_CAST_ALLY_1`... |
+| `OW_CAST_ALLY_` | creature object | In an after-cast script: the allies, numbered from 0. |
+| `OW_SPENT_LEVEL` | creature int | The level of the prepared spell a script used up, -1 cancelled; with it `OW_SPENT_SPELL` and `OW_SPENT_CLASS`. |
+| `OW_SPENT_SPELL` | creature int | The prepared spell used up, -1 a bare slot. |
+| `OW_SPENT_CLASS` | creature int | The class it was prepared by. |
 | `fork_boats` | table | Request 709: a race's own crafts; see docs/CRAFTING-NATIVE.md. |
 | `OW_REINC_RACE` | creature int | Request 711: the racialtypes.2da row it was born as, plus one, while reincarnated; with it `OW_REINC_STR`, `OW_REINC_DEX`, `OW_REINC_CON` (the ability adjustments in place of the race's) and the strings `OW_REINC_LOOK`, `OW_REINC_CHOICE` (the first body, for the undo). |
 | `OW_REINC_STR` | creature int | Request 711: the Strength adjustment the reincarnation gave. |
