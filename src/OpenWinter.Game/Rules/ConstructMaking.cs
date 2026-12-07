@@ -112,28 +112,34 @@ public static class ConstructMaking
     static readonly Dictionary<string, int> Fixed = new() { ["geas"] = 20236, ["commune"] = 20237, ["polymorphany"] = 20238, ["animaterope"] = 20343 };
 
     /// <summary>The game's spell for a book name: the first spells.2da row whose label (lower case, no punctuation) starts with it, or -1.</summary>
+    /// <summary>Whether the label's first <paramref name="letters"/> letters end a word: nothing, a mark or a capital follows.</summary>
+    static bool WordEndsAt(string label, int letters)
+    {
+        for (int i = 0, seen = 0; i < label.Length; i++)
+            if (char.IsLetter(label[i]) && ++seen == letters) return i + 1 >= label.Length || !char.IsLower(label[i + 1]);
+        return false;
+    }
+
     public static int SpellNamed(World w, string name)
     {
         var t = w.Resources.TwoDA("spells");
         name = new string(name.Where(char.IsLetter).ToArray()).ToLowerInvariant();   // "Hold_Person" is looked for as its label is, letters only
         // rows P gave for the spells the 507 gets (request 398); used when the table has them
         if (Fixed.TryGetValue(name, out int fixedRow) && fixedRow < t.RowCount && !t.IsEmpty(fixedRow, "Name")) return fixedRow;
-        // the label that is just the name first ("Shield" and not "Shield_of_Law"), then one that begins with it
-        for (int exact = 1; exact >= 0; exact--)
-            for (int r = 0; r < t.RowCount; r++)
-            {
-                if (t.IsEmpty(r, "Name")) continue;
-                string label = new string(t.Get(r, "Label").Where(char.IsLetter).ToArray()).ToLowerInvariant();
-                if (exact == 1 ? label == name : label.StartsWith(name)) return r;
-            }
-        // the fork's and PRC8's own rows put a prefix before the book's name (ZH_TransmuteRockToMud, SPELL_LIMITED_WISH): the whole rest has to match
-        for (int r = 0; r < t.RowCount; r++)
+        static string Letters(string s) => new string(s.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+        int First(Func<string, bool> fits)
         {
-            if (t.IsEmpty(r, "Name")) continue;
-            string label = t.Get(r, "Label");
-            int cut = label.StartsWith("ZH_", StringComparison.OrdinalIgnoreCase) ? 3 : label.StartsWith("SPELL_", StringComparison.OrdinalIgnoreCase) ? 6 : 0;
-            if (cut > 0 && new string(label[cut..].Where(char.IsLetter).ToArray()).ToLowerInvariant() == name) return r;
+            for (int r = 0; r < t.RowCount; r++)
+                if (!t.IsEmpty(r, "Name") && fits(t.Get(r, "Label"))) return r;
+            return -1;
         }
+        // the label that is just the name ("Shield" and not "Shield_of_Law")
+        if (First(l => Letters(l) == name) is >= 0 and var exact) return exact;
+        // then the fork's and PRC8's own rows, which put a prefix before the book's name (ZH_Fly, SPELL_LIMITED_WISH): the whole rest has to match
+        if (First(l => (l.StartsWith("ZH_", StringComparison.OrdinalIgnoreCase) ? 3 : l.StartsWith("SPELL_", StringComparison.OrdinalIgnoreCase) ? 6 : 0) is > 0 and var cut
+                       && Letters(l[cut..]) == name) is >= 0 and var own) return own;
+        // last a label that begins with it and goes on with another word ("Antimagic_Field"): never in the middle of one ("Flying_Debris" is not Fly)
+        if (First(l => Letters(l).StartsWith(name) && WordEndsAt(l, name.Length)) is >= 0 and var longer) return longer;
         return -1;
     }
 
@@ -142,7 +148,7 @@ public static class ConstructMaking
     {
         ["mending"] = "修复术", ["wish"] = "祈愿术", ["spiderclimb"] = "蛛行术", ["illusoryscript"] = "迷幻手稿", ["arcanelock"] = "秘法锁",
         ["alarm"] = "警报术", ["flameblade"] = "焰刃术", ["mindseed"] = "心智魔种", ["shambler"] = "蹒跚丘召唤术", ["permanency"] = "永久术",
-        ["iceshape"] = "塑冰术", ["animatesnow"] = "活化冰雪", ["contactotherplane"] = "异界探知", ["repairlightdamage"] = "修复轻伤", ["shield"] = "护盾术", ["blink"] = "闪现术",
+        ["iceshape"] = "塑冰术", ["animatesnow"] = "活化冰雪", ["contactotherplane"] = "异界探知", ["repairlightdamage"] = "修复轻伤", ["shield"] = "护盾术", ["blink"] = "闪现术", ["mount"] = "坐骑术",
     };
 
     public static string MissingName(string name) => MissingNames.GetValueOrDefault(name, name);
