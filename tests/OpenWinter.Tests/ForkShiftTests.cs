@@ -88,4 +88,26 @@ public class ForkShiftTests
         Assert.Null(ForkShiftForms.Take(w, pc, "nw_wolf", "wild"));
         Assert.Equal("nw_wolf", ForkShift.State(pc)!.Form);
     }
+
+    [DataFact]
+    public void AFormGivesItsAbilitiesAndTakesThemBack()                           // request 660
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkBeholderTests.Table(w, ForkShift.Table, "  Label Abilities Gear Natural NatAC Move ExAttacks SuSp Feats\n0 elemental replace meld 1 1 1 1 1 1\n");
+        int abilities = pc.SpellAbilities.Count, feats = pc.Feats.Count;
+        var form = ForkShift.Blueprint(w, "nw_dryad")!;
+        int has = form.GetList("SpecAbilityList").Count;
+        Assert.True(has > 0);
+        Assert.Equal(ForkShift.Done, ForkShift.To(w, pc, "nw_dryad", "elemental", 0));
+        Assert.Equal(abilities + has, pc.SpellAbilities.Count);
+        Assert.True(pc.Feats.Count >= feats);
+        pc.SpellAbilities[^1].Ready = false;
+        Assert.True(ForkShift.Back(w, pc));
+        Assert.Equal(abilities, pc.SpellAbilities.Count);
+        Assert.Equal(feats, pc.Feats.Count);
+        Assert.Equal(ForkShift.Done, ForkShift.To(w, pc, "nw_dryad", "elemental", 0));
+        Assert.Single(pc.SpellAbilities, a => !a.Ready);                          // still spent
+        ForkShift.Rested(pc);
+        Assert.DoesNotContain(pc.SpellAbilities, a => !a.Ready);
+    }
 }

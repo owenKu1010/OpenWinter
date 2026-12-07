@@ -239,6 +239,7 @@ public static class ForkForms
     /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
     public static void Rested(World w, Creature c)
     {
+        ForkShift.Rested(c);   // request 660
         if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);
         if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
         int row = Row(w, label);

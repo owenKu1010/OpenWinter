@@ -495,7 +495,7 @@ public sealed partial class EffectSystem
     {
         if (c.PolymorphForm is not { } p) return;
         c.PolymorphForm = null;
-        if (p.Shift is { Before: not null } shape) shape.Before.PutOn(c);
+        if (p.Shift is { Before: not null } shape) { shape.TakeBack(c); shape.Before.PutOn(c); }
         DestroyForm(c, p);
         foreach (var item in p.Stored.Values.ToList())
             if (p.StillHeld(c, item)) _world.Destroy(item);

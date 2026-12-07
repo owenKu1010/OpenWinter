@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 450 | 需求 660：变身带来的特殊攻击。`fork_shiftprofile` 的 `ExAttacks`（蓝图与 `fork_monster` Vars 里的擒抱、猛扑、绊摔、吞咽等变量，和表 `fork_shiftability`（`Spell` 或 `Feat`、`Type` ex｜su｜sp）标为 ex 的能力）、`SuSp`（蓝图 SpecAbilityList 其余能力，一条一次／日）、`Feats`（蓝图全部专长）。能力进角色的类法术能力列（不限三个），变回收掉；用掉的次数休息前不回。 |
 | 449 | 需求 658：变身形态清单与资格。表 `fork_shiftform`（`ResRef`、`Name`、`Profiles`）＋角色记下的生物；表 `fork_shiftlimit`（`Profile`、`Class`、`MinLevel`、`RaceType`、`MinSize`、`MaxSize`）；`fork_shiftprofile` 再读 `Classes`、`HdCap`、`HdMax`、`SizeStep`、`SameType`、`UseFeats`、`AltFeats`、`ExtraFeat`、`ExtraUses`、`FreeLevel`、`Uses`、`Action`、`MoveFeat`、`SwiftFeat`、`Duration`（hour／tenmin／minute／round，每级）。不能变带模板的生物与有专长 2918 的蓝图。PRC8 记过的形态（`PRC_ShiftingResRefs_N`）第一次读清单时搬入。脚本 `OW_ShiftUse`、`OW_ShiftLearn`。 |
 | 448 | 需求 657（新版变形，`SHAPECHANGE`＋PnP）：按表 `fork_shiftprofile`（`Label`、`Abilities` replace｜keep、`Gear` meld｜keep｜choose、`Natural`、`NatAC`、`Move`、`SpeedCap`、`FlyCap`、`ExQualities`、`Cast` nospeech｜free、`Heal`、`Rest` end｜stay、`SkillId`、`SkillBonus`）把生物变成任意生物蓝图（整个外观、移动与飞行、天生武器与护甲；生命值与种类不变）。脚本 `OW_ShiftTo`／`OW_ShiftBack`／`OW_ShiftCurrent`；事件 `OW_ON_SHIFT_BEFORE`（可跳过）／`_AFTER`（`FORM`、`PROFILE`，变回时 `FORM` 为空）。存档与复制的生物是原形。 |
 | 447 | 需求 636 余下：`OW_DRAGONCRAFT`=`dragonbonebow` 的弓射程增量 +20 尺（巨龙之书 116 页；只在表 `fork_weaponrange` 给了增量、PnP 时有效）。 |
@@ -3437,6 +3438,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_SHIFT_SPENT` | 角色字符串：变身能力已用掉的次数，休息清除（450） |
+| `fork_shiftability` | 表：蓝图能力哪些是特异能力（450） |
 | `OW_SHIFT_LEARNED` / `OW_SHIFT_MOVED` | 角色字符串：记下的变身形态；角色整数：PRC8 旧清单已搬过（449） |
 | `fork_shiftform` / `fork_shiftlimit` | 表：内建形态图鉴、按等级开放的种类与体型（449） |
 | `OW_ON_SHIFT` | 事件名（前后缀 _BEFORE／_AFTER）：需求 657 变身与变回 |

@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>One row of fork_shiftprofile.2da: what a creature gains, keeps and loses when it changes shape this way.</summary>
 public sealed record ShiftProfile(string Label, int Row, bool ReplaceAbilities, string Gear, bool Natural, bool NatAC, bool Move,
-    int SpeedCap, int FlyCap, bool ExQualities, bool NoSpeech, int Heal, bool Stays, int SkillId, int SkillBonus);
+    int SpeedCap, int FlyCap, bool ExQualities, bool NoSpeech, int Heal, bool Stays, int SkillId, int SkillBonus,
+    bool ExAttacks, bool SuSp, bool Feats);
 
 /// <summary>What a shape change (<see cref="ForkShift"/>) put on a creature beyond what a polymorph does, and what it had before.</summary>
 public sealed class ShiftState
@@ -19,15 +20,31 @@ public sealed class ShiftState
     /// <summary>No speech and no hands fit for gestures (Natural Spell makes up for both).</summary>
     public bool NoSpeech;
     public ShiftLook Before = null!;
+    /// <summary>The form's abilities and feats the creature has while changed (request 660).</summary>
+    public readonly List<SpellAbility> Abilities = new();
+    public readonly List<int> Feats = new();
+
+    internal void Give(Creature c)
+    {
+        c.SpellAbilities.AddRange(Abilities);
+        c.Feats.AddRange(Feats);
+    }
+
+    internal void TakeBack(Creature c)
+    {
+        foreach (var ability in Abilities) c.SpellAbilities.Remove(ability);
+        foreach (var feat in Feats) c.Feats.Remove(feat);
+    }
 }
 
 /// <summary>The parts of a creature a polymorph does not save and a shape change does.</summary>
 public sealed record ShiftLook(ushort[] BodyParts, byte[] Colors, int Tail, int Wings, byte Gender, byte Phenotype,
-    int RateIndex, float Walk, float Run, Dictionary<string, int?> Locals)
+    int RateIndex, float Walk, float Run, Dictionary<string, int?> Locals, Dictionary<string, string?> Texts)
 {
-    public static ShiftLook Of(Creature c, IEnumerable<string> locals) => new((ushort[])c.BodyParts.Clone(), (byte[])c.Colors.Clone(),
+    public static ShiftLook Of(Creature c, IEnumerable<string> locals, IEnumerable<string> texts) => new((ushort[])c.BodyParts.Clone(), (byte[])c.Colors.Clone(),
         c.Tail, c.Wings, c.Gender, c.Phenotype, c.MovementRateIndex, c.WalkRate, c.RunRate,
-        locals.ToDictionary(n => n, n => c.Locals.Ints.TryGetValue(n, out int v) ? v : (int?)null));
+        locals.ToDictionary(n => n, n => c.Locals.Ints.TryGetValue(n, out int v) ? v : (int?)null),
+        texts.ToDictionary(n => n, n => c.Locals.Strings.GetValueOrDefault(n)));
 
     public void PutOn(Creature c)
     {
@@ -38,6 +55,11 @@ public sealed record ShiftLook(ushort[] BodyParts, byte[] Colors, int Tail, int 
         foreach (var (name, value) in Locals)
         {
             if (value is { } v) c.Locals.Ints[name] = v; else c.Locals.Ints.Remove(name);
+            c.Locals.Touch(name);
+        }
+        foreach (var (name, value) in Texts)
+        {
+            if (value != null) c.Locals.Strings[name] = value; else c.Locals.Strings.Remove(name);
             c.Locals.Touch(name);
         }
     }
@@ -57,6 +79,16 @@ public static class ForkShift
     public const string System = "SHAPECHANGE", Table = "fork_shiftprofile", Mark = "OW_SHIFT|", Event = "OW_ON_SHIFT", Tag = "OW_SHIFT";
     public const int Done = 0, Classic = 1, NoSuchForm = 2, NoSuchProfile = 3, NotAllowed = 4, Skipped = 5;
     public const int NaturalSpell = 2917;
+    /// <summary>fork_shiftability.2da (Spell or Feat, Type ex, su or sp): which of a blueprint's abilities are extraordinary.</summary>
+    public const string AbilityTable = "fork_shiftability", SpentLocal = "OW_SHIFT_SPENT";
+    /// <summary>Creature locals that are extraordinary special attacks.</summary>
+    static readonly string[] Attacks =
+    {
+        "OW_GRAB", "OW_GRAB_HOLD", "OW_GRAB_TRIGGER", "OW_CONSTRICT", "OW_CONSTRICT_STR", "OW_POUNCE", "OW_POUNCE_DMG", "OW_RAKE",
+        "OW_RAKE_CLAW", "OW_REND", "OW_REND_CLAW", "OW_REND_STR", "OW_TRIP_BITE", "OW_TRIP_DROP", "OW_TRAMPLE", "OW_TRAMPLE_AOO",
+        "OW_SWALLOW", "OW_SWALLOW_DAMAGE", "OW_SWALLOW_AC", "OW_SWALLOW_CUT", "OW_SWALLOW_HOLD", "OW_SWALLOW_SUFFOCATE",
+        "OW_SWALLOW_BREATH", "OW_ATTACH", "OW_BLOOD_DRAIN", "OW_CHARGE_THROUGH",
+    };
 
     /// <summary>fork_monster columns that are a way of moving, and those that are an extraordinary quality of the body.</summary>
     static readonly string[] Movement = { "Speed", "Fly", "FlyMan", "Hover", "Glide", "Climb", "Swim", "Burrow" };
@@ -80,7 +112,8 @@ public static class ForkShift
             return new ShiftProfile(t.Get(r, "Label").Trim().ToLowerInvariant(), r, Text("Abilities") == "replace",
                 Text("Gear") is { Length: > 0 } gear ? gear : "meld", Flag("Natural"), Flag("NatAC"), Flag("Move"),
                 t.GetInt(r, "SpeedCap", 0), t.GetInt(r, "FlyCap", 0), Flag("ExQualities"), Text("Cast") == "nospeech",
-                t.GetInt(r, "Heal", 0), Text("Rest") == "stay", t.GetInt(r, "SkillId", -1), t.GetInt(r, "SkillBonus", 0));
+                t.GetInt(r, "Heal", 0), Text("Rest") == "stay", t.GetInt(r, "SkillId", -1), t.GetInt(r, "SkillBonus", 0),
+                Flag("ExAttacks"), Flag("SuSp"), Flag("Feats"));
         }
         return null;
     }
@@ -214,9 +247,29 @@ public static class ForkShift
             foreach (var name in locals.Keys.Where(n => locals[n] == null && Qualities.Any(q => ForkMonster.IntColumns.Any(x => x.Column == q && x.Local == n))).ToList())
                 locals.Remove(name);
         }
-        state.Before = ShiftLook.Of(c, locals.Keys);
+        var texts = new Dictionary<string, string?>();
+        if (rules.ExAttacks)
+        {
+            // The form's special attacks, from its row's Vars and the blueprint's own variables.
+            if (row >= 0)
+                foreach (var pair in monster.Get(row, "Vars").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var kv = pair.Split('=', 2, StringSplitOptions.TrimEntries);
+                    if (kv.Length != 2 || !Attacks.Contains(kv[0])) continue;
+                    if (int.TryParse(kv[1], out int number)) locals[kv[0]] = number; else texts[kv[0]] = kv[1];
+                }
+            foreach (var v in utc.GetList("VarTable"))
+            {
+                string name = v.GetString("Name");
+                if (!Attacks.Contains(name)) continue;
+                if (v.GetInt("Type") == 1) locals[name] = (int)v.GetInt("Value");
+                else if (v.GetInt("Type") == 3) texts[name] = v.GetString("Value");
+            }
+        }
+        state.Before = ShiftLook.Of(c, locals.Keys, texts.Keys);
+        GiveAbilities(w, c, state, rules, utc);
 
-        var now = state.Before with { Locals = locals };
+        var now = state.Before with { Locals = locals, Texts = texts };
         var parts = new ushort[c.BodyParts.Length];
         for (int i = 0; i < parts.Length && i < CreatureFactory.BodyPartFields.Length; i++) parts[i] = (ushort)utc.GetInt(CreatureFactory.BodyPartFields[i]);
         var colors = new[] { (byte)utc.GetInt("Color_Skin"), (byte)utc.GetInt("Color_Hair"), (byte)utc.GetInt("Color_Tattoo1"), (byte)utc.GetInt("Color_Tattoo2") };
@@ -240,9 +293,63 @@ public static class ForkShift
         w.MarkChanged(c);
     }
 
+    /// <summary>
+    /// Request 660: the form's special attacks that are abilities (the blueprint's SpecAbilityList, an entry a use a day) and
+    /// its feats. Extraordinary ones (fork_shiftability) with ExAttacks, supernatural and spell-like ones with SuSp, every
+    /// feat of the blueprint with Feats. Uses spent in a form stay spent until a rest.
+    /// </summary>
+    static void GiveAbilities(World w, Creature c, ShiftState state, ShiftProfile rules, GffStruct utc)
+    {
+        var t = w.Resources.TwoDA(AbilityTable);
+        var extraordinary = new HashSet<(bool Feat, int Id)>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (!t.Get(r, "Type").Trim().Equals("ex", StringComparison.OrdinalIgnoreCase)) continue;
+            if (t.GetInt(r, "Spell", -1) is >= 0 and var spell) extraordinary.Add((false, spell));
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat) extraordinary.Add((true, feat));
+        }
+        var spent = Spent(c);
+        foreach (var entry in utc.GetList("SpecAbilityList"))
+        {
+            int spell = (int)entry.GetInt("Spell", -1);
+            if (spell < 0 || !(extraordinary.Contains((false, spell)) ? rules.ExAttacks : rules.SuSp)) continue;
+            var ability = new SpellAbility { Spell = spell, CasterLevel = (int)entry.GetInt("SpellCasterLevel", 1) };
+            if (spent.GetValueOrDefault(spell) > 0) { ability.Ready = false; spent[spell]--; }
+            state.Abilities.Add(ability);
+        }
+        foreach (var entry in utc.GetList("FeatList"))
+        {
+            int feat = (int)entry.GetInt("Feat", -1);
+            if (feat >= 0 && !c.Feats.Contains(feat) && !state.Feats.Contains(feat) && (rules.Feats || rules.ExAttacks && extraordinary.Contains((true, feat))))
+                state.Feats.Add(feat);
+        }
+        state.Give(c);
+    }
+
+    static Dictionary<int, int> Spent(Creature c) =>
+        (c.Locals.Strings.GetValueOrDefault(SpentLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Split(':')).ToDictionary(x => int.Parse(x[0]), x => int.Parse(x[1]));
+
+    /// <summary>A rest gives back the uses of forms' abilities.</summary>
+    public static void Rested(Creature c)
+    {
+        if (c.Locals.Strings.Remove(SpentLocal)) c.Locals.Touch(SpentLocal);
+        foreach (var ability in c.PolymorphForm?.Shift?.Abilities ?? Enumerable.Empty<SpellAbility>()) ability.Ready = true;
+    }
+
     /// <summary>Gives the creature back what <see cref="PutOnLook"/> changed (the polymorph restores the rest).</summary>
     internal static void TakeOffLook(World w, Creature c, ShiftState state)
     {
+        var used = state.Abilities.Where(a => !a.Ready).GroupBy(a => a.Spell).ToList();
+        if (used.Count > 0)
+        {
+            var spent = Spent(c);
+            foreach (var group in used)
+                spent[group.Key] = Math.Max(spent.GetValueOrDefault(group.Key), group.Count());
+            c.Locals.Strings[SpentLocal] = string.Join(';', spent.Select(kv => kv.Key + ":" + kv.Value));
+            c.Locals.Touch(SpentLocal);
+        }
+        state.TakeBack(c);
         state.Before.PutOn(c);
         w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == Tag + "_SKILL", includeHidden: true);
     }
@@ -254,13 +361,18 @@ public static class ForkShift
     public static IDisposable? Unshifted(Creature c)
     {
         if (c.PolymorphForm?.Shift is not { Before: not null } state) return null;
-        var now = ShiftLook.Of(c, state.Before.Locals.Keys);
+        var now = ShiftLook.Of(c, state.Before.Locals.Keys, state.Before.Texts.Keys);
+        state.TakeBack(c);
         state.Before.PutOn(c);
-        return new Again(c, now);
+        return new Again(c, state, now);
     }
 
-    sealed class Again(Creature c, ShiftLook look) : IDisposable
+    sealed class Again(Creature c, ShiftState state, ShiftLook look) : IDisposable
     {
-        public void Dispose() => look.PutOn(c);
+        public void Dispose()
+        {
+            look.PutOn(c);
+            state.Give(c);
+        }
     }
 }
