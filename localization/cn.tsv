@@ -10397,3 +10397,6 @@ Only contact and injury poisons on weapons	武器只能涂接触与创伤毒
 On: only contact and injury poisons go on weapons. Off: inhaled and ingested ones too.	开：只有接触型与创伤型毒药能涂在武器上。关：吸入型与食入型也可以。
 No cap on attack bonus	攻击加值不设上限
 On: the attack bonus has no cap. Off: capped as in the original game.	开：攻击加值没有上限。关：照原版游戏设上限。
+A wish: make or improve a magic item	祈愿术：制造或强化魔法物品
+Conjure a new item	凭空造出新物品
+Pick an item to give it abilities. It takes no feat, spells, gold or time; it takes twice the usual experience and 5,000 more. Closing the page gives up the wish.	选一件物品赋予能力。不需要专长、法术、金币和时间；经验为平常的两倍再加 5000。关掉页面就放弃这次祈愿。

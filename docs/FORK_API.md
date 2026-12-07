@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 459 | 需求 690：祈愿术的附魔模式（PHB p.302）。脚本 `OW_WishEnchant(玩家, 施法者等级=0)` 打开一次附魔页：免制作专长、先决法术、金币和天数，经验＝平常的两倍＋5000（不能掉级），物品施法者等级＝祈愿施法者等级；加值上限等其余限制照旧。页面可“凭空造”一件可附魔的普通物品（武器、盔甲、盾、戒指、穿戴物；一次一件，没用就随祈愿消失）。请求 `wish-conjure` {baseItem}、`wish-close`；通知 `enchant-pick` 多 `wish`、`blanks`:[{baseItem,resref,name}]，`enchant-item` 多 `wish`。 |
 | 458 | 需求 688：法术专旨外观改为分三段自选，取代 457 的单一主题与 OW_SPELL_THEME。表 `fork_spellfx`（`Slot`＝CAST／PROJ／IMPACT，`Label Name Head Hand Ground CastHand Model Sound Vfx`）；`fork_spelltheme` 改为预设组（`Label Name Cast Proj Impact`）。CAST 换施法手势特效（释放手势只换 `vca_out*`），PROJ 换飞行物模型与声音（脚本用特效画的飞弹只换模型），IMPACT 在目标或落点多放一次特效；物品、灵能、专长施放不套。请求 `thematic-set` {slot:cast/proj/impact, row} 或 {theme}（-1 原样）；通知 `thematic-state` 的 `parts`:[{slot, chosen, options:[{row,name,head,hand,ground,castHand,model,sound,vfx}]}]、`themes`:[{row,name,cast,proj,impact}]。通知 `vfx` 多一个 `projModel`。 |
 | 515 | 需求 687 第一批（作弊台服务端）：`cheat` 的经验走 SetXP、物品属性记录整份保存（`cheat-swap` 不再把临时属性变永久）；新 key `hp`、`ability:N`、`known:职业:法术`、`flag:noprereq`；新请求 `cheat-restore`、`cheat-clear`、`cheat-cast`、`cheat-learn`、`cheat-give`、`cheat-item`、`cheat-itemtype`、`cheat-prop`、`cheat-list`（见请求表）。 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
@@ -548,6 +549,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.WishEnchant` | 压入玩家、施法者等级；弹出 1 表示页面已开（459） |
 | `OpenWinter.RuneCircleUse` | 压入生物、能力名、目标、文字；弹出空串或原因（453） |
 | `OpenWinter.ShiftUse` | 压入生物、蓝图、规则名、是否保留装备；弹出空串（完成）或原因（449） |
 | `OpenWinter.ShiftLearn` | 压入生物、目标、规则名；弹出空串或原因（449） |
@@ -3610,6 +3612,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_WISH_ENCHANT` | 角色整数：开着的祈愿附魔，值＝施法者等级（459） |
+| `OW_WISH_BLANK` | 物品整数：祈愿凭空造出、还没附魔的物品（459） |
 | `OW_THEME_CAST` / `OW_THEME_PROJ` / `OW_THEME_IMPACT` | 角色整数：法术专旨外观三段（施法手势／飞行物／命中），fork_spellfx 行号+1，0＝原样（458） |
 | `OW_THEME_SPELL_0`–`OW_THEME_SPELL_9` | 角色整数：各环的专旨法术，spells.2da 行号+1（457） |
 | `OW_THEME_SPELL_` | 上一行变量名的前缀（457） |
