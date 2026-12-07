@@ -233,7 +233,7 @@ static class EnchantRequests
     static void RelicOpen(Request r)
     {
         var w = r.World;
-        var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
+        var relics = RelicMaking.All(w)
             .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code), basic = RelicMaking.BaseLines(w, x.Blueprint).ToArray() }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
     }
@@ -267,7 +267,7 @@ static class EnchantRequests
         var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
             .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
         var abilities = Enumerable.Range(RelicDesign.MinSlot, RelicDesign.MaxSlot - RelicDesign.MinSlot + 1)
-            .SelectMany(slot => RelicDesign.For(w, r.Player, slot).Select(a => new { slot, code = a.Code, name = a.Name, kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
+            .SelectMany(slot => RelicDesign.For(w, slot).Select(a => new { slot, code = a.Code, name = RelicDesign.ThemeFits(w, r.Player.Deity, a.Theme) ? a.Name : a.Name + "（你的神祇不给这类能力）", kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
         w.Output?.Notify("relicdesign-open", r.Player, new { items, spells, abilities }, r.Player);
     }
 

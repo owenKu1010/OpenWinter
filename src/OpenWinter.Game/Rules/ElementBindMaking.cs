@@ -20,7 +20,7 @@ public static class ElementBindMaking
     public const string FeatLabel = "ZH_BindElemental";
     public const int WeaponBonusGold = 2000;
 
-    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals);
+    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals, bool Unavailable = false);
 
     public sealed record Plan(decimal Market, int MasterworkGold, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -41,9 +41,8 @@ public static class ElementBindMaking
                 var make = Cell(t, r, "MakeSpells") is { Length: > 0 } ms ? ms.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Known).ToArray() : null;
                 var onItem = Cell(t, r, "ItemSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split(':'))
                     .Select(x => (Known(x[0]), x.Length > 1 && int.TryParse(x[1], out var u) ? Math.Clamp(u, 1, 5) : 1)).ToList();
-                if (!known) continue;
                 list.Add(new Property(label, Cell(t, r, "Name") is { Length: > 0 } n ? n : label, armor, price, t.GetInt(r, "CL", armor ? 11 : 9),
-                    t.GetInt(r, "Light", 0) != 0, make, Cell(t, r, "MakeFeat"), onItem, Cell(t, r, "Locals")));
+                    t.GetInt(r, "Light", 0) != 0, make?.Where(x => x >= 0).ToArray(), Cell(t, r, "MakeFeat"), onItem.Where(x => x.Item1 >= 0).ToList(), Cell(t, r, "Locals"), !known));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -82,6 +81,7 @@ public static class ElementBindMaking
         var q = ItemCrafting.Cost(prop.Price, s);
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
         int cl = ItemEnchanting.MakerCasterLevel(w, maker);
+        if (prop.Unavailable) why.Add("Something it needs isn't in the game yet.");
         if (prop.Light && !IsLight(w, item)) why.Add("Only a light weapon, a rapier or a whip can take that elemental.");
         if (s.NeedFeat && !HasFeat(w, maker, prop.MakeFeat)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < Math.Max(9, prop.CasterLevel)) why.Add($"This needs caster level {Math.Max(9, prop.CasterLevel)}.");
