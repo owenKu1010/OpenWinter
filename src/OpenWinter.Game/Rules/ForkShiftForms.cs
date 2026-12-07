@@ -19,7 +19,7 @@ public sealed record ShiftForm(string ResRef, string Name, bool Learned);
 public static class ForkShiftForms
 {
     public const string Catalogue = "fork_shiftform", Limits = "fork_shiftlimit", LearnedLocal = "OW_SHIFT_LEARNED", MovedLocal = "OW_SHIFT_MOVED";
-    public const int BlackListFeat = 2918;
+    public const int BlackListFeat = 2918, ChangelingShape = 4561;
     static readonly int[] Humanoid = { 0, 1, 2, 3, 4, 5, 6, 12, 13, 14 };
     /// <summary>PRC8's list numbers (prc_inc_shifting SHIFTER_TYPE_*) and the profile each goes to.</summary>
     static readonly (int List, string Profile)[] PrcLists = { (1, "shifter"), (5, "changeshape"), (6, "alterself"), (7, "disguise"), (8, "wild") };
@@ -157,8 +157,10 @@ public static class ForkShiftForms
             q.BindText(q.ParameterIndex("@name"), name);
             return q.Step() == 100 /* SQLITE_ROW */ ? q.Text(0) : null;
         }
-        foreach (var (list, profile) in PrcLists)
+        foreach (var (list, to) in PrcLists)
         {
+            // PRC8 kept a changeling's forms in the list of Disguise Self.
+            string profile = list == 7 && c.Feats.Contains(ChangelingShape) ? "changeshape" : to;
             // The array's int is its size plus one.
             if (!int.TryParse(Read(1, "PRC_ShiftingResRefs_" + list), out int size)) continue;
             for (int i = 0; i < Math.Min(size - 1, 500); i++)
@@ -296,7 +298,7 @@ public static class ForkShiftForms
         return Setting(w, p, "Action").ToLowerInvariant() is { Length: > 0 } action ? action : "standard";
     }
 
-    /// <summary>How long a change lasts, in seconds (0: until changed back): Duration hour, tenmin, minute or round, a level.</summary>
+    /// <summary>How long a change lasts, in seconds (0: until changed back): Duration hour, tenmin, minute or round, a level; day: 24 hours.</summary>
     public static float Seconds(World w, Creature c, ShiftProfile p)
     {
         float unit = Setting(w, p, "Duration").ToLowerInvariant() switch
@@ -307,6 +309,8 @@ public static class ForkShiftForms
             "round" => 6f,
             _ => 0f,
         };
+        // "day": 24 hours whatever the level.
+        if (Setting(w, p, "Duration").Equals("day", StringComparison.OrdinalIgnoreCase)) return 24 * w.Clock.HourMs / 1000f;
         return unit * Math.Max(1, Level(w, c, p));
     }
 
