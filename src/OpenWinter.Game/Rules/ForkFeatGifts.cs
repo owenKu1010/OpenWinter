@@ -20,6 +20,8 @@ public static class ForkFeatGifts
         // request 426: the rest of a winged feat's flight (Dragon Aspect, wings): manoeuvrability 1-5, glide speed, Hit Dice to fly, Hit Dice from which flying doesn't tire
         ("GrantFlyMan", ForkFlight.ManeuverLocal, false), ("GrantGlide", ForkFlight.GlideLocal, false),
         ("GrantFlyHD", ForkFlight.HitDiceLocal, true), ("GrantFlyFreeHD", ForkFlight.TirelessLocal, true),
+        // request 609: tremorsense and telepathy (feet) a feat gives
+        ("GrantTremor", ForkBurrow.TremorLocal, false), ("GrantTelepathy", Progression.ForkLanguages.TelepathyName, false),
     ];
 
     static int Best(World w, Creature c, string column, bool min = false)
