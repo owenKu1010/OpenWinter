@@ -162,7 +162,7 @@ public static class ForkConcentration
         if (damage <= 0 || Current(c) is not { } e) return;
         if (!ForkClassRules.Pnp(w)) return;
         int dc = Math.Max(1, Ruleset.Int(w, "CONCENTRATION_BASE_DC", 10) + damage + e.Level);
-        if (!CreatureRules.SkillCheck(w, c, SkillConcentration, dc)) End(w, c, ReasonCheck);
+        if (!ForkMelodicCasting.Check(w, c, dc)) End(w, c, ReasonCheck);
     }
 
     /// <summary>Once a second (SpellSystem): ends what a helpless or dead creature kept up, and takes each round's action.</summary>

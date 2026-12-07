@@ -300,6 +300,40 @@ public static class ForkBonuses
         (item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase))
         && item[(item.IndexOf(':') + 1)..].Trim() is { Length: > 0 } rest && char.IsAsciiLetter(rest[0]) && SkillRowOf(w, rest) < 0;
 
+    const string NoDamageCondition = "NoDamage", DamageDescriptor = "Damage";
+
+    /// <summary>The proper spelling of a SpellDC condition that needs the creature saving (request 777), or null.</summary>
+    static string? TargetCondition(World w, string raw)
+    {
+        if (raw.Equals(NoDamageCondition, StringComparison.OrdinalIgnoreCase)) return NoDamageCondition;
+        var p = raw.Split(':', 2);
+        if (p.Length != 2 || p[1].Length == 0) return null;
+        if (p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].All(char.IsAsciiLetter)) return $"Type:{p[1]}";
+        if (p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) return $"Race:{race}";
+        if (p[0].Equals("Subtype", StringComparison.OrdinalIgnoreCase) && !p[1].Any(ch => ch is ',' or '|' or '\t' or '\n')) return $"Subtype:{p[1]}";
+        if (p[0].Equals("Align", StringComparison.OrdinalIgnoreCase)
+            && new[] { "Good", "Evil", "Lawful", "Chaotic" }.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } align) return $"Align:{align}";
+        return null;
+    }
+
+    /// <summary>
+    /// Request 777: the "SpellDC" items with a condition on the creature saving (Type, Race, Subtype, Align, NoDamage), added
+    /// as it saves against the spell. NoDamage holds unless fork_spelldesc names the spell "Damage". Descriptor conditions of
+    /// the same item must hold too; items without a target condition are <see cref="ToSpellDc"/>'s.
+    /// </summary>
+    public static int ToSpellDcAgainst(World w, Creature caster, Creature target, int spell) =>
+        HasAny(w, caster) ? SumWhere(w, caster, i =>
+        {
+            if (!i.StartsWith(SpellDcItem + "|", StringComparison.Ordinal)) return false;
+            var conditions = i[(SpellDcItem.Length + 1)..].Split(',');
+            if (conditions.All(c => c.StartsWith(DescriptorPrefix, StringComparison.Ordinal))) return false;
+            return conditions.All(c =>
+                c == NoDamageCondition ? !ForkSpellDescriptors.Has(w, caster, spell, DamageDescriptor)
+                : c.StartsWith(DescriptorPrefix, StringComparison.Ordinal) ? ForkSpellDescriptors.Has(w, caster, spell, c[DescriptorPrefix.Length..])
+                : Fits(w, "|" + c, caster, target, null));
+        }) : 0;
+
     /// <summary>The proper spelling of "Attack" or "Damage" with conditions on the blow, or null.</summary>
     static string? BlowItem(World w, string item)
     {
@@ -312,6 +346,8 @@ public static class ForkBonuses
             var named = new List<string>();
             foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
+                // request 777: conditions on the creature saving against it, and spells that deal no damage
+                if (TargetCondition(w, raw) is { } on) { named.Add(on); continue; }
                 if (!raw.StartsWith(DescriptorPrefix, StringComparison.OrdinalIgnoreCase)
                     || DescriptorBits.FirstOrDefault(d => d.Name.Equals(raw[DescriptorPrefix.Length..], StringComparison.OrdinalIgnoreCase)).Name is not { } nm) return null;
                 named.Add(DescriptorPrefix + nm);
