@@ -158,7 +158,8 @@ public sealed partial class SpellSystem : IWorldSystem
         var shown = ShowImpact(caster, info);
         using var onItem = Rules.ForkMetaMagic.ShowItemMeta(caster, info);
         var outerCast = _running;
-        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full));
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full), longer);
+        var made = _running;
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try
         {
@@ -176,6 +177,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkSenseSpells.SpellUsed(_world, caster, info.SpellId);
         Rules.ForkTraces.SpellUsed(_world, caster, info.SpellId, _world.Get(info.Target));
         if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, longer, knownAreas);   // Extend Spell together with Empower or Maximize
+        if (made != null) made.Returned = true;   // what its delayed commands apply from here on is stretched as it lands
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))

@@ -227,7 +227,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 leaf.ExpiresAt = now + drained;
                 leaf.LinkId = NewLinkId();
             }
-            if (durationType == k.Temporary) PersistLanding(leaf);
+            if (durationType == k.Temporary) { StretchLanding(leaf); PersistLanding(leaf); }
             if (!Admit(k, leaf, target)) continue;
             if (!hidden && leaf.Type == NwRules.EffectAbilityDecrease && target is Creature hurt && !AbilityDamageTaken(leaf, hurt)) continue;
             // Native keeps the curse's original payload, but suppresses penalties

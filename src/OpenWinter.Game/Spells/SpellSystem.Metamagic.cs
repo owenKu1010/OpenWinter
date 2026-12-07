@@ -40,6 +40,10 @@ public sealed partial class SpellSystem
         public int Exalted;                // request 566: 1 Consecrate Spell, 2 Purify Spell
         public bool? Saved;
         public double Until;
+        /// <summary>What the engine multiplies this cast's durations by (Extend Spell it does itself); 1: nothing.</summary>
+        public float Longer = 1f;
+        /// <summary>The impact script has returned and what it applied is stretched already: only what comes later still is to be.</summary>
+        public bool Returned;
     }
     public const double ContextSeconds = 12;
     readonly List<ImpactCtx> _ctx = new();
@@ -48,12 +52,12 @@ public sealed partial class SpellSystem
     /// <summary>The spell the creature is casting right now (its impact script is running), or -1.</summary>
     public int RunningSpell(uint creator) => _running is { } now && now.Creator == creator ? now.Spell : -1;
 
-    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0)
+    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0, float longer = 1f)
     {
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
         _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
-        if (!empower && !critical && exalted == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
-        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
+        if (!empower && !critical && exalted == 0 && longer <= 1f && EnergyOverride == 0 && !ChainSecondary) return null;
+        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds, Longer = longer };
         _ctx.Add(made);
         return made;
     }
