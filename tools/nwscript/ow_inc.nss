@@ -1001,6 +1001,8 @@ int OW_PowerKnown(object oCreature, int nIndex);
 
 // The power level at which oCreature learnt nPower; -1 when it didn't.
 int OW_PowerLevelOf(object oCreature, int nPower);
+// 1 if the creature stands in a rune circle of that fork_runecircle label that works for it.
+int OW_InRuneCircle(object oCreature, string sLabel);
 
 // Takes nCount powers oCreature learnt from it FOR GOOD, picked at random among those of power level nLevel (0: any).
 // Returns how many it lost.
@@ -4438,6 +4440,14 @@ int OW_PowerKnown(object oCreature, int nIndex)
     NWNXPushObject(oCreature);
     NWNXPushInt(nIndex);
     NWNXCall("NWNX_OpenWinter", "PowerKnown");
+    return NWNXPopInt();
+}
+
+int OW_InRuneCircle(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "InRuneCircle");
     return NWNXPopInt();
 }
 

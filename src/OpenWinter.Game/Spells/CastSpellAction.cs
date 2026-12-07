@@ -553,7 +553,8 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (_autoMeta >= 0) return Allowed(world, _autoMeta);
         _autoMeta = _slot is { Kind: not SlotKind.Ability } s && owner is Creature c && FeatId < 0 && !IsItem && s.SpellLevel >= 0
-            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s) : 0;
+            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) | Rules.ForkRaceWords.FreeStill(world, c, s)
+                | (s.Kind == SlotKind.Power ? 0 : Rules.ForkRuneCircleCasting.Quicken(world, c)) : 0;
         return Allowed(world, _autoMeta);
     }
 
@@ -630,6 +631,9 @@ public sealed partial class CastSpellAction : GameAction
         // An enhanced plane's free metamagic (G8 planes): scripts see it, as a slot's own; quicken still once a round.
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
             meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
+        // Request 534: a healing circle maximizes healing spells; scripts see it, like a slot's own.
+        if (_slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature circled)
+            meta |= Rules.ForkRuneCircleCasting.Maximize(world, circled, Spell);
         int slotMeta = meta;
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
