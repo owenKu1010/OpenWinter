@@ -784,6 +784,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (parts.Length == 2 && Banded(parts[1], hd) is > 0 and var amount && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
                 New("DAMAGE_RESISTANCE", type, amount, 0);
         }
+        foreach (var (type, amount) in SaveTypeMods(w, k, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", 0, Math.Abs(amount), type);   // request 649
         foreach (var name in List(Cell(w, row, "Immune")))
         {
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);

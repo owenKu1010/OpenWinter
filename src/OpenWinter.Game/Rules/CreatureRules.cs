@@ -496,7 +496,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB") + Progression.ForkVariants.Bonus(w, c, cls, lvl, "Bab");
-        return Math.Max(bab + (epic + 1) / 2, BabFloor(c)) + Combat.KensaiRules.Instilled(c, 0);
+        return Math.Max(bab + ForkTemplates.BabShift(w, c) + (epic + 1) / 2, BabFloor(c)) + Combat.KensaiRules.Instilled(c, 0);
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression; the nwn2-epic-attacks mod counts epic BAB and drops the monk progression).</summary>
@@ -508,6 +508,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB") + Progression.ForkVariants.Bonus(w, c, cls, lvl, "Bab");
+        bab += ForkTemplates.BabShift(w, c);
         // 选装 mod「传奇攻击次数」（选项 → 便利性调整，默认关）：按无冬之夜 2 的成长方式算——
         // 传奇等级给的 BAB 也计入迭代，武僧不再走 3 点的快速进程，与所有人一样按 ruleset 的步长迭代。
         // 没开时传奇 BAB 只加命中、不加攻击次数，与无冬之夜 1 一致。
@@ -549,7 +550,7 @@ public static partial class CreatureRules
         int total = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) total += ClassTable(w, cls, "SavingThrowTable").GetInt(lvl - 1, SaveColumns[save]) + Progression.ForkVariants.Bonus(w, c, cls, lvl, save switch { 1 => "Fort", 2 => "Ref", _ => "Will" });
-        total += epic / 2 + Combat.KensaiRules.Instilled(c, save);
+        total += ForkTemplates.SaveShift(w, c, save, SaveColumns[save]) + epic / 2 + Combat.KensaiRules.Instilled(c, save);
         return FamiliarStats.BondMaster(w, c) is { } master ? Math.Max(total, BaseSave(w, master, save)) : total;
     }
 

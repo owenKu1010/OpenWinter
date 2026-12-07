@@ -510,6 +510,15 @@ public static class ForkBonuses
         return on ? Result.Done : Result.NotApplicable;
     }
 
+    /// <summary>Makes the sources that begin with <paramref name="prefix"/> give exactly these (a source gives one item).</summary>
+    internal static void Replace(World w, Creature c, string prefix, List<(string Source, string Item, string Type, int Value)> want)
+    {
+        foreach (var gone in Own(c).Select(b => b.Source).Where(s => s.StartsWith(prefix, StringComparison.Ordinal) && !want.Any(x => x.Source == s && x.Value != 0)).Distinct().ToList())
+            Revoke(w, c, gone);
+        foreach (var (source, item, type, value) in want)
+            if (value != 0) Grant(w, c, source, item, type, value, nameof(Lasts.Keep));
+    }
+
     /// <summary>Takes back all a source gave; "name/" stands for every source that begins so. False when there was nothing.</summary>
     public static bool Revoke(World w, Creature c, string source)
     {
