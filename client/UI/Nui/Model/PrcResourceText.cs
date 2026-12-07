@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -45,4 +46,32 @@ public static class PrcResourceText
         return found;
     }
 
+}
+
+/// <summary>
+/// The server's resources summary (ClassResources, the abilities notify's turn.resources) as the resources button draws it:
+/// power points, each spontaneous caster's slots left of each spell level, the epic spell slots. Null: none of them.
+/// </summary>
+public sealed record ResourceSummary(ResourceSummary.Points? Psi, List<ResourceSummary.CasterClass> Classes, ResourceSummary.Epic? EpicSlots)
+{
+    public sealed record Points(int Left, int Most, bool Focused);
+    public sealed record Level(int Number, int Left, int Most);
+    public sealed record CasterClass(int Class, string Name, bool Arcane, List<Level> Levels);
+    public sealed record Epic(int Left, int Most);
+
+    public static ResourceSummary? Parse(JsonElement turn)
+    {
+        if (!turn.TryGetProperty("resources", out var r) || r.ValueKind != JsonValueKind.Object) return null;
+        static int I(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.TryGetInt32(out int x) ? x : 0;
+        static bool B(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
+        Points? psi = r.TryGetProperty("points", out var p) && p.ValueKind == JsonValueKind.Object ? new(I(p, "left"), I(p, "max"), B(p, "focused")) : null;
+        var classes = new List<CasterClass>();
+        if (r.TryGetProperty("classes", out var cs) && cs.ValueKind == JsonValueKind.Array)
+            foreach (var c in cs.EnumerateArray())
+                classes.Add(new(I(c, "cls"), c.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "", B(c, "arcane"),
+                    c.TryGetProperty("levels", out var ls) && ls.ValueKind == JsonValueKind.Array
+                        ? ls.EnumerateArray().Select(l => new Level(I(l, "level"), I(l, "left"), I(l, "max"))).ToList() : []));
+        Epic? epic = r.TryGetProperty("epic", out var e) && e.ValueKind == JsonValueKind.Object ? new(I(e, "left"), I(e, "max")) : null;
+        return psi == null && classes.Count == 0 && epic == null ? null : new(psi, classes, epic);
+    }
 }

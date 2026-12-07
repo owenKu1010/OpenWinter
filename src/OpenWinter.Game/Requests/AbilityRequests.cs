@@ -598,6 +598,11 @@ public static class AbilityRequests
             powerAttackDamage = Combat.RulesToggles.PnpPowerAttack ? Combat.RulesToggles.Info(w, c).Damage : 0,
             powerAttackTwoHanded = Combat.RulesToggles.PnpPowerAttack && Combat.RulesToggles.Info(w, c).TwoHanded,
             powerAttackMax = Combat.RulesToggles.PnpPowerAttack ? Math.Max(1, CreatureRules.BaseAttackBonus(w, c)) : 0,
+            // Whether the HUD keeps the Power Attack / Expertise chip up to open its window (PnP or PRC8's /pa alike).
+            hasPowerAttack = CreatureRules.HasFeat(w, c, 28, ignoreUses: true),
+            hasExpertise = CreatureRules.HasFeat(w, c, 389, ignoreUses: true),
+            // What the resources button beside the spellbook and class panel shows (null: no button).
+            resources = ClassResources.Summary(w, c),
             expertiseStep = Combat.RulesToggles.PnpExpertise ? Combat.RulesToggles.ExpertiseStep(c) : 0,
             expertiseMax = Combat.RulesToggles.PnpExpertise ? 5 : 0,
             // 借机攻击：本「轮」已用 / 上限（上限 = NUM_ATTACKS_OF_OPPORTUNITY + 战斗反射的敏捷加值）

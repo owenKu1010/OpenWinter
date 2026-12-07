@@ -6033,6 +6033,22 @@ Weapon Augmentation	强化武器
 Choose the option to cast	选择要施放的分项
 Arcane magic	奥术
 Choose one	择一
+Power points: {0} / {1}	灵能点：{0} / {1}
+{0}: spell slots left	{0}：剩余施法位
+ · level {0}: {1} / {2}	 · {0} 环：{1} / {2}
+Epic spell slots: {0} / {1}	传奇法术位：{0} / {1}
+Epic spell slots: {0}	传奇法术位：{0}
+Click for the full class resources window	点击打开完整的职业资源窗口
+Rebuild character	重塑角色
+Click to set Power Attack; right-click to turn it off	左键设置猛力攻击；右键关闭
+Power points, psionic focus, spontaneous spell slots and epic spell slots	灵能点、灵能专注、自发施法位与传奇法术位
+Level again from level 1, or choose your spells again.	从 1 级重新升级，或重新选择法术。
+Level again from level 1…	从 1 级重新升级…
+Choose spells again…	重新选择法术…
+Level again from level 1	从 1 级重新升级
+Choose spells again	重新选择法术
+Your character goes back to level 1 and keeps all experience, then levels up again from the start. Your classes, feats, skills and spells are chosen again.	角色回到 1 级并保留全部经验，再从头升级。职业、专长、技能与法术都要重新选择。
+Every spell choice of all PRC classes is cleared, to be chosen again.	清除所有 PRC 职业的法术选择，之后重新选择。
 Class resources	职业资源
 Psionically focused	已灵能专注
 Gain psionic focus	进入灵能专注
