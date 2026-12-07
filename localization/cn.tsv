@@ -10380,7 +10380,7 @@ Take this seed out	拿掉这个种子
 The gold and experience spent on it don't come back.	研发花掉的金币和经验不会退回。
 The spell's name	法术名称
 Working out the price…	正在计算花费…
-You have no epic spell slot left.	你没有剩余的传奇法术位。
+You have no epic spell slot left.	没有剩余的传奇法术位。
 You know no seed the engine can act out.	你还没有学会任何可用的种子。
 Against every kind of damage	对所有种类的伤害
 Armour bonus	护甲加值
@@ -10426,14 +10426,14 @@ Targeted (no area)	指定目标（无范围）
 Cast (pick a target)	施放（选目标）
 The spell is cast.	法术已施放。
 Casting it would cost you a level.	施放它会让你掉级。
-Give the spell a name and at least one seed.	给法术取个名字，至少放一个种子。
-That is no target for this spell.	这不是这个法术的有效目标。
+Give the spell a name and at least one seed.	请给法术取名，并至少放一个种子。
+That is no target for this spell.	这个法术不能以它为目标。
 The engine cannot act out one of those seeds yet.	其中有种子目前还做不出效果。
-The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要知识 24 级。
+The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要学识 24 级。
 Those factors don't go together.	这些因子不能这样组合。
-You are already casting.	你已经在施法了。
-You can keep no more spells of your own.	自创法术已满，不能再多。
-You have no such spell.	你没有这个法术。
+You are already casting.	你已经在施法。
+You can keep no more spells of your own.	自创法术已达上限。
+You have no such spell.	没有这个法术。
 Young animal	幼兽
 A young animal: raise it for {0} weeks (Handle Animal) before it can be ridden or wear gear. Three at most.	幼兽：要先饲养 {0} 周（驯养动物）才能骑乘、装上鞍具。最多同时养 3 只。
 Raise it to full growth	饲养长成
