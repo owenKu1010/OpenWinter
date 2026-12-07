@@ -349,6 +349,8 @@ namespace OpenWinter.Game
         {
             var area = c.Area;
             var wards = area == null ? null : Rules.ForkWards.Circles(world, c);   // request 122: a ward that bars it is a wall for its path
+            if (area != null)
+                foreach (var believed in Rules.ForkBelieved.Circles(world, c)) (wards ??= new()).Add(believed);   // request 735: danger it believes in
             if (area == null || IsGhost(c) || c.Society.Seen.Count + c.Society.Heard.Count == 0) return wards;
             float own = CreatureSpace(world, c);
             var near = NearBuffer();

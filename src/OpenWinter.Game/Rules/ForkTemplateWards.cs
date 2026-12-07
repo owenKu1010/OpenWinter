@@ -71,6 +71,7 @@ public static class ForkTemplateWards
             w.MarkChanged(by);
             if (by.IsPC) w.Output?.SendMessage(by, $"The mind you touched taints you: {amount}.");
             Nwnx.NwnxEvent.Begin(w, TaintEvent, by)?.Add("AMOUNT", amount).AddObject("SOURCE", t.Id).Fire();
+            w.System<ForkTaint>().Gain(by, ForkTaint.Depravity, amount, from: t);   // request 731: it is depravity (HoH tainted raver)
         }
     }
 

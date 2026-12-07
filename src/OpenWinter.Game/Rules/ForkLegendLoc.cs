@@ -32,7 +32,7 @@ namespace OpenWinter.Game.Rules;
 /// Prereq also: anyfeat:row,row (any one of them), canspeak (not silenced or stunned).</para>
 /// The client's page works from the notify "legend-loc" and the requests "legend-loc" {action: state | begin | perform | choose | abandon, feat}.
 /// </summary>
-public sealed class ForkLegendLoc : IWorldSystem
+public sealed partial class ForkLegendLoc : IWorldSystem
 {
     public const string NotifyKind = "legend-loc", Table = "fork_legendloc";
     public const string PlaceLocal = "OW_LEGEND_LOC", EarnedPrefix = "OW_LEGEND_LOC_", SpentPrefix = "OW_LEGEND_LOC_SPENT_";
@@ -506,6 +506,9 @@ public sealed class ForkLegendLoc : IWorldSystem
         string? here = Here(w, c);
         if (Find(w, run.Length > 0 ? run : here ?? "") is not { } row) { d["stage"] = "none"; return d; }
         d["id"] = row.Id;
+        // request 763: what only the engine's own scene offers
+        if (self.TrialOpen(c)) d["trial"] = true;
+        if (Inside(c).Length > 0 && run.Length > 0 && row.Method == "imprison") d["endure"] = true;
         d["name"] = self.NameOf(row);
         d["method"] = row.Method;
         d["hours"] = row.Hours;
@@ -557,6 +560,7 @@ public sealed class ForkLegendLoc : IWorldSystem
         {
             if (pc.IsDestroyed || pc.IsDMAvatar || !pc.HasPlayer) continue;
             live.Add(pc.Id);
+            Duel(pc);
             Tick(pc);
         }
         foreach (var id in _watch.Keys.ToList()) if (!live.Contains(id)) _watch.Remove(id);
@@ -616,6 +620,8 @@ public sealed class ForkLegendLoc : IWorldSystem
             "perform" => sys.Begin(r.Player, true),
             "choose" => sys.Pick(r.Player, r.Int("feat", -1)) ? null : "choice",
             "abandon" => sys.Abandon(r.Player) ? null : "nothing",
+            "trial" => sys.Trial(r.Player) ? null : "trial",
+            "endure" => sys.Endure(r.Player) ? null : "nothing",
             _ => null,
         };
         if (refused != null) r.World.Output?.SendMessage(r.Player, "You can't do that here.");

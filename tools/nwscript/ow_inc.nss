@@ -7282,6 +7282,107 @@ void OW_SetScryKnowledge(object oViewer, object oTarget, int nLevel) { OW_ScryKn
 // Added to oTarget's Will save against oViewer's scrying (lower the DC by it). Classic rules: 0.
 int OW_ScrySaveModifier(object oViewer, object oTarget, int nConnection = OW_CONNECTION_NONE) { return OW_ScryKnowledge_(oViewer, oTarget, -2, nConnection, TRUE); }
 
+// Request 731 item 11: taint (Heroes of Horror). Tracks and ways of taking points away.
+const int OW_TAINT_CORRUPTION = 0;
+const int OW_TAINT_DEPRAVITY = 1;
+const int OW_TAINT_CURE = 0;
+const int OW_TAINT_ATONEMENT = 1;
+const int OW_TAINT_WISH = 2;
+// nWant: 0 what changed, 1 the stage, 2 the points
+int OW_Taint_(object oCreature, int nTrack, int nAct, int nValue, int nExtra, int nWant)
+{
+    if (OW_Supports("Taint") != OW_YES) return 0;
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nTrack);
+    NWNXPushInt(nAct);
+    NWNXPushInt(nValue);
+    NWNXPushInt(nExtra);
+    NWNXCall("NWNX_OpenWinter", "Taint");
+    int nPoints = NWNXPopInt();
+    int nStage = NWNXPopInt();
+    int nChanged = NWNXPopInt();
+    return nWant == 2 ? nPoints : nWant == 1 ? nStage : nChanged;
+}
+// Gains taint (a Fortitude or Will save against nSaveDC avoids it; 0: no save). Returns the points gained.
+int OW_GainTaint(object oCreature, int nTrack, int nPoints, int nSaveDC = 0) { return OW_Taint_(oCreature, nTrack, 1, nPoints, nSaveDC, 0); }
+// Takes points away the OW_TAINT_CURE, _ATONEMENT or _WISH way (a wish ignores nPoints). Returns the points that went.
+int OW_ReduceTaint(object oCreature, int nTrack, int nPoints, int nHow = 0) { return OW_Taint_(oCreature, nTrack, 2, nPoints, nHow, 0); }
+// 0 clean, 1 mild, 2 moderate, 3 severe, 4 lost.
+int OW_TaintStage(object oCreature, int nTrack) { return OW_Taint_(oCreature, nTrack, 0, 0, 0, 1); }
+int OW_TaintPoints(object oCreature, int nTrack) { return OW_Taint_(oCreature, nTrack, 0, 0, 0, 2); }
+
+// Request 735 item 1 (an illusion it believes). A creature no player drives takes the circle of fRadius metres at lWhere for
+// dangerous ground for fSeconds: it paths round it and won't step in. fRadius 0 forgets all. Tabletop rules.
+// For someone it mistakes for a friend use SetIsTemporaryFriend; for a false sound have it walk there.
+void OW_BelieveHazard(object oCreature, location lWhere, float fRadius, float fSeconds)
+{
+    if (OW_Supports("BelieveHazard") != OW_YES) return;
+    NWNXPushObject(oCreature);
+    NWNXPushVector(GetPositionFromLocation(lWhere));
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "BelieveHazard");
+}
+
+// Request 735 item 6. A fire of the scene (a placeable, trigger or non-spell area with local int OW_FIRE).
+int OW_SceneFire_(object oFire, int nAct, float fSeconds)
+{
+    if (OW_Supports("SceneFire") != OW_YES) return FALSE;
+    NWNXPushObject(oFire);
+    NWNXPushInt(nAct);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "SceneFire");
+    float fLeft = NWNXPopFloat();
+    return NWNXPopInt();
+}
+// Lights it with fSeconds of fuel (0.0: until put out); called again it feeds it anew. It goes out in water, under a water spell
+// or out of fuel (event OW_ON_FIRE_OUT, event data CAUSE). Set local int OW_FIRE_TEMP to have it destroyed then.
+void OW_LightFire(object oFire, float fSeconds = 0.0) { OW_SceneFire_(oFire, 1, fSeconds); }
+void OW_PutOutFire(object oFire) { OW_SceneFire_(oFire, 0, 0.0); }
+int OW_IsFireBurning(object oFire) { return OW_SceneFire_(oFire, -1, 0.0); }
+
+// Request 734 item 3. The strongest OW_CONNECTION_* to oTarget among what oViewer carries and wears.
+int OW_ScryConnection(object oViewer, object oTarget)
+{
+    if (OW_Supports("ScryConnection") != OW_YES) return OW_CONNECTION_NONE;
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ScryConnection");
+    return NWNXPopInt();
+}
+int OW_ItemConnection_(object oItem, object oOf, int nSet)
+{
+    if (OW_Supports("ItemConnection") != OW_YES) return OW_CONNECTION_NONE;
+    NWNXPushObject(oItem);
+    NWNXPushObject(oOf);
+    NWNXPushInt(nSet);
+    NWNXCall("NWNX_OpenWinter", "ItemConnection");
+    return NWNXPopInt();
+}
+// What oItem is to oOf. A thing oOf wore or parted with is a possession.
+int OW_ItemConnection(object oItem, object oOf) { return OW_ItemConnection_(oItem, oOf, -1); }
+// Makes oItem a likeness, possession or body part of oOf (OW_CONNECTION_NONE takes that back).
+void OW_SetItemConnection(object oItem, object oOf, int nConnection) { OW_ItemConnection_(oItem, oOf, nConnection); }
+
+// Request 734 item 2 (nightmare). For nHours game hours resting gives oCreature back no arcane spells; 0 lifts it.
+void OW_BlockArcaneRest(object oCreature, int nHours)
+{
+    if (OW_Supports("BlockArcaneRest") != OW_YES) return;
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nHours);
+    NWNXCall("NWNX_OpenWinter", "BlockArcaneRest");
+    NWNXPopInt();
+}
+// Game hours until oCreature can regain arcane spells again (0: not blocked).
+int OW_ArcaneRestBlocked(object oCreature)
+{
+    if (OW_Supports("BlockArcaneRest") != OW_YES) return 0;
+    NWNXPushObject(oCreature);
+    NWNXPushInt(-1);
+    NWNXCall("NWNX_OpenWinter", "BlockArcaneRest");
+    return NWNXPopInt();
+}
+
 const int OW_TELEPORT_ON_TARGET = 0;
 const int OW_TELEPORT_OFF_TARGET = 1;
 const int OW_TELEPORT_SIMILAR = 2;

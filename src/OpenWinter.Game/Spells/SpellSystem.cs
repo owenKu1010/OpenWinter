@@ -107,6 +107,8 @@ public sealed partial class SpellSystem : IWorldSystem
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
         Rules.ForkBurrow.SpellLanded(_world, caster, info);
+        Rules.ForkSceneFire.SpellLanded(_world, caster, info);   // request 735: water puts scene fires out
+        Rules.ForkTaint.SpellLanded(_world, info);               // request 731: the spells that cleanse taint
         Rules.ForkDraconicFeats.SpellLanded(_world, caster, info);   // F8-81 Draconic Flight
         if (caster is Creature rite && info.SpellId == Rules.ForkDragonRite.EntrySpell) Rules.ForkDragonRite.Entered(_world, rite, -1, info.SpellId);   // request 425
     }
