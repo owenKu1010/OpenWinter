@@ -321,6 +321,14 @@ static class EnchantRequests
 
     // ------------------------------------------------------------------ bind elemental
 
+    /// <summary>Burning elemental armour's command (interface 582): flames for some rounds, a few times a day.</summary>
+    [ClientRequest("elem-flare")]
+    static void ElemFlare(Request r)
+    {
+        int left = ForkElemBound.Flare(r.World, r.Player);
+        r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't flare now." : $"Your armour bursts into flame ({left} uses left today).");
+    }
+
     [ClientRequest("bind-open")]
     static void BindOpen(Request r)
     {
