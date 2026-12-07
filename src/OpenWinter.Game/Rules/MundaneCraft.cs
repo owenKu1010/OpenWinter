@@ -53,7 +53,7 @@ public static class MundaneCraft
         return rows.Length == 0 ? -1 : rows.OrderByDescending(r => CreatureRules.SkillRank(w, maker, r)).First();
     }
 
-    /// <summary>PHB 3.5 p.128 and the Craft table p.70: alchemical items you can make (price in gold, Craft (alchemy) DC). Holy water and everburning torches can't be made. Items the module doesn't have are not offered. Left out: liquid agony and Terran brandy (their raw material is magical).</summary>
+    /// <summary>PHB 3.5 p.128 and the Craft table p.70: alchemical items you can make (price in gold, Craft (alchemy) DC). Holy water and everburning torches can't be made. Items the module doesn't have are not offered.</summary>
     public static readonly (string Name, string Resref, int Price, int Dc)[] Alchemical =
     [
         ("Acid (flask)", "x1_wmgrenade001", 10, 15), ("Alchemist's fire (flask)", "x1_wmgrenade002", 20, 20),
@@ -72,11 +72,20 @@ public static class MundaneCraft
         ("Weeping stone", "prc_it_weepstn", 100, 25),
     ];
 
+    /// <summary>
+    /// Made only as PRC8 made them, and listed as the old version: liquid agony and Terran brandy, whose raw material is magical in the book
+    /// while PRC8's table asks for the Craft (alchemy) check alone (DC the table's, price twice its GoldCost).
+    /// </summary>
+    public static readonly (string Name, string Resref, int Price, int Dc)[] OldAlchemical =
+        [("Liquid agony (drug)", "prc_agony", 200, 25), ("Terran brandy (drug)", "prc_terran_brndy", 500, 30)];
+
+    public static bool IsOld(Option o) => o.Part == Part.Alchemical && OldAlchemical.Any(a => a.Resref == o.Resref);
+
     /// <summary>The alchemical items this module has, with the maker's skill (-1 when skills.2da has no Craft (alchemy) row).</summary>
     public static IEnumerable<Option> AlchemicalOptions(World w)
     {
         int skill = SkillRows(w, "CraftAlchemy") is { Length: > 0 } rows ? rows[0] : -1;
-        foreach (var a in Alchemical)
+        foreach (var a in Alchemical.Concat(OldAlchemical))
             if (w.Resources.Contains(a.Resref, ResType.Uti)) yield return new Option(-1, a.Name, Part.Alchemical, a.Price, skill, a.Dc, a.Resref);
     }
 

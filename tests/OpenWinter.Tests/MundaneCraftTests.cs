@@ -169,6 +169,14 @@ public class MundaneCraftTests
     }
 
     [Fact]
+    public void OnlyTheTwoMagicalDrugsAreListedAsTheOldVersion()
+    {
+        Assert.Equal(["prc_agony", "prc_terran_brndy"], MundaneCraft.OldAlchemical.Select(a => a.Resref));
+        Assert.DoesNotContain(MundaneCraft.Alchemical, a => MundaneCraft.OldAlchemical.Any(o => o.Resref == a.Resref));
+        Assert.True(MundaneCraft.IsOld(new MundaneCraft.Option(-1, "", MundaneCraft.Part.Alchemical, 200, 0, 25, "prc_agony")));
+    }
+
+    [Fact]
     public void PlainAccessoriesAreDc12ItemsMadeWithTheGeneralCraftSkill()
     {
         var w = Make();
