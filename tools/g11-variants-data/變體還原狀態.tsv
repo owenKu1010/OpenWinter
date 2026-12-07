@@ -114,7 +114,7 @@ CityDwellerFighter	ALT	4	FULL
 CityDwellerPaladin	ALT	6	FULL	
 CityDwellerRanger	ALT	7	FULL	
 TrapSpecialist	ALT	7	FULL	
-UrbanTracker	ALT	7	NONE	28555(城市追踪)
+UrbanTracker	ALT	7	FULL	
 ChargingSmite	ALT	6	PART	
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
 SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
@@ -386,7 +386,7 @@ SubRilkanRogueL3_2	SUBLEVEL	8	PART	28633(奖励专长)
 SubRilkanRogueL10	SUBLEVEL	8	PART	28634(幸运反射(EX))
 SubSkarnMonkL1	SUBLEVEL	5	NONE	28494(棘刺攻击(EX))
 SubSkarnMonkL5	SUBLEVEL	5	PART	28635(防御洞察(Su))
-SubSkarnMonkL10	SUBLEVEL	5	NONE	28636(塑魂(Su))
+SubSkarnMonkL10	SUBLEVEL	5	PART	
 BardScholar	ALT	1	PART	28637(吟游贤者博学)
 SorcererAnimalCompanion	ALT	9	PART	28639(术士动物伙伴)
 WizardAnimalCompanion	ALT	10	PART	28640(法师动物伙伴)
