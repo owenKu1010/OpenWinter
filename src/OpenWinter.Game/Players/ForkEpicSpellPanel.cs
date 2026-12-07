@@ -51,7 +51,8 @@ public static class ForkEpicSpellPanel
             {
                 spell = s.Row,
                 feat = s.Feat,
-                name = FeatName(w, s.Feat),
+                name = ForkEpicSpells.InBook(w, s) ? FeatName(w, s.Feat) : FeatName(w, s.Feat) + " (PRC)",
+                prc = !ForkEpicSpells.InBook(w, s),
                 school = s.School,
                 dc = s.Dc,
                 castingXp = s.CastingXp,

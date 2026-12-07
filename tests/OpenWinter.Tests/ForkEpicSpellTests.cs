@@ -373,6 +373,14 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void SpellsTheBookLacksAreTold()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var spells = ForkEpicSpells.Spells(w).ToList();
+        Assert.All(spells, s => Assert.False(ForkEpicSpells.InBook(w, s)));   // the test table's ONE and TWO are in no book
+    }
+
+    [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {
         var (f, w, pc) = Setup(); using var _ = f;
