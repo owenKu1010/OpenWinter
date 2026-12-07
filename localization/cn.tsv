@@ -8461,6 +8461,8 @@ empty	空
 Bound: the soulmeld's bind power works.	已链接：灵魂融合的链接能力生效。
 You can bind this chakra.	你可以链接这个脉轮。
 {0} soulmelds of your list fit here.	名册里有 {0} 个灵魂融合能放在这里。
+You sense {0} creatures of an opposed alignment.	你察觉到 {0} 个阵营对立的生物。
+You sense no opposed alignment nearby.	附近没有察觉到阵营对立的生物。
 
 # ---- 规则细项（原 PRC8 模组开关，并入 PnP 子规则页）、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
 Show spell resistance roll details	显示法术抗力检定细节

@@ -23,6 +23,8 @@ public class IncarnumStateTests
         Assert.Single(s.Acts);
         Assert.True(s.Acts[0].Aimed);
         Assert.Equal("F28207", s.Others[0].Name);
+        Assert.True(s.Detect);
+        Assert.Contains(s.Activated, x => x.Kind == "Smite" && x.Left == 2);
         Assert.Equal(5, s.Melds.Sum(m => m.Essentia) + s.Others.Sum(o => o.Essentia));
 
         // Off, or an older server without acts, still reads; links sent as "Crown|Totem" read too.

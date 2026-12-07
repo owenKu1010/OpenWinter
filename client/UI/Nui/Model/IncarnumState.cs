@@ -8,7 +8,7 @@ namespace OpenWinter.Client.UI.Nui.Model;
 /// server (no acts) or a newer one (more fields) still reads.
 /// </summary>
 public sealed record IncarnumState(
-    bool Enabled, bool CanShape, int Pool, int Free, int Damage, int Invested, int TotalMelds, bool DeadMagic, int RapidLeft, int RebindLeft,
+    bool Enabled, bool CanShape, int Pool, int Free, int Damage, int Invested, int TotalMelds, bool DeadMagic, int RapidLeft, int RebindLeft, bool Detect,
     IReadOnlyList<IncarnumState.ClassInfo> Classes, IReadOnlyList<IncarnumState.Shaped> Melds, IReadOnlyList<IncarnumState.Available> Choices,
     IReadOnlyList<IncarnumState.Ability> Activated, IReadOnlyList<IncarnumState.Act> Acts, IReadOnlyList<IncarnumState.Receptacle> Others)
 {
@@ -24,7 +24,7 @@ public sealed record IncarnumState(
 
     /// <summary>A 6th-level incarnate with two melds shaped, one bound, a feat receptacle and an act (the tests' and the verify run's sample).</summary>
     public const string Sample = """
-    {"enabled":true,"canShape":true,"pool":7,"free":2,"damage":1,"invested":5,"totalMelds":3,"deadMagic":false,"rapidLeft":0,"rebindLeft":0,
+    {"enabled":true,"canShape":true,"pool":7,"free":2,"damage":1,"invested":5,"totalMelds":3,"deadMagic":false,"rapidLeft":0,"rebindLeft":0,"detect":true,
      "classes":[{"cls":76,"level":6,"meldshaper":6,"maxMelds":3,"links":1,"chakras":["Crown","Feet","Palm"],"capacity":2,"totemCapacity":3}],
      "shaped":[{"meld":3,"label":"lamia_belt","name":"Lamia Belt","cls":76,"chakra":["Waist"],"links":[],"essentia":2,"capacity":2,"dc":14,"save":false},
                {"meld":7,"label":"planar_ward","name":"Planar Ward","cls":76,"chakra":["Crown"],"links":["Crown"],"essentia":1,"capacity":2,"dc":14,"save":true}],
@@ -33,12 +33,12 @@ public sealed record IncarnumState(
                   {"meld":9,"label":"sailing_robe","name":"Sailing Robe","cls":76,"chakras":["Waist"],"align":[],"fits":true,"totem":false},
                   {"meld":11,"label":"unicorn_horn","name":"Unicorn Horn","cls":76,"chakras":["Brow"],"align":["Good"],"fits":false,"totem":false},
                   {"meld":12,"label":"crystal_helm","name":"Crystal Helm","cls":76,"chakras":["Crown","Brow"],"align":[],"fits":true,"totem":false}],
-     "activated":[{"kind":"Radiance","left":1,"uses":1,"active":false}],
+     "activated":[{"kind":"Radiance","left":1,"uses":1,"active":false},{"kind":"Smite","left":2,"uses":2,"active":false}],
      "acts":[{"label":"planar_ward_bolt","name":"Planar Ward","meld":7,"shape":"Ray","aimed":true,"cooling":false}],
      "others":[{"name":"F28207","label":"Midnight Augmentation","essentia":2,"capacity":4}]}
     """;
 
-    public static readonly IncarnumState Off =new(false, false, 0, 0, 0, 0, 0, false, 0, 0, [], [], [], [], [], []);
+    public static readonly IncarnumState Off =new(false, false, 0, 0, 0, 0, 0, false, 0, 0, false, [],[], [], [], [], []);
 
     public static IncarnumState Parse(string json)
     {
@@ -51,7 +51,7 @@ public sealed record IncarnumState(
         if (s.ValueKind != JsonValueKind.Object || !Bool(s, "enabled")) return Off;
         return new IncarnumState(
             true, Bool(s, "canShape"), Int(s, "pool"), Int(s, "free"), Int(s, "damage"), Int(s, "invested"), Int(s, "totalMelds"),
-            Bool(s, "deadMagic"), Int(s, "rapidLeft"), Int(s, "rebindLeft"),
+            Bool(s, "deadMagic"), Int(s, "rapidLeft"), Int(s, "rebindLeft"), Bool(s, "detect"),
             Many(s, "classes", c => new ClassInfo(Int(c, "cls"), Int(c, "level"), Int(c, "meldshaper"), Int(c, "maxMelds"), Int(c, "links"),
                 Strings(c, "chakras"), Int(c, "capacity"), Int(c, "totemCapacity"))),
             Many(s, "shaped", m => new Shaped(Int(m, "meld"), Str(m, "label"), Str(m, "name"), Int(m, "cls"), Strings(m, "chakra"), Strings(m, "links"),

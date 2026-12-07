@@ -204,7 +204,14 @@ public partial class IncarnumWindow : Control
             string op = doc.RootElement.TryGetProperty("op", out var o) ? o.GetString() ?? "" : "";
             var text = op switch { "shape" => ShapeText, "activate" => ActivateText, "rapid" or "rebind" => AbilityText, "act" => ActText, _ => InvestText };
             _rapidIndex = -1;
-            _message.Text = code == 0 ? "" : UiLanguage.T(code < text.Length && text[code].Length > 0 ? text[code] : "Refused.");
+            if (op == "detect")
+            {
+                // Detect Opposition answers with how many it found (index).
+                int found = doc.RootElement.TryGetProperty("index", out var ix) ? ix.GetInt32() : 0;
+                _message.Text = code != 0 ? UiLanguage.T("Refused.") : found > 0 ? UiLanguage.F("You sense {0} creatures of an opposed alignment.", found) : UiLanguage.T("You sense no opposed alignment nearby.");
+                return;
+            }
+            _message.Text = code == 0 ? "" :UiLanguage.T(code < text.Length && text[code].Length > 0 ? text[code] : "Refused.");
         }
     }
 
@@ -321,12 +328,15 @@ public partial class IncarnumWindow : Control
         {
             string name = UiLanguage.T(x.Kind switch
             {
-                "Radiance" => "Incarnum radiance", "Perfect" => "Perfect meldshaper", "Embodiment" => "Totem embodiment", _ => "Share incarnum defense",
+                "Radiance" => "Incarnum radiance", "Perfect" => "Perfect meldshaper", "Embodiment" => "Totem embodiment", "Smite" => "Smite opposition",
+                _ => "Share incarnum defense",
             });
             var b = Ui.Ghost(x.Active ? UiLanguage.F("{0} (active)", name) : UiLanguage.F("{0} ({1} left)", name, x.Left),
                 () => { _message.Text = ""; Session.Request("incarnum-activate", new { kind = x.Kind, share = _share }); });
             b.Disabled = x.Active || x.Left <= 0;
             b.TooltipText = x.Active ? UiLanguage.T("Already active.") : x.Left <= 0 ? UiLanguage.T("No uses of that ability left today.") : UiLanguage.F("{0} of {1} uses left today.", x.Left, x.Uses);
+            // Smite Opposition strikes the creature being fought (the server's default when no target is sent).
+            if (x.Kind == "Smite") b.TooltipText = UiLanguage.T("Smites the creature you are fighting.") + "\n" + b.TooltipText;
             _abilities.AddChild(b);
             if (x.Kind == "Radiance")
             {
@@ -334,6 +344,12 @@ public partial class IncarnumWindow : Control
                 box.Toggled += on => _share = on;
                 _abilities.AddChild(box);
             }
+        }
+        if (_state.Detect)
+        {
+            var detect = Ui.Ghost(UiLanguage.T("Detect opposition"), () => { _message.Text = ""; Session.Request("incarnum-detect", new { }); });
+            detect.Name = "Detect";
+            _abilities.AddChild(detect);
         }
         if (_state.RapidLeft > 0 || _state.RebindLeft > 0)
         {
@@ -380,7 +396,7 @@ public partial class IncarnumWindow : Control
         Interaction.Targeting = (target, _) =>
         {
             Interaction.Targeting = null;
-            if (target != null) Session.Request("incarnum-act", new { label = a.Label, target = target.ObjectId });
+            if (target is Views.CreatureView) Session.Request("incarnum-act", new { label = a.Label, target = target.ObjectId });
             Visible = true;
         };
     }
