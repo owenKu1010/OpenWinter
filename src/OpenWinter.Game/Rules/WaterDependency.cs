@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// creature local OW_CON_DMG, which the race_skin script puts on the creature as an ability decrease.
 /// ForkSeaDays (the aquatic half-elf: 7): more game days than that out of the water and it longs for the sea, -1 to every
 /// skill of Wisdom until it is in the water again.
-/// A fork simplification: only deep water counts as immersion (shallow water the creature can walk in isn't told apart).
+/// Immersion is deep water the creature swims in, or shallow water it stands in (request 640); walking on top of water is not.
 /// </summary>
 public sealed class WaterDependency : IWorldSystem
 {
@@ -28,6 +28,9 @@ public sealed class WaterDependency : IWorldSystem
 
     /// <summary>Game days a creature may stay out of the water (0: the race doesn't depend on it).</summary>
     public static int DaysOf(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkWaterDays", 0));
+
+    /// <summary>In the water: swimming, or standing in shallow water.</summary>
+    public static bool Immersed(World w, Creature c) => CreatureRules.IsSwimming(w, c) || !ForkWaterWalk.OnWater(w, c) && Combat.SavantForm.InWater(w, c);
 
     /// <summary>Game hours since the calendar's first moment.</summary>
     public static long Hours(World world) => world.Clock.DayNumber * 24 + world.Clock.Hour;
@@ -50,13 +53,14 @@ public sealed class WaterDependency : IWorldSystem
         foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.IsPC).ToList())
         {
             if (c.IsDestroyed || c.Area == null) continue;
-            Longing(_world, c, now, CreatureRules.IsSwimming(_world, c));
+            bool wet = Immersed(_world, c);
+            Longing(_world, c, now, wet);
             int days = DaysOf(_world, c);
             if (days <= 0) continue;
             var ints = c.Locals.Ints;
             if (!ints.ContainsKey(LocalWetAt)) { Set(c, LocalWetAt, (int)now); continue; }
             int damage = ints.GetValueOrDefault(LocalDamage);
-            if (CreatureRules.IsSwimming(_world, c))
+            if (wet)
             {
                 Set(c, LocalWetAt, (int)now);
                 if (ints.GetValueOrDefault(LocalCollapsed) != 0) Set(c, LocalCollapsed, 0);

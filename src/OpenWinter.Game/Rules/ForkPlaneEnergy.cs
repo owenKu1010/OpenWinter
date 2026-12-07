@@ -23,10 +23,15 @@ namespace OpenWinter.Game.Rules;
 ///
 /// The harm (not the healing) passes over a creature native to the plane, and one with the local int OW_PLANE_IMMUNE (1):
 /// those who live there are made for it, and a module may mark others so (the book says nothing of natives).
+///
+/// A race with racialtypes.2da ForkPnpElementHours (the jann, MM p.116 Elemental Endurance: 48) takes nothing from the element
+/// of the four elemental planes, drowning too, for that many game hours there; after them 1 damage each game hour instead,
+/// until it is off those planes, which starts the count anew (request 639). The energy trait still applies.
 /// </summary>
 public sealed class ForkPlaneEnergy(World world)
 {
     public const string ShelterLocal = "OW_PLANE_SHELTER", ImmuneLocal = "OW_PLANE_IMMUNE", BreathLocal = "OW_PLANE_BREATH";
+    public const string SinceLocal = "OW_ELEM_SINCE", HurtLocal = "OW_ELEM_HURT", HoursColumn = "ForkPnpElementHours";
     public const string BoostTag = "OW_PLANE_POSITIVE";
     public const int ElementAir = 1, ElementEarth = 2, ElementFire = 3, ElementWater = 4;
     public const int PositiveMinor = 1, PositiveMajor = 2, NegativeMinor = 3, NegativeMajor = 4;
@@ -86,15 +91,44 @@ public sealed class ForkPlaneEnergy(World world)
         p.Area = c.Area?.Id ?? 0;
         p.Major = energy == PositiveMajor;
         if (wasMajor && !p.Major) Fade(c);
-        if (element != ElementWater) Breathe(c);
+        bool elemental = element is >= ElementAir and <= ElementWater;
+        if (!elemental) Forget(c, SinceLocal, HurtLocal);
+        int hours = elemental ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), HoursColumn, 0)) : 0;
+        if (element != ElementWater || hours > 0) Breathe(c);
         if (element == 0 && energy == 0)
         {
             if (!wasMajor) _places.Remove(c.Id);
             return;
         }
         bool harmed = !Spared(c);
-        if (harmed) Element(c, element);
+        if (harmed && hours > 0) Endure(c, hours);
+        else if (harmed) Element(c, element);
         if (!c.IsDead) Energy(c, energy, harmed, arrived);
+    }
+
+    /// <summary>Elemental endurance: nothing for the race's hours, then 1 damage for every game hour more.</summary>
+    void Endure(Creature c, int hours)
+    {
+        int now = (int)WaterDependency.Hours(world);
+        var ints = c.Locals.Ints;
+        if (!ints.TryGetValue(SinceLocal, out int since))
+        {
+            ints[SinceLocal] = since = now;
+            ints[HurtLocal] = now + hours;
+            c.Locals.Touch(SinceLocal);
+            c.Locals.Touch(HurtLocal);
+        }
+        int charged = ints.GetValueOrDefault(HurtLocal, since + hours);
+        if (now <= charged) return;
+        ints[HurtLocal] = now;
+        c.Locals.Touch(HurtLocal);
+        if (HitPoints.Damage(world, c, GameObject.InvalidId, now - charged, CombatK.DamageMagical) > 0) Tell(c, "You have stayed too long on this elemental plane.");
+    }
+
+    static void Forget(Creature c, params string[] names)
+    {
+        foreach (var name in names)
+            if (c.Locals.Ints.Remove(name)) c.Locals.Touch(name);
     }
 
     bool Spared(Creature c)
