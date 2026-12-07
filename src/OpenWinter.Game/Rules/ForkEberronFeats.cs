@@ -144,6 +144,15 @@ public sealed class ForkExtraRings : IWorldSystem
     {
         foreach (var c in _w.AllObjects.OfType<Creature>().ToList())
         {
+            // Request 553: a creature that no longer has four arms puts the second pair's weapons away.
+            if (!c.IsDestroyed && c.Area != null && (c.Equipment.ContainsKey(EquipSlot.RightHand2) || c.Equipment.ContainsKey(EquipSlot.LeftHand2)) && !ForkArms.Four(_w, c))
+                foreach (int bit in new[] { EquipSlot.RightHand2, EquipSlot.LeftHand2 })
+                {
+                    if (!c.Equipment.TryGetValue(bit, out var weapon)) continue;
+                    if (_w.Inventory.Unequip(c, weapon, force: false)) { Tell(c, "Without four arms you can hold only two weapons: the weapon was put away."); continue; }
+                    _w.Inventory.Drop(weapon, new Location(c.Area.Id, c.Position, 0), c);
+                    Tell(c, "Without four arms you can hold only two weapons, and your pack is full: the weapon fell at your feet.");
+                }
             if (c.IsDestroyed || c.Area == null || !c.Equipment.ContainsKey(EquipSlot.LeftRing2) && !c.Equipment.ContainsKey(EquipSlot.RightRing2) || ForkEberronFeats.CanWearExtraRings(_w, c)) continue;
             foreach (int bit in new[] { EquipSlot.LeftRing2, EquipSlot.RightRing2 })
             {

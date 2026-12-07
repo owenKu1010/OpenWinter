@@ -168,6 +168,12 @@ public sealed partial class CreatureCombatRules
     {
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
+        // Request 553: three or more weapons (a four-armed creature): Multiweapon Fighting makes every attack -2, else the off-hand penalties of the first extra weapon.
+        if (Extras(c) is { Count: > 0 } extra && !a.CreatureWeapon && !a.Ranged)
+        {
+            if (ForkArms.Multiweapon(_w, c)) return -2;
+            off ??= extra[0];
+        }
         // Mind blades shaped as two and thrown with Multiple Throw: two weapons, the off hand's a short sword.
         bool pairedThrow = SoulknifeRules.PairedThrow(_w, c, main);
         if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;

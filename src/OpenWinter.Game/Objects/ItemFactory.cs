@@ -10,13 +10,14 @@ public static class EquipSlot
     public const int Head = 0x1, Chest = 0x2, Boots = 0x4, Arms = 0x8, RightHand = 0x10, LeftHand = 0x20, Cloak = 0x40,
         LeftRing = 0x80, RightRing = 0x100, Neck = 0x200, Belt = 0x400, Arrows = 0x800, Bullets = 0x1000, Bolts = 0x2000,
         CreatureLeft = 0x4000, CreatureRight = 0x8000, CreatureBite = 0x10000, CreatureArmour = 0x20000,
-        LeftRing2 = 0x40000, RightRing2 = 0x80000, ExtraRings = LeftRing2 | RightRing2;   // request 474: the third and fourth ring (slots 18 and 19), only for the Extra Rings feat
+        LeftRing2 = 0x40000, RightRing2 = 0x80000, ExtraRings = LeftRing2 | RightRing2,
+        RightHand2 = 0x100000, LeftHand2 = 0x200000, ExtraHands = RightHand2 | LeftHand2;   // request 553: the second pair of hands (slots 20 and 21), only for a creature with four arms   // request 474: the third and fourth ring (slots 18 and 19), only for the Extra Rings feat
 
     /// <summary>NWScript INVENTORY_SLOT_* index for a slot bit.</summary>
     public static int Index(int bit) => System.Numerics.BitOperations.TrailingZeroCount(bit);
     public static int Bit(int index) => 1 << index;
     /// <summary>A slot of clothing and gear (not a creature weapon or hide): the first 14 and the extra ring slots.</summary>
-    public static bool Worn(int bit) => Index(bit) < 14 || (bit & ExtraRings) != 0;
+    public static bool Worn(int bit) => Index(bit) < 14 || (bit & (ExtraRings | ExtraHands)) != 0;
 }
 
 /// <summary>Builds items from UTI-shaped GFF data.</summary>
