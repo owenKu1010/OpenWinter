@@ -98,5 +98,6 @@ public partial class Main
         GD.Print($"[verify] craftworld scale 200: raw {plainRaw} normally, paid {gold - maker.Gold}");
         locals.Remove(ForkCraftSwitches.Scale);
         win.Visible = false;
+        await VerifyCraftUse(world, maker);
     }
 }
