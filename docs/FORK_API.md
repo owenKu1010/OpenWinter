@@ -1816,7 +1816,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HOME_PLANE` | 生物，字符串：母位面名；没设＝`material`。脚本请用 `OW_HomePlane`／`OW_MakeHomePlane` |
 | `OW_PLANE_LAYER` | 区域，字符串：所在的层（如 `cania`）；层的特性先于位面的（`fork_plane_layers.2da`，再看内建的层）。见 `Rules/ForkPlanes.cs` |
 | `OW_PLANE_STABLE` | 区域或触发区，整数：混沌海的稳定处：没有随机元素，魔法不狂乱。见 `Rules/ForkPlaneHazards.cs` |
-| `OW_PLANE_TRAPPED` `OW_PLANE_TRAP_ON` `OW_PLANE_TRAP_HOURS` | 生物，引擎写：被缠住的位面（哈迪斯、极乐境，Special `trap`）；删掉 `OW_PLANE_TRAPPED` 就放开（祈愿术、神迹）；另两个是在该位面连续待的时数 |
+| `OW_PLANE_TRAPPED` `OW_PLANE_TRAP_ON` `OW_PLANE_TRAP_HOURS` | 生物，引擎写：被缠住的位面（哈迪斯、极乐境，Special `trap`）；删掉 `OW_PLANE_TRAPPED` 就放开；对它（或自己对自己）施放祈愿术、神迹引擎自己放开；另两个是在该位面连续待的时数 |
 | `OW_PLANE_SPIRE_MILES` | 区域，整数：离外域尖塔几英里；按距离压制魔法、500 英里内到不了星界（DMG 3.5 p.165） |
 | `OW_PLANE_ENC_CHANCE` `OW_PLANE_ENCOUNTERS` `OW_PLANE_ENC` | 模组整数：外层位面每小时出原住民的百分比（没设 10，≤0 关）；区域字符串：用哪几张表（abyssal、infernal、celestial、blessed，`;` 分隔）或 `none`；生物整数，引擎写：遭遇出来的。见 `Rules/ForkPlaneEncounters.cs` |
 | `OW_PLANE_PORTAL` `OW_PLANE_PORTAL_TO` `OW_PLANE_PORTAL_KEY` `OW_PLANE_STORE` | 摆设，字符串：被使用时送到该位面（高等异界传送式精准，带 15 米内同队玩家）、落在这个标签的入口、要带这个标签的物品才开；或打开这个标签的商店。之后照样跑 OnUsed。脚本 ActionUseObject 和玩家直接点（没有 OnUsed、没有对话也行）都生效（接口 266）。经典也有效。见 `Rules/ForkPlanePortals.cs` |
@@ -1824,6 +1824,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PLANE_STOCK` `OW_PLANE_STOCKED` | 商店，字符串：蓝图以 `;` 分隔，引擎各放一件、无限量，只放一次（整数 `OW_PLANE_STOCKED`）。位面商人卖位面材料、门钥用。经典也有效。见 `ForkPlanePortals.Stock` |
 | `OW_SIGIL` | 区域，整数：这张区域是印记城（`zh_planes.hak` 的 `owp_sigil`、`owp_sig_*`、`owp_sigf_*`、`owp_sigilinn` 都带）。封城：任何异界旅行（异界传送、传送门术、`ForkPlanes.Travel` 不带 Portal 旗标）进不来也出不去，连 IgnoreAnchor 也不行，只有门（`PlaneTravelFlags.Portal`）；城里传送照常。信仰含“Lady of Pain／痛苦女士”的生物在城里被剥皮（死）。经典也有效。见 `Rules/ForkSigil.cs` |
 | `OW_SIGIL_DABUS` | 生物，整数：达布斯。在印记城里攻击或伤害它的人被丢进迷宫。伤害印记城里带 `OW_PLANE_PORTAL` 的摆设同样。见 `ForkSigil.Step` |
+| `OW_PLANE_UNBIND` | 摆设，整数＝价钱（金币）：被使用时替被哈迪斯、极乐境缠住的使用者买一发祈愿术（付钱、放开）。没人主持的单人游戏靠它脱身。经典也有效。见 `Rules/ForkPlanePortals.cs` |
+| `OW_SIGIL_EXIT` `OW_SIGIL_TRIES` | 生物，引擎写：迷宫里出口藏的位置、检定失败次数。玩家走到出口 4 米内过智力检定 DC 20（每失败一次 +2），过了就出迷宫，没过出口换地方。见 `Rules/ForkSigil.cs` |
 | `OW_SIGIL_MAZE` `OW_SIGIL_FREE` | 生物，整数（脚本写）：`OW_SIGIL_MAZE` 把印记城里的这个生物丢进迷宫；`OW_SIGIL_FREE` 把迷宫里的放回印记城入口（`owp_sigil` 的 `OW_SIGIL_ENTRY`）。在迷宫里施放 spells.2da 标签为 Wish／Miracle 的法术也放出来。引擎在生物身上记 `OW_SIGIL_MAZED`＝迷宫区域编号 |
 | `OW_SIGIL_MAZE_AREA` | 区域，整数：痛苦女士的迷宫。每次照蓝图 `owp_sig_maze` 另建一张（CreateArea），只关一人，放出后空了就拆掉；也带 `PRC_DISABLE_TELEPORTATION_IN_AREA`=3。见 `ForkSigil.Maze` |
 | `OW_UNTIL_REST_` | 前缀：这样命名的整数变量在休息时自动清掉 |

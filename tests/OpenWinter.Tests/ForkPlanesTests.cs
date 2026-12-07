@@ -217,6 +217,8 @@ public class ForkPlanesTests
         var rm = new ResMan(TestData.Paths);
         rm.AddBaseGame(includeUserOverride: false);
         rm.AddFirst(new ErfSource(PlaneHak));
+        string tiles = Path.Combine(Path.GetDirectoryName(PlaneHak)!, "plane_tiles.hak");   // the wards' and mazes' tilesets
+        if (File.Exists(tiles)) rm.AddFirst(new ErfSource(tiles));
         var w = new World(rm);
         Add(w, "town");
         var outlands = ForkPlanes.Ensure(w, "outlands")!;
@@ -311,6 +313,15 @@ public class ForkPlanesTests
         Assert.Equal("owp_sig_maze", maze.SourceResRef);
         Assert.Equal(PlaneTravelResult.Blocked, ForkPlanes.Travel(w, c, "baator"));
         Assert.Same(maze, ForkSigil.Maze(w, c));                                            // no second maze
+        if (maze.Walkmesh.HighestGround(c.Position.X, c.Position.Y) != null)                  // with the tilesets there
+        {
+            Assert.False(ForkSigil.Seek(w, c, _ => 1));                                     // the way out is hidden first
+            var exit = c.Locals.Locations[ForkSigil.ExitLocal];                             // on ground he can walk to, away from him
+            Assert.Equal(maze.Id, exit.Area);
+            Assert.NotNull(maze.MovementPathfinder.FindPath(c.Position, exit.Position));
+            Assert.True(Vector3.Distance(c.Position, exit.Position) > ForkSigil.ExitReach);
+            c.Locals.Locations[ForkSigil.ExitLocal] = c.Location;
+        }
         c.Locals.Ints[ForkSigil.FreeLocal] = 1;
         ForkSigil.Step(w);
         Assert.Same(sigil, c.Area);

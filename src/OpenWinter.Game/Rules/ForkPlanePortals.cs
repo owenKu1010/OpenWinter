@@ -17,6 +17,8 @@ namespace OpenWinter.Game.Rules;
 /// as Sigil can be reached only by its portals, not by plane shift (its waypoints need not be plane entries).</item>
 /// <item>local string OW_PLANE_STORE = a store's tag: opens that store (the nearest of the tag, in the same area first)
 /// to a player, as a merchant does.</item>
+/// <item>local int OW_PLANE_UNBIND = a price in gold: a spellcasting service (PH p.132: caster level x spell level x 10 gp,
+/// and 5 gp a point of the XP the spell costs) that casts wish for one bound to Hades or Elysium, taking the price.</item>
 /// </list>
 /// Either way the placeable's OnUsed runs after, as for any placeable.
 /// A store with the local string OW_PLANE_STOCK (blueprints with ";" between) is given one of each, in unlimited number,
@@ -26,6 +28,7 @@ public static class ForkPlanePortals
 {
     public const string PortalLocal = "OW_PLANE_PORTAL", ToLocal = "OW_PLANE_PORTAL_TO", KeyLocal = "OW_PLANE_PORTAL_KEY",
         AreaLocal = "OW_PLANE_PORTAL_AREA";
+    public const string UnbindLocal = "OW_PLANE_UNBIND";
     public const string StoreLocal = "OW_PLANE_STORE", StockLocal = "OW_PLANE_STOCK", StockedLocal = "OW_PLANE_STOCKED";
     /// <summary>How near a party's players must be to go through with the one who uses the portal (metres).</summary>
     public const float Reach = 15f;
@@ -36,6 +39,11 @@ public static class ForkPlanePortals
         if (p.Locals.Strings.GetValueOrDefault(StoreLocal) is { Length: > 0 } storeTag)
         {
             if (by.IsPC && Store(w, p, storeTag) is { } store) w.Inventory.OpenStore(store, by, 0, 0);
+            return true;
+        }
+        if (p.Locals.Ints.GetValueOrDefault(UnbindLocal) is > 0 and var price)
+        {
+            Unbind(w, by, price);
             return true;
         }
         if (p.Locals.Strings.GetValueOrDefault(PortalLocal) is not { Length: > 0 } plane) return false;
@@ -70,6 +78,18 @@ public static class ForkPlanePortals
             case PlaneTravelResult.NoSuchPlace: Tell(w, by, "The portal leads nowhere."); break;
         }
         return true;
+    }
+
+    /// <summary>A bought wish for one a plane holds: pays the price and frees; says why not.</summary>
+    static void Unbind(World w, Creature by, int price)
+    {
+        if (ForkPlaneHazards.TrappedOn(by) == null) Tell(w, by, "Nothing holds you here: there is nothing to undo.");
+        else if (by.Gold < price) Tell(w, by, "You do not have the gold a wish costs.");
+        else if (w.Inventory.ChangeGold(by, -price))
+        {
+            ForkPlaneHazards.Free(by);
+            Tell(w, by, "The plane's hold on you is broken: you remember who you were.");
+        }
     }
 
     /// <summary>The module's area made from the blueprint, made now if there is none; null when the blueprint isn't there.</summary>

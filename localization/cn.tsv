@@ -5231,3 +5231,8 @@ To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, L
 Scroll down for more ▼	往下滚动看更多 ▼
 The module could not be started: {0}	模组启动失败：{0}（详细内容记在 godot.log）
 The game's files were not found at "{0}". Set gameRoot in config\local.json to the folder that holds the game's data folder.	找不到游戏文件（现在的路径："{0}"）。请在 config\local.json 里把 gameRoot 设为含有游戏 data 文件夹的路径，例如 "D:/Games/Neverwinter Nights"。
+The plane's hold on you is broken: you remember who you were.	位面对你的束缚解开了：你想起了自己是谁。
+Nothing holds you here: there is nothing to undo.	没有什么缠着你：没有需要解开的东西。
+Every maze has a seam somewhere. Search the alleys for the way out.	每座迷宫总有一处缝隙。到小巷里找出路吧。
+You lose the seam: the walls close, and the way out is now somewhere else.	缝隙从你手边溜走了：墙壁合拢，出口换到了别处。
+You do not have the gold a wish costs.	你付不起一发祈愿术的价钱。
