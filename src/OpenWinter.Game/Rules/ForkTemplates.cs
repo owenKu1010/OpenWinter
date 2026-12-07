@@ -389,7 +389,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
-            if (List(Cell(w, row, "Feats")).Any(s => int.TryParse(s, out int own) && own == feat)) return false;
+            if (List(Cell(w, row, "Feats")).Concat(List(Cell(w, row, "StripKeep"))).Any(s => int.TryParse(s, out int own) && own == feat)) return false;   // StripKeep: request 663
             kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
             for (int r = 0; r < kinds.RowCount; r++)
                 if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;
@@ -798,6 +798,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
         // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
         if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
+        // NatACMul (request 663): the base natural armour counts that percent, rounded down
+        if (Int(w, row, "NatACMul") is > 0 and < 100 and var part && c.NaturalAC > 0 && Int(w, row, "NatACClear") != 1)
+            New("AC_DECREASE", c.NaturalAC - c.NaturalAC * part / 100, NwRules.AcNatural);
         if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
         int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);

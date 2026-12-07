@@ -7897,6 +7897,35 @@ int OW_SlaMetaLeft(object oCreature, int nFeat)
 }
 
 // Request 634: a feat taken several times has a slot for each time, each with its own ability and its own uses. How many slots oCreature has for nFeat (0 without it). ApiLevel 342.
+// Request 604: asks the player to set up a sun-and-moon slot; 1 when the window was shown.
+int OW_SunMoonAsk(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_OpenWinter", "SunMoonAsk");
+    return NWNXPopInt();
+}
+
+// Request 604: sets it without asking (both spells from the book, of that spell level); 1 when set.
+int OW_SunMoonSet(object oCreature, int nClass, int nLevel, int nSlot, int nSun, int nMoon)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nLevel);
+    NWNXPushInt(nSlot);
+    NWNXPushInt(nSun);
+    NWNXPushInt(nMoon);
+    NWNXCall("NWNX_OpenWinter", "SunMoonSet");
+    return NWNXPopInt();
+}
+
+// Request 604: the transmutable memory windows (call it from the feat's spell, so its uses give once a day); 1 when shown.
+int OW_TransmuteMemory(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_OpenWinter", "TransmuteMemoryAsk");
+    return NWNXPopInt();
+}
+
 int OW_SlaMetaSlots(object oCreature, int nFeat)
 {
     NWNXPushObject(oCreature);
