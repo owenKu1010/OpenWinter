@@ -10715,7 +10715,6 @@ aura:north-east	东北
 aura:north-west	西北
 aura:south-west	西南
 aura:south-east	东南
-Aim	点选施放
 Then click a creature, an object or a spot on the ground; right click cancels.	接着点一个生物、物件或地面位置；右键取消。
 Cancelled.	已取消。
 Vehicle stops	载具停靠点
