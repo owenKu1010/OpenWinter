@@ -540,4 +540,13 @@ public class ItemEnchantingTests
         Assert.Contains("Choose the rune circle to make.", RuneCircleMaking.Evaluate(w, maker, "").Problems);
         Assert.Empty(RuneCircleMaking.Rings(w));
     }
+
+    [Fact]
+    public void BindingAnElementalNeedsAnItemAndAProperty()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("The item has to be yours.", ElementBindMaking.Evaluate(w, maker, 0, "burningweapon").Problems);
+        Assert.Empty(ElementBindMaking.Properties(w));
+    }
 }

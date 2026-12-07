@@ -177,6 +177,7 @@ public sealed class ItemCreationJobs : IWorldSystem
         if (j.Kind == (int)CraftKind.PsionicItem) { PsionicItemMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.MinorSchema) { MinorSchemaMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Relic) { RelicMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.ElementBind) { ElementBindMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.RuneCircle) { RuneCircleMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.RelicDesign) { RelicDesign.Finish(_world, maker, j); return; }
         var made = _world.Inventory.CreateOn(j.Resref, maker, 1, "");

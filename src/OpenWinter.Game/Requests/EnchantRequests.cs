@@ -319,6 +319,36 @@ static class EnchantRequests
         if (RuneCircleMaking.Begin(r.World, r.Player, r.Str("ring"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ bind elemental
+
+    [ClientRequest("bind-open")]
+    static void BindOpen(Request r)
+    {
+        var w = r.World;
+        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
+        w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
+    }
+
+    [ClientRequest("bind-quote")]
+    static void BindQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ElementBindMaking.Evaluate(w, r.Player, (uint)r.Int("item", 0), r.Str("prop"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = plan.MasterworkGold, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("bind-start")]
+    static void BindStart(Request r)
+    {
+        if (ElementBindMaking.Begin(r.World, r.Player, (uint)r.Int("item", 0), r.Str("prop"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
