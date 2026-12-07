@@ -77,7 +77,7 @@ public static class ForkSpellThematics
     /// <summary>Chooses the spell for its level. Null when done, else why not (player text).</summary>
     public static string? ChooseSpell(World w, Creature c, int spell)
     {
-        if (!Has(w, c)) return "你没有“招牌法术”专长。";
+        if (!Has(w, c)) return "你没有“法术专旨”专长。";
         var known = Known(w, c);
         for (int level = 0; level <= 9; level++)
         {
@@ -87,13 +87,13 @@ public static class ForkSpellThematics
             c.Locals.Touch(SpellLocal + level);
             return null;
         }
-        return known.Any(l => l.Contains(spell)) ? "这一环已经选定了招牌法术。" : "你不会这个法术。";
+        return known.Any(l => l.Contains(spell)) ? "这一环已经选定了专旨法术。" : "你不会这个法术。";
     }
 
     /// <summary>Chooses the look (a fork_spelltheme row; -1 none). Null when done, else why not.</summary>
     public static string? ChooseTheme(World w, Creature c, int row)
     {
-        if (!Has(w, c)) return "你没有“招牌法术”专长。";
+        if (!Has(w, c)) return "你没有“法术专旨”专长。";
         if (row >= 0 && w.Resources.TwoDA(Table).GetInt(row, "Vfx", -1) < 0) return "没有这种主题。";
         c.Locals.Ints[ThemeLocal] = Math.Max(0, row + 1);
         c.Locals.Touch(ThemeLocal);
