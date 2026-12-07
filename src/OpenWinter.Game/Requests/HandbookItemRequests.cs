@@ -72,7 +72,12 @@ public static class HandbookItemRequests
 
     /// <summary>The legacy champion exchanges an ability for good: {i, row}.</summary>
     [ClientRequest("legacy-swap")]
-    static void LegacySwap(Request r) => Answer(r, LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), r.Int("row", -1)));
+    static void LegacySwap(Request r)
+    {
+        int row = r.Int("row", -1);
+        bool works = LegacyAbilities.Read(r.World, row) is not { } a || LegacyDiscovery.Works(a.Kind, a.Param1);
+        Answer(r, works ? LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), row) : "Something it needs isn't in the game yet.");
+    }
 
     /// <summary>The legacy champion gives an ability one more use a day for good: {i}.</summary>
     [ClientRequest("legacy-extra")]

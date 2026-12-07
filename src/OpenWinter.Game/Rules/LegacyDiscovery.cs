@@ -94,6 +94,12 @@ public static class LegacyDiscovery
 
     static string Plain(string label) => new(label.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
+    /// <summary>
+    /// Whether something carries the ability out. A SCRIPT row only fires <see cref="LegacyAbilities.Event"/>, which nothing answers yet,
+    /// except the codes the engine does itself: those stay listed and can't be chosen.
+    /// </summary>
+    public static bool Works(string kind, string param) => kind != "SCRIPT" || param == "speed";
+
     public static List<Ability> Abilities(World w)
     {
         var list = new List<Ability>();
@@ -108,7 +114,7 @@ public static class LegacyDiscovery
                 if (label.Length == 0 || letter.Length != 1) continue;
                 string param = Cell(t, r, "Param1");
                 list.Add(new Ability(r, label, Cell(t, r, "Name") is { Length: > 0 } n ? n : label, char.ToUpperInvariant(letter[0]), kind, param,
-                    t.GetInt(r, "CL", 0), Cell(t, r, "Desc"), kind != "SPELL" || labels.Contains(Plain(param))));
+                    t.GetInt(r, "CL", 0), Cell(t, r, "Desc"), kind == "SPELL" ? labels.Contains(Plain(param)) : Works(kind, param)));
             }
         }
         catch (Exception) { list.Clear(); }
