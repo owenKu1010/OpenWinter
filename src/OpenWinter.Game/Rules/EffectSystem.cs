@@ -320,6 +320,7 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] -= less;
             if (e.Ints[1] <= 0) return false;
         }
+        e.Ints[1] = ForkTemplateWards.ConDamage(_world, c, e);   // request 719
         if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
         ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
             .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);

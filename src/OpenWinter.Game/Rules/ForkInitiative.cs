@@ -39,7 +39,8 @@ public static class ForkInitiative
     /// <summary>What the creature's initiative bonus effects add up to.</summary>
     public static int Bonus(World w, GameObject c)
     {
-        if (c.Effects.Count == 0) return 0;
+        int soul = c is Objects.Creature quick ? 2 * ForkIncarnum.SoulSpeedPoints(quick) : 0;   // request 719
+        if (c.Effects.Count == 0) return soul;
         var k = EffectConstants.Of(w);
         double now = w.RuleTime;
         int total = 0;
@@ -51,7 +52,7 @@ public static class ForkInitiative
             if (bonus < 0 || type is Untyped or Circumstance) total += bonus;
             else best[type] = Math.Max(best.GetValueOrDefault(type), bonus);
         }
-        return total + best.Values.Sum();
+        return soul + total + best.Values.Sum();
     }
 
     /// <summary>EffectInitiative (push the bonus, the type; pops OW_YES, then the effect).</summary>

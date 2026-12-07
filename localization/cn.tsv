@@ -11142,3 +11142,11 @@ Creature type: {0}	生物类型：{0}
 Armor class: {0}	防御等级：{0}
 Water route	水路停靠点
 Rail station	铁路车站
+
+# ---- 模版的戒备与活化咒语（需求 719）----
+The mind you touched wounds your own.	你触及的心灵反过来伤了你。
+The mind you touched taints you: {0}.	你触及的心灵污染了你：{0} 点污化。
+Someone sought you with a divination: {0}, in {1}.	有人用预言术寻找你：{0}，位于{1}。
+The next area spell you cast will come alive.	你下一个范围法术会活过来。
+Only an area or effect spell can come alive.	只有范围或效果法术能活化。
+Soul Speed	魂能速度

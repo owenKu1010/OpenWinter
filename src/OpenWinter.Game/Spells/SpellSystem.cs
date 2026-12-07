@@ -120,6 +120,8 @@ public sealed partial class SpellSystem : IWorldSystem
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
         if (Rules.LegacyAbilities.Stores(_world, caster, info, item)) return;   // request 718
+        if (Rules.ForkLivingSpell.Takes(_world, caster, info, item)) return;    // request 719
+        Rules.ForkTemplateWards.Targeted(_world, caster, info);                  // request 719: a guarded mind
         // Request 661: Alter Self and the like under the new change of shape.
         if (caster is Creature changing && impactScript == null
             && Requests.ForkShiftRequests.Spell(_world, changing, info.SpellId, Math.Max(1, info.CasterLevel))) return;

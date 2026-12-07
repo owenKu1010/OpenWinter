@@ -64,7 +64,8 @@ public static class ForkNondetection
     {
         if (school != Spells.SpellTable.SchoolDivination) return false;
         if (ForkDivinationWard.IsWarded(w, target) && (caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster) != target) return true;   // request 432
-        int dc = target is Creature c ? Difficulty(w, c) : Difficulty(target);
+        if (ForkTemplateWards.Hidden(w, target, caster is AreaOfEffect seeking ? w.Get(seeking.Creator) : caster)) return true;   // request 719
+        int dc = target is Creature c ? Math.Max(Difficulty(w, c), ForkTemplateWards.MindLock(w, c)) : Difficulty(target);
         if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         if (by == target) return false;                         // its own divinations

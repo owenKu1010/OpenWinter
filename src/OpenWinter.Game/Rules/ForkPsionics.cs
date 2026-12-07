@@ -552,7 +552,8 @@ public static class ForkPsionics
         var feats = w.Resources.TwoDA("fork_psifeats");
         for (int row = 0; row < feats.RowCount; row++)
             if (feats.GetInt(row, "Feat", -1) is int feat and >= 0 && CreatureRules.OwnsFeat(w, c, feat)) total += feats.GetInt(row, "Points");
-        return Math.Max(0, total + c.Locals.Ints.GetValueOrDefault(LocalBonus));
+        // request 719: OW_PP_BONUS (a template's) is power points here too, so its bearer is a psionic creature (XPH)
+        return Math.Max(0, total + c.Locals.Ints.GetValueOrDefault(LocalBonus) + c.Locals.Ints.GetValueOrDefault(PrcPsionics.BonusPointsLocal));
     }
 
     /// <summary>

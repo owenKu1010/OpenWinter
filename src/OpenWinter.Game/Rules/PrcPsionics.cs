@@ -149,7 +149,8 @@ public static class PrcPsionics
     }
 
     public static bool IsPsionicCharacter(World w, Creature c) =>
-        Classes.Any(k => CreatureRules.ClassLevel(c, k) > 0)
+        ForkPsionics.IsPsionic(w, c) || c.Locals.Ints.GetValueOrDefault(BonusPointsLocal) > 0
+        || Classes.Any(k => CreatureRules.ClassLevel(c, k) > 0)
         || new[] { WildTalent, HiddenTalent, KalashtarPointsFeat, NaturalPsionic1, NaturalPsionic1 + 1, NaturalPsionic1 + 2 }
             .Concat(Enumerable.Range(25903, 44)) // the hidden talents, one per power
             .Any(f => CreatureRules.OwnsFeat(w, c, f));
