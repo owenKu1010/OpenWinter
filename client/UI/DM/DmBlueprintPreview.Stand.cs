@@ -64,7 +64,7 @@ public partial class DmBlueprintPreview
         int baseItem = uti != null ? (int)uti.GetInt("BaseItem") : -1;
         if (uti != null && baseItem == ArmorBase && Mannequin(uti) is { } look)
         {
-            ShowLook(look, "worn|" + resref);
+            ShowLook(look, "worn|" + resref, standing: true); // a body seen from above is a head and shoulders
             if (HasModel) return true;
         }
         if (!string.IsNullOrEmpty(resref) && StandIns.TryGetValue(resref, out var si)

@@ -204,7 +204,7 @@ public partial class DmBlueprintPreview : VBoxContainer
     }
 
     /// <summary>A creature by its look alone (no blueprint), e.g. an appearance.2da row.</summary>
-    public void ShowLook(Appearance look, string key)
+    public void ShowLook(Appearance look, string key, bool standing = false)
     {
         if (key == _shown) return;
         Clear();
@@ -212,7 +212,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         if (PartBasedBuilder.Build(look, _content) is not { } data) return;
         var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
         _pivot.AddChild(built.Root);
-        Frame(built.Root);
+        Frame(built.Root, standing);
     }
 
     public void Clear()
