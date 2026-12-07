@@ -34,6 +34,6 @@ public static class ForkTruenameCall
             Scripting.Functions.CommandFunctions.JumpToPoint(w, truenamer, caller.Location);
         }
         if (!truenamer.HasPlayer) { Go(); return true; }
-        return ForkPrompt.Choose(w, truenamer, $"{who} speaks your truename. Go to them?", ["Go", "Stay"], i => { if (i == 0) Go(); });
+        return ForkPrompt.Choose(w, truenamer, $"{who} speaks your truename. Go to them?", ["Go", "Stay here"], i => { if (i == 0) Go(); });
     }
 }
