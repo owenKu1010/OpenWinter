@@ -36,7 +36,7 @@ public sealed class ChargenModel
     /// with what each gives, its level adjustment and the races that may take it. Empty unless the tabletop template
     /// rules are played — under the classic rules the list is PRC8's own templates.2da (label is the row number, PrcLabel its name there).
     /// </summary>
-    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes, string[] Align, string ForceAlign, string PrcLabel = "");
+    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes, string[] Align, string ForceAlign, string PrcLabel = "", string Category = "", bool Partial = false);
     public readonly List<TemplateEntry> Templates = new();
     readonly JsonDocument _doc;
 
@@ -113,7 +113,8 @@ public sealed class ChargenModel
                 m.Templates.Add(new TemplateEntry(
                     S(t, "label"), S(t, "name"), S(t, "description"),
                     t.TryGetProperty("la", out var la) && la.ValueKind == JsonValueKind.Number ? la.GetInt32() : 0,
-                    Strs(t, "races"), Strs(t, "excludes"), Strs(t, "align"), S(t, "forceAlign"), S(t, "prcLabel")));
+                    Strs(t, "races"), Strs(t, "excludes"), Strs(t, "align"), S(t, "forceAlign"), S(t, "prcLabel"),
+                    S(t, "category"), t.TryGetProperty("partial", out var part) && part.ValueKind == JsonValueKind.True));   // request 782
         return m;
     }
 

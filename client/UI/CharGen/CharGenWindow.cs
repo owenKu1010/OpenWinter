@@ -619,6 +619,7 @@ public partial class CharGenWindow : UiTheme.Window
     /// <summary>Classic rules: what the server said about each PRC template for the race, alignment and class chosen so far (label to can-take and why not).</summary>
     readonly Dictionary<string, (bool Ok, string Why)> _prcTake = new();
     string _prcAsked = "";
+    string _templateCategory = "";   // request 782: the tab the template list is on ("" all)
 
     void RenderTemplate()
     {
@@ -641,6 +642,11 @@ public partial class CharGenWindow : UiTheme.Window
         intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         intro.CustomMinimumSize = new Vector2(0, 0);
         column.AddChild(intro);
+        // request 782: a tab for each category the table names; none, and the list is as it was.
+        var categories = m.Templates.Select(t => t.Category).Where(c => c.Length > 0).Distinct().ToList();
+        if (!categories.Contains(_templateCategory)) _templateCategory = "";
+        if (categories.Count > 0)
+            column.AddChild(TemplateGuideNotice.CategoryBar(categories, _templateCategory, c => { _templateCategory = c; Callable.From(Render).CallDeferred(); }));
         column.AddChild(scroll);
         _f.Content.AddChild(column);
         string race = RaceLabelOf(_n.Race);
@@ -656,13 +662,17 @@ public partial class CharGenWindow : UiTheme.Window
             card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 92);
+            // a template taken keeps its description up even while another category is shown
+            if (_templateCategory.Length > 0 && t.Category != _templateCategory) { card.Free(); if (chosen) ShowTemplate(t); continue; }
             var chips = Ui.HBox(6);
             chips.MouseFilter = MouseFilterEnum.Ignore;
+            if (t.Partial) chips.AddChild(Chip.Create(UiLanguage.T("Partly missing"), Palette.Warning, tooltip: UiLanguage.T("Some of what this template gives isn't in the game yet; its description says which.")));
             if (refused) chips.AddChild(Chip.Create(refusal.Length > 0 ? refusal : UiLanguage.T("Not allowed for this character"), Palette.Danger));
             else if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
             else if (clashes) chips.AddChild(Chip.Create(UiLanguage.T("Conflicts with a template you took"), Palette.Danger));
             else if (chosen) chips.AddChild(Chip.Create(UiLanguage.T("Taken"), Palette.Success));
-            if (chips.GetChildCount() > 0)
+            if (chips.GetChildCount() == 0) chips.Free();
+            else
             {
                 card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
                 card.Body.AddChild(chips);

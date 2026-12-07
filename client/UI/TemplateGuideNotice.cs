@@ -17,6 +17,25 @@ public partial class TemplateGuideNotice : PanelContainer
     /// <summary>F8-82: where the host switch and a pick are sent; null (a capture without a server) shows the list only.</summary>
     ClientSession? _session;
     VBoxContainer? _list;
+    string _category = "";   // request 782
+
+    /// <summary>Request 782: "All" and a pill for each category, wrapping onto more lines; <paramref name="pick"/> gets "" for all.</summary>
+    public static Control CategoryBar(IReadOnlyList<string> categories, string current, Action<string> pick)
+    {
+        var bar = new HFlowContainer { Name = "TemplateCategories", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        bar.AddThemeConstantOverride("h_separation", 6);
+        bar.AddThemeConstantOverride("v_separation", 6);
+        foreach (var category in categories.Prepend(""))
+        {
+            var pill = new PillTabs();
+            pill.Add(category.Length == 0 ? UiLanguage.T("All") : category);
+            if (category == current) pill.Select(0, notify: false);
+            string chosen = category;
+            pill.Changed += _ => pick(chosen);
+            bar.AddChild(pill);
+        }
+        return bar;
+    }
 
     public static void Show(Node over, ClientSession? session = null)
     {
@@ -111,6 +130,15 @@ public partial class TemplateGuideNotice : PanelContainer
         }
         var all = info?.Catalog ?? [];
         if (all.Count == 0) list.AddChild(Ui.Text(UiLanguage.T("This game doesn't play the tabletop templates."), Ui.TextStyle.Secondary, Palette.TextSecondary));
+        var categories = all.Select(t => t.Category).Where(c => c.Length > 0).Distinct().ToList();
+        if (categories.Count > 0)
+        {
+            if (!categories.Contains(_category)) _category = "";
+            var bar = CategoryBar(categories, _category, c => { _category = c; Refill(); });
+            bar.CustomMinimumSize = new Vector2(Wide - 64, 0);
+            list.AddChild(bar);
+            if (_category.Length > 0) all = all.Where(t => t.Category == _category).ToList();
+        }
         foreach (var (kind, heading) in new[] { (1, "Inherited templates: chosen at character creation only, a made character can't add one"), (2, "Acquired templates"), (3, "Templates from events") })
         {
             var here = all.Where(t => (t.Kind is 1 or 2 ? t.Kind : 3) == kind).ToList();
@@ -119,6 +147,7 @@ public partial class TemplateGuideNotice : PanelContainer
             foreach (var t in here)
             {
                 string name = t.La != 0 ? UiLanguage.F("{0} (LA {1:+0;-0})", t.Name, t.La) : t.Name;
+                if (t.Partial) name += "【" + UiLanguage.T("Partly missing") + "】";
                 var row = Ui.Text(name + (How(t) is { Length: > 0 } how ? " — " + how : "") + (Can(t) is { Length: > 0 } can ? " " + can : ""), Ui.TextStyle.Secondary,
                     t.Can == -2 ? Palette.AccentBright : t.Can == 1 && t.Kind != 1 ? Palette.Text : Palette.TextSecondary);
                 row.AutowrapMode = TextServer.AutowrapMode.WordSmart;

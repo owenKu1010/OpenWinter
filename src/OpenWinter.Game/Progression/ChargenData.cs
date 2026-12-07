@@ -49,6 +49,8 @@ public static class ChargenData
                 excludes = Split(t.Get(r, "Excludes")),
                 align = Split(t.Get(r, "Align")).Where(x => x != "****").ToArray(),
                 forceAlign = t.Get(r, "ForceAlign").Trim() is var fa && fa != "****" ? fa : "",
+                category = Rules.ForkTemplates.Category(w, r),   // request 782
+                partial = Rules.ForkTemplates.Partial(w, r),
             });
         }
         return list.ToArray();
