@@ -456,6 +456,19 @@ public static partial class ProgressionRules
             fail($"requires a level of {ClassName(w, NwRules.ClassSorcerer)} or {FeatName(w, FeatDragontouched)}.");
     }
 
+    /// <summary>
+    /// PRC8's sudden metamagic (2830 Empower, 2831 Extend, 2832 Maximize, 2833 Widen), which the war mage is given, and our
+    /// rows for the same feats: where a feat asks for ours (Sudden Quicken's six), PRC8's counts.
+    /// </summary>
+    static bool HasPrcTwin(ICollection<int> have, int ours) => ours switch
+    {
+        27440 => have.Contains(2830),
+        27442 => have.Contains(2831),
+        27441 => have.Contains(2832),
+        27447 => have.Contains(2833),
+        _ => false,
+    };
+
     /// <summary>feat.2da column ForkExclusive (request 637 item 1): a group name; a creature may have only one feat of a group (CM heritage feats). Feats that ask for one of them are taken as usual.</summary>
     public const string ExclusiveColumn = "ForkExclusive";
 
@@ -510,7 +523,7 @@ public static partial class ProgressionRules
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p) && !Rules.ForkFeatTables.StandsFor(w, have, p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
         foreach (var part in t.Get(feat, "ForkAllFeats").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            if (int.TryParse(part, out int need) && !have.Contains(need) && !Rules.ForkFeatTables.StandsFor(w, have, need)) Fail($"requires {FeatName(w, need)}.");
+            if (int.TryParse(part, out int need) && !have.Contains(need) && !Rules.ForkFeatTables.StandsFor(w, have, need) && !HasPrcTwin(have, need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         // request 736: fork columns for "any N of these feats" ("29;27440;..."; ForkAnyCount, 1 when empty), more than OrReqFeat's five.
