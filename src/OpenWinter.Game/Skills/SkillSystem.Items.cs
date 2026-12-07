@@ -87,6 +87,8 @@ public sealed partial class SkillSystem
     /// </summary>
     /// <summary>Item local int: the Lore DC to identify this item by a skill check (request 568).</summary>
     public const string LoreDcLocal = "OW_LORE_DC";
+    /// <summary>Item int OW_LORE_TRIED_&lt;creature id&gt;: that creature's Lore bonus when a Lore-DC try failed; it tries again only with a higher bonus.</summary>
+    public const string LoreTriedLocal = "OW_LORE_TRIED_";
 
     public bool TryIdentify(Creature c, Item item)
     {
@@ -100,7 +102,16 @@ public sealed partial class SkillSystem
         if (dc > 0)
         {
             if (OpenWinter.Game.Rules.ForkRelic.IsRelic(item) && OpenWinter.Game.Rules.ForkRelic.Worships(_world, c, item)) dc -= 5;
-            if (Bonus(c, SkillIds.Lore) + Dice(20) < dc) return false;
+            // A failed try is kept on the item per creature: no new try until that creature's Lore bonus has risen (PHB: retry only after a skill rank gained).
+            int lore = Bonus(c, SkillIds.Lore);
+            string tried = LoreTriedLocal + c.Id;
+            if (item.Locals.Ints.TryGetValue(tried, out int was) && lore <= was) return false;
+            if (lore + Dice(20) < dc)
+            {
+                item.Locals.Ints[tried] = lore;
+                item.Locals.Touch(tried);
+                return false;
+            }
         }
         else if (ItemValue(item) > LoreLimit(c)) return false;
         item.Identified = true;

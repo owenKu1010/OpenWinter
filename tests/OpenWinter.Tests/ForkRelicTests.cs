@@ -120,4 +120,25 @@ public class ForkRelicTests
         pc.Equipment.Remove(EquipSlot.Arms);
         Assert.Equal(4, ForkRelicEffects.AbilityLevel(w, pc, NwRules.ClassMonk));          // not worn
     }
+
+    [DataFact]
+    public void AFailedLoreTryOnAnItemWithADcWaitsForABetterBonus()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Lorer");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var item = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        item.Identified = false;
+        item.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.LoreDcLocal] = 200;     // never made
+        var skills = w.System<OpenWinter.Game.Skills.SkillSystem>();
+        pc.Skills[OpenWinter.Game.Skills.SkillIds.Lore] = 3;
+        Assert.False(skills.TryIdentify(pc, item));
+        int tried = item.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.LoreTriedLocal + pc.Id];
+        Assert.Equal(skills.Bonus(pc, OpenWinter.Game.Skills.SkillIds.Lore), tried);
+        item.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.LoreDcLocal] = 1;       // an easy one now: still waits, no new try
+        Assert.False(skills.TryIdentify(pc, item));
+        pc.Skills[OpenWinter.Game.Skills.SkillIds.Lore] = 12;                       // a better bonus: tries again
+        Assert.True(skills.TryIdentify(pc, item));
+    }
 }

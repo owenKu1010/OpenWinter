@@ -2363,6 +2363,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ELEMBOUND` | 需求 582：物品字符串，元素束缚的属性 Label（fork_elembound），见 ApiLevel 301 行 |
 | `OW_HARVESTED` `OW_DRAGON_ENERGY` `OW_DRAGON_KIND` `OW_NONMAGIC` | 需求 584：龙尸整数 OW_HARVESTED（采过了）、龙尸／龙部位字符串 OW_DRAGON_ENERGY（吐息能量）与 OW_DRAGON_KIND（哪种龙）、物品整数 OW_NONMAGIC（非魔法，不受反魔法场影响）；见 ApiLevel 300 行 |
 | `OW_RELIC` `OW_RELIC_DEITY` `OW_RELIC_TIER_OPEN` `OW_RELIC_SLOT`（接 1／2） `OW_RELIC_MINHD`（接 1／2） `OW_RELIC_EFFECT`（接 1／2／3） `OW_RELIC_EFFECT1` `OW_RELIC_EFFECT2` `OW_RELIC_EFFECT3` `OW_RELIC_SLOT1` `OW_RELIC_SLOT2` `OW_RELIC_MINHD1` `OW_RELIC_MINHD2` `OW_RELIC_BASE` `OW_RELIC_T1` `OW_RELIC_T2` `OW_RELIC_RESERVE` `OW_ON_RELIC_CHANGE` `OW_LORE_DC` `OW_TB_DAY` `OW_TRUE_BELIEVER` | 需求 568 圣物：见 ApiLevel 290 行（物品本地 OW_RELIC／OW_RELIC_DEITY／OW_RELIC_SLOTn／OW_RELIC_MINHDn／OW_LORE_DC；引擎写 OW_RELIC_TIER_OPEN；属性标签 OW_RELIC_BASE／OW_RELIC_T1／OW_RELIC_T2；生物本地字符串 OW_RELIC_RESERVE；事件 OW_ON_RELIC_CHANGE）|
+| `OW_LORE_TRIED_` | 物品（整数）：名字后接生物编号；有 OW_LORE_DC（含圣物 DC 20）的物品，那个生物鉴定失败时引擎记下它当时的鉴定（Lore）加值，之后加值没升过不准再试（PHB：技能等级提高才能重试）。只在有 DC 的路径 |
 | `OW_NAUSEATED` | **效果标签**：守护给的反胃（EFFECT_TYPE_DAZED）；带着它就不再做反胃豁免 |
 | `OW_ON_ATTACKED` | **事件**（不是变量）：`OW_ON_ATTACKED_BEFORE` 在桌面规则下攻击骰之前（OBJECT_SELF＝被攻击的目标，ATTACKER），`SkipEvent` 就让这一击失败；`OW_ON_ATTACKED_AFTER` 随后 |
 | `OW_ON_ALLY_ATTACKED` | **事件**：有人在桌面规则下攻击一个友军（攻击骰之前）时，对 60 尺内每个有 fork_reaction AllyAttacked 行的友军发出（OBJECT_SELF＝这个友军，带 ATTACKER、VICTIM）；脚本在这里用 OW_FreeAttack 或花直觉动作回应（需求 451，审判） |
