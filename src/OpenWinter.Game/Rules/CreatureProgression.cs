@@ -118,6 +118,13 @@ public static partial class CreatureRules
     {
         if (multiclassPenalty) amount = (int)decimal.Truncate(amount * MulticlassXPFactor(w, c));
         if (amount <= 0) return;
+        if (ForkResonance.Split(w, c, amount)) return;   // request 597 item 10: a group in psionic resonance shares it
+        AddXP(w, c, amount);
+    }
+
+    internal static void AddXP(World w, Creature c, int amount)
+    {
+        if (amount <= 0) return;
         long total = (long)c.Experience + amount;
         SetXP(w, c, (int)Math.Min(int.MaxValue, total));
     }

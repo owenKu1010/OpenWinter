@@ -7236,6 +7236,44 @@ void OW_DetectConeEnd(object oCaster)
     NWNXPopInt();
 }
 
+// Request 597 item 10 (psionic resonance, tabletop rules): oMember joins oLeader's group. The group moves at 10 feet; experience given to one of them is shared evenly.
+// Returns 1 joined. ApiLevel 327.
+int OW_ResonanceJoin(object oLeader, object oMember)
+{
+    NWNXPushObject(oLeader);
+    NWNXPushObject(oMember);
+    NWNXCall("NWNX_OpenWinter", "ResonanceJoin");
+    return NWNXPopInt();
+}
+
+// A member leaves of its own will (the leader leaving ends the group). Returns 1 if it was in a group.
+int OW_ResonanceLeave(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ResonanceLeave");
+    return NWNXPopInt();
+}
+
+// The leader of oCreature's group, OBJECT_INVALID when it is in none (a leader is its own leader).
+object OW_ResonanceLeader(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ResonanceLeader");
+    return NWNXPopObject();
+}
+
+// The leader moves up to nPoints of nAbility's damage (ABILITY_*) from oFrom to oTo, both in the group. Returns how many moved.
+int OW_ResonanceAssign(object oLeader, object oFrom, object oTo, int nAbility, int nPoints)
+{
+    NWNXPushObject(oLeader);
+    NWNXPushObject(oFrom);
+    NWNXPushObject(oTo);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "ResonanceAssign");
+    return NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
