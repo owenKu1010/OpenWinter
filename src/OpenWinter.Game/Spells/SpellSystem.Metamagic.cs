@@ -38,6 +38,7 @@ public sealed partial class SpellSystem
         public bool Empower, Chain, Critical;
         public uint EnergyOnly;            // request 624: the swap is for this creature only (0: all)
         public int Exalted;                // request 566: 1 Consecrate Spell, 2 Purify Spell
+        public int IgnoreResist;           // request 768: points of energy resistance this cast passes
         public bool? Saved;
         public double Until;
     }
@@ -48,12 +49,12 @@ public sealed partial class SpellSystem
     /// <summary>The spell the creature is casting right now (its impact script is running), or -1.</summary>
     public int RunningSpell(uint creator) => _running is { } now && now.Creator == creator ? now.Spell : -1;
 
-    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0)
+    public ImpactCtx? PushContext(uint creator, int spell, bool empower, bool critical = false, int exalted = 0, int ignoreResist = 0)
     {
         // A spell that starts over replaces what its last cast left, arcs included, even with nothing to put in place; an arc only its own.
         _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && (!ChainSecondary || c.Target == ChainTarget)));
-        if (!empower && !critical && exalted == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
-        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
+        if (!empower && !critical && exalted == 0 && ignoreResist == 0 && EnergyOverride == 0 && !ChainSecondary) return null;
+        var made = new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Critical = critical, Exalted = exalted, IgnoreResist = ignoreResist, Energy = EnergyOverride, EnergyOnly = EnergyOnly, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds };
         _ctx.Add(made);
         return made;
     }
@@ -66,6 +67,12 @@ public sealed partial class SpellSystem
         _ when c.Event.Values.TryGetValue(ScriptHost.CastKey, out var v) && v is ImpactCtx stored => stored,
         _ => c.World.System<SpellSystem>()._running is { } now && c.Event.Values.ContainsKey("SpellId") && now.Creator == c.SelfId && now.Spell == c.Event.Int("SpellId") ? now : null,
     };
+
+    /// <summary>The energy resistance the damage effect being applied passes (request 768 (1)); 0 outside one.</summary>
+    public int ResistPassing;
+
+    /// <summary>What the cast behind a damage effect passes: its own impact or what that left behind.</summary>
+    public int ResistPassedBy(Effect e, GameObject target) => e.SpellId >= 0 ? ContextFor(e, target)?.IgnoreResist ?? 0 : 0;
 
     ImpactCtx? ContextFor(Effect e, GameObject target) => e.Cast ?? ContextFor(e.Creator, e.SpellId, target.Id);
 

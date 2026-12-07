@@ -158,7 +158,7 @@ public sealed partial class SpellSystem : IWorldSystem
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         var outerCast = _running;
-        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full));
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full), info.IgnoreResist);
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try
         {
@@ -300,7 +300,7 @@ public sealed partial class SpellSystem : IWorldSystem
                 if (level <= Ruleset.Int(_world, DispelThresholds[i], DispelDefaults[i])) candidates.Add(DispelLadder[i]);
             foreach (int counter in candidates.Where(s => s >= 0).Distinct())
             {
-                var slot = SpellSlots.Find(_world, c, counter, SpellSlots.MetaAny, -1, 0, false);
+                var slot = SpellSlots.Find(_world, c, counter, SpellSlots.MetaAny, -1, 0, false) ?? SpellSlots.FindSummedCounter(_world, c, counter);
                 if (slot == null) continue;
                 SpellSlots.Spend(_world, c, slot);
                 cs.Countered = true;
