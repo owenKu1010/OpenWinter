@@ -3230,7 +3230,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
 | `OW_SMOKE` | 区域或触发区：烟雾（DMG p.304，PnP，归尘暴那一项）：每轮强韧 DC 15 起每次 +1，失败那轮呛咳（昏眩一轮），连续两轮起每轮 1d6 非致命伤；触发区 −1＝没有 |
 | `OW_QUICKSAND` | 区域或触发区：流沙（DMG p.88，PnP，归困难地形）：每轮游泳 DC 10，差 5 以上被拖到沙下（没有空气，走游泳窒息检定）；飞行、掘地、游泳、漂浮不受影响 |
-| `OW_LAVA` | 区域或触发区：熔岩（DMG p.304，PnP，归寒冷与炎热）：1 碰到每轮 2d6 火焰，2 泡在里面每轮 20d6；飞行、漂浮不受影响 |
+| `OW_LAVA` | 区域或触发区：熔岩（DMG p.304，PnP，归寒冷与炎热）：1 碰到每轮 2d6 火焰，2 泡在里面每轮 20d6；飞行、漂浮不受影响；需求 642 的危险点搜索也认它 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
 | `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
@@ -3870,7 +3870,6 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_stack` | Feat Kind Type Bypass Base PerFeat CountPrereq | 按专长数叠加的减伤与抗力（需求 637，完美法师 p.43；只 PnP）：Kind＝`DR`（Bypass 如 `coldiron`）或 `Resist`（Type＝Acid Cold Fire Electrical Sonic）；数值＝Base＋PerFeat×生物持有的「以 CountPrereq 为 PREREQFEAT1／2」的专长数。与种族、亚种、职业来源相加，与法术、物品不叠（取高）。职业来源＝职业减伤表、`fork_resist`、以及标签里含 `OW_CLASS_SOURCE` 的减伤／抗力效果 |
 | `OW_CLASS_SOURCE` | **效果标签**（需求 637）：这个减伤／抗力效果来自职业（邪术师的寒铁减伤、能量抗力等），可与 `fork_feat_stack` 相加 |
 | `fork_organization` | Tag Org | 生物属于哪个组织（需求 614）：带这个 Tag 的生物算 Org 的成员；单个生物也可设字串 `OW_ORG`（分号隔开）。加值条件写 `Attack\|Org:名`、`Damage\|Org:名` |
-| `OW_LAVA` | 物件或触发器整数：>0＝熔岩（`ForkLava` 按接触给伤害；需求 642 的危险点搜索也认它） |
 | `OW_CLIFF` | 任何物件（触发器、路标、场景物、范围效果）的整数（需求 642）：>0＝这里是悬崖，数值是落差（尺）。步行网没有深度资料，悬崖要作者标 |
 | `OW_MASSIVE_IMMUNE` | 生物整数（需求 642）：非 0＝不受巨创致死（PHB p.145；选项「Massive damage」，预设关：一次 50 点以上过强韧 DC 15，否则死亡；不死生物、构装体、死亡免疫者本来就不受） |
 | `OW_ORG` | 生物字串（需求 614）：所属组织，分号隔开 |
