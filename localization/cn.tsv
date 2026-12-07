@@ -11344,3 +11344,7 @@ Nothing holds you here: there is nothing to undo.	没有什么缠着你：没有
 Every maze has a seam somewhere. Search the alleys for the way out.	每座迷宫总有一处缝隙。到小巷里找出路吧。
 You lose the seam: the walls close, and the way out is now somewhere else.	缝隙从你手边溜走了：墙壁合拢，出口换到了别处。
 You do not have the gold a wish costs.	你付不起一发祈愿术的价钱。
+Destroy for good	永久摧毁
+Pay {0} gold to destroy the remains for good? This cannot be undone.	支付 {0} 金币永久摧毁残片？此举无法挽回。
+The least ritual is performed and paid ({0} gold), and the remains are gone past recovery.	进行初级传古仪式并支付费用（{0} 金币），残片将无可挽回地消失。
+The remains are destroyed for good.	残片被永久摧毁了。
