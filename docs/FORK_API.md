@@ -19,7 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
-| 457 | 需求 686：专长“招牌法术”（费伦玩家指南 44 页），按 feat.2da 的 LABEL `ZH_SpellThematics` 认，两套规则都生效。新先决列 `ForkMinArcaneCasterLevel`（奥术施法者等级）；别人辨识、反制其法术的法术辨识 DC +4；每环一个指定法术（角色整数 `OW_THEME_SPELL_0`–`9`＝spells.2da 行号+1，选定不改）施法者等级 +1（含超魔与子法术，物品施法不算）；外观主题表 `fork_spelltheme`（`Label Name Vfx`，角色整数 `OW_SPELL_THEME`＝行号+1）施法时在身上放该特效。请求 `thematic-list`、`thematic-set` {spell} 或 {theme}（-1 取消），回通知 `thematic-state` {has, levels:[{level, chosen, chosenName, options:[{spell,name}]}], theme, themes:[{row,name}]}。 |
+| 457 | 需求 686：专长“法术专旨”（费伦玩家指南 44 页），按 feat.2da 的 LABEL `ZH_SpellThematics` 认，两套规则都生效。新先决列 `ForkMinArcaneCasterLevel`（奥术施法者等级）；别人辨识、反制其法术的法术辨识 DC +4；每环一个指定法术（角色整数 `OW_THEME_SPELL_0`–`9`＝spells.2da 行号+1，选定不改）施法者等级 +1（含超魔与子法术，物品施法不算）；外观主题表 `fork_spelltheme`（`Label Name Vfx`，角色整数 `OW_SPELL_THEME`＝行号+1）施法时在身上放该特效。请求 `thematic-list`、`thematic-set` {spell} 或 {theme}（-1 取消），回通知 `thematic-state` {has, levels:[{level, chosen, chosenName, options:[{spell,name}]}], theme, themes:[{row,name}]}。 |
 | 456 | 需求 683：`fork_form` 保留装备型形态（keep）的选填列 `SetStr`、`SetDex`、`SetCon`：形态期间基础力敏体就是这个值（装备与法术照常叠加），生命值不变。与需求 657 共用；同时修正 657 换属性时不再叠自己种族的调整（改用蓝图种族的）。 |
 | 455 | 需求 658 补：`fork_shiftprofile` 的 `Duration`=day 固定 24 小时；有换生灵化形专长 4561 的角色，PRC8 第 7 号旧形态清单搬进 `changeshape`。 |
 | 454 | 需求 657–661 补：规则名可分支（`changeshape_feyri`），同族（下划线前）共用图鉴与记下的形态；同一法术列在几条规则时取角色拥有的那条。 |
@@ -3446,9 +3446,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
-| `OW_THEME_SPELL_0`–`OW_THEME_SPELL_9` | 角色整数：各环的招牌法术，spells.2da 行号+1（457） |
+| `OW_THEME_SPELL_0`–`OW_THEME_SPELL_9` | 角色整数：各环的专旨法术，spells.2da 行号+1（457） |
 | `OW_THEME_SPELL_` | 上一行变量名的前缀（457） |
-| `OW_SPELL_THEME` | 角色整数：招牌法术外观主题，fork_spelltheme 行号+1（457） |
+| `OW_SPELL_THEME` | 角色整数：法术专旨外观主题，fork_spelltheme 行号+1（457） |
 | `OW_FORM_SET_STR` / `OW_FORM_SET_DEX` / `OW_FORM_SET_CON` | 角色整数：当前形态直接给定的属性值（456） |
 | `OW_RUNEWORD_REPLY` | 角色整数：可以回话的对象（453） |
 | `OW_ON_RUNEWORD` | 事件：话语之环传出一句话（453） |
@@ -3461,7 +3461,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_SHIFT` | 事件名（前后缀 _BEFORE／_AFTER）：需求 657 变身与变回 |
 | `OW_SHIFT` / `OW_SHIFT_SKILL` | 效果标签：需求 657 的变身效果、变身附带的技能加值 |
 | `fork_shiftprofile` | 表：需求 657 各种变身来源的得失（见 448） |
-| `fork_spelltheme` | 表：招牌法术外观主题，列 Label Name Vfx（见 457） |
+| `fork_spelltheme` | 表：法术专旨外观主题，列 Label Name Vfx（见 457） |
 | `OW_THINAUN_SOUL` | 物品对象变量：这把希瑙武器收着的灵魂（尸体对象） |
 | `OW_ASK_PLACE`、`OW_ASK_CREATURE` | 生物：等玩家选地点／生物的脚本名（需求 655） |
 | `OW_SCRYKNOW_`（后接 标签/名字） | 观察者生物：对该目标的了解程度＋1（需求 655） |
