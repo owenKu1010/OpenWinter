@@ -496,7 +496,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         {
             // Tabletop rules: the levels of every class that gave Uncanny Dodge count; the original counts rogue and barbarian.
             int theirs = ForkClassRules.Pnp(_w) && ForkClassRules.UncannyDodgeSources(_w, t).Levels is > 0 and var stacked
-                ? stacked : CreatureRules.EffectiveClassLevel(t, NwRules.ClassRogue) + CreatureRules.EffectiveClassLevel(t, NwRules.ClassBarbarian);
+                ? stacked : CreatureRules.EffectiveClassLevel(t, NwRules.ClassRogue) + CreatureRules.EffectiveClassLevel(t, NwRules.ClassBarbarian)
+                    + CreatureRules.EffectiveClassLevel(t, NwRules.ClassDwarvenDefender);
             if (CreatureRules.EffectiveClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
         }
         return true;

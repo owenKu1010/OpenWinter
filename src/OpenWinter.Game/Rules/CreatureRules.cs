@@ -612,6 +612,7 @@ public static partial class CreatureRules
             if (Has(NwRules.FeatDivineGrace) || Has(NwRules.FeatDarkBlessing))
                 b += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityCha));
             b += ForkFeatTables.Bonus(w, c, save switch { NwRules.SaveFort => ForkFeatTables.Fortitude, NwRules.SaveReflex => ForkFeatTables.Reflex, _ => ForkFeatTables.Will });
+            if (save == NwRules.SaveFort) b += ForkDeadFeats.FortitudeSave(w, c);
             return b;
         }
         switch (saveType)
@@ -620,6 +621,7 @@ public static partial class CreatureRules
                 if (Has(NwRules.FeatHardinessPoisons)) b += R("HARDINESS_SAVE_BONUS", 2);
                 if (save == NwRules.SaveFort && Has(NwRules.FeatResistPoison)) b += R("RESIST_POISON_BONUS", 4);
                 if (save == NwRules.SaveFort && Has(NwRules.FeatSnakeblood)) b += R("SNAKE_BLOOOD_POISON_BONUS", 2);
+                b += ForkDeadFeats.PoisonSave(w, c);
                 break;
             case NwRules.SaveTypeDisease:
                 if (save == NwRules.SaveFort && Has(NwRules.FeatResistDisease)) b += R("RESIST_DISEASE_BONUS", 4);
@@ -630,9 +632,11 @@ public static partial class CreatureRules
             case NwRules.SaveTypeMind:
                 if (Has(NwRules.FeatHardinessEnchantments)) b += R("HARDINESS_SAVE_BONUS", 2);
                 if (Has(NwRules.FeatStillMind)) b += R("STILL_MIND_COMPETANCE_BONUS", 2);
+                b += ForkDeadFeats.MindSave(w, c);
                 break;
             case NwRules.SaveTypeFear:
                 if (Has(NwRules.FeatFearless)) b += R("FEARLESS_MORALE_BONUS", 2);
+                b += ForkDeadFeats.FearSave(w, c) + ForkDeadFeats.MindSave(w, c);
                 break;
             case NwRules.SaveTypeDeath:
                 if (Has(NwRules.FeatStrongSoul)) b += R("STRONG_SOUL_SAVE_VS_DEATH_BONUS", 1);
@@ -642,7 +646,7 @@ public static partial class CreatureRules
                 break;
             case NwRules.SaveTypeTrap:
                 if (Has(NwRules.FeatDeneirsEye)) b += R("DENEIRS_EYE_SAVE_BONUS", 2);
-                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);
+                if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c) + ForkDeadFeats.TrapSense(w, c);
                 b += Progression.ForkVariantEffects.TrapGuard(w, c);      // DS-06: every save against a trap
                 break;
         }
@@ -728,7 +732,7 @@ public static partial class CreatureRules
         total += ForkMaterial.SaveBonus(w, c, save, saveType);   // request 581: material SaveBonus
         total += ForkLuckFeats.LowSave(w, c, save);              // request 736-5
         if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c) - ForkMaterial.ColdPenalty(w, c);   // request 580: blue ice
-        if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
+        if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c) + ForkDeadFeats.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save, ForkBonusTypes.HaveFn(typed))
             + FamiliarTables.MasterBonus(w, c, "sv", save) - ForkLegacyCost.Save(c, save);   // 697
@@ -1077,7 +1081,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
-        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkFeatTables.HitPointsPerLevel(w, c) + ForkIncarnum.FeatHitPoints(w, c) + ForkDraconicFeats.HitPoints(w, c);
+        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkFeatTables.HitPointsPerLevel(w, c) + ForkIncarnum.FeatHitPoints(w, c) + ForkDraconicFeats.HitPoints(w, c) + ForkDeadFeats.HitPoints(w, c);
         if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c) - ForkGraft.HitPointCost(w, c);
         return bonus + ForkDragons.HitPoints(w, c) + BaelnornRules.HitPoints(w, c) + ForkTemplates.HitPoints(c) + ForkBonuses.ToHitPoints(w, c) + ForkTemplateVampire.HitDiceBonus(w, c);   // request 550: a template's extra hit points; 675: granted "HP"
     }
