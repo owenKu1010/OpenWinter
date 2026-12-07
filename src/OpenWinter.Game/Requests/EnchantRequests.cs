@@ -54,9 +54,14 @@ static class EnchantRequests
     {
         var w = r.World;
         if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
-        int type = r.Int("type", -1);
+        if (TypePayload(w, item, r.Int("type", -1)) is { } values) w.Output?.Notify("enchant-type", r.Player, values, r.Player);
+    }
+
+    /// <summary>What <c>enchant-type</c> answers (the cheat console asks the same); null when the item can't take the kind.</summary>
+    internal static object? TypePayload(World w, Item item, int type)
+    {
         var c = ItemProperties.Choices(w, item.BaseItem, item).FirstOrDefault(x => x.Type == type);
-        if (c == null) return;
+        if (c == null) return null;
         var def = w.Resources.TwoDA("itempropdef");
         string sub = def.Get(type, "SubTypeResRef");
         var costTables = w.Resources.TwoDA("iprp_costtable");
@@ -64,11 +69,11 @@ static class EnchantRequests
         string cost = c.CostTable > 0 && c.CostTable < costTables.RowCount ? costTables.Get(c.CostTable, "Name") : "";
         string param = c.ParamTable >= 0 && c.ParamTable < paramTables.RowCount ? paramTables.Get(c.ParamTable, "TableResRef") : "";
         object[] Rows(string table, int[] rows) => rows.Length == 1 && rows[0] < 0 ? [] : rows.Select(row => (object)new { row, name = RowName(w, table, row) }).ToArray();
-        w.Output?.Notify("enchant-type", r.Player, new
+        return new
         {
             type, name = TypeName(w, type), costTable = c.CostTable, paramTable = c.ParamTable,
             subs = Rows(sub, c.SubTypes), costs = Rows(cost, c.CostValues), @params = Rows(param, c.ParamValues),
-        }, r.Player);
+        };
     }
 
     /// <summary>What the chosen abilities would cost the player, and what stands in the way.</summary>
@@ -695,7 +700,7 @@ static class EnchantRequests
 
     static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : "?";
 
-    static string TypeName(World w, int type)
+    internal static string TypeName(World w, int type)
     {
         var def = w.Resources.TwoDA("itempropdef");
         // the full name: GameStrRef is only the head of a description line ("Enhancement bonus vs:"), the same for several kinds

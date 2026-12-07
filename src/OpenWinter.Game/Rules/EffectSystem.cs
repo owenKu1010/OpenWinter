@@ -916,6 +916,12 @@ public sealed partial class EffectSystem : IWorldSystem
         LookChanged(item, copy.Type);
     }
 
+    /// <summary>An item whose list of properties was replaced as a whole (the cheat console): its temporary ones are still to run out.</summary>
+    public void TrackTemporaryProperties(Item item)
+    {
+        if (item.Properties.Any(p => p.DurationType == K.Temporary)) _tempProperties.Add(item);
+    }
+
     /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
     void LookChanged(Item item, int property)
     {

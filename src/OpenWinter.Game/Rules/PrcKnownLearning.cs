@@ -73,7 +73,7 @@ public static class PrcKnownLearning
         return feats.Length > 8 ? feats[8..] : "";
     }
 
-    static string ChoiceFile(World w, int cls) => SystemOf(cls) switch
+    internal static string ChoiceFile(World w, int cls) => SystemOf(cls) switch
     {
         PrcKnownSystem.Invocation => "cls_inv" + Suffix(w, cls),
         PrcKnownSystem.Utterance => "cls_true_utter",
