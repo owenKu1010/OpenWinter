@@ -94,3 +94,16 @@ public class ForkDonningTests
         Assert.False(ForkDonning.BeginRemoval(w, null!, c, armour));
     }
 }
+
+public class ForkDamageTypeMarkTests
+{
+    [Fact]
+    public void ADamageTypeMarkSetsThePhysicalTypeOfAWeapon()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var item = new Item { BaseItem = 1 };
+        Assert.Equal(0, ForkWeaponMarks.ForcedPhysicalType(w, item));
+        item.Locals.Ints[ForkWeaponMarks.DamageTypeLocal] = 1;
+        Assert.Equal(CombatK.DamageBludgeoning, ForkWeaponMarks.ForcedPhysicalType(w, item));
+    }
+}

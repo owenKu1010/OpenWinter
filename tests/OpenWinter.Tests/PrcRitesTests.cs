@@ -106,6 +106,82 @@ public class PrcRitesTests
     }
 
     [Fact]
+    public void PrcsRunescarScribingWindowIsReadOffItsLayout()
+    {
+        // prc_nui_rb_view as it builds one state of the draft, cut down: two places, two tiers, the list, the chosen rune.
+        var window = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"col","children":[
+              {"type":"row","children":[
+                {"type":"button","label":"Face","id":"runeScribeLocation_1_g7","enabled":false,"tooltip":"Face already holds Haste (caster level 5)."},
+                {"type":"button","label":"L Arm","id":"runeScribeLocation_2_g7","encouraged":true,"tooltip":"Left Arm is empty. Left-click to place the new runescar here."}]},
+              {"type":"row","children":[
+                {"type":"button","label":"L1  x2","id":"runeScribeTier_1_g7","encouraged":true,"tooltip":"Level 1 runescars: 2 left to scribe today."},
+                {"type":"button","label":"L2  x0","id":"runeScribeTier_2_g7","enabled":false,"tooltip":"t","disabled_tooltip":"No level 2 runescars remain to be scribed today."}]},
+              {"type":"group","children":[{"type":"list","row_count":{"bind":"rb_sp_count"},"row_template":[[{"type":"button","label":{"bind":"rb_sp_name"},"id":"runeScribeSpell_g7"},0,true]]}]},
+              {"type":"group","children":[{"type":"col","children":[
+                {"type":"label","value":"所选符痕"},
+                {"type":"row","children":[{"type":"image","value":"is_bless"},{"type":"label","value":{"strref":53}}]},
+                {"type":"text","value":"Location: Left Arm\nRune tier: 1"},
+                {"type":"row","children":[{"type":"label","value":"Caster level"},
+                  {"type":"button","label":"-","id":"runeScribeCasterDown_g7","enabled":false,"disabled_tooltip":"The minimum caster level for this tier is 1."},
+                  {"type":"label","value":"1"},
+                  {"type":"button","label":"+","id":"runeScribeCasterUp_g7"}]},
+                {"type":"text","value":"Cost: 5 gp and 0 XP\nScribing damage: 1d6"},
+                {"type":"text","value":"Ready to scribe. This change is immediate."}]}]},
+              {"type":"row","children":[{"type":"button","label":"Cancel","id":"runeScribeCancel_g7"},{"type":"spacer"},{"type":"button","label":"Scribe Runescar","id":"runeScribeSave_g7"}]}]}}
+            """)!.AsObject();
+        // The 507 build writes the words translated, the spell names as strrefs: the binds turn those into words.
+        var binds = new OpenWinter.Client.UI.Nui.Model.NuiBinds { StrRef = r => r switch { 53 => "祝福术", 54 => "护盾术", _ => "" } };
+        var l = OpenWinter.Client.UI.Nui.Model.RunescarScribeLayout.Parse(window, binds);
+        Assert.Equal([1, 2], l.Locations.Select(c => c.Value));
+        Assert.False(l.Locations[0].Enabled);
+        Assert.True(l.Locations[1].Picked);
+        Assert.Equal("runeScribeTier_2_g7", l.Tiers[1].Id);
+        Assert.Equal("No level 2 runescars remain to be scribed today.", l.Tiers[1].Tooltip);   // the disabled one says why
+        Assert.Equal("runeScribeSpell_g7", l.SpellListId);
+        Assert.Equal(("is_bless", "祝福术", "1"), (l.SpellIcon, l.SpellName, l.CasterLevel));
+        Assert.False(l.CasterDown!.Enabled);
+        Assert.Equal(3, l.Notes.Count);
+        Assert.Equal("runeScribeSave_g7", l.Save!.Id);
+        Assert.Equal(["祝福术", "护盾术"], OpenWinter.Client.UI.Nui.Model.RunescarScribeLayout.SpellNames(System.Text.Json.Nodes.JsonNode.Parse("""[{"strref":53},{"strref":54}]"""), binds));
+    }
+
+    [Fact]
+    public void PrcsBinderPactWindowIsReadOffItsLayout()
+    {
+        // prc_nui_bnd_view's home: the status line, two lists of vestiges, Close. Then one step of a pact.
+        var home = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"group","children":[{"type":"col","children":[
+              {"type":"text","value":"有效灵契师等级 3 | 契灵等级上限 2 | 已结契 0/1"},
+              {"type":"row","children":[
+                {"type":"group","children":[{"type":"col","children":[{"type":"label","value":"可用契灵"},
+                  {"type":"list","row_count":{"bind":"bp_bc"},"row_template":[[{"type":"button","label":{"bind":"bp_bn"},"id":"binderHomeBindList","tooltip":"左键"},0,true]]}]}]},
+                {"type":"group","children":[{"type":"col","children":[{"type":"label","value":"当前已结契"},
+                  {"type":"list","row_count":{"bind":"bp_xc"},"row_template":[[{"type":"button","label":{"bind":"bp_xn"},"id":"binderHomeBoundList"},0,true]]}]}]}]},
+              {"type":"row","children":[{"type":"spacer"},{"type":"button","label":{"strref":1},"id":"binderClose"}]}]}]}}
+            """)!.AsObject();
+        var binds = new OpenWinter.Client.UI.Nui.Model.NuiBinds { StrRef = r => r == 1 ? "关闭" : "" };
+        var h = OpenWinter.Client.UI.Nui.Model.BinderPactsLayout.Parse(home, binds);
+        Assert.True(h.Home);
+        Assert.Equal([("binderHomeBindList", "可用契灵", "bp_bn"), ("binderHomeBoundList", "当前已结契", "bp_xn")], h.Lists.Select(l => (l.Id, l.Heading, l.NamesBind)));
+        Assert.Equal("关闭", h.Buttons["binderClose"].Label);
+        Assert.StartsWith("有效灵契师等级 3", h.Lines[0].Text);
+
+        var step = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"group","children":[{"type":"col","children":[
+              {"type":"label","value":"契约增益 - 阿蒙"},{"type":"text","value":"请正好选择 1 项增益。"},
+              {"type":"list","row_count":{"bind":"bp_cc"},"row_template":[[{"type":"button","label":{"bind":"bp_cn"},"id":"binderChoiceList"},0,true]]},
+              {"type":"row","children":[{"type":"button","label":"取消契约","id":"binderCancel"},{"type":"button","label":"重选","id":"binderReset"},{"type":"spacer"},
+                {"type":"button","label":"继续","id":"binderContinue","enabled":false}]}]}]}}
+            """)!.AsObject();
+        var s = OpenWinter.Client.UI.Nui.Model.BinderPactsLayout.Parse(step, binds);
+        Assert.False(s.Home);
+        Assert.Equal("binderChoiceList", Assert.Single(s.Lists).Id);
+        Assert.False(s.Buttons["binderContinue"].Enabled);
+        Assert.Equal([("label", "契约增益 - 阿蒙"), ("text", "请正好选择 1 项增益。")], s.Lines);
+    }
+
+    [Fact]
     public void TheResourcesButtonShowsASpontaneousCastersSlotsAndNothingForAFighter()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -118,6 +194,8 @@ public class PrcRitesTests
 
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = 9, Level = 5 });                 // sorcerer
+        pc.Abilities[NwRules.AbilityCha] = 16;
+        Assert.True(CreatureRules.SpellSlots(w, pc, 9, 1) > 0, "the test world has the sorcerer's spell table");
         var json = Json(new { resources = ClassResources.Summary(w, pc) });
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var sum = OpenWinter.Client.UI.Nui.Model.ResourceSummary.Parse(doc.RootElement)!;

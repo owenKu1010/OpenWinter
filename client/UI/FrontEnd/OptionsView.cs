@@ -711,6 +711,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.CraftFeat, "Item creation needs the feat", "On: Brew Potion, Scribe Scroll, Craft Wand and the others are needed. Off: anyone can make items."),
         (Game.PnpRule.CraftGold, "Item creation gold at half price", "On: the raw materials cost half the market price. Off: the whole price."),
         (Game.PnpRule.CraftTime, "Item creation takes time", "On: a day of work for each 1000 gp of market price. Off: done at once."),
+        (Game.PnpRule.CraftTools, "Crafting needs tools", "On: making a mundane item without the right tools is -2 on the check, and masterwork tools give +2 (PHB p.70). Off: tools make no difference."),
         // single pieces of Environment, Survival, PlaneTraits and Maneuvers, shown under them
         (Game.PnpRule.DifficultTerrain, "Difficult ground", "On: rubble, mud, snow, ice and the like cost extra movement and can stop a charge or a 5-foot step. Off: all ground is alike."),
         (Game.PnpRule.Gravity, "Heavy and light gravity", "On: places marked with heavy or light gravity change movement, rolls, carrying and falls. Off: gravity is normal everywhere."),
@@ -751,7 +752,7 @@ public partial class OptionsView : VBoxContainer
         ("Senses and surroundings", [Game.PnpRule.Vision, Game.PnpRule.WaterDependency, Game.PnpRule.Environment]),
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),
-        ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime]),
+        ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime, Game.PnpRule.CraftTools]),
         ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 

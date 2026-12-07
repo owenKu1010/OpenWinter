@@ -180,7 +180,29 @@ public sealed partial class CombatSystem
         }
     }
 
-    void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
+    /// <summary>
+    /// Knocked down by a maneuver. Classic rules: <see cref="ProneSeconds"/>. Tabletop rules (PHB p.311 "Prone"): it lies
+    /// until its own next turn begins and gets up then, spending that turn's move action (<see cref="ForkProne.StandUp"/>),
+    /// at most a round.
+    /// </summary>
+    void KnockProne(Creature by, Creature c)
+    {
+        var e = MakeEffect("KNOCKDOWN", by);
+        bool pnp = ForkClassRules.Pnp(_world);
+        ApplyEffect(e, c, pnp ? RoundSeconds : ProneSeconds);
+        // The one applied is a copy that carries the id it is removed by.
+        if (pnp && c.Effects.LastOrDefault(x => x.Type == e.Type && x.Creator == by.Id) is { } applied) _proneTillTurn[c.Id] = (applied, _world.Time);
+    }
+
+    readonly Dictionary<uint, (Scripting.Effect Knockdown, double Since)> _proneTillTurn = new();
+
+    /// <summary>The creature's turn begins: a maneuver's knockdown from before now ends, and it gets up (tabletop rules).</summary>
+    void RiseOnTurn(Creature c)
+    {
+        if (!_proneTillTurn.TryGetValue(c.Id, out var p) || p.Since >= _world.Time) return;
+        _proneTillTurn.Remove(c.Id);
+        _world.System<EffectSystem>().Remove(c, p.Knockdown);
+    }
 
     /// <summary>A creature thrown down by another (a crush, request 409), unless it can't be knocked down.</summary>
     public void Knockdown(Creature by, Creature c)
@@ -207,6 +229,21 @@ public sealed partial class CombatSystem
         if (won) KnockProne(c, target);
         TellBoth(c, target, won ? $"Trip: knocked down ({mine} vs. {theirs})." : $"Trip failed ({mine} vs. {theirs}).");
         return won;
+    }
+
+    /// <summary>
+    /// Creature or module int, bits: 1 = the defender doesn't trip back when a trip on it fails, 2 = doesn't try to disarm
+    /// back when a disarm on it fails. The book lets it (SRD "Trip", "Disarm"); unset, it always does. The creature's own
+    /// local wins where it is set (-1 = it does, whatever the module says).
+    /// </summary>
+    public const string NoCounterLocal = "OW_NO_COUNTER";
+    public const int NoCounterTrip = 1, NoCounterDisarm = 2;
+
+    bool Declines(Creature defender, int bit)
+    {
+        int own = defender.Locals.Ints.GetValueOrDefault(NoCounterLocal);
+        int bits = own != 0 ? own : _world.Module.Locals.Ints.GetValueOrDefault(NoCounterLocal);
+        return bits > 0 && (bits & bit) != 0;
     }
 
     public bool Trip(Creature c, Creature target, int penalty = 0, float swing = 1f)
@@ -243,7 +280,7 @@ public sealed partial class CombatSystem
             return true;
         }
         TellBoth(c, target, $"Trip failed ({mine} vs. {theirs}).");
-        if (how?.NoCounter == true || !CanAttack(target) || c.Size > ManeuverSize(target, ForkBodyMods.Trip) + 1 || !CanFall(c, target)) return false;
+        if (how?.NoCounter == true || Declines(target, NoCounterTrip) || !CanAttack(target) || c.Size > ManeuverSize(target, ForkBodyMods.Trip) + 1 || !CanFall(c, target)) return false;
         if (WinsOpposed(BodyCheck(c, defending: true), BodyCheck(target, defending: false), out mine, out theirs)) return false;
         if (weapon is { Plot: false, Cursed: false } && ForkWeapons.DropsToStayUp(_world, weapon) && ForkClassRules.DropsWeaponToAvoidFall(c))
         {
@@ -303,7 +340,7 @@ public sealed partial class CombatSystem
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
         if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
-        if (how?.NoCounter == true || improved || !melee || weapon == null || !CanAttack(target)) return false;
+        if (how?.NoCounter == true || Declines(target, NoCounterDisarm) || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, false);
         int keep = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(c, target, weapon, false, Dice)) + DisarmModifier(c, weapon, target) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, true);
@@ -315,9 +352,9 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// A disarm by a force (telekinesis): d20 + <paramref name="bonus"/> against the target's opposed attack roll, from
-    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground.
+    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground (or, <paramref name="seize"/>, goes into the force's own pack; request 564-8).
     /// </summary>
-    public int ForceDisarm(Creature c, Creature target, int bonus)
+    public int ForceDisarm(Creature c, Creature target, int bonus, bool seize = false)
     {
         if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
             || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
@@ -328,17 +365,18 @@ public sealed partial class CombatSystem
         int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
         bool won = mine > theirs;
         TellBoth(c, target, won ? $"Disarm: disarmed ({mine} vs. {theirs})." : $"Disarm failed ({mine} vs. {theirs}).");
-        return won && LoseWeapon(target, item, c, bareHanded: false) ? ManeuverDone : ManeuverFailed;
+        return won && LoseWeapon(target, item, c, bareHanded: false, seize: seize) ? ManeuverDone : ManeuverFailed;
     }
 
     /// <summary>The weapon goes (NWNX_ON_DISARM around it; a skip keeps it): to the ground, or to whoever took it bare-handed.</summary>
-    bool LoseWeapon(Creature loser, Item weapon, Creature taker, bool bareHanded)
+    bool LoseWeapon(Creature loser, Item weapon, Creature taker, bool bareHanded, bool seize = false)
     {
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_DISARM", loser)?.Add("DISARMER_OBJECT_ID", taker).Add("FEAT_ID", FeatDisarm);
         bool lost = ev?.Before() != true;
         if (lost)
         {
-            if (bareHanded && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) is { } taken)
+            if (seize && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) != null) { }   // 564-8: seized into the taker's pack, not dropped
+            else if (bareHanded && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) is { } taken)
                 _world.Inventory.Equip(taker, taken, EquipSlot.RightHand);
             else Disarm(loser, weapon);
             _world.MarkChanged(loser);

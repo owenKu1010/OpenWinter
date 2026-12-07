@@ -61,7 +61,8 @@ int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 //   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself;
 //   "drop" a disarmed weapon falls to the ground even when the disarmer is bare-handed; "force" (disarm only) a
 //   disarm by telekinesis and the like: d20 + nBonus is the whole check, from any area, under either rules, nothing
-//   provoked or tried in return, and the weapon falls to the ground
+//   provoked or tried in return, and the weapon falls to the ground; "seize" is "force" and the weapon goes into the
+//   caller's own pack instead (telekinetic hand; request 564-8)
 // OW_OLD_ENGINE (0): do it the old way (classic rules, or the module keeps PRC's maneuvers). OW_YES done, OW_NO failed,
 // below 0 it couldn't be tried: -1 no such action, -2 not creatures, -3 not possible now, -4 no such option.
 int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "");
@@ -212,6 +213,10 @@ const int OW_FALL_RELEASED = 4;
 // oCreature gets one more 5-foot step as a swift action for the rest of this round, with no attack of opportunity and not counting as the round's move
 // (request 563 item 4: Hustle, the psionic haste's extra move). Returns 1, or 0 for no creature. On an old engine it is a no-op.
 int OW_GrantSwiftStep(object oCreature);
+
+// oCreature runs away from oFrom for fSeconds whatever its player asks (the action queue is cleared every second and filled with the run; request 564 item 1:
+// Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
+int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
 
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
@@ -2986,8 +2991,10 @@ effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
 // creature: the spell's other targets roll as usual. Damage made without dice is left alone. Apply it on its own,
 // temporary, for as long as it should wait (until the end of your next turn: 12 seconds). On the old engine: an
 // effect that does nothing.
-effect OW_EffectMinimizeNext()
+// Request 565 item 8: nFeet above 0 makes the same cast's dice minimum for every creature within nFeet of the bearer too.
+effect OW_EffectMinimizeNext(int nFeet = 0)
 {
+    NWNXPushInt(nFeet);
     NWNXCall("NWNX_OpenWinter", "EffectMinimizeNext");
     if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
     return NWNXPopEffect();
@@ -3164,6 +3171,10 @@ int OW_ShiftForm(object oCreature, string sLabel);
 // The label of the form oCreature is in ("" none; the creature local string OW_FORM).
 string OW_GetForm(object oCreature);
 
+// 612: the labels (";" between) of every form oCreature may take now: its templates' Forms, and each form's Variant and
+// Req cells (the wild shape variants' forms, a level each). ShiftForm answers -4 for a form the creature is not qualified for.
+string OW_FormsAvailable(object oCreature);
+
 // ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
@@ -3228,7 +3239,8 @@ const int OW_UNDEAD_NONLETHAL = 4;     // takes no nonlethal damage
 const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hit points
 const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
 const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
-const int OW_UNDEAD_ALL = 63;
+const int OW_UNDEAD_ALL = 63;          // everything above except OW_UNDEAD_PHYSICAL
+const int OW_UNDEAD_PHYSICAL = 64;     // no ability damage to Strength, Dexterity or Constitution (not part of OW_UNDEAD_ALL)
 
 // Spell resistance nValue that counts only against spells and powers with one of the descriptor bits
 // nDescriptors (prc_spells.2da Descriptor; mind-affecting is 65536). On the old engine: no effect.
@@ -4554,6 +4566,15 @@ int OW_ExtractCount(object oHolder)
 {
     NWNXPushObject(oHolder);
     NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFrom);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "ForceRetreat");
     return NWNXPopInt();
 }
 
@@ -6129,6 +6150,13 @@ string OW_GetForm(object oCreature)
     return GetLocalString(oCreature, "OW_FORM");
 }
 
+string OW_FormsAvailable(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FormsAvailable");
+    return NWNXPopString();
+}
+
 int OW_ApplyTemplate(object oCreature, string sLabel)
 {
     return OW_TemplateCall("ApplyTemplate", oCreature, sLabel);
@@ -7235,4 +7263,124 @@ int OW_TemplateCommand(object oCreature, int nWords)
     NWNXPushInt(nWords);
     NWNXCall("NWNX_OpenWinter", "TemplateCommand");
     return NWNXPopInt();
+}
+
+// Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
+// PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
+int OW_CanTeleport(object oCreature, location lTo)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTo);
+    NWNXCall("NWNX_OpenWinter", "CanTeleport");
+    if (NWNXPopInt() != OW_YES) return TRUE;
+    return NWNXPopInt();
+}
+
+// Request 596: door states beyond locked (OW_DOOR_STATE; tabletop rules). Bits: 1 stuck, 2 barred, 4 secret; a door with any bit set will
+// not open (it opens itself still). OW_DoorState gets them, OW_SetDoorState sets them (0 clears all; returns 1 done), OW_ClearDoorState
+// takes the bits of nMask away and returns the bits that were taken (psionic knock, a search that finds the secret door). ApiLevel 309.
+int OW_DoorState(object oDoor)
+{
+    NWNXPushObject(oDoor);
+    NWNXCall("NWNX_OpenWinter", "DoorState");
+    return NWNXPopInt();
+}
+
+int OW_SetDoorState(object oDoor, int nBits)
+{
+    NWNXPushObject(oDoor);
+    NWNXPushInt(nBits);
+    NWNXCall("NWNX_OpenWinter", "PutDoorState");
+    return NWNXPopInt();
+}
+
+int OW_ClearDoorState(object oDoor, int nMask = 7)
+{
+    NWNXPushObject(oDoor);
+    NWNXPushInt(nMask);
+    NWNXCall("NWNX_OpenWinter", "ClearDoorState");
+    return NWNXPopInt();
+}
+
+// Request 596: oCreature's weight in pounds (the integer OW_WEIGHT, else appearance.2da ForkWeight, else the PHB average of its size). ApiLevel 309.
+int OW_CreatureWeight(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "CreatureWeight");
+    return NWNXPopInt();
+}
+
+// Request 596 item 3: the slope of the ground ahead of oCreature (where it faces, 1.5 m on) in percent, positive going up; 0 level, no ground or classic rules. About 35 or more is a slope the Mountain Warrior speaks of. ApiLevel 323.
+int OW_GroundSlope(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "GroundSlope");
+    return NWNXPopInt();
+}
+
+// Request 597 item 11: oCreature comes down slowly for nRounds rounds (feather fall, 60 feet a round, no fall damage); call it when a flight ends.
+// Returns 1 done. ApiLevel 312.
+int OW_SlowFall(object oCreature, int nRounds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRounds);
+    NWNXCall("NWNX_OpenWinter", "SlowFall");
+    return NWNXPopInt();
+}
+
+// Request 597 items 14-16: starts a detection cone for oCaster (kept up by concentration). sKind: "Magic", "Psionic", "Hostile", "Life" (or one a system
+// registered); nSpell the spell for the concentration; nRounds how long; fRange metres; fCone degrees (90 is a quarter circle); nFlags 1 only the important auras,
+// 2 merge a group. Round 1 tells if there is an aura, round 2 how many and the strongest, round 3 on each one's place and strength (and kind, on a Spellcraft check);
+// an overwhelming aura dazzles (Will or stunned a round). Returns 1 begun. ApiLevel 326.
+int OW_DetectConeBegin(object oCaster, string sKind, int nSpell, int nRounds, float fRange, float fCone = 90.0, int nFlags = 0)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushString(sKind);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nRounds);
+    NWNXPushFloat(fRange);
+    NWNXPushFloat(fCone);
+    NWNXPushInt(nFlags);
+    NWNXCall("NWNX_OpenWinter", "DetectConeBegin");
+    return NWNXPopInt();
+}
+
+// Request 597: oCaster turns the cone to fFacing degrees; the rounds start again. Returns 1 if a detection was going.
+int OW_DetectConeTurn(object oCaster, float fFacing)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushFloat(fFacing);
+    NWNXCall("NWNX_OpenWinter", "DetectConeTurn");
+    return NWNXPopInt();
+}
+
+// Request 597: oCaster stops the detection.
+void OW_DetectConeEnd(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "DetectConeEnd");
+    NWNXPopInt();
+}
+
+// Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
+// 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
+float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetresEast);
+    NWNXPushFloat(fMetresNorth);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "Leap");
+    return NWNXPopFloat();
+}
+
+// Request 597 item 20: pushes oThing (a creature, a loose item, an unfixed placeable) fMetresEast and fMetresNorth along the ground, as far as it will
+// go; returns the metres it went. ApiLevel 312.
+float OW_MoveBody(object oThing, float fMetresEast, float fMetresNorth)
+{
+    NWNXPushObject(oThing);
+    NWNXPushFloat(fMetresEast);
+    NWNXPushFloat(fMetresNorth);
+    NWNXCall("NWNX_OpenWinter", "MoveBody");
+    return NWNXPopFloat();
 }

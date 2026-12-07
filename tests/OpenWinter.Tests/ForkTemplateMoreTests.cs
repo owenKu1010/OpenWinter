@@ -28,6 +28,39 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void AnAuraCanGoWithACreatureIntegerAMeldSets()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Local Radius Target Effect Param Period\n0 Bluesteel OW_MELD_BLUESTEEL 30 ally ac 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 1;
+        Assert.True(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 0;
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+    }
+
+    [DataFact]
+    public void ALevelAdjustmentCanDependOnAScoreWhenTheTemplateIsLaidOn()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind LAIf\n0 Mirage 3 2 Cha>18:+1;Str<5:+2\n\n");
+        using var _ = f;
+        pc.Abilities[NwRules.AbilityCha] = 16;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Mirage"));
+        Assert.Equal(3, ForkTemplates.TemplateLA(w, pc));                                 // not above 18
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+        pc.Abilities[NwRules.AbilityCha] = 25;
+        ForkTemplates.Refresh(w, pc);
+        ForkTemplates.Apply(w, pc, "Mirage");
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // above 18: one more
+        pc.Abilities[NwRules.AbilityCha] = 10;
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // measured when laid on, it stays
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+    }
+
+    [DataFact]
     public void ExtraHitPointsComeBySizeAndByHitDieAndGoWithTheTemplate()
     {
         var (f, w, pc) = Setup("  Label LA Kind HPBonus HPPerHD HPBySize HPPerHDCha\n0 Stone 0 2 3 2 1=0;2=10;3=20;4=30 ****\n\n");
@@ -285,5 +318,19 @@ public class ForkTemplateMoreTests
         ForkTemplates.CommandDice = _ => 100;
         try { Assert.True(ForkTemplates.Understands(s.W, s.Pc, 9)); }
         finally { ForkTemplates.CommandDice = sides => Random.Shared.Next(1, sides + 1); }
+    }
+
+    [DataFact]
+    public void AnAuraCanComeFromAClassVariantAndGiveASaveAgainstOneKindOrASkill()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Variant Radius Target Effect Param Period\n0 Hold FakeVariant 30 ally save:mind 4 round\n1 Song FakeVariant 30 ally skill:Perform 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));                                   // not taken
+        var friend = s.Spawn(-3f, 0);
+        s.W.Factions.SetPersonal(s.Pc, friend, 100); s.W.Factions.SetPersonal(friend, s.Pc, 100);
+        s.W.System<ForkAuraTable>().Test(s.W.Resources.TwoDA(ForkAuraTable.Table), 0, s.Pc, friend, "save:mind");
+        var e = friend.Effects.Single(x => x.Tag == ForkAuraTable.TagPrefix + "HOLD_" + s.Pc.Id);
+        Assert.Equal(4, e.Ints[1]);
+        Assert.NotEqual(NwRules.SaveTypeAll, e.Ints[2]);
     }
 }

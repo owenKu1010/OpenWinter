@@ -16,6 +16,11 @@ public sealed class SpellAbility
     public int TableRow = -1;
     /// <summary>A psi-like ability (request 600): casting it leaves OW_PSI_ML and OW_PSI_LEVEL for the power's script. Not saved.</summary>
     public bool Psionic;
+    /// <summary>Request 617 (<see cref="Rules.ForkSpellLikeTable"/> columns Per, Pool): a use comes back only a week later, not with a rest (the game clock's millisecond it comes back, 0 none). Not saved.</summary>
+    public bool Weekly;
+    public long NextReadyMs;
+    /// <summary>Entries of one pool share their uses: using one spends one of every entry of the pool (empty: none). Not saved.</summary>
+    public string Pool = "";
 }
 
 /// <summary>

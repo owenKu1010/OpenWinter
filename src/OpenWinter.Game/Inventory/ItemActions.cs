@@ -373,6 +373,7 @@ public sealed class UseItemAction : ItemAction
         bool usable = owner is not Creature user || world.System<Skills.SkillSystem>().CanActivateSpellItem(user, item);
         ev?.After();
         if (!usable) return ActionStatus.Failed;
+        if (owner is Creature reader && !Game.Rules.ForkSchemas.Use(world, reader, item)) return ActionStatus.Failed;   // a minor schema is read here (接口 585)
         // Cast-spell properties go through spell casting (range, animation, impact); charges are spent at impact.
         _endsWhenConsumed = true;
         _cast = new Spells.CastSpellAction

@@ -1044,6 +1044,29 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ATrippedCreatureLiesUntilItsNextTurnAndSpendsThatTurnsMoveGettingUp()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(-1.2f, 0);
+        s.Combat.BeginRound(s.Pc);
+        s.Combat.Knockdown(foe, s.Pc);
+        Assert.True(ForkProne.Prone(s.Pc));
+        s.Combat.BeginRound(s.Pc);                                                        // the same instant: not its next turn
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);                               // past the classic half round
+        Assert.True(ForkProne.Prone(s.Pc));
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        s.Combat.BeginRound(s.Pc);                                                        // its turn: it gets up on the move action
+        s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+
+        s.Classic();                                                                      // classic: half a round, whatever the turns
+        s.Combat.Knockdown(foe, s.Pc);
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+    }
+
+    [DataFact]
     public void AProneFighterTakesFourOffItsMeleeAttacksUnlessItFightsWellFromTheGround()
     {
         using var s = new Scene();
@@ -1492,6 +1515,25 @@ public class ForkCombatApiTests
         s.W.Module.Locals.Objects["who"] = s.Pc.Id;
         s.W.Scripts!.Run("t_fl", s.W.Module.Id);
         Assert.Equal(fighter, s.W.Module.Locals.Ints["fl"]);
+    }
+
+    [DataFact]
+    public void ANextAttackTaggedTouchStrikesAsATouchAttackForThatTargetOnly()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var other = s.Foe(-1.2f, 0);
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + "|TOUCH" });
+        Assert.True(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(s.Combat.Rules.Context(s.Pc, foe, null, false, s.Combat.Dice).Touch);
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag + ":" + other.Id.ToString("x") + "|TOUCH" });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
+        Assert.True(ForkNextAttack.Touches(s.Pc, other));
+        s.Pc.Effects.Clear();
+        s.Pc.Effects.Add(new Effect { Type = CombatK.EffectDamageIncrease, Tag = ForkNextAttack.Tag });
+        Assert.False(ForkNextAttack.Touches(s.Pc, foe));
     }
 
     // ------------------------------------------------------------------ 86: feint
@@ -2593,6 +2635,22 @@ public class ForkCombatApiTests
         finally { TurnEconomy.PnpMode = was; }
     }
 
+    [Fact]
+    public void FreedomOfMovementBreaksAHoldAndAPinWithoutACheck()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Roll(10, 10);
+        Assert.Equal(CombatSystem.ManeuverDone, s.Combat.ForceGrapple(s.Pc, foe, -60, "sure;pin"));
+        Assert.True(s.Combat.IsPinned(foe));
+        s.Roll(1, 1);
+        foe.Locals.Ints[OpenWinter.Game.Rules.ForkFreeMove.Local] = 1;
+        Assert.True(s.Combat.GrappleEscape(foe, 0, standard: false, out _));        // the pin goes at once
+        Assert.False(s.Combat.IsPinned(foe));
+        Assert.True(s.Combat.GrappleEscape(foe, 0, standard: false, out _));        // and then the hold
+        Assert.False(s.Combat.InGrapple(foe));
+    }
+
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -2663,6 +2721,44 @@ public class ForkCombatApiTests
         Assert.False(foe.Equipment.ContainsKey(EquipSlot.RightHand));
         Assert.Same(foe.Area, sword.Area);
         Assert.Equal(CombatSystem.ManeuverBadOption, s.Combat.Maneuver("trip", s.Pc, foe, 0, "force"));
+    }
+
+    [DataFact]
+    public void AForcedRetreatRunsThePlayersCreatureAwayAndEnds()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        Assert.True(ForkRetreat.Begin(s.W, s.Pc, foe, 5));
+        Assert.True(s.Pc.Locals.Ints[ForkRetreat.UntilLocal] > s.W.Time);
+        Assert.Contains(s.Pc.Actions.ToList(), a => a is MoveAction { Away: true });
+        Assert.False(ForkRetreat.Begin(s.W, s.Pc, null, 5));
+    }
+
+    [DataFact]
+    public void AGraftHurtsItsBearerAndLosingItCostsConstitution()
+    {
+        using var s = new Scene();
+        var graft = s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));
+        graft.Locals.Ints[ForkWeaponGraft.Local] = 1;
+        int con = s.Pc.Abilities[NwRules.AbilityCon], hp = HitPoints.Current(s.Pc);
+        ForkWeaponGraft.Hurt(s.W, graft, 3, destroyed: false);
+        Assert.True(HitPoints.Current(s.Pc) < hp);
+        Assert.Equal(con, s.Pc.Abilities[NwRules.AbilityCon]);
+        ForkWeaponGraft.Hurt(s.W, graft, 0, destroyed: true);
+        Assert.Equal(Math.Max(1, con - 2), s.Pc.Abilities[NwRules.AbilityCon]);
+    }
+
+    [DataFact]
+    public void ASeizeTakesTheHeldWeaponIntoTheForcesOwnPack()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(30, 0);
+        var sword = s.Give(foe, EquipSlot.RightHand, s.Make(1));
+        sword.Droppable = true;
+        s.Roll(20, 1);
+        Assert.Equal(CombatSystem.ManeuverDone, s.Combat.Maneuver("disarm", s.Pc, foe, 40, "seize"));
+        Assert.False(foe.Equipment.ContainsKey(EquipSlot.RightHand));
+        Assert.Contains(sword, s.W.Inventory.AllItems(s.Pc));
     }
 
     [DataFact]

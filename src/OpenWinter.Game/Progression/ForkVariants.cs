@@ -153,6 +153,10 @@ public static class ForkVariants
     public static ClassVariant? Find(World w, string label) =>
         All(w).FirstOrDefault(v => v.Label.Equals(label.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Whether the creature took the variant (any class) and the variants system is on for it.</summary>
+    public static bool Has(World w, Creature c, string label) =>
+        label.Trim().Length > 0 && Active(w, c) && c.Classes.Any(k => Taken(c, k.Class).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase));
+
     /// <summary>The labels of the variants the creature took for the class.</summary>
     public static List<string> Taken(Creature c, int cls) =>
         Words(c.Locals.Strings.GetValueOrDefault(Local + cls) ?? "");

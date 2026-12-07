@@ -62,6 +62,10 @@ public sealed class ForkRuneCircle : IWorldSystem
 
     static bool Of(World w, Creature c, string cell) => Races(w, cell) is { Count: > 0 } races ? races.Any(c.IsRace) : true;
 
+    /// <summary>Whether the creature is of the kind who may cut the circle (the table's Maker; empty = anyone).</summary>
+    public static bool MayCut(World w, Creature maker, string label) =>
+        Row(w, label) is >= 0 and var row && (Cell(w, row, "Maker").Length == 0 || Of(w, maker, Cell(w, row, "Maker")));
+
     /// <summary>Whether the table has a circle by that label.</summary>
     public static bool Exists(World w, string label) => Row(w, label) >= 0;
 

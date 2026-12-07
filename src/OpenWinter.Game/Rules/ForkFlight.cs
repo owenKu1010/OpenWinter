@@ -20,6 +20,9 @@ namespace OpenWinter.Game.Rules;
 /// <item>OW_FLY_HEIGHT cruising height in decimetres (45 without one);</item>
 /// <item>OW_FLY_WANT set to fly, removed to land; OW_FLY_EXERT set to fly on past the safe rounds; OW_DIVE the creature to dive at.</item>
 /// </list>
+/// Request 583: an item worn gives its wearer a fly speed too: the item integer OW_FLY_SPEED (feet), OW_FLY_MAN (maneuverability), and, in an
+/// area whose string OW_MANIFEST_ZONE is the item's string OW_FLY_ZONE (a Sharn manifest zone), OW_FLY_ZONE_PCT percent of the speed (150 without one).
+/// The wearer flies with the best of its own speed and its worn items'; a script puts the numbers on the item.
 /// OW_FLY_HOVER 1 hovers whatever the maneuverability (the Hover feat). A monster's numbers (MM "fly 150 ft. (poor)") are
 /// written into these locals by fork_monster.2da when it enters the world (J's line, request 200) or by its script. When it
 /// takes off is the script's or the AI's (OW_FLY_WANT), or its player's: a creature with a fly speed gets the action mode
@@ -91,8 +94,34 @@ public sealed partial class ForkFlight : IWorldSystem
     /// One of the creature's flight numbers, from its locals (a monster gets them from fork_monster.2da when it enters the
     /// world, or from its script). The world is kept for callers that may later want rules of their own.
     /// </summary>
-    public static int Stat(World? w, Creature c, string local, string column, int fallback = 0) =>
-        local == SpeedLocal && Int(c, local, fallback) is > 0 and var feet ? ForkTemplates.FlySpeedMul(c, feet) : Int(c, local, fallback);   // request 590: FlySpeedMul
+    public static int Stat(World? w, Creature c, string local, string column, int fallback = 0)
+    {
+        int own = Int(c, local, fallback);
+        if (local == SpeedLocal && own > 0) own = ForkTemplates.FlySpeedMul(c, own);   // request 590: FlySpeedMul
+        if (c.Equipment.Count == 0 || local is not (SpeedLocal or ManeuverLocal)) return own;
+        var (speed, man) = WornFlight(c);
+        if (local == SpeedLocal) return Math.Max(own, speed);
+        return speed > Int(c, SpeedLocal) && man > 0 ? man : own;
+    }
+
+    public const string ItemSpeedLocal = "OW_FLY_SPEED", ItemManeuverLocal = "OW_FLY_MAN", ItemZoneLocal = "OW_FLY_ZONE", ItemZonePctLocal = "OW_FLY_ZONE_PCT", ZoneLocal = "OW_MANIFEST_ZONE";
+
+    /// <summary>The best fly speed (feet, at its zone's percent where the area is the item's zone) and its maneuverability among the items the creature wears (request 583).</summary>
+    public static (int Speed, int Maneuver) WornFlight(Creature c)
+    {
+        int speed = 0, man = 0;
+        string zone = c.Area?.Locals.Strings.GetValueOrDefault(ZoneLocal, "") ?? "";
+        foreach (var item in c.Equipment.Values)
+        {
+            if (item.IsDestroyed) continue;
+            int feet = item.Locals.Ints.GetValueOrDefault(ItemSpeedLocal);
+            if (feet <= 0) continue;
+            if (zone.Length > 0 && item.Locals.Strings.GetValueOrDefault(ItemZoneLocal, "").Equals(zone, StringComparison.OrdinalIgnoreCase))
+                feet = feet * Math.Max(0, item.Locals.Ints.GetValueOrDefault(ItemZonePctLocal, 150)) / 100;
+            if (feet > speed) { speed = feet; man = item.Locals.Ints.GetValueOrDefault(ItemManeuverLocal); }
+        }
+        return (speed, man);
+    }
 
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
     /// <summary>接口 503: the creature is diving at something now.</summary>

@@ -149,7 +149,7 @@ public sealed partial class SpellSystem : IWorldSystem
         {
             // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
             if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
-            else _world.Scripts.Run(script, caster.Id, ctx);
+            else if (!ForkNativeSpells.Handle(_world, caster, info, full)) _world.Scripts.Run(script, caster.Id, ctx);   // request 621
         }
         finally
         {

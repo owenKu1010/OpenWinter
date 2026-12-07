@@ -531,4 +531,33 @@ public class ItemEnchantingTests
         Assert.Equal(("SaveFear", 4), (back[0].Abilities[0].Code, back[0].Abilities[0].Value));
         Assert.Equal(new[] { 0, 1, 2, 2, 3, 3 }, new[] { 3, 4, 5, 6, 7, 8 }.Select(RelicDesign.WeaponBudget).ToArray());
     }
+
+    [Fact]
+    public void ARuneCircleNeedsAChosenRing()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the rune circle to make.", RuneCircleMaking.Evaluate(w, maker, "").Problems);
+        Assert.Empty(RuneCircleMaking.Rings(w));
+    }
+
+    [Fact]
+    public void BindingAnElementalNeedsAnItemAndAProperty()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("The item has to be yours.", ElementBindMaking.Evaluate(w, maker, 0, "burningweapon").Problems);
+        Assert.Empty(ElementBindMaking.Properties(w));
+    }
+
+    [Fact]
+    public void APhylacteryCostsWhatTheBookSaysAndNeedsCasterLevel11()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = PhylacteryMaking.Evaluate(w, maker);
+        Assert.Equal(PhylacteryMaking.GoldCost, (int)plan.Market);
+        Assert.Contains($"You need {plan.Gold} gold.", plan.Problems);
+        Assert.Equal("OW_PHYLACTERY", ConstructMaking.PhylacteryLocal);
+    }
 }
