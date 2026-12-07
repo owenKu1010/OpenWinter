@@ -26,7 +26,7 @@ public static class ForkFavoredQueries
         int rank = CreatureRules.SkillRank(w, c, skill);
         if (rank == -1 && !CreatureRules.HasSkill(w, c, skill)) return -1;
         if (target == null || target == c) return rank;
-        return rank + ForkRaceGaps.SkillVersus(w, c, skill, target) + SavantForm.CharismaBonus(w, c, target, skill)
+        return rank + ForkRaceGaps.SkillVersus(w, c, skill, target) + SavantForm.CharismaBonus(w, c, target, skill) + ForkTemplates.SkillVs(w, c, skill, target)
             + ForkVersusCreature.SkillBonus(w, c, skill, target) + ForkRaceFeats.SkillVersus(w, c, target, skill)
             + ForkClassRules.FoeSkillBonus(w, c, target, skill) + KensaiRules.DoubtPenalty(w, c, target, skill) + ForkDragonCraft.Intimidate(w, c, target, skill)
             + (target is Item ? ForkRaceSkill.Bonus(w, c, skill, target) : 0);
