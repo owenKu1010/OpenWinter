@@ -319,6 +319,35 @@ static class EnchantRequests
         if (RuneCircleMaking.Begin(r.World, r.Player, r.Str("ring"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ aboleth glyphs
+
+    [ClientRequest("glyph-open")]
+    static void GlyphOpen(Request r)
+    {
+        var w = r.World;
+        var glyphs = AbolethGlyphMaking.Choices(w, r.Player, s => SpellName(w, s)).Select(x => new { key = x.Key, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("glyph-open", r.Player, new { glyphs }, r.Player);
+    }
+
+    [ClientRequest("glyph-quote")]
+    static void GlyphQuote(Request r)
+    {
+        var w = r.World;
+        var plan = AbolethGlyphMaking.Evaluate(w, r.Player, r.Str("glyph"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("glyph-start")]
+    static void GlyphStart(Request r)
+    {
+        if (AbolethGlyphMaking.Begin(r.World, r.Player, r.Str("glyph"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ bind elemental
 
     /// <summary>Burning elemental armour's command (interface 582): flames for some rounds, a few times a day.</summary>
