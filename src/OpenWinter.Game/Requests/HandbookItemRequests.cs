@@ -55,6 +55,21 @@ public static class HandbookItemRequests
     [ClientRequest("legacy-transfer")]
     static void LegacyTransfer(Request r) => Answer(r, LegacyAbilities.Transfer(r.World, r.Player, r.Int("i", 0), r.Obj<Objects.Item>("item")));
 
+    /// <summary>Where an ability may be moved to: {i}; answers legacy-transfer-list {i, items[{id, name}]} (one's own magic items and a companion's within touch).</summary>
+    [ClientRequest("legacy-transfer-list")]
+    static void LegacyTransferList(Request r)
+    {
+        var w = r.World;
+        var pc = r.Player;
+        var holders = new List<Objects.Creature> { pc };
+        holders.AddRange(Society.PartyService.Of(w).PartyOf(pc).Where(c => c != pc && c.Area == pc.Area && System.Numerics.Vector3.Distance(c.Position, pc.Position) <= 2.5f));
+        var items = holders.SelectMany(c => (c == pc ? w.Inventory.AllItems(c) : c.Equipment.Values).Select(item => (c, item)))
+            .Where(x => !x.item.IsDestroyed && x.item.Properties.Count > 0 && LegacyAbilities.Slots(w, x.item).Count == 0
+                        && x.item.Locals.Floats.GetValueOrDefault(LegacyAbilities.LentUntil) <= (float)w.GameTime)
+            .Select(x => new { id = x.item.Id, name = (x.c == pc ? "" : x.c.Name + " · ") + x.item.Name.Resolve(w.Resources.Talk) }).ToArray();
+        w.Output?.Notify("legacy-transfer-list", pc, new { i = r.Int("i", 0), items }, pc);
+    }
+
     /// <summary>The legacy champion exchanges an ability for good: {i, row}.</summary>
     [ClientRequest("legacy-swap")]
     static void LegacySwap(Request r) => Answer(r, LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), r.Int("row", -1)));

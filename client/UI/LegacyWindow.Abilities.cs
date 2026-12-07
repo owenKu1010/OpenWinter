@@ -12,11 +12,14 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class LegacyWindow
 {
-    public sealed record AbilityInfo(int Index, string Name, int Level, bool Unlocked, int Uses, int Max, string Kind, string Desc, bool CanSwap, bool CanAdd, bool Lent, IReadOnlyList<string> Picks);
+    public sealed record AbilityInfo(int Index, string Name, int Level, bool Unlocked, int Uses, int Max, string Kind, string Desc, bool CanSwap, bool CanAdd, bool Lent, IReadOnlyList<string> Picks, IReadOnlyList<string> Chosen);
 
     Interaction? _interaction;
     List<AbilityInfo> _abilities = [];
-    bool _master, _masterActive;
+    bool _master, _masterActive, _canTransfer;
+    /// <summary>The ability being moved and the items it may go to (legacy-transfer-list).</summary>
+    int _moving = -1;
+    List<(uint Id, string Name)> _moveItems = [];
     /// <summary>The ability being exchanged and what it may become (legacy-swap-list).</summary>
     int _swapping = -1;
     List<(int Row, string Name, string Desc)> _swapRows = [];
@@ -31,10 +34,11 @@ public partial class LegacyWindow
         static string S(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         _master = B(r, "master"); _masterActive = B(r, "masterActive");
         _swapping = -1; _swapRows = [];
+        _canTransfer = B(r, "canTransfer"); _moving = -1; _moveItems = [];
+        static List<string> L(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [];
         _abilities = r.TryGetProperty("abilities", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Select(a => new AbilityInfo(I(a, "i"), S(a, "name"), I(a, "level"), B(a, "unlocked"), I(a, "uses"), I(a, "max"), S(a, "kind"), S(a, "desc"),
-                B(a, "canSwap"), B(a, "canAdd"), B(a, "lent"),
-                a.TryGetProperty("picks", out var p) && p.ValueKind == JsonValueKind.Array ? p.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [])).ToList()
+                B(a, "canSwap"), B(a, "canAdd"), B(a, "lent"), L(a, "picks"), L(a, "chosen"))).ToList()
             : [];
     }
 
@@ -42,6 +46,13 @@ public partial class LegacyWindow
     {
         _swapping = r.TryGetProperty("i", out var i) ? i.GetInt32() : -1;
         _swapRows = r.GetProperty("rows").EnumerateArray().Select(x => (x.GetProperty("row").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("desc").GetString() ?? "")).ToList();
+        Fill();
+    }
+
+    void MoveListed(JsonElement r)
+    {
+        _moving = r.TryGetProperty("i", out var i) ? i.GetInt32() : -1;
+        _moveItems = r.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
         Fill();
     }
 
@@ -98,13 +109,25 @@ public partial class LegacyWindow
                 bool ready = a.Max == 0 || a.Uses > 0;
                 Button("Use", () => Use(a), ready);
                 if (_interaction != null) Button("Aim", () => Aim(a), ready);
-                if (!a.Lent) { Button("Empowered", () => Use(a, empower: true), ready); Button("Quickened", () => Use(a, quicken: true), ready); }
-                Button("Channel", () => _session.Request("legacy-channel", new { i = a.Index }), ready);
+                if (a.Chosen.Contains("empower")) Button("Empowered", () => Use(a, empower: true), ready);
+                if (a.Chosen.Contains("quicken")) Button("Quickened", () => Use(a, quicken: true), ready);
+                if (a.Chosen.Contains("channel")) Button("Channel", () => _session.Request("legacy-channel", new { i = a.Index }), ready);
+                if (_canTransfer && !a.Lent && a.Max > 0) Button("Move to an item", () => _session.Request("legacy-transfer-list", new { i = a.Index }), ready);
             }
             foreach (var feat in a.Picks) { string f = feat; Button(PickName(f), () => _session.Request("legacy-feat-pick", new { i = a.Index, feat = f })); }
             if (a.CanSwap) Button("Exchange", () => _session.Request("legacy-swap-list", new { i = a.Index }));
             if (a.CanAdd) Button("One more use", () => _session.Request("legacy-extra", new { i = a.Index }));
             box.AddChild(row);
+            if (_moving == a.Index)
+            {
+                if (_moveItems.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("It needs another magic item."), Ui.TextStyle.Caption, Palette.TextMuted));
+                foreach (var (id, text) in _moveItems)
+                {
+                    uint to = id;
+                    box.AddChild(Ui.Ghost("  → " + text, () => Dialogs.Confirm(GetParent() ?? this, text, UiLanguage.F("Move {0} to {1} for a day?", a.Name, text),
+                        UiLanguage.T("Move to an item"), () => _session.Request("legacy-transfer", new { i = a.Index, item = to }))));
+                }
+            }
             if (_swapping != a.Index) continue;
             foreach (var (to, text, desc) in _swapRows)
             {
