@@ -29,6 +29,7 @@
 | 677 | 需求 725、730（只 PnP）：`fork_legendloc` 的 Grant 增 `focus_choice_train:技能,…`、`no_luck`、`shop_discount:百分比:单笔上限`、`leadership_cha2[:信物标签]`；Prereq 增 `anyfeat:行,行`、`canspeak` |
 | 678 | 需求 731-1：`fork_spelllike` 选填栏 `Su`＝1：这一项是超自然能力，施放不引发借机攻击（PnP） |
 | 679 | 需求 731-8：活化咒语包卷（`OpenWinter.Engulf`，触及内两个以上敌人时自动做） |
+| 680 | 需求 732：3.5 再生（生物 `OW_REGEN`、`OW_REGEN_BYPASS`，只 PnP） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3257,6 +3258,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DELIVER_TOUCH` | 主人身上（脚本设）：1＝COMPFAMILIAR 的动物伙伴代送接触法术（PHB p.53）。主人对别的生物施射程 T 的法术、伙伴在 2.5 米内时，伙伴成为发出者（标签 `OW_DELIVER_TOUCH`）握住电荷：敌对法术就去攻击目标，其他走到目标身边送出；送出前主人再施任何法术电荷消失。两套规则相同 |
 | `OW_NONLETHAL` | 累计的非致命伤害；同名**效果标签**＝这份伤害算非致命 |
 | `OW_NONLETHAL_SUB` | 非致命替换开关 |
+| `OW_REGEN` | 生物局部整数（需求 732，只 PnP）：3.5 再生 N。除 `OW_REGEN_BYPASS` 指定的以外，受到的伤害都是非致命伤害（不扣生命值、不吃临时生命值），每轮回复 N 点非致命伤害。免疫非致命伤害的生物（不死等）照常受伤 |
+| `OW_REGEN_BYPASS` | 生物局部字符串（需求 732）：仍然致命的种类，用 `;` 或 `,` 隔开。能量类型（`Fire`、`Acid`、`Cold`、`Electrical`、`Sonic`、`Positive`、`Negative`、`Divine`、`Magical`）只让那一部分伤害致命；武器性质（`Silver`、`ColdIron`、`Good`、`Evil`、`Lawful`、`Chaotic`、`Adamantine`、`Magic`、`Epic`）让那一击的物理伤害致命。空＝全部非致命 |
 | `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
 | `OW_ROD` | 物品上：做出来的权杖＝`fork_rod` 行号＋1（需求 397），0 或没有＝不是 |
 | `OW_DQ_` | 角色上的局部字串，引擎写：动态任务（需求 490），后面接任务编号，内容是 JSON（标题、正文、状态、来源、第一次写的日期时间）；请用 `OW_JournalSetDynamic` 等函数改，不要直接写 |
