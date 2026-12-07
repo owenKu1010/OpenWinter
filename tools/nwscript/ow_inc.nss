@@ -7936,6 +7936,15 @@ int OW_WardOff(object oPresenter, object oTarget, string sKind)
     return NWNXPopInt();
 }
 
+// Request 677: nPoints of temporary essentia for fSeconds; gains stack.
+void OW_TempEssentia(object oCreature, int nPoints, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "TempEssentia");
+}
+
 // Request 604: asks the player to set up a sun-and-moon slot; 1 when the window was shown.
 int OW_SunMoonAsk(object oPC)
 {

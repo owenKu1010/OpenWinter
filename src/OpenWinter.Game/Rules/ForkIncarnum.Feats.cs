@@ -229,6 +229,7 @@ public static partial class ForkIncarnum
             .DistinctBy(x => x.Item1).ToList();   // a feat with several rows (616) is one receptacle
         // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
         if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
+        list.AddRange(InvocationContainers(w, c));   // request 677
         return list;
     }
 
