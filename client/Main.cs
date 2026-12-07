@@ -183,7 +183,7 @@ public partial class Main : Node3D
 
         // Command-line play (development, captures) starts straight away; otherwise the main menu decides.
         TakeEditorPlay(); // Editor/Main.Editor.cs: a test play started from the editor
-        if (_args.Keys.Any(k => k is "module" or "connect" or "connect-nwn" or "character" or "area" or "bench" or "look" or "dm" or "load" or "playtest" || k.StartsWith("capture") && k is not "capture-menu" and not "capture-classic" and not "capture-menu-switch"))
+        if (_args.Keys.Any(k => k is "module" or "connect" or "connect-nwn" or "character" or "area" or "bench" or "look" or "dm" or "load" or "playtest" || k.StartsWith("capture") && k is not "capture-menu" and not "capture-classic" and not "capture-menu-switch" and not "capture-skin-switch"))
             StartGame();
         else if (_args.TryGetValue("capture-classic", out var classicDir))
             _ = UI.Classic.ClassicCapture.Run(this, classicDir, _args.GetValueOrDefault("classic-only"), _args.GetValueOrDefault("classic-models"),
