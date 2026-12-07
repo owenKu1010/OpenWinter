@@ -163,7 +163,11 @@ public static partial class PartBasedBuilder
         float scale = HeldScale(a, content);
         var copy = PltTinter.ShallowCopy(model);
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
-        foreach (var item in held) AttachHeld(copy, item, content, creatureColors, scale);
+        foreach (var item in held)
+        {
+            AttachHeld(copy, item, content, creatureColors, scale);
+            AttachHeld(copy, item, content, creatureColors, scale, "2");   // request 553: a body with a second pair of hands (rhand2, lhand2) holds a copy of the same in them
+        }
         return copy;
     }
 
@@ -171,9 +175,9 @@ public static partial class PartBasedBuilder
     static float HeldScale(Appearance a, ClientContent content) =>
         content.Resources.TwoDA("appearance").GetFloat(a.Type, "WEAPONSCALE", 1) is var scale and > 0 ? scale : 1;
 
-    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale)
+    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale, string pair = "")
     {
-        string bone = item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand";
+        string bone = (item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand") + pair;
         // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
         // would lie at the model's origin, on the ground under a body that stands above it.
         if (model.FindPart(bone) < 0) return;
