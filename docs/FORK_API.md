@@ -2322,6 +2322,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WEATHER` `OW_WEATHER_PRECIP` | 区域整数（随机天气写，脚本读）：天气种类（0 正常、1 热浪、2 骤寒、3 刮风、4 降水、5 雷暴、6 冰雪暴、7 沙尘暴、8 暴风、9 风雪暴、10 飓风、11 龙卷风、12 豪雨）与降水种类（1 雾、2 雨、3 雪、4 雪雨） |
 | `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
 | `OW_INCARNUM` | 模块：魂能系统的版本选择，1 新版、2 PRC8 版、没设＝默认（PRC8 版）；经典规则下无效；新系统（引擎内的魂能：魂能点、灵魂融合、脉轮、魂能专长）已可用，部分灵魂融合与职业能力还没做完。见“替换系统”（接口 285） |
+| `OW_SYS_INVOCATIONS` | 模块：新版邪术（A13，fork_system 代号 `INVOCATIONS`，默认 PRC8 版，只 PnP）。新版由 `Rules/ForkInvocationsClass` 每秒对一次邪术师（classes 112）的职业能力：伤害减免 x/寒铁（3 级 1，每 4 级 +1，效果标签 `OW_INV_CLASS`）、10 级选的能量抗力（PRC8 专长 4461–4465 是选择记录；5 点，20 级 10 点，同标签）、操纵物品（4 级起把 `UseMagicDevice` 加进 `OW_TAKE10`，生物整数 `OW_INV_TAKE10`＝这一项是它加的）；生物字符串 `OW_INV_CLASS_SIGN` 记上次套的内容。新版开着时 fork_system 的 PrcScripts 略过 PRC8 的 `inv_warlock`。规则数字在 `Rules/ForkInvocations`（魔焰骰数、等效法术等级〔勘误版〕、DC、各阶开放等级、已知数）。魔焰与各邪术效果仍是 PRC8，原生版待需求 621 |
 | `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
 | `OW_SYS_LOCKED` | 模块：1＝已有角色进入，各系统版本不能再改（接口 285，引擎写，脚本只读） |
 | `OW_VARIANT_` | 生物，前缀：后接职业行号，该职业选的变体／替代能力标签（`;` 分隔；G11 `ForkVariants`，引擎写，脚本只读） |
