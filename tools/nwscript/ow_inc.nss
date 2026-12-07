@@ -294,6 +294,10 @@ effect OW_EffectSaveVersus(int nSave, int nBonus, string sKinds);
 int OW_ItemPsionicLevel(object oItem);
 // 接口 597（ApiLevel 493）。OW_EffectEnergyDice 的 bWaiting＝TRUE：效果先不生效，等 OW_EnergyDiceArm（即时动作的脚本里叫）才算（能量操控「显现后即时触发」）。
 int OW_EnergyDiceArm(object oCreature);
+// 喷吐小偷（617）：偷袭龙时牺牲 nDice 个偷袭骰（偶数，至少 2；0＝不用；-1 只问）来推迟它的喷吐半数轮；返回现在设的数。龙的喷吐阻塞时间在龙的浮点变量 OW_BREATH_BLOCKED_UNTIL（游戏时间秒）。只 PnP。
+int OW_BreathStealDice(object oCreature, int nDice = -1);
+// 用毒的危险（617，DMG 3.5）：nWhen 0＝抹毒（5%）、1＝抹毒武器攻击掷出自然 1（反射 DC 15）；毒到自己（把 nPoison 行的毒加在使用者身上）回 1。生物整数 OW_POISON_USE>0（卓尔用毒训练）或 fork_poison 的 Use=1 行符合则永不中招。只 PnP。
+int OW_PoisonMishap(object oUser, int nPoison, int nWhen);
 // 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
 // 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
 int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
@@ -7605,5 +7609,22 @@ int OW_PolymorphKeepsPowers(object oCreature, int nOn = -1)
     NWNXPushObject(oCreature);
     NWNXPushInt(nOn);
     NWNXCall("NWNX_OpenWinter", "PolymorphKeepsPowers");
+    return NWNXPopInt();
+}
+
+int OW_BreathStealDice(object oCreature, int nDice = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nDice);
+    NWNXCall("NWNX_OpenWinter", "BreathStealDice");
+    return NWNXPopInt();
+}
+
+int OW_PoisonMishap(object oUser, int nPoison, int nWhen)
+{
+    NWNXPushObject(oUser);
+    NWNXPushInt(nPoison);
+    NWNXPushInt(nWhen);
+    NWNXCall("NWNX_OpenWinter", "PoisonMishap");
     return NWNXPopInt();
 }
