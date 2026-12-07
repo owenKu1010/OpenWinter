@@ -125,7 +125,7 @@ public static partial class CreatureRules
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell)
         + ForkFamiliar.MasterSaveBonus(w, c, spell, saveType == NwRules.SaveTypeMind) + ForkMetaconcert.SaveBonus(w, c, spell) + ForkSpellthief.Spellgrace(w, c)
-        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0);
+        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0) + ForkSaveVersus.Bonus(w, c, spell, save);   // request 596 item 2
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
