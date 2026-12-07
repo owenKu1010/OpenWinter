@@ -384,18 +384,21 @@ public sealed partial class CastSpellAction : GameAction
 
     /// <summary>
     /// Request 575 (PHB p.156), under the tabletop grapple: in a grapple a spell with a somatic component can't be cast, and nothing that takes
-    /// more than a standard action to cast can be begun. Why not, or null. Items and the abilities of feats have no components of their own.
+    /// more than a standard action to cast can be begun. Why not, or null. A scroll is cast like the spell; other items and the abilities of feats have no components of their own.
     /// </summary>
     public string? GrappleBars(World world, Creature c)
     {
         var combat = world.System<Combat.CombatSystem>();
-        if (Spell < 0 || IsItem || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
+        bool scroll = IsItem && world.Get(ItemId) is Item { BaseItem: BaseScroll or BaseSpellScroll };
+        if (Spell < 0 || IsItem && !scroll || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
         if (!IsPower && FeatId < 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
             return "擒抱中不能施放需要姿势的法术。";
         return Rules.ForkCastTimes.Of(world, Spell, FeatId, c).Seconds > 6f ? "擒抱中不能施放施法时间超过一个标准动作的法术。" : null;
     }
 
     GameObject? TargetObject(World world) => world.Get(Target);
+
+    const int BaseScroll = 54, BaseSpellScroll = 75;
 
     /// <summary>Creature local int, followed by the power's spells.2da row: 1 and the power can't be manifested.</summary>
     public const string PowerLostLocal = "OW_POWER_LOST_";

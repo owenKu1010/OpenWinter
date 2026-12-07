@@ -419,6 +419,7 @@ public sealed partial class CreatureCombatRules
         {
             if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
             if (added >= limit) break;
+            if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Damage)) continue;
             int type = e.Ints[1];
             if (typing && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Damage) is { } btype)
             {
