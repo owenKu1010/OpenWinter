@@ -47,6 +47,7 @@ static class MundaneCraftRequests
     /// <summary>The blueprint the display stand shows for an option (a plain one of its base item; the poison's own flask); empty when none.</summary>
     static string ModelOf(World w, MundaneCraft.Option o)
     {
+        if (o.Part == MundaneCraft.Part.Race) return "";
         if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon or MundaneCraft.Part.Misc) return o.Resref;
         if (o.Part == MundaneCraft.Part.Poison)
         {
@@ -71,7 +72,7 @@ static class MundaneCraftRequests
             .OrderBy(o => o.Part).ThenBy(o => o.Name, StringComparer.Ordinal)
             .Select(o => new
             {
-                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), standIn = StandIn(w, o.BaseItem, o.Key), name = o.Name, part = o.Key.StartsWith("blank:") ? "blank" : o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
+                key = o.Key, baseItem = o.BaseItem, preview = MundaneCraft.RacePreview(w, o), need = MundaneCraft.RaceNeed(w, r.Player, o), model = ModelOf(w, o), standIn = StandIn(w, o.BaseItem, o.Key), name = o.Name, part = o.Key.StartsWith("blank:") ? "blank" : o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
                 rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o), old = MundaneCraft.IsOld(o),
                 dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();

@@ -26,9 +26,14 @@ public static class ForkWaterWalk
     /// <summary>Deep water is ground it can move over: by swimming, or walking on it.</summary>
     public static bool Crosses(World w, Creature c) => CreatureRules.CanSwim(w, c) || Of(c);
 
+    /// <summary>Request 709: a creature int the boat's script sets: over deep water it sits in a boat, upright at the surface.</summary>
+    public const string BoatLocal = "OW_BOAT";
+
+    public static bool Boated(World w, Creature c) => c.Locals.Ints.GetValueOrDefault(BoatLocal) > 0 && CreatureRules.IsSwimming(w, c);
+
     /// <summary>The creature is walking on water right now: deep water, not walkable ground, under it.</summary>
     public static bool OnWater(World w, Creature c) =>
-        c.Area is { } area && !CreatureRules.IsFlying(c) && Of(c)
+        Boated(w, c) || c.Area is { } area && !CreatureRules.IsFlying(c) && Of(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 
