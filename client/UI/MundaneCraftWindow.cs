@@ -176,7 +176,7 @@ public partial class MundaneCraftWindow : Control
 
     void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind });
 
-    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), _ => UiLanguage.T("Weapons") };
+    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition and thrown weapons"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), _ => UiLanguage.T("Weapons") };
 
     void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
     {

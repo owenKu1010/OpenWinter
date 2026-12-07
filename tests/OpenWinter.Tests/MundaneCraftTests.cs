@@ -177,6 +177,23 @@ public class MundaneCraftTests
     }
 
     [Fact]
+    public void ThrownWeaponsAreMadeInTheirOwnBatches()
+    {
+        var w = Make();
+        var maker = Maker(w, 40); maker.Gold = 5000;
+        w.Module.Locals.Ints[ItemCrafting.VarTime] = 0;
+        foreach (var (baseItem, count) in new[] { (MundaneCraft.Dart, 10), (MundaneCraft.Shuriken, 5), (MundaneCraft.ThrowingAxe, 1) })
+        {
+            var option = MundaneCraft.AmmoOptions(w).Single(o => o.BaseItem == baseItem);
+            Assert.True(MundaneCraft.Finish(w, maker, option.Key, "", false));
+            Assert.Equal(count, w.Inventory.AllItems(maker).Where(i => i.BaseItem == baseItem).Sum(i => i.StackSize));
+        }
+        Assert.Equal(30, MundaneCraft.BatchMasterworkGp(MundaneCraft.Shuriken));
+        Assert.Equal(300, MundaneCraft.BatchMasterworkGp(MundaneCraft.ThrowingAxe));
+        Assert.Equal(120, MundaneCraft.BatchMasterworkGp(MundaneCraft.Arrow));
+    }
+
+    [Fact]
     public void PlainAccessoriesAreDc12ItemsMadeWithTheGeneralCraftSkill()
     {
         var w = Make();
