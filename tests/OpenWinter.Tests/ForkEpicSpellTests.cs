@@ -331,6 +331,14 @@ public class ForkEpicSpellTests
         ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectAlways, 0, pc.Id, 9);
         Assert.True(ForkEpicShields.TurnsSpell(w, pc, 9));
         Assert.True(ForkEpicShields.TurnsSpell(w, pc, 9));
+        ForkEpicReadyMade.Run(w, pc, "EP_RPLS", pc, pc.Location);
+        ForkEpicShields.Raise(w, pc, ForkEpicShields.SafeTime, 0, pc.Id);
+        Assert.True(ForkEpicShields.HoldsSlot(w, pc));
+        ForkEpicShields.Raise(w, pc, ForkEpicShields.Kinetic, 100, pc.Id);
+        pc.Locals.Ints[ForkEpicShields.Kinetic] = 5;
+        var near = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(near, pc.Area!, pc.Position, 0);
+        Assert.Equal(5, ForkEpicShields.Release(w, pc, near));
         ForkEpicShields.Hold(w, foe, ForkEpicShields.Counter, 6, pc.Id, 40);
         Assert.True(ForkEpicShields.Countered(w, foe, 10));
         Assert.False(ForkEpicShields.Countered(w, foe, 10));             // one spell only

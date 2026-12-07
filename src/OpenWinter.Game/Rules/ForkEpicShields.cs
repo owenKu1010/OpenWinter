@@ -24,6 +24,7 @@ public static class ForkEpicShields
         Drop(w, on, tag);
         var e = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Magical, Creator = creator, SpellId = -1, Tag = tag };
         w.System<EffectSystem>().Apply(e, seconds > 0 ? k.Temporary : k.Permanent, on, seconds);
+        if (tag == SafeTime && w.Get(creator) is Creature caster) caster.Locals.Objects[SafeTime] = on.Id;
         if (tag == Peripety) on.Locals.Ints[Peripety] = Reflections;
         if (tag == Kinetic) on.Locals.Ints.Remove(Kinetic);
     }
@@ -86,6 +87,27 @@ public static class ForkEpicShields
         return stopped;
     }
 
+    /// <summary>Spell resistance lets a creature through a hedge when the ward's caster fails to beat it.</summary>
+    static bool Overcomes(World w, Creature striker, int casterLevel)
+    {
+        int resistance = CreatureRules.SpellResistance(w, striker);
+        return resistance > 0 && w.System<Combat.CombatSystem>().Dice.Roll(20) + casterLevel < resistance;
+    }
+
+    /// <summary>Kinetic Control's stored force, let out at will on a creature within reach. Returns the damage dealt.</summary>
+    public static int Release(World w, Creature c, Creature target)
+    {
+        if (target == c || target.IsDead || target.Area != c.Area || System.Numerics.Vector3.Distance(c.Position, target.Position) > 3f
+            || !Has(c, Kinetic) || c.Locals.Ints.GetValueOrDefault(Kinetic) is not (> 0 and var held)) return 0;
+        c.Locals.Ints.Remove(Kinetic);
+        HitPoints.Damage(w, target, c.Id, held, 8);
+        return held;
+    }
+
+    /// <summary>Whether a Safe Time the creature cast still waits: it holds one of the caster's epic slots until it goes off.</summary>
+    public static bool HoldsSlot(World w, Creature c) =>
+        c.Locals.Objects.TryGetValue(SafeTime, out uint on) && w.Get(on) is Creature held && held.Effects.Any(e => e.Tag == SafeTime && e.Creator == c.Id);
+
     /// <summary>Rebounds a melee or ranged blow on its striker while the reflect seed has attacks left.</summary>
     static bool Rebound(World w, Creature target, Creature striker, int total, bool ranged)
     {
@@ -145,7 +167,8 @@ public static class ForkEpicShields
                 w.System<EffectSystem>().Remove(other, hedge);
         if (target.Effects.Count == 0) return dealt;
         if (Has(target, Safe)) return [];
-        if (combat && !ranged && other != null && target.Effects.Any(e => e.Tag == Hedge && e.Strings[0] == CreatureRules.CreatureType(w, other))) return [];
+        if (combat && !ranged && other != null && target.Effects.FirstOrDefault(e => e.Tag == Hedge && e.Strings[0] == CreatureRules.CreatureType(w, other)) is { } fence
+            && !Overcomes(w, other, fence.Ints[Count])) return [];
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total >= SafeTrigger && Has(target, SafeTime))
         {

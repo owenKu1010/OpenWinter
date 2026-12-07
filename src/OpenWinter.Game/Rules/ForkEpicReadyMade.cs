@@ -21,6 +21,7 @@ public static class ForkEpicReadyMade
         ["ANBLAST"] = c => c.Animus(10, "nw_skeleton", 20), ["ANBLIZZ"] = c => c.Animus(30, "nw_wight", 5), ["MUMDUST"] = MummyDust,
         ["MASSPEN"] = MassFrog, ["EP_M_AR"] = MageArmor, ["EP_SP_R"] = Reflection, ["NAILSKY"] = NailedToTheSky,
         ["PESTIL"] = Pestilence, ["RAINFIR"] = RainOfFire, ["ET_FREE"] = EternalFreedom, ["ENSLAVE"] = Enslave,
+        ["EP_RPLS"] = Repulsion,
     };
 
     public static bool Has(string label) => Spells.ContainsKey(label);
@@ -196,6 +197,22 @@ public static class ForkEpicReadyMade
     }
 
     /// <summary>Permanent. Spells of up to 9th level are taken in: the game has no effect that sends them back.</summary>
+    // A permanent ward against one kind of creature. Cast on a foe, the caster is warded against its kind; cast on
+    // oneself or a friend, that one is warded against the kind of the nearest foe.
+    static void Repulsion(Cast c)
+    {
+        var aimed = c.Target as Creature ?? c.Caster;
+        bool foe = aimed != c.Caster && c.W.Factions.IsEnemy(c.Caster, aimed);
+        var warded = foe ? c.Caster : aimed;
+        var kind = foe ? aimed : c.W.AllObjects.OfType<Creature>()
+            .Where(o => o != warded && o.Area == warded.Area && !o.IsDead && c.W.Factions.IsEnemy(warded, o))
+            .OrderBy(o => System.Numerics.Vector3.Distance(o.Position, warded.Position)).FirstOrDefault();
+        if (kind == null) { c.W.Output?.SendMessage(c.Caster, "There is no creature whose kind to ward against."); return; }
+        string type = CreatureRules.CreatureType(c.W, kind);
+        ForkEpicShields.Hold(c.W, warded, ForkEpicShields.Hedge, 0, c.Caster.Id, c.Caster.Classes.Sum(k => k.Level), type);
+        c.W.Output?.SendMessage(c.Caster, $"Warded against: {type}.");
+    }
+
     // Spells of up to 9th level aimed at the subject go back on their caster, for good.
     static void Reflection(Cast c) => ForkEpicShields.Hold(c.W, c.Target as Creature ?? c.Caster, ForkEpicShields.ReflectAlways, 0, c.Caster.Id, 9);
 
