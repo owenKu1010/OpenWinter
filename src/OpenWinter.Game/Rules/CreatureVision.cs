@@ -28,7 +28,7 @@ public static partial class CreatureRules
         if (HasFeat(world, c, FeatDarkvision, ignoreUses: true)) return NightSight.Dark;
         // The ultravision effect (the Darkvision spell, true seeing's relatives) sees at least as well.
         if (c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision)) return NightSight.Dark;
-        if (ForkSenses.Darkvision(world, c, 0) > 0) return NightSight.Dark;                 // a class's or a feat's (fork_darkvision)
+        if (ForkSenses.Darkvision(world, c, 0) > 0 || LegacyAbilities.Darkvision(c) > 0) return NightSight.Dark;                 // a class's or a feat's (fork_darkvision)
         if (!HasFeat(world, c, FeatLowLightVision, ignoreUses: true)) return ForkSenses.LowLight(world, c) ? NightSight.LowLight : NightSight.None;
         return ForkRacePnp.RaceInt(world, ForkRaceOverlay.TraitRace(c), "ForkLowLight", "ForkPnpLowLight") >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
     }
@@ -58,7 +58,7 @@ public static partial class CreatureRules
             && !(ForkSenses.ReplacesFeat(world, c, FeatDarkvision) && !Progression.ProgressionRules.RaceFeats(world, ForkRaceOverlay.TraitRace(c)).Contains(FeatDarkvision));   // request 456, 14
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
         // a single creature's own darkvision (a gem dragon's), whatever its race: OW_DARKVISION, in feet
-        int own = ForkSenses.Named(c, "OW_DARKVISION");   // or an effect tagged OW_DARKVISION_60 (request 335)
+        int own = Math.Max(LegacyAbilities.Darkvision(c), ForkSenses.Named(c, "OW_DARKVISION"));   // or an effect tagged OW_DARKVISION_60 (request 335)
         if (!feat && !effect && own <= 0) return ForkSenses.Darkvision(world, c, ForkRaceFeats.Darkvision(world, c));
         if (!world.Pnp(PnpRule.Vision)) return int.MaxValue;
         int feet = 0;

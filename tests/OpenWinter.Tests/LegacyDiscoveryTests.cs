@@ -52,7 +52,8 @@ public class LegacyDiscoveryTests
     [Fact]
     public void A_script_ability_nothing_carries_out_cannot_be_chosen()
     {
-        Assert.False(LegacyDiscovery.Works("SCRIPT", "darkvision"));
+        Assert.False(LegacyDiscovery.Works("SCRIPT", "sentient"));
+        Assert.True(LegacyDiscovery.Works("SCRIPT", "darkvision"));
         Assert.True(LegacyDiscovery.Works("SCRIPT", "speed"));
         Assert.True(LegacyDiscovery.Works("PROP", "deflect"));
     }
