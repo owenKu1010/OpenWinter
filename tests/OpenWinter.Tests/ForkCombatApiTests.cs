@@ -2890,6 +2890,23 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AResistanceThatSoaksUpDamageTellsTheAbsorbedEvent()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_abs", "void main() { object m = GetModule(); NWNXPushString(\"AMOUNT\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"took\", NWNXPopString()); NWNXPushString(\"TAG\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"tag\", NWNXPopString()); }");
+        var reg = s.W.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_abs"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(HitPoints.AbsorbedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectDamageResistance(DAMAGE_TYPE_FIRE, 10), \"adapt\"), o); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(7, DAMAGE_TYPE_FIRE), o);");
+        s.W.Step(0.5f);
+        Assert.Equal("7", m.Strings["took"]);
+        Assert.Equal("adapt", m.Strings["tag"]);
+    }
+
+    [DataFact]
     public void FistsDoubleAgainstADoorOnlyInAFullAttackWhenSoLimited()
     {
         using var s = new Scene();
