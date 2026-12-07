@@ -226,7 +226,8 @@ public sealed class TrapSystem : IWorldSystem
             if (Array.IndexOf(table.Columns, AttackColumn) < 0 || table.Get(t.TrapBaseType, AttackColumn) is not { Length: > 0 } cell || cell == "****" || !int.TryParse(cell, out bonus)) return AttackNone;
         }
         int die = Rules.ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
-        int ac = Rules.CreatureRules.ArmorClass(world, victim, null).Total + AttackArmour(world, victim);
+        // Request 781: what counts only against traps counts here, and insight to AC with it.
+        int ac = Rules.CreatureRules.ArmorClass(world, victim, null, versusTrap: true).Total + Rules.CreatureRules.InsightArmor(world, victim, null, versusTrap: true) + AttackArmour(world, victim);
         int total = die + bonus;
         bool hit = die == 20 || die != 1 && total >= ac;
         trapObject.Locals.Ints[AttackResultLocal] = hit ? 1 : 0;

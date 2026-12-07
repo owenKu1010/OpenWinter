@@ -277,6 +277,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
         extra += ForkRage.ExtraAttacks(_w, c);                              // request 401: fork_rage ExtraAttack
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
+        // Request 776: without Quick Draw the next thrown weapon has to be drawn, which a round of attacks has no time for.
+        bool drawLimited = ms.Thrown && ForkQuickDraw.OneThrowARound(_w, c, main);
+        if (drawLimited) { count = 1; extra = 0; }
         // A phase arrow takes the whole round.
         if (SoulbowRules.Phasing(_w, c, main)) { count = 1; extra = 0; }
         // A mind blade is thrown as a standard action, until Multiple Throw.
@@ -307,6 +310,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
             int offCount = often && Has(c, CombatK.FeatImprovedTwoWeaponFighting) ? 2 : 1;
             bool matched = false;
             if (often) (offCount, matched) = ForkTwoWeapon.OffAttacks(_w, c, offCount, count);     // request 272
+            if (Stats(off).Thrown && ForkQuickDraw.OneThrowARound(_w, c, off)) offCount = 1;     // request 776
             for (int i = 0; i < offCount; i++)
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }

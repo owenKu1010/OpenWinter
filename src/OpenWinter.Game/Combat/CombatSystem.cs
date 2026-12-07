@@ -151,6 +151,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public readonly List<(uint Id, double At)> Recent = new();
         /// <summary>Start of the current round of attacks (-1 for none); it ends after <see cref="RoundLength"/>.</summary>
         public double RoundStart = -1;
+        /// <summary>Where the creature stood as the round began (776: a weapon drawn after a move).</summary>
+        public System.Numerics.Vector2 RoundPlace;
         public float RoundLength = RoundSeconds;
         /// <summary>A creature whose rounds are driven from outside is between BeginRound and EndRound: it may start a round of attacks.</summary>
         public bool RoundOpen;
@@ -472,6 +474,7 @@ public sealed partial class CombatSystem : IWorldSystem
     void StartRoundNow(Creature c, CombatState s)
     {
         s.RoundStart = _world.Time;
+        s.RoundPlace = new(c.Position.X, c.Position.Y);
         // A driven creature's round began at BeginRound: this only plans its attacks.
         if (!Driven(c))
         {
@@ -996,7 +999,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
-        if (a.Ranged && NoSight(c, target)) return;   // request 574: nothing to shoot at, as nothing can be seen through the wall
+        if (a.Ranged && !LivingArrowAt(c, a.Weapon, a.Ammo) && NoSight(c, target)) return;   // request 781: a living arrow needs no line; 574: nothing to shoot at, as nothing can be seen through the wall
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.
         if (target is Creature feinted && ForkClassRules.Feinted(c, feinted)) feinted.Locals.Objects.Remove(ForkClassRules.FeintByLocal);
         if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned) && target is Creature victim)

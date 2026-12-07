@@ -122,4 +122,27 @@ public class ForkInterface744Tests
         Assert.False(plain.IsDestroyed);
         Assert.True(ForkSunder.RuinedByScript(s.W, plain, "prc_disp_rust"));
     }
+
+    [Fact]
+    public void ThrowingAndDrawingWithoutQuickDraw()   // request 776 item 1
+    {
+        using var s = new Scene();
+        var dart = s.Make(31);
+        s.Pc.Locals.Ints[CreatureCombatRules.ExtraAttackLocal] = 2;
+        s.Pc.Equipment[OpenWinter.Game.Objects.EquipSlot.RightHand] = dart;
+        Assert.Single(s.W.System<CombatSystem>().Rules.PlanRound(s.Pc), p => p.Weapon == dart);
+        s.Pc.Equipment.Remove(OpenWinter.Game.Objects.EquipSlot.RightHand);
+        s.Pc.InCombat = true;
+        var sword = s.Make(1);
+        Assert.True(ForkQuickDraw.Pay(s.W, s.Pc, sword, 4));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        Assert.False(ForkQuickDraw.Pay(s.W, s.Pc, s.Make(1), 5));
+    }
+
+    [DataFact]
+    public void TheRageIsTheSpellsTableRage()   // request 781
+    {
+        using var s = new Scene();
+        Assert.Contains("rage", s.W.Resources.TwoDA("spells").Get(CreatureRules.BarbarianRageSpell, "Label"), StringComparison.OrdinalIgnoreCase);
+    }
 }
