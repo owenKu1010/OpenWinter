@@ -44,7 +44,7 @@ public static class ForkSystems
         new(ForkCraftTalk.System, "New crafting windows", "PRC8's crafting power opens the game's own windows: the craftsman's window (used on yourself) and the enchanting page (used on an item). Off: PRC8's conversation.", true),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
         new(ChoiceSpells, "New spell choices", "True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.", true),
-        new(LaBuyoff, "New level adjustment buy-off", "Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count), then (ECL - 1) x 1000 XP. Off: PRC8's page.", true),
+        new(LaBuyoff, "New level adjustment buy-off", "Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count) lower it by one; no experience is paid. Off: PRC8's page.", true),
     ];
 
     /// <summary>The module variable of a system's choice (incarnum keeps the one it had before there were others).</summary>
