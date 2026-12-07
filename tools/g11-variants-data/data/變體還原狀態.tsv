@@ -94,7 +94,7 @@ IllusionistIllusionMastery	ALT	10	NONE	28994(幻术掌控)
 NecromancerSkeletalMinion	ALT	10	NONE	28995(骷髅仆从)
 NecromancerUndeadApotheosis	ALT	10	PART	28997(亡灵转化 II);28999(亡灵转化 IV)
 NecromancerEnhancedUndead	ALT	10	PART	
-TransmuterSpellVersatility	ALT	10	NONE	29001(万用法术)
+TransmuterSpellVersatility	ALT	10	FULL	
 RangerFavoredEnvironment	ALT	7	PART	29002(偏好自然环境)
 PrestigePaladin	ALT	6	NONE	29003(进阶圣武士(整职业替代))
 PrestigeRanger	ALT	7	NONE	29004(进阶巡林客(整职业替代))
@@ -123,7 +123,7 @@ ElusiveAttack	ALT	4	NONE	29023(躲闪攻击)
 Counterattack	ALT	4	NONE	29024(反击（战士）)
 OverpoweringAttack	ALT	4	NONE	29025(会心一击)
 AdrenalineBoost	ALT	59	NONE	29026(底力爆发)
-EclecticLearning	ALT	62	NONE	29027(学无定式)
+EclecticLearning	ALT	62	PART	
 DecisiveStrike	ALT	5	NONE	29028(乾坤一击)
 ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
@@ -198,14 +198,14 @@ SpellReflectionScout	ALT	63	NONE	29083(法术反射(Su))
 CurseBreaker	ALT	6	NONE	29084(诅咒破除者(Sp))
 ArcaneHunter	ALT	7	NONE	29085(奥法猎人)
 StalwartSorcerer	ALT	9	PART	
-FocusedSpecialist	ALT	10	NONE	29087(专攻专精法师)
+FocusedSpecialist	ALT	10	PART	29087(专攻专精法师)
 DrowBardDeadlyKnowledge	ALT	1	PART	
 DrowRoguePoisonUse	ALT	8	FULL	
 DrowClericMasterOfSpiders	ALT	2	PART	
 DrowDruidSpiderShape	ALT	3	NONE	29090(蜘蛛形态)
 FavouredSoulSensePrey	ALT	225	NONE	29091(感知之祷(Su))
 DrowFighterHitAndRun	ALT	4	PART	
-DrowWizardSpecialization	ALT	10	NONE	29093(卓尔专精)
+DrowWizardSpecialization	ALT	10	PART	29093(卓尔专精)
 DragonAspect	ALT	3	NONE	29094(龙之仪态)
 DraconicFist	ALT	5	NONE	29095(龙拳)
 DrakkenFamiliarDuskblade	ALT	62	NONE	29096(龙化魔宠)
@@ -340,7 +340,7 @@ SubElfPaladinL1	SUBLEVEL	6	PART	28594(远程破邪斩)
 SubElfPaladinL5	SUBLEVEL	6	PART	28595(独角兽坐骑)
 SubElfRangerL4	SUBLEVEL	7	PART	28596(精灵猎犬伙伴)
 SubElfRangerL10	SUBLEVEL	7	PART	28597(强心杀手)
-SubElfWizardL1	SUBLEVEL	10	PART	28496(通才魔法)
+SubElfWizardL1	SUBLEVEL	10	FULL	
 SubElfWizardL3	SUBLEVEL	10	PART	28598(自然连结)
 SubElfWizardL5	SUBLEVEL	10	PART	28599(额外专长)
 SubHalflingDruidL1	SUBLEVEL	3	PART	28600(自发施法)
