@@ -22,6 +22,13 @@ public class PrcSpellbookReleaseTests
     [InlineData("inv_DFA_generic", true, false, true)]
     [InlineData("inv_drg_generic", true, false, true)]
     [InlineData("inv_war_generic", false, false, false)]
+    [InlineData("prc_antip_ex_gen", true, false, true)]   // the spellbook's metamagic radials
+    [InlineData("prc_SORC_qu_gen", true, false, true)]
+    [InlineData("prc_cults_st_gen", true, false, true)]
+    [InlineData("prc_cults_xx_gen", true, false, false)]
+    [InlineData("true_utr_generic", true, false, true)]   // utterances and mysteries
+    [InlineData("shd_shd_generic", true, false, true)]
+    [InlineData("psi_psi_generic", true, false, false)]   // powers ask for instant themselves
     [InlineData("prc_archv_sp_gen", false, false, false)] // not a cheat cast: left as the script asked
     [InlineData("some_other_script", true, false, false)]
     [InlineData("prc_other", true, false, false)]
@@ -51,8 +58,7 @@ public class PrcSpellbookReleaseTests
         Assert.Equal(2, casts.Count);
         Assert.All(casts, c => Assert.Equal(instant, c.Instant));
         // Only a release step the engine forced is marked (and so left off the queue display).
-        bool forced = cheat && (script.StartsWith("prc_", StringComparison.OrdinalIgnoreCase) && script.EndsWith("_sp_gen", StringComparison.OrdinalIgnoreCase)
-            || script.StartsWith("inv_", StringComparison.OrdinalIgnoreCase));
+        bool forced = cheat && instant && !askInstant;
         Assert.All(casts, c => Assert.Equal(forced, c.BookRelease));
     }
 
