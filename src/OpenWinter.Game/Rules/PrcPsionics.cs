@@ -188,7 +188,7 @@ public static class PrcPsionics
     }
 
     public static int ManifesterLevel(World w, Creature c, int cls) =>
-        CreatureRules.ClassLevel(c, cls) is > 0 and var own ? own + PrestigeLevels(w, c, cls) : 0;
+        CreatureRules.ClassLevel(c, cls) is > 0 and var own ? Math.Max(1, own + PrestigeLevels(w, c, cls) - ForkLegacyCost.ManifesterLevel(c)) : 0;
 
     public static int MaxPoints(World w, Creature c)
     {
@@ -210,7 +210,7 @@ public static class PrcPsionics
             };
             sum += Math.Min(level, cap) * CreatureRules.AbilityModifier(w, c, ability) / 2;
         }
-        return sum + BonusPoints(w, c);
+        return Math.Max(0, sum + BonusPoints(w, c) - ForkLegacyCost.PowerPoints(c));   // 697
     }
 
     /// <summary>Creature local int: power points beyond what classes and feats give.</summary>

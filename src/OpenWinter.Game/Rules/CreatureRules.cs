@@ -721,7 +721,7 @@ public static partial class CreatureRules
         if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save, ForkBonusTypes.HaveFn(typed))
-            + FamiliarTables.MasterBonus(w, c, "sv", save);
+            + FamiliarTables.MasterBonus(w, c, "sv", save) - ForkLegacyCost.Save(c, save);   // 697
     }
 
     public const string TerrainHazardLocal = "OW_TERRAIN_HAZARD";
@@ -1065,7 +1065,7 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
-        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
+        return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp") - ForkLegacyCost.HitPoints(c));
     }
 
     /// <summary>Current hit points (without temporary ones), once the template's bonus is applied.</summary>
@@ -1297,7 +1297,7 @@ public static partial class CreatureRules
         int inc = bonuses.Total;
         dec += penalties.Total;
         return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus) + ForkBonuses.ToSkill(w, c, skill, ForkBonusTypes.HaveFn(bonuses.Typed))
-            + FamiliarTables.MasterBonus(w, c, "sk", skill);
+            + FamiliarTables.MasterBonus(w, c, "sk", skill) - ForkLegacyCost.Skill(c);   // 697
     }
 
     // ------------------------------------------------------------------ spell resistance, spell failure

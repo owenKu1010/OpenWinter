@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
+| 518 | 需求 697（传古个人代价，《传古武器》第 1、4 章）：自制传古物品的代价永久记在角色身上（`OW_LEGCOST_*`），扣攻击、豁免、技能、生命上限、法术位、施法者等级、显能者等级、灵能点、技能点；到级且做过那一阶仪式就付，付不出则传古能力停在那一级；放弃或物品被毁整笔归还。只给 C# 接口 `ForkLegacyCost`，不加脚本函数和请求。 |
 | 517 | 需求 694（传古物品能力，《传古武器》）：引擎知道一件传古物品有哪些能力（表 `fork_legacy_item` 或物品本地 `OW_LEG_*`），类法术能力可启动、常驻能力自动套上、每日次数休息回满；传古斗士的次级／高级仪式免金币、替换能力、额外次数；`legacy-open` 加 `abilities`，新请求 `legacy-use`、`legacy-swap-list`、`legacy-swap`、`legacy-extra`；事件 `OW_ON_LEGACY`；七个传古专长（按专长 LABEL 认）与请求 `legacy-feat-pick`、`legacy-channel`、`legacy-master`、`legacy-transfer`。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 516 | 修正：`cheat-cast`（与 `cheat-know` 的契灵）不再被材料成分、法器、付费、声音、位面魔法特性或干扰施法挡下；`cheat-list` 把 PRC8 灵能异能归回灵能组。需求 687 K、L：请求 `cheat-systems`、`cheat-know`、`cheat-forget`；`cheat-list` 加灵能异能、祈唤、招式、契灵、言灵、秘术、符文疤、传奇法术、语言九种清单；`cheat-restore` 另回满每周次数、PRC8 灵能点与传奇法术位、灵能专注、伙伴与从属。 |
@@ -3373,6 +3374,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LAPSE_SEEN_` | 引擎自己写（后接职业行号）：这次堕落已经处理过（伙伴离开、已告知玩家）；脚本只读 |
 | `fork_legacy_ability` | 2da 表：自制传古物品的能力清单 A–I（《传古武器》第 4 章），传古物品发掘页读 |
 | `fork_legacy_cost` | 2da 表：自制传古物品的个人代价表 4-1～4-10 与三个仪式的价钱，传古物品发掘页读 |
+| `OW_LEGCOST_TABLE` `OW_LEGCOST_ITEM` `OW_LEGCOST_OWNER` | 生物字符串：个人代价表号（4-1…）、传古物品的 UUID；物品字符串 `OW_LEGCOST_OWNER`＝付代价的角色 UUID（引擎写） |
+| `OW_LEGCOST` `OW_LEGCOST_WHICH` `OW_LEGCOST_PAID` `OW_LEGCOST_STUCK` `OW_LEGCOST_ATK` `OW_LEGCOST_SAV` `OW_LEGCOST_ONE` `OW_LEGCOST_SKL` `OW_LEGCOST_CL` `OW_LEGCOST_ML` `OW_LEGCOST_HP` `OW_LEGCOST_PP` `OW_LEGCOST_SLOT` `OW_LEGCOST_SKU` `OW_LEGCOST_SK_` | 生物整数（引擎写，脚本只读）：单项豁免选哪个、已付到几级、哪一级付不出、攻击／全部豁免／单项豁免／技能／施法者等级／显能者等级减值、失去的生命与灵能点、各环法术位扣在哪个职业（行号＋1）、扣掉的未用技能点与各技能级数 |
 | `fork_legacy_item` | 2da 表：固定传古物品的能力，一行一项（ItemTag、LegacyLevel 角色生命骰门槛、Ability＝`fork_legacy_ability` 行号），见「传古能力」 |
 | `OW_LEG_N` `OW_LEG_A` `OW_LEG_L` `OW_LEG_P` | 物品整数（自制传古物品）：能力数；第 i 项（1 起）的能力行、解锁角色等级、制作时选的东西（技能／属性／能量种类，`OW_LEG_P<i>`） |
 | `OW_LEG_SWAP` `OW_LEG_EXTRA` `OW_LEG_USED` `OW_LEG_HOLDER` | 物品上记持有者的变动（引擎写，脚本只读）：第 i 项换成的能力行＋1、多一次、本日已用；`OW_LEG_HOLDER` 字符串是这些变动属于谁，换人从原样开始 |
@@ -4483,3 +4486,13 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 对应请求：`legacy-use` 另收 `empower`、`quicken`；`legacy-feat-pick { i, feat }`、`legacy-channel { i }`、`legacy-master {}`、`legacy-transfer { i, item }`；`legacy-open` 另回 `master`、`masterActive`、`canTransfer`，每项能力回 `lent`（转移来的，i 从 100 起）、`picks`（现在可指定给哪些专长）。
 - PRC8 自己启动的能力（Kind＝PRC）：可以引导，治愈、强效、瞬发、转移碰不到。
 - 还没做：`wizardry`、`dr_ranged` 两种 PROP 代号；换掉 PRC8 常驻属性只清传古物品和生物皮上的（弹药、项链格上的不清），PRC8 用复合加值叠出来的差额不补回。客户端的传古页还没有能力栏。
+
+## 传古个人代价（需求 697）
+
+自己发掘的传古物品（K2 的发掘页）用；PRC8 固定传古物品的代价仍由它自己的脚本收。C#：`ForkLegacyCost.Begin(world, 角色, 物品, 表号, 单项豁免)` 回 "" 或原因，当场付到期的各级；`Update` 升级时和传古仪式后引擎会调；`Abandon` 整笔归还（放弃仪式的 24 小时与 1000 金由页面自己收）；`PaidLevel`。
+- 到期级数＝角色生命骰，且不超过做过的仪式那一阶（初级到 10、次级到 16、高级到 20；专长 5300–5302）。
+- 攻击、豁免、技能检定、施法者／显能者等级是“那一级起的总减值”；生命值、技能点、灵能点逐级累加；法术位在该环位最多的那个职业上少一格。
+- 技能点先扣未用的，再从级数最高的技能一级级扣；归还时原样还回。
+- 付不出（没有那一环的法术位、技能点或灵能点不够）就停住并告诉玩家，之后能付了再接着付；停住期间更高级的传古能力不苏醒。
+- 物品被毁（一秒后世界上已没有同一 UUID 的物品）整笔归还；持有者下线带走物品不算。角色不在线时物品被毁不会自动归还。
+- 没做：PRC8 脚本自己算的施法（新版法术书职业）看不到法术位和施法者等级减值；重铸后重新付代价要页面再调 `Begin`。
