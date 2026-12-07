@@ -105,8 +105,22 @@ public static class ForkPsionics
                         if (Raises(w, k.Class, l)) level++;
         int raw = Math.Max(level, lent);
         // request 452: a pact paid takes levels off, but a manifester stays one
-        return raw > 0 && ForkRaceGaps.Tabletop(w) ? Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c)) : raw;
+        if (raw > 0 && ForkRaceGaps.Tabletop(w)) raw = Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c));
+        // request 668 (XPH Schism): the second mind manifests six levels lower
+        return c.Locals.Ints.GetValueOrDefault(SchismMind) != 0 ? Math.Max(0, raw - 6) : raw;
     }
+
+    /// <summary>
+    /// Request 668, XPH Schism: while the creature int <see cref="Schism"/> is 1 a second mind manifests one more
+    /// standard-action power each round. <see cref="SchismMind"/> is set while it does; <see cref="SchismUsed"/> until the round ends.
+    /// </summary>
+    public const string Schism = "OW_SCHISM", SchismMind = "OW_SCHISM_MIND", SchismUsed = "OW_SCHISM_USED";
+
+    /// <summary>The second mind takes the power: the creature has no standard action left for it (<paramref name="cost"/>: what ActionOf gave).</summary>
+    public static bool SecondMindTakes(World w, Creature c, int spell, int cls, int cost) =>
+        c.Locals.Ints.GetValueOrDefault(Schism) > 0 && c.Locals.Ints.GetValueOrDefault(SchismUsed) == 0
+        && cost == TurnEconomy.None && !TakesRound(w, spell, c, cls)
+        && TurnEconomy.Check(w, c, TurnEconomy.Standard, pnp: ForkClassRules.Pnp(w)) != null;
 
     /// <summary>
     /// A creature that manifests "as a psion of level N" without the class levels (MM2 gem dragons): the creature
@@ -765,16 +779,19 @@ public static class ForkPsionics
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
         int cost = ActionOf(w, spell, c, cls);
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        bool second = SecondMindTakes(w, c, spell, cls, cost);
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
+        using var lower = second ? CreatureRules.AddToLocal(c, SchismMind, 1) : null;
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
         {
             if (FindPowerOf(w, c, with, spell) is not { } quick || (quick.Options & (int)Option.Quicken) == 0) return false;
             cost = TurnEconomy.Swift;
         }
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
+            : second ? null
             : MultitaskRefusal(w, c, cost) is { } multi ? multi
             : BonusReady(w, c, cost) ? null : TurnEconomy.Check(w, c, cost, pnp: true);
         var on = w.Get(target);
@@ -794,7 +811,8 @@ public static class ForkPsionics
             return true;
         }
         Spend(w, c, power!.Points);
-        if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
+        if (second) c.Locals.Ints[SchismUsed] = 1;
+        else if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
         if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
         if (!ForkRemoteView.Manifests(w, c, power)) return true;        // 接口 313
