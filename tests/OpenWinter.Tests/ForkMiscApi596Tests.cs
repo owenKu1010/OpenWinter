@@ -130,4 +130,17 @@ public class ForkMiscApi596Tests
         Assert.True(Math.Abs(slope) < 5f);
         Assert.True(ForkTerrain.SlopeLimit > 0.2f && ForkTerrain.SlopeLimit < 0.5f);
     }
+
+    [DataFact]
+    public void ALeapGoesAsFarAsItsFeetAllowAndNoFartherWithoutThem()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var start = s.Pc.Position;
+        Assert.Equal(0f, ForkLeap.Leap(s.W, s.Pc, 5f, 0f));                       // no feet, no leap
+        s.Pc.Locals.Ints[ForkLeap.FeetLocal] = 10;
+        float went = ForkLeap.Leap(s.W, s.Pc, 50f, 0f);
+        Assert.True(went <= 10 * 0.3048f + 0.01f);                                 // never past its feet
+        if (went > 0) Assert.True(Math.Abs(s.Pc.Position.X - start.X - went) < 0.05f);
+        Assert.Equal(0f, ForkLeap.Leap(s.W, s.Pc, 5f, 0f, 1));                     // no wall-run feet
+    }
 }

@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Rules;
 /// Request 613 (a feat that gives a kind of movement, with the conditions the book puts on it; tabletop rules only): fork_feat_move.2da, one row a feat and a kind.
 /// Feat (feat.2da row) and Kind (Land, Swim, Climb or Burrow) and Feet: a number, <c>land</c> (the creature's land speed) or <c>half</c> (half of it) — Land adds the feet to the land speed
 /// (as a movement speed effect), the others set the creature's swim, climb or burrow speed (OW_SWIM, the climb and burrow locals of <see cref="CreatureRules"/>) to what it had plus the feet.
-/// Cond, words with ";" between that must all hold: armor:light (no armour above light on the chest), armor:medium (none above medium), load:light (what it carries is within encumbrance.2da Normal
+/// Kinds beyond the speeds (request 613): WaterWalk (it walks on water, <see cref="ForkWaterWalk"/>; Feet 1), Leap, Rise and WallRun (feet for <see cref="ForkLeap"/>), Glide (glide speed in feet, <see cref="ForkFlight.GlideLocal"/>: the medium-load glider).
+/// Cond, words with ";" between that must all hold: armor:light (no armour above light on the chest), armor:medium (none above medium), load:light or load:medium (what it carries is within encumbrance.2da Normal
 /// for its Strength), swimmer (it has a swim speed of its own already, of the race or a template: the bonus is for that, as the aquatic fast movement of the barbarian), terrain:NAME
 /// (<see cref="Terrain"/>, where it stands: the Frostfell mastery on cold ground), uphill and downhill (the ground ahead of it rises or falls by a slope of about 20 degrees or more, <see cref="ForkTerrain.Slope"/>: the Mountain Warrior's speed uphill). Looked at every few seconds; what the feat added is taken back when a condition stops holding.
 /// </summary>
@@ -17,7 +18,8 @@ public sealed class ForkFeatMove(World world) : IWorldSystem
     public const string Table = "fork_feat_move", AddedPrefix = "OW_FMOVE_ADD_", EffectTag = "OW_FMOVE_LAND";
     const float Scan = 3f;
     float _wait;
-    static readonly (string Kind, string Local)[] Kinds = [("Swim", "OW_SWIM"), ("Climb", CreatureRules.ClimbSpeedLocal), ("Burrow", CreatureRules.BurrowSpeedLocal)];
+    static readonly (string Kind, string Local)[] Kinds = [("Swim", "OW_SWIM"), ("Climb", CreatureRules.ClimbSpeedLocal), ("Burrow", CreatureRules.BurrowSpeedLocal),
+        ("WaterWalk", ForkWaterWalk.Local), ("Leap", ForkLeap.FeetLocal), ("Rise", ForkLeap.RiseLocal), ("WallRun", ForkLeap.WallLocal), ("Glide", ForkFlight.GlideLocal)];
 
     public void Step(float dt)
     {
@@ -86,7 +88,7 @@ public sealed class ForkFeatMove(World world) : IWorldSystem
             bool ok = name switch
             {
                 "armor" => ArmorRank(c) <= (arg == "light" ? 1 : arg == "medium" ? 2 : 3),
-                "load" => Light(c),
+                "load" => arg == "medium" ? Medium(c) : Light(c),
                 "swimmer" => Kinds.FirstOrDefault(k => k.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)).Local is { } local
                     && c.Locals.Ints.GetValueOrDefault(local) - c.Locals.Ints.GetValueOrDefault(AddedPrefix + kind.ToUpperInvariant()) > 0,
                 "terrain" => c.Area != null && Enum.TryParse<Terrain>(arg, true, out var terrain) && ForkTerrain.Of(world, c) == terrain,
@@ -107,6 +109,14 @@ public sealed class ForkFeatMove(World world) : IWorldSystem
         if (kind.Length > 0) return kind.StartsWith("l", StringComparison.OrdinalIgnoreCase) ? 1 : kind.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
         int ac = world.Inventory.Rules.BaseAC(armor);
         return ac <= 3 ? 1 : ac <= 5 ? 2 : 3;
+    }
+
+    /// <summary>Within a medium load: up to the weight where heavy encumbrance begins (encumbrance.2da Heavy).</summary>
+    bool Medium(Creature c)
+    {
+        var t = world.Resources.TwoDA("encumbrance");
+        int str = Math.Clamp(world.Inventory.Rules.CarryStrength(c), 0, Math.Max(0, t.RowCount - 1));
+        return CreatureRules.CarriedWeight(world, c) <= t.GetInt(str, "Heavy", int.MaxValue / 2);
     }
 
     bool Light(Creature c)
