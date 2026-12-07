@@ -7545,6 +7545,8 @@ ClassReason: requires character level {0}.	需要角色等级 {0}
 ClassReason: requires {0} level {1}.	需要{0} {1} 级
 ClassReason: only available up to level {0}.	只有 {0} 级以下才能选
 ClassReason: requires a base Fortitude save of {0}.	需要基础强韧豁免 {0}
+ClassReason: requires a base Reflex save of {0}.	需要基础反射豁免 {0}
+ClassReason: requires a base Will save of {0}.	需要基础意志豁免 {0}
 ClassReason: requires an epic level.	需要史诗等级
 ClassReason: only under the PnP rules.	只有 PnP 规则能选
 ClassReason: only under the classic rules.	只有经典规则能选
@@ -11169,3 +11171,10 @@ You turn to face north.	你知道北方在哪，转身面向北方。
 Choose another creature within 5 feet.	要选 5 尺内的另一个生物。
 Your breath is shared.	你把呼吸分给了对方。
 The weather is too rough: you can't get the boat out.	风浪太大，这次没能把船放下去。
+
+# ---- 传古透视与长效伙伴（需求 718）----
+Your eyes see through things.	你的目光能看穿物体了。
+You stop seeing through things.	你不再透视。
+Seeing through things wears you down.	长时间透视在消耗你的身体。
+Your companion leaves.	你的伙伴离开了。
+Your companion fell: a day must pass before it can come back.	你的伙伴倒下了：要过一天才能再召回。

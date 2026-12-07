@@ -972,6 +972,24 @@ public static class ForkPsionics
     }
 
     /// <summary>
+    /// Request 722: what <see cref="Publish"/> leaves, for a power copied by OW_CastAs: not augmented, no metapsionic feat, nothing paid;
+    /// the creature's own choice and amount for that power.
+    /// </summary>
+    public static void PublishCopy(World w, Creature c, int manifesterLevel, int level, int spell)
+    {
+        foreach (var (name, value) in new[]
+        {
+            ("OW_PSI_ML", manifesterLevel), ("OW_PSI_LEVEL", level), ("OW_PSI_AUGMENT_USED", 0), ("OW_PSI_AUGMENT2_USED", 0),
+            ("OW_PSI_CHOICE", ChoiceOf(w, c, spell)), ("OW_PSI_AMOUNT", AmountOf(w, c, spell, manifesterLevel)), ("OW_PSI_META", 0),
+            ("OW_PSI_AREA", 1), ("OW_PSI_RANGE", 1), ("OW_PSI_TARGETS", 0), ("OW_PSI_RAY", 0), ("OW_PSI_NEAR", 0), ("OW_PSI_DC", 0), ("OW_PSI_PEN", 0),
+        }.Concat(Enumerable.Range(0, 6).Select(ability => ("OW_PSI_SPLIT_" + ability, 0))))
+        {
+            c.Locals.Ints[name] = value;
+            c.Locals.Touch(name);
+        }
+    }
+
+    /// <summary>
     /// Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED,
     /// OW_PSI_AUGMENT2_USED, OW_PSI_CHOICE, OW_PSI_AMOUNT, and what
     /// its feats do to this manifestation: OW_PSI_META (1 empowered, 2 maximized, 4 extended), OW_PSI_RAY (damage a ray

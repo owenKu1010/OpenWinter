@@ -33,6 +33,7 @@ public partial class RodDetectNotice : PanelContainer
         session.NotifyReceived += m =>
         {
             if (m.Kind == "rod-detect") Show(over, m, session);
+            else if (m.Kind == "map-sense") Mark(m, session);
         };
     }
 
@@ -54,6 +55,19 @@ public partial class RodDetectNotice : PanelContainer
             Map.MapView.Sense(hits.Select(h => (h.Id, h.Bearing, h.Distance)), new Vector2(me.Position.X, me.Position.Y), metal);
         over.GetNodeOrNull("RodDetectNotice")?.Free();
         over.AddChild(new RodDetectNotice(metal, count, Num(d, "nearest"), hits) { Name = "RodDetectNotice" });
+    }
+
+    /// <summary>map-sense {list:[{id, bearing, distance}]}（传古透视，需求 718）：只在小地图与大地图画圈，不出卡。</summary>
+    static void Mark(NotifyMessage m, ClientSession session)
+    {
+        if (session.Controlled is not { } me) return;
+        using var doc = JsonDocument.Parse(m.Json);
+        if (!doc.RootElement.TryGetProperty("list", out var list) || list.ValueKind != JsonValueKind.Array) return;
+        var hits = new List<(uint, double, double)>();
+        foreach (var h in list.EnumerateArray())
+            if (h.TryGetProperty("id", out var id) && id.TryGetUInt32(out var u))
+                hits.Add((u, h.GetProperty("bearing").GetDouble(), h.GetProperty("distance").GetDouble()));
+        Map.MapView.Sense(hits, new Vector2(me.Position.X, me.Position.Y), false);
     }
 
     /// <summary>A bearing (degrees clockwise from north) as one of eight directions.</summary>

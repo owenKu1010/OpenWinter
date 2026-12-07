@@ -26,6 +26,10 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 526 | 需求 729（只 PnP）：`OW_Grant` 的 `AC` 项可带条件 `AC\|Subtype:Cold,Align:Evil`（`Type:`、`Race:` 同样可用），只对符合条件的攻击者算 |
+| 525 | 需求 727：feat.2da 先决新栏 `MinRefSave`、`MinWillSave`（基础反射／意志豁免，读法同 `MinFortSave`） |
+| 524 | 需求 722 第 1 点（只 PnP）：`OW_CastAs` 复制的法术若在 `fork_powers` 有 `Script`，跑那支脚本（算异能；不增幅、不套超灵专长，`OW_PSI_*` 照这次复制填） |
+| 523 | 需求 718 的透视（`xray`）与长效伙伴（`companion`）两项；客户端通知 `map-sense`；可选表 `fork_legacy_companion`；见「传古能力」 |
 | 522 | 需求 719 第 5、6、11、13、14、16 项（模版）：读心反噬、梦育生物、神血生物的数值与反预言、模版死亡脚本列 `OnDeath`、魂能速度、`OW_PP_BONUS` 算灵能生物、活化咒语（`OpenWinter.LivingSpellReady`），见「模版的戒备（需求 719）」 |
 | 521 | 需求 718（《传古武器》脚本类能力）：引擎自己做 `never_flatfooted`、`darkvision`、`concealment`、`regeneration_ring`、`feather_fall`、`nondetection`、`shock_charge`、`moment_prescience`、`metamagic*`、`metapsionic*`、`spell_storing`、`creature_insight`、`gust`，见「传古能力」 |
 | 520 | 需求 706 第 8、19 项（墙面材质 `OW_WALL_MATERIAL`、`OW_CLIMB_EARTH`、`OW_STONEWORK_SEARCH`；复活清 `OW_SOUL_DESTROYED`）；`cheat-nocost` 另不扣 PRC8 新法术书的次数；需求 712（自制传古物品的增强加值取开启格 `OW_LEG_P<i>` 的最大值）；传古「强化移动」按所选方式（0 陆地、1 游泳、2 飞行、3 攀爬，只加已有的移动方式）加速度（`OW_LEG_SPD<n>`）。 |
@@ -2354,6 +2358,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
+- `AC` 可带条件（编号 729）：`AC|Subtype:Cold,Align:Evil`，条件看攻击者（`Type:`、`Race:`、`Subtype:`、`Align:` 等针对目标的那些；`Melee` 一类说打击本身的不行）；算护甲等级时没有攻击者就不加。
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
 - 项目（编号 421，圣念者光环；只 PnP，ApiLevel 18）：`SpellDC`（这个生物所施法术、异能的豁免 DC 加值；可在 `|` 后接描述条件 `Descriptor:Light`、`Descriptor:Darkness`，逗号隔开，施放的法术描述要全含；可用描述名 Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water；描述取自 prc_spells.2da 或施法者的 PRC_Descriptor；不带条件＝所有法术）、`FatigueIgnore`（值大于 0＝这个生物不受疲劳与力竭的任何负面效果：属性减值、减速、不能跑与冲锋都不套用，也包括 PRC8 的 PRCFatigue、PRCExhausted 与狂暴后遗症的属性减值；疲劳状态本身保留，疲劳等级照旧回报，收回来源或离开光环后立刻生效）。光暗各给一个来源时两项相加。
 - 项目（编号 421 补，力场光环；只 PnP，ApiLevel 20）：IgnoreIncorporealMiss（值大于 0＝这个生物的武器攻击打虚体目标时无视 50% 失手率；非魔法武器穿过的免疫照旧，幽灵之触不受影响）。
@@ -3464,6 +3469,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MINDREAD_WIS` `OW_MINDREAD_TAINT` `OW_TAINT` `OW_ON_TAINT` `OW_MIND_LOCKED` `OW_DC_INT` `OW_DC_NECROMANCY` `OW_DC_SLA` `OW_SECRET_CLOAK` `OW_CON_DAMAGE_HALF` | 生物整数与事件：见「模版的戒备（需求 719）」 |
 | `OW_SOUL_SPEED` `OW_LIVING_SPELL_READY` `OW_LIVING_SPELL` `OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL` | 生物变量：魂能速度、活化咒语，见「模版的戒备（需求 719）」 |
 | `fork_mindread` | 2da 表（可没有）：列 Spell，另外算作读心／控心的法术 |
+| `OW_LEG_XRAY` `OW_LEG_XRAY_ROUNDS` `OW_LEG_COMPANION` `OW_LEG_COMPANION_BACK` `OW_LEG_COMPANION_KIND` | 传古透视与长效伙伴（引擎写）：透视开着、今天看了几轮；伙伴的阶；倒下后可再召的游戏时间（后接阶）；物品上记的生物（后接能力序号） |
+| `fork_legacy_companion` | 2da 表（可没有）：列 Tier（1／3／5）、ResRef，换掉引擎的长效伙伴名单 |
 | `OW_LEGACY_CHANNEL` | 传古引导加值效果的标签（引擎写） |
 | `OW_LEG_WIZ` `OW_LEGACY_DR` | 生物整数：传古巫术加倍的环级（位）；对远程减免效果的标签（引擎写） |
 | `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
@@ -4655,6 +4662,11 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - `fork_template` 新列 `OnDeath`：生物死亡时在它身上跑的脚本（Imix 之血死亡爆炸）。
 - `OW_PP_BONUS`>0 现在在桌面规则的灵能点里也算数，所以这样的生物是灵能生物、满足灵能专长先决（XPH）。
 - 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。没做：包卷。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
+
+## 传古透视与长效伙伴（需求 718）
+
+- `xray`（WoL／DMG 透视戒指）：命令开、再命令关。开着时每轮看 20 尺内、侦测法术穿得过的地方（1 尺石墙挡住）：发现陷阱与暗门／隐藏物件，看穿潜行，客户端收通知 `map-sense`（`{list:[{id, bearing, distance}]}`）在小地图画圈（墙后的也画；隐形的看不到）。每天（到休息为止）前 10 分钟免费，之后每分钟 1 点体质伤害。
+- `companion`（WoL 长效伙伴）：第一次从召唤自然盟友 1／3／5 级名单挑一种，记在物品上不能改；再命令一次解散；被杀后 24 小时才能再召（完好）。召唤法术不会顶掉它。引擎名单只放原版有蓝图的陆地生物：1 级凶暴鼠、猎鹰、狼；3 级凶暴狼、狮、半羊人；5 级极地熊、大型气／土／火／水元素。
 
 ## 传古能力（需求 694）
 

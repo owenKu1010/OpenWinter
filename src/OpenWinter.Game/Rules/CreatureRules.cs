@@ -1011,7 +1011,7 @@ public static partial class CreatureRules
         {
             "deflection" => deflection, "armor" => p.Armour + p.ArmourEnchant, "shield" => p.Shield + p.ShieldEnchant, "natural" => p.Natural, _ => typedAc.Have(t),
         };
-        p.Deflection = deflection - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c, have) + (typedAc?.Total ?? 0);   // like it, kept against touch and when flat-footed
+        p.Deflection = deflection - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c, have, versus) + (typedAc?.Total ?? 0);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;

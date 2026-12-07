@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// concealment, regeneration_ring, feather_fall, nondetection.
 ///
 /// Activated (<see cref="LegacyAbilities.Use"/>): shock_charge, moment_prescience, the metamagic and metapsionic ones, and without a
-/// number of uses (at will, <see cref="Commanded"/>): gust, spell_storing, creature_insight, become_mount.
+/// number of uses (at will, <see cref="Commanded"/>): gust, spell_storing, creature_insight, become_mount, and xray and companion
+/// (LegacyAbilities.Sight.cs).
 /// </summary>
 public static partial class LegacyAbilities
 {
@@ -32,10 +33,10 @@ public static partial class LegacyAbilities
     const int StoredMost = 8;
     const float InsightRange = 18.3f;   // 60 feet
 
-    static readonly string[] AtWill = ["gust", "spell_storing", "creature_insight", "become_mount"];
+    static readonly string[] AtWill = ["gust", "spell_storing", "creature_insight", "become_mount", "xray", "companion"];
     static readonly string[] Activations =
     [
-        "gust", "spell_storing", "creature_insight", "shock_charge", "moment_prescience", "become_mount",
+        "gust", "spell_storing", "creature_insight", "shock_charge", "moment_prescience", "become_mount", "xray", "companion",
         "metamagic", "metamagic_empower", "metamagic_maximize", "metamagic_quicken",
         "metapsionic", "metapsionic_empower", "metapsionic_maximize", "metapsionic_quicken",
     ];
@@ -85,6 +86,7 @@ public static partial class LegacyAbilities
             c.Locals.Touch(RegenAtLocal);
         }
         Set(w, c, RegenLocal, regen);
+        if (Best("xray", _ => 1) == 0) Set(w, c, XrayLocal, 0);
     }
 
     /// <summary>Once a round: a wearer of a regeneration ability regains a hit point a level each hour.</summary>
@@ -163,6 +165,8 @@ public static partial class LegacyAbilities
             case "metapsionic_quicken": return ArmPsi(w, c, ForkPsionics.Option.Quicken, param, spend);
             case "spell_storing": return Storing(w, c, item, a, param, target, at, spend);
             case "creature_insight": return Sense(w, c, item, e, spend);
+            case "xray": return ToggleXray(w, c, spend);
+            case "companion": return Companion(w, c, item, e, param > 0 ? param : 1, spend);
             default: return "That ability is not activated.";
         }
     }

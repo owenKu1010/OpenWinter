@@ -551,6 +551,7 @@ public static class HitPoints
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
                 foreach (var script in ForkTemplates.DeathScripts(world, c)) world.Scripts?.Run(script, c.Id);   // request 719
+                LegacyAbilities.CompanionDied(world, c);                                                          // request 718
                 // Stock familiar death scripts still need their master for the
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned
