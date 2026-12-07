@@ -139,7 +139,7 @@ public partial class Hud : CanvasLayer
         AddChild(TurnSlot);
         UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
         // The initiative bar: top middle. A plain Control, since a container would shrink the bar to its least width.
-        InitiativeSlot = new Control { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0, AnchorBottom = 0, OffsetLeft = -660, OffsetRight = 660, OffsetTop = 86, OffsetBottom = 186 };
+        InitiativeSlot = new Control { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0, AnchorBottom = 0, OffsetLeft = -660, OffsetRight = 660, OffsetTop = 86, OffsetBottom = 226 };
         InitiativeSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(InitiativeSlot);
         UiLayout.Register("initiative", UiLanguage.T("Initiative"), InitiativeSlot);
