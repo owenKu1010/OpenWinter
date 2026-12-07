@@ -157,6 +157,9 @@ public class ForkCohortTalkTests
         Assert.Equal(master.Id, cohort.Master);
         Assert.Contains(1 << 1, cohort.Equipment.Keys);   // armour
         Assert.Contains(1 << 4, cohort.Equipment.Keys);   // weapon
+        // Without PRC8 loaded, the base game's henchman AI.
+        Assert.Equal("x0_ch_hen_combat", cohort.Scripts["ScriptEndRound"]);
+        Assert.Equal("x0_ch_hen_heart", cohort.Scripts["ScriptHeartbeat"]);
 
         int before = cohort.Experience;
         master.Experience += 600;
