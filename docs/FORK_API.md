@@ -108,6 +108,7 @@
 | 505 | 需求 624 简化处照原书补齐（Complete Mage 魔焰信徒、魔焰术师）：不洁之焰与意志之力改成只用一次（目标下一次意志豁免／自己下一次对心灵影响〔含恐惧〕的豁免，不论成败都用掉；效果第四个字符串 `OW_ONCE_FX|next|加值|豁免种类`）；守护灵光改成游戏本身的防护邪恶法阵范围效果（周围盟友也受益、挡心灵控制）；神之眷顾看角色所信神祇在 `fork_deity` 的阵营，查不到才用自己的；狂野之怒的 +2 只算近战武器与魔焰（魔焰伤害也加）；魔焰织法用能量类异变时把该目标受到的法术能量伤害改成那种能量；法术之焰、远射之焰只接施法时间不超过标准动作的法术（超魔化的自发施法与 `fork_casttime` 超过 6 秒的不接）；远射之焰传到的接触法术不再掷接触检定。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 628 | Request 764: a script asks the AI Dungeon Master for a ruling on a player's words: `OW_AiDmReady`, `OW_AiDmAsk` (`OpenWinter.AiDmReady`, `OpenWinter.AiDmAsk`), the card `ruling` with the tool `give_ruling`, creature locals `OW_RULING_*`. |
 | 627 | Request 761: `World.ActionCostGate` may refuse an action with a turn cost as it starts (turn-based budget for casting, items, skills, feats). |
 | 626 | Request 760: a legacy item has +10 hardness, 50 hit points at least and +20 on saves; a broken one of one's own making leaves remains; `OW_LEG_X<slot>` special abilities are put on; the personal cost counts for PRC8's own spellbooks. |
 | 625 | Request 759, class prerequisite rows: CASTGRP (ReqParam1 spell, ReqParam2 group, with GRPNEED), SIZE (ReqParam1 least size, 4 large), CASTERLEVEL (ReqParam1 level, ReqParam2 1 arcane, 2 divine, else either), NODEITY, DARKVISION, FLY, NOTTYPE (ReqParam1 a creature type name). |
@@ -871,6 +872,8 @@
 | `OpenWinter.LongCastSkip` | 施法者、1＝不管表与人数（主持人用） | 1＝时间已快转、法术随即放出，2＝不行 |
 | `OpenWinter.SendWhisper` | 说话者、听者、文字、是否不限距离 | 单向传话（需求 455，短讯术）：只听者的玩家看到，不开链接；1 送到、2 参数不对、3 听者没有玩家、4 太远（不限距离为否时要同一区域）。包装 `OW_Whisper`；`OW_SpendFocus(生物)`＝用灵能集中付费（包装 PsionicFocus 的 1） |
 | `OpenWinter.MessageLink` | 施放者、目标、秒数、上限 | 传讯术（需求 457）：把两方连成悄悄话链，期限到了自动解除；施放者最多连上限个（＝施法者等级）。1 连上、4 已连过（重新计时）、2 已满、3 参数不对、5 经典规则（不起作用）。包装 `OW_MessageLink` |
+| `OpenWinter.AiDmReady` | （无） | 需求 764：现在能不能请 AI 城主裁定（开着、没暂停、今天额度没用完、叙述权限开着、没设成人工批准）。包装 `OW_AiDmReady` |
+| `OpenWinter.AiDmAsk` | 玩家、种类、文字、施法者等级、脚本 | 需求 764：把玩家的话交给 AI 城主裁定（文字最多 600 字），玩家会看到提示；之后对玩家跑脚本，读生物变量 `OW_RULING_KIND`、`OW_RULING_VERDICT`（1 准许、2 部分、3 拒绝、0 没能裁定，要退还花费）、`OW_RULING_ANSWER`。回传 1 已收下、0 现在无法裁定、2 已有一个在等、3 不是玩家或没有文字；只在回传 1 时扣花费。等待中的请求记在角色身上，随存档保存，读档后重新问。包装 `OW_AiDmAsk` |
 | `OpenWinter.MessageLinked` | 生物 | 现在连着几个（过期的会被放掉）。包装 `OW_MessageLinked` |
 | `OpenWinter.EffectSaveDC` | 效果 | 造出这个效果的那次施法的豁免难度；不是施法来的或不知道就是 −1（需求 456 第 28 项）。包装 `OW_EffectSaveDC` |
 | `OpenWinter.Stabilize` | 生物 | 1＝瀕死的生物不再流血、保持稳定到站起来为止（流血效果静默结束，之后不接受会扣血的“瀕死生命变化”），0＝没在瀕死。包装 `OW_Stabilize`（需求 456 第 20 项） |
@@ -4217,6 +4220,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 `OW_DRAGON_RITE`（生物整数，需求 425：龙裔重生仪式的阶段，1＝进行中、2＝时数满了等玩家选择，0＝没开始；`ForkDragonRite`，进存档） `OW_DRAGON_RITE_FAST` `OW_DRAGON_RITE_SLEEP`（生物整数：斋戒、睡卵已过的时数，单位千分之一游戏小时，各到 24000 为止；被打断就清掉）
 仪式进行中的内部标记（需求 436，`ForkKoboldRite`，生物整数）：`OW_KOBOLD_RITE_STAGE`（1 斋戒、2 入定）、`OW_KOBOLD_RITE_KIND`（1 龙行仪式、2 高等）、`OW_KOBOLD_RITE_GEM`（所选宝石物品号）、`OW_KOBOLD_RITE_HOURS`（这一阶段已过的游戏小时，千分之一为单位）。
+AI 城主裁定（需求 764，`AiDmSystem`，进存档）：生物字串 `OW_RULING_KIND`、`OW_RULING_WORDS`（有它＝在等裁定）、`OW_RULING_SCRIPT`、`OW_RULING_ANSWER`，生物整数 `OW_RULING_CL`、`OW_RULING_VERDICT`。脚本只读 KIND、VERDICT、ANSWER。
 传讯术的链接（需求 457，`ForkMessageLink`）：`OW_MSG_LINK`（生物字串，"十六进制对象号:到期游戏秒;…"，双方各记一份，到期自动放掉，进存档）
 雜項请求的记录（需求 459，`ForkCcohMisc`，进存档）：生物字串 `OW_CCOH_VFX`（视觉效果的 Tag，只供引擎找出玩家自己加的永久特效）、`OW_SCAB_`（后面接基础物品号）与 `OW_SCAB_DEFAULT`（前缀 `OW_SCAB_` 加基础物品号；刀鞘箭袋设定 "装备,卸下,没箭装备,没箭卸下" 四个翅膀号，-1＝不改；DEFAULT 对所有武器）；生物整数 `OW_AUTOIDENT`（玩家自己的自动鉴定开关；没设过就看模组同名整数）
 变体选择的记录（需求 463、453，`ForkVariantPick`，进存档）：生物字串 `OW_VPICK_`（后接职业号、下划线、变体标签；值＝玩家选的域号，或「法术号@当时最高环」）

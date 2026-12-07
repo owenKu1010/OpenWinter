@@ -9202,3 +9202,27 @@ int OW_TemplateRemoveByMagic(object oCreature, string sLabel, int nCasterLevel)
     NWNXCall("NWNX_OpenWinter", "TemplateRemoveByMagic");
     return NWNXPopInt();
 }
+
+// Request 764: 1 when the AI Dungeon Master can be asked for a ruling now (switched on, not paused, tokens left today,
+// narration allowed, and not set to wait for a human's approval).
+int OW_AiDmReady()
+{
+    NWNXCall("NWNX_OpenWinter", "AiDmReady");
+    return NWNXPopInt();
+}
+
+// Request 764: puts oPlayer's words to the AI Dungeon Master (sKind: the spell or power, nCasterLevel its level). The player
+// is told the AI is ruling on it, or that no ruling can be had. Later sScript (may be "") runs on oPlayer with the locals
+// OW_RULING_KIND, int OW_RULING_VERDICT (1 granted, 2 in part, 3 refused, 0 no ruling could be had: give back what was
+// spent) and string OW_RULING_ANSWER. Returns 1 taken, 0 unavailable, 2 one waiting already, 3 not a player or no words.
+// Take XP and components only when it returns 1.
+int OW_AiDmAsk(object oPlayer, string sKind, string sWords, int nCasterLevel, string sScript)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushString(sKind);
+    NWNXPushString(sWords);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "AiDmAsk");
+    return NWNXPopInt();
+}

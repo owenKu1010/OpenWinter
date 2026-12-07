@@ -181,6 +181,20 @@ public class ForkApiTests
         Assert.Equal(3, c.Size);
     }
 
+    /// <summary>Request 764: the include's two calls; with no AI DM there is no ruling to be had.</summary>
+    [DataFact]
+    public void TheIncludeAsksTheAiDmForARuling()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        Run(w, """
+            object o = GetModule();
+            SetLocalInt(o, "ready", OW_AiDmReady());
+            SetLocalInt(o, "ask", OW_AiDmAsk(OBJECT_INVALID, "Wish", "x", 17, ""));
+            """);
+        Assert.Equal(0, w.Module.Locals.Ints.GetValueOrDefault("ready"));
+        Assert.Equal(3, w.Module.Locals.Ints["ask"]);
+    }
+
     const int OW_SIZE_DONE = 1, OW_SIZE_NOT_APPLICABLE = 2, OW_SIZE_CANCELLED = 3;
 
     static World Scripted()
