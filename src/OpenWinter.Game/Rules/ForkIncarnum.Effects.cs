@@ -92,7 +92,9 @@ public static partial class ForkIncarnum
 
     static bool IsEffect(string item) =>
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) ||
-        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) ||
+        // "Immune:Exhaustion" (request 633) is no effect of the game: it stays a bonus
+        item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) && !item.Equals("Immune:Exhaustion", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
         (item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase) && DamageOf(item[7..]) != 0);

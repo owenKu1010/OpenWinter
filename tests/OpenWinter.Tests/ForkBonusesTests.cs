@@ -88,6 +88,31 @@ public class ForkBonusesTests
     }
 
     [DataFact]
+    public void TimedFatigueGoesByItselfAndImmunityToExhaustionStopsAtFatigue()
+    {
+        // request 633
+        var (w, c) = Make(); using var _ = w.Resources;
+        ForkFatigue.Tire(w, c);
+        ForkFatigue.TireFor(w, c, 600);
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, c));
+        w.Step(601f);
+        ForkFatigue.Step(w, c);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));        // what came from elsewhere stays
+        ForkFatigue.Cure(w, c);
+        ForkFatigue.TireFor(w, c, 600);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));
+        ForkFatigue.Cure(w, c);
+        Assert.Equal(0, ForkFatigue.Level(w, c));
+
+        Give(w, c, "ward", "Immune:Exhaustion", "untyped", 1);
+        ForkFatigue.Exhaust(w, c);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));
+        ForkFatigue.Tire(w, c);
+        ForkFatigue.TireFor(w, c, 600);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));
+    }
+
+    [DataFact]
     public void OfOneTypeTheBestCountsAndDifferentTypesAdd()
     {
         var (w, c) = Make(); using var _ = w.Resources;

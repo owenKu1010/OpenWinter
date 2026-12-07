@@ -79,12 +79,15 @@ public static class ForkBonuses
     /// immune to that while the bonus counts, so with the condition Focus only while it is psionically focused.
     /// </summary>
     const string ImmunePrefix = "Immune:";
+    /// <summary>Request 633: no IMMUNITY_TYPE_* of the game; what would exhaust the creature only fatigues it.</summary>
+    const int ExhaustionImmunity = 1000;
+    public static bool NoExhaustion(World w, Creature c) => Immune(w, c, ExhaustionImmunity);
     static readonly (string Name, int Type)[] ImmunityNames =
     {
         ("Mind", 1), ("Poison", 2), ("Disease", 3), ("Fear", 4), ("Trap", 5), ("Paralysis", 6), ("Blindness", 7), ("Deafness", 8), ("Slow", 9), ("Entangle", 10),
         ("Silence", 11), ("Stun", 12), ("Sleep", 13), ("Charm", 14), ("Dominate", 15), ("Confusion", 16), ("Cursed", 17), ("Dazed", 18), ("AbilityDecrease", 19),
         ("AttackDecrease", 20), ("DamageDecrease", 21), ("DamageImmunityDecrease", 22), ("AcDecrease", 23), ("MovementSpeedDecrease", 24), ("SavingThrowDecrease", 25),
-        ("SpellResistanceDecrease", 26), ("SkillDecrease", 27), ("Knockdown", 28), ("NegativeLevel", 29), ("SneakAttack", 30), ("CriticalHit", 31), ("DeathMagic", 32),
+        ("SpellResistanceDecrease", 26), ("SkillDecrease", 27), ("Knockdown", 28), ("NegativeLevel", 29), ("SneakAttack", 30), ("CriticalHit", 31), ("DeathMagic", 32), ("Exhaustion", ExhaustionImmunity),
     };
     /// <summary>A bonus that lasts until its giver's next turn (request 455 (2)): the condition Until:NextTurn:&lt;hex object id&gt; becomes Turn:id:round:ms.</summary>
     const string TurnCondition = "Turn";
