@@ -271,6 +271,7 @@ public sealed partial class CombatSystem
         var tc = t as Creature;
         SoulbowRules.Loosed(a, hit);
         if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEndEvent, att)?.Add("TARGET", t).Add("HIT", hit).Fire();   // request 578 item 1: it hit or missed
+        if (hit && tc != null && Shatters(a, tc)) hit = false;   // request 777 item 8
         if (hit)
         {
             if (o.Damage != null)
@@ -278,7 +279,7 @@ public sealed partial class CombatSystem
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
                 if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
-                ApplyHardness(_world, att, t, o.Damage);
+                if (!ForkBonuses.IgnoresHardness(_world, att, a.Ranged)) ApplyHardness(_world, att, t, o.Damage);   // request 777
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
@@ -502,6 +503,23 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Doors and placeables subtract their hardness from each hit.</summary>
+    /// <summary>
+    /// Vow of Peace (BoED; request 777 item 8): a manufactured weapon that strikes the creature saves (Fortitude, its
+    /// wielder's save: an attended item) or falls to pieces on its skin and does nothing. True when it did.
+    /// </summary>
+    bool Shatters(AttackContext a, Creature struck)
+    {
+        int dc = ForkBonuses.WeaponShatterDc(_world, struck);
+        if (dc <= 0 || a.Attacker == struck || a.Unarmed || a.CreatureWeapon || NaturalWeapons.CountsAs(a.Weapon)) return false;
+        var weapon = a.Ranged ? a.Ammo ?? a.Weapon : a.Weapon;
+        if (weapon == null || weapon.Plot || weapon.IsDestroyed) return false;
+        if (SavingThrow(a.Attacker, NwRules.SaveFort, dc, NwRules.SaveTypeAll, struck) != 0) return false;
+        ForkSunder.Destroy(_world, weapon);
+        ForkManeuvers.Tell(_world, a.Attacker, "你的武器在碰到对方皮肤时化为碎片。");
+        ForkManeuvers.Tell(_world, struck, "打向你的武器化为碎片。");
+        return true;
+    }
+
     static void ApplyHardness(World w, Creature attacker, GameObject t, DamageRoll d)
     {
         int hardness = t switch

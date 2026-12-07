@@ -22,6 +22,8 @@ public enum BlowTraits
     Psionic = 262144,
     /// <summary>Eberron (request 581): byeshk overcomes a daelkyr's reduction, targath an Aerenal deathless's.</summary>
     Byeshk = 524288, Targath = 1048576,
+    /// <summary>The blow takes no notice of hardness (request 777: OW_Grant "HardnessIgnore"); nothing to do with damage reduction.</summary>
+    IgnoresHardness = 2097152,
 }
 
 /// <summary>
@@ -271,6 +273,7 @@ public static partial class ForkReduction
         traits |= TemplateStrikes(w, a.Attacker);   // requests 696, 767
         if (a.Weapon != null && a.Weapon.Locals.Strings.TryGetValue(CountsAsLocal, out var ofWeapon)) traits |= Named(ofWeapon);   // request 704: fork_natural Bypass
         traits |= CountsAs(a.Attacker) | ForkBonuses.GrantedElements(w, a.Attacker);   // request 423: OW_Grant "Penetration|Element:Fire"
+        traits |= ForkBonuses.StruckAs(w, a.Attacker, a.Ranged);   // request 777: OW_Grant "StrikeAs|Good", "HardnessIgnore"
         // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
         if (!CreatureRules.IsFlying(a.Attacker) && List(w).Values.Any(v => v.Bypass.Names(BlowTraits.Grounded))) traits |= BlowTraits.Grounded;
         return traits;
@@ -316,7 +319,7 @@ public static partial class ForkReduction
     {
         var traits = BlowTraits.None;
         foreach (var name in text.Split(new[] { ';', ',', '+', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t != BlowTraits.None && t != BlowTraits.Spell && t != BlowTraits.Grounded)
+            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t != BlowTraits.None && t != BlowTraits.Spell && t != BlowTraits.Grounded && t != BlowTraits.IgnoresHardness)
                 traits |= t == BlowTraits.Epic ? BlowTraits.Magic | BlowTraits.Epic : t;
         return traits;
     }

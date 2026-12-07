@@ -43,6 +43,8 @@
 | 691 | 需求 776 第 1 点（PHB 拔武器，只 PnP）：战斗中下指令换上手持武器花一个移动动作（本轮已移动超过 5 尺且基本攻击加值 +1 以上则并进移动；双武器战斗者第二只手随第一只手；花掉时本轮最多一次攻击）；专长标签 ZH_QuickDraw 的人免费。没有它的人，投掷武器每只手每轮只掷一次（手里剑、心灵之刃不受限） |
 | 692 | 需求 781：①蛮族狂暴的法术行改认 307（原来写成 288，冲撞狂奔、职业面板、熊形都认不到狂暴）；②陷阱的攻击算 AC 时，只对陷阱的 AC 效果（VersusTrapEffect）与洞察 AC（OW_AC_INSIGHT）算在内；③射手、武器或弹药有 `OW_LIVING_ARROW` 时射击不需要视线 |
 | 693 | 需求 598 收尾（MIC 圣物武器，只 PnP，写在层的效果代号里）：`KeenHurt`（持用者生命不满时锐锋）、`Retribution:n`（对伤过持用者的目标攻击与伤害 +n 士气；它的重击伤过你就对它锐锋）、`Dominate:DC`（命中后意志豁免失败受支配，一次一个）、`Poison:DC:骰数:每日次数`（`OpenWinter.RelicArm` 备毒，下一次命中强韧豁免失败扣力量，一分钟后再一次，重击改吸取）、`GrappleLight`（擒抱中当轻型武器用）；`stat-breakdown`、`check-odds` 送出的栏位改成小写（与 686 写的一致） |
+| 694 | 需求 777 第 1、2、3、6、8 项（虔诚、誓言专长，只 PnP）：OW_Grant `StrikeAs|Good`／`Evil`／`Lawful`／`Chaotic`／`Magic`／`Silver`／`ColdIron`／`Adamantine`（可接 `,Melee`）让持有者的武器与天生武器对伤害减免视为该种；`HardnessIgnore`（可接 `|Melee`）无视硬度；`WeaponShatter` 值＝强韧 DC，打中持有者的打造武器（或弹药）用挥舞者的强韧豁免，失败就毁坏、这一击无效（神器除外）。效果标签 `OW_NATWEAPON_列`（可接 `_多几颗骰`）在效果期间给那一列 fork_natural 天生武器。居高临下：高出目标 0.75 米以上（双方都没在飞）近战攻击 +1，与骑乘的不叠加；加值条件多 `Higher`。`fork_auraeffect` Effect 多 `calm`（留在灵光里就一直如安定心神，离开结束；Period 用 enter） |
+| 695 | 需求 598 补（K2：孤注细剑照原书做完整）：圣物效果代号 `SpeedHalf`，持用者生命不到一半时手上这把有速度特性（全力攻击多一次，不与加速术叠加） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3068,6 +3070,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DRAWN_HANDS` | 生物整数（引擎写，需求 776）：本轮已经拔出武器的手（位），轮末清掉 |
 | `OW_RELIC_HURT_` | 前缀，生物整数（引擎写，需求 598）：后接生物号，那个生物伤过持圣物的它（2＝用重击） |
 | `OW_RELIC_ARMED` `OW_RELIC_POISON_DAY` `OW_RELIC_POISON_USED` | 物品整数（引擎写）：圣物备好了毒、今天是哪天、今天用了几次 |
+| `OW_NATWEAPON_` | 前缀，效果标签（需求 777）：后接 fork_natural 列号（可再 `_骰数`），效果在就有那件天生武器 |
 | `OW_RELIC_THRALL` `OW_RELIC_DOMINATE` | 生物物件本地量：圣物现在支配着谁；支配效果的标签 |
 | `OW_RETREAT_UNTIL` | 生物整数（需求 564 第 1 条）：强制退避到这个世界秒数为止；引擎写，脚本只读 |
 | `OW_CRIT_DOUBLE` | 生物整数（需求 626 第 5 条，只 PnP）：位和，1＝近战武器的威胁范围加倍，2＝天生攻击与徒手的威胁范围加倍；只加倍一次，不与锐锋、精通重击叠加 |

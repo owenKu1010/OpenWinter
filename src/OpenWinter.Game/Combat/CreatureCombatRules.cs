@@ -261,7 +261,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         bool hasted = CreatureRules.IsHasted(c), slowed = CreatureRules.IsSlowed(c);
         int extra = 0;
         if (hasted) extra += RI("HASTED_BONUS_ATTACKS", 1);
-        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main)) extra++;
+        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main) || OpenWinter.Game.Rules.ForkRelicEffects.Speed(_w, c, main)) extra++;   // request 598: SpeedHalf
         if (slowed) count = Math.Max(1, RI("SLOWED_ATTACKS", 1));
         int modify = 0;
         foreach (var e in c.Effects) if (e.Type == CombatK.EffectModifyAttacks) modify += e.Ints[0];
