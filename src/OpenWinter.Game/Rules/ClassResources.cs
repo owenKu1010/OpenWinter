@@ -46,10 +46,19 @@ public static class ClassResources
         }
 
         object? epic = CreatureRules.HasFeat(w, c, FeatEpicSpellcasting, ignoreUses: true)
-            ? new { left = c.Locals.Ints.GetValueOrDefault(EpicSlotsLocal), max = EpicSlotLimit(w, c) }
+            ? new { left = EpicSlotsLeft(w, c), max = EpicSlotLimit(w, c) }
             : null;
 
         return points == null && classes.Count == 0 && epic == null ? null : new { points, classes, epic };
+    }
+
+    /// <summary>The slots left as shown. PRC8's rest script counts the whole Lore skill, so under the engine's epic spells
+    /// the count is held to the book's limit (the next cast writes it back).</summary>
+    public static int EpicSlotsLeft(World w, Creature c)
+    {
+        int left = c.Locals.Ints.GetValueOrDefault(EpicSlotsLocal);
+        bool held = ForkEpicSpells.Enabled(w) && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") == 0;
+        return held ? Math.Min(left, Math.Max(0, EpicSlotLimit(w, c))) : left;
     }
 
     /// <summary>

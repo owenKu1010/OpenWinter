@@ -110,6 +110,7 @@ public class ForkEpicSpellTests
         pc.Skills[7] = 23;                                       // two slots by ranks, however many PRC8 gave
         pc.Skills[16] = 0;
         pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 5;
+        Assert.Equal(2, ClassResources.EpicSlotsLeft(w, pc));   // shown no higher than the limit
         Assert.True(ForkEpicSpells.Judge(w, pc, s, 1));          // 0 + a d20 never makes DC 41
         Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
         pc.Skills[16] = 40;                                      // 10 taken out of combat is enough
