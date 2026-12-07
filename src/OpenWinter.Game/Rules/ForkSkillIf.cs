@@ -24,6 +24,7 @@ public static class ForkSkillIf
         var feats = w.Resources.TwoDA(FeatTable);   // request 605: a feat that lets its holder take 10 on a skill (blank Skill: on all)
         for (int r = 0; r < feats.RowCount; r++)
             if (feats.GetInt(r, "Skill", skill) == skill && CreatureRules.HasFeat(w, c, feats.GetInt(r, "Feat", -1), ignoreUses: true)) return true;
+        if (ForkSkillMastery.Takes(w, c, skill)) return true;                      // request 605: the skills a Skill Mastery feat's holder picked
         if (c.Locals.Strings.GetValueOrDefault(TakeTenLocal) is not { Length: > 0 } list) return false;
         string? label = null;
         foreach (var part in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

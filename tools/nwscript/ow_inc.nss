@@ -277,6 +277,10 @@ int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallbac
 string OW_GetPickedKey(object oPlayer);
 int OW_GetPickedIndex(object oPlayer);
 
+// Skill Mastery the player picks (request 605, fork_skillmastery): the server asks by itself; this opens the window again (1 opened) or counts the picks still owed.
+int OW_SkillMasteryAsk(object oPlayer);
+int OW_SkillMasteryOwed(object oCreature);
+
 // An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
 // against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
 int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
@@ -7409,5 +7413,19 @@ int OW_GetPickedIndex(object oPlayer)
 {
     NWNXPushObject(oPlayer);
     NWNXCall("NWNX_OpenWinter", "PickedIndex");
+    return NWNXPopInt();
+}
+
+int OW_SkillMasteryAsk(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "SkillMasteryAsk");
+    return NWNXPopInt();
+}
+
+int OW_SkillMasteryOwed(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SkillMasteryOwed");
     return NWNXPopInt();
 }
