@@ -4616,7 +4616,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `OW_MINDREAD_TAINT` N | 同上，得 1dN 点污化（HoH 污化狂徒，N＝3）。引擎没有污化系统：点数累加在对方的 `OW_TAINT`，另发事件 `OW_ON_TAINT`（AMOUNT、SOURCE） |
 | `OW_MIND_LOCKED` 1 | 以它为目标的预言系法术／异能要过施法者等级检定 DC 20＋HD（SoS 梦育生物） |
 | `OW_DC_INT` 1 | 本该按感知或魅力的能力豁免 DC 可改用智力（类法术与无职业的能力；脚本自算的 DC 用 `OW_AbilityDcModifier`） |
-| `OW_DC_NECROMANCY` N、`OW_DC_SLA` N | 死灵系法术 DC、类法术能力 DC 加 N（MM5 奥库斯之血，各 1） |
+| `OW_DC_NECROMANCY` N、`OW_DC_SLA` N | 死灵系法术 DC、类法术与超自然能力 DC 加 N（MM5 奥库斯之血，各 1）。后者算在以能力方式施放的（特殊能力列表、专长直接放出的）；脚本自算或用 cheat 指定的 DC 要脚本自己加 |
 | `OW_SECRET_CLOAK` 1 | 寻找它的预言自动失败，它得知施法者名字与所在区域（维克那之血） |
 | `OW_CON_DAMAGE_HALF` 1 | 受到的体质伤害减半，至少 1（寇德之血；吸取不减） |
 | `OW_SOUL_SPEED` 1 | 自带精魂 1＋HD/6 点和魂能容器 `SoulSpeed`（容量相同）：每投入 1 点所有速度 +10 尺、先攻 +2（MoI 死魂僵尸） |

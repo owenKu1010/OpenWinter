@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// mind control or telepathy at it takes 1dN Wisdom damage, or 1dN taint (<see cref="TaintLocal"/>, event <see cref="TaintEvent"/>).</item>
 /// <item><see cref="MindLockLocal"/> 1 (SoS dream-born): a divination aimed at it needs a caster level check against 20 + its Hit Dice.</item>
 /// <item><see cref="DcIntLocal"/> 1 (the same): an ability's save DC that would go by Wisdom or Charisma may go by Intelligence.</item>
-/// <item><see cref="NecromancyDcLocal"/> N, <see cref="SlaDcLocal"/> N (MM5 blood of Orcus): on its necromancy spells' and spell-like abilities' DCs.</item>
+/// <item><see cref="NecromancyDcLocal"/> N, <see cref="SlaDcLocal"/> N (MM5 blood of Orcus): on its necromancy spells' DCs, and its spell-like and supernatural abilities' (those cast as abilities).</item>
 /// <item><see cref="SecretLocal"/> 1 (blood of Vecna): a divination that seeks it fails, and it learns who tried and where.</item>
 /// <item><see cref="ConHalfLocal"/> 1 (blood of Kord): Constitution damage it takes is halved.</item>
 /// </list>
