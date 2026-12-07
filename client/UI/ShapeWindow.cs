@@ -21,6 +21,13 @@ public partial class ShapeWindow : UiTheme.Window
         string Attacks, IReadOnlyList<string> Specials, bool Ok, string Why, bool Learned);
     public sealed record Current(string Form, string Name, string Profile, int Seconds);
 
+    /// <summary>The character has a way to change shape (learned from a quiet shift-list once its abilities came); the
+    /// class panel's Shapechange button shows then.</summary>
+    public static bool HasShapes { get; private set; }
+    public static event Action? ShapesChanged;
+    public static ShapeWindow? Instance { get; private set; }
+    bool _probing, _probed;
+
     ClientSession _session = null!;
     Interaction? _interaction;
     List<Profile> _profiles = [];
@@ -69,6 +76,7 @@ public partial class ShapeWindow : UiTheme.Window
         w._slots = Ui.HBox(Palette.Space1);
         w.Body.AddChild(w._slots);
         w.Visible = false;
+        Instance = w;
         session.NotifyReceived += w.OnNotify;
         w.TreeExiting += () => session.NotifyReceived -= w.OnNotify;
         return w;
@@ -81,9 +89,19 @@ public partial class ShapeWindow : UiTheme.Window
 
     void OnNotify(NotifyMessage m)
     {
+        if (m.Kind == "abilities" && !_probed && m.Subject == _session.ControlledId)
+        {
+            // Once: ask without opening, to know whether the class panel gets a Shapechange button.
+            _probed = _probing = true;
+            _session.Request("shift-list", new { });
+            return;
+        }
         if (m.Kind != "shift-state") return;
         using var doc = JsonDocument.Parse(m.Json);
         Read(doc.RootElement);
+        bool has = _profiles.Count > 0 && _profile.Length > 0;
+        if (has != HasShapes) { HasShapes = has; ShapesChanged?.Invoke(); }
+        if (_probing) { _probing = false; return; }
         Fill();
         if (!Visible) { Visible = true; WindowStack.Activate(this); }
     }
