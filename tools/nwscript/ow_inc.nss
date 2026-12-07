@@ -8971,3 +8971,20 @@ int OW_MakeSpellVessel(object oItem, object oMaker, int nCapacity)
     NWNXCall("NWNX_OpenWinter", "MakeSpellVessel");
     return NWNXPopInt();
 }
+
+// Request 734: whether oCreature is flat-footed, as attacks against it have it.
+int OW_IsFlatFooted(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_Creature", "GetFlatFooted");
+    return NWNXPopInt();
+}
+
+// Request 734 (simulacrum): gives nHitPoints back to a creature with OW_NO_HEAL, the paid repair. Returns nothing.
+void OW_Repair(object oCreature, int nHitPoints)
+{
+    int nWas = GetLocalInt(oCreature, "OW_NO_HEAL");
+    DeleteLocalInt(oCreature, "OW_NO_HEAL");
+    ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectHeal(nHitPoints), oCreature);
+    if (nWas) SetLocalInt(oCreature, "OW_NO_HEAL", nWas);
+}

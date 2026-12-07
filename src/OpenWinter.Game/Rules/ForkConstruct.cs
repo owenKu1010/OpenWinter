@@ -58,7 +58,12 @@ public static class ForkConstruct
     }
 
     /// <summary>The creature recovers no hit points by resting (a living construct).</summary>
-    public static bool NoNaturalHealing(World w, Creature c) => Rows(w, c, KindNatural).Any();
+    public static bool NoNaturalHealing(World w, Creature c) => NoHeal(c) || Rows(w, c, KindNatural).Any();
+
+    /// <summary>Request 734 item 8 (PHB, simulacrum): the creature's integer OW_NO_HEAL: nothing heals it and rest gives back no hit points; its script repairs it.</summary>
+    public const string NoHealLocal = "OW_NO_HEAL";
+
+    public static bool NoHeal(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(NoHealLocal) != 0;
 
     /// <summary>At exactly 0 hit points an inert-kind creature is disabled: up, but one move or standard action a round (<see cref="Combat.TurnEconomy.Check"/>, one swing); the book has no hit point loss for strenuous acts here, and neither does the engine.</summary>
     public static bool Disabled(World w, Creature c) => !c.IsDead && c.CurrentHitPoints == 0 && Inert(w, c);
