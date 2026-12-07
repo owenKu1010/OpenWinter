@@ -337,4 +337,21 @@ public class ForkFormTests
         double hoursToDawn = 8;                                                         // 22:00 to the 6 o'clock dawn
         Assert.True(pc.Locals.Floats[ForkForms.DawnLocal] - w.GameTime is var left && Math.Abs(left - hoursToDawn * w.Clock.HourMs / 1000.0) < 1.0);
     }
+
+    [DataFact]
+    public void AKeepFormMaySetTheBodysScoresOutright()                              // request 683
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkBeholderTests.Table(w, ForkForms.Table, "  Label Mode SetStr SetDex SetCon\n0 Viper keep 4 17 11\n");
+        int str = CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr), wis = CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis);
+        int max = CreatureRules.MaxHitPoints(w, pc);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Viper"));
+        Assert.Equal(4, CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));
+        Assert.Equal(17, CreatureRules.BaseAbility(w, pc, NwRules.AbilityDex));
+        Assert.Equal(11, CreatureRules.BaseAbility(w, pc, NwRules.AbilityCon));
+        Assert.Equal(wis, CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis));
+        Assert.Equal(max, CreatureRules.MaxHitPoints(w, pc));
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.Equal(str, CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));
+    }
 }

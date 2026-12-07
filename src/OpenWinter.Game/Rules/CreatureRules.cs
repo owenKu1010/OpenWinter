@@ -342,10 +342,13 @@ public static partial class CreatureRules
     {
         // Request 533a (fork_template SetAbility): a template's undead have no Constitution or Intelligence (a modifier of 0) and a Wisdom of 10, a Charisma of 1.
         if (ForkTemplates.AbilityOverride(c, ability) is { } fixedScore) return fixedScore < 0 ? 10 : fixedScore;
+        // Requests 657 and 683: a body that is another's has its scores outright.
+        if (ForkBodyScores.Of(w, c, ability) is { } body) return body;
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
         int score = ForkAging.Adjust(w, c, ability, c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability) + ForkMonsterClass.AbilityGrowth(w, c, ability) + ForkFeatTables.AbilityGrowth(w, c, ability));
-        if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
+        if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p
+            && !(ForkBodyScores.OwnConstitution && ability == NwRules.AbilityCon && p.Shift != null))
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
             if (AddingForm(w, c))
@@ -1030,6 +1033,13 @@ public static partial class CreatureRules
     /// </summary>
     public static int HitPointBonus(World w, Creature c, bool effects = true, bool items = true)
     {
+        // Requests 657 and 683 (MM, alternate form): a changed shape keeps its hit points, whatever the form's Constitution.
+        if (!ForkBodyScores.OwnConstitution && ForkBodyScores.HasConstitution(c))
+        {
+            ForkBodyScores.OwnConstitution = true;
+            try { return HitPointBonus(w, c, effects, items); }
+            finally { ForkBodyScores.OwnConstitution = false; }
+        }
         int hd = c.TotalLevel - ForkTemplateClass.EmptyDice(w, c);
         // 接口 222: an effect's undead traits take the Constitution away (3.5 undead have none).
         int bonus = effects && ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution) ? 0
@@ -1052,14 +1062,6 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         if (FamiliarStats.BondMaster(w, c) is { } master) return Math.Max(1, MaxHitPoints(w, master) / 2);
-        // Request 657 (MM, alternate form): a changed shape keeps its hit points, whatever the form's Constitution.
-        if (c.PolymorphForm is { Shift: not null, Con: > 0 } shaped)
-        {
-            int con = shaped.Con;
-            shaped.Con = 0;
-            try { return MaxHitPoints(w, c); }
-            finally { shaped.Con = con; }
-        }
         return Math.Max(1, c.BaseHitPoints + HitPointBonus(w, c) + c.HitPointOffset + FamiliarTables.MasterBonus(w, c, "hp"));
     }
 
