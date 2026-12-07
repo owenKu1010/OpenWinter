@@ -84,6 +84,25 @@ public static class ForkCombatGrants
     public static IReadOnlyCollection<Retaliation> RetaliationsOf(Creature c) =>
         All.TryGetValue(c, out var held) ? held.Retaliations.Values : Array.Empty<Retaliation>();
 
-    public static IReadOnlyCollection<Natural> NaturalsOf(Creature c) =>
-        All.TryGetValue(c, out var held) ? held.Naturals.Values : Array.Empty<Natural>();
+    /// <summary>
+    /// Request 777 item 3: an effect tagged so gives the natural weapon of a fork_natural row while it lasts
+    /// (the prefix and the row, then perhaps "_2" for two more dice), so a script can give one for a time.
+    /// </summary>
+    public const string NaturalEffectTag = "OW_NATWEAPON_";
+
+    public static IReadOnlyCollection<Natural> NaturalsOf(Creature c)
+    {
+        IReadOnlyCollection<Natural> held = All.TryGetValue(c, out var h) ? h.Naturals.Values : Array.Empty<Natural>();
+        List<Natural>? more = null;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in c.Effects)
+        {
+            if (!e.Tag.StartsWith(NaturalEffectTag, StringComparison.Ordinal) || !seen.Add(e.Tag)) continue;
+            var p = e.Tag[NaturalEffectTag.Length..].Split('_');
+            if (!int.TryParse(p[0], out int row) || row < 0) continue;
+            int dice = p.Length > 1 && int.TryParse(p[1], out int d) ? Math.Clamp(d, 0, 50) : 0;
+            (more ??= new(held)).Add(new(row, dice));
+        }
+        return more ?? held;
+    }
 }

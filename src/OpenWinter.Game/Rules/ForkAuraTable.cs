@@ -21,7 +21,7 @@ namespace OpenWinter.Game.Rules;
 /// SuppressCost "Str:1": that much ability damage for each whole minute held back. Name: a strref for the player's button.</item>
 /// <item>Save (Fort, Ref, Will or nothing: no save), SaveType (fear, mind, poison, disease, sonic, acid, fire, electricity, positive, negative, death,
 /// cold, divine, paralysis, evil, good, law, chaos, spell; default all), DC (a sum: numbers, HD, HD/2, HD/3, Str Dex Con Int Wis Cha for the carrier's modifier: "10+HD/2+Cha"; default 10).</item>
-/// <item>Effect: fear (frightened for a creature of up to 4 Hit Dice, else shaken), panic, shaken, paralysis, confusion, daze, stun, sleep, blind, deaf, slow;
+/// <item>Effect: fear (frightened for a creature of up to 4 Hit Dice, else shaken), panic, shaken, paralysis, confusion, daze, stun, sleep, blind, deaf, slow, calm (calm emotions while it stays);
 /// positive and negative energy (positive heals the living and hurts the undead, negative the other way; "heal:positive" and "damage:negative" are the same words);
 /// damage:TYPE (energy or physical damage to all; TYPE as in DAMAGE_TYPE_); heal; the bonuses ac, save, attack and dr (a bonus the target has while it is
 /// in the aura, as a tagged effect that is put back each round: given to those who pass the Target test and need no save; a negative ac, save, attack or skill amount is a penalty, request 675); script:NAME (a script run with the carrier
@@ -88,7 +88,7 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
             }
         foreach (var player in carriers.Where(c => c.HasPlayer)) Tell(t, player);
         // a carrier that is gone or no longer has the aura forgets who was inside
-        _inside.RemoveWhere(k => world.Get<Creature>(k.Carrier) is not { IsDead: false } c || !Has(world, c, k.Row));
+        foreach (var lost in _inside.Where(k => world.Get<Creature>(k.Carrier) is not { IsDead: false } c || !Has(world, c, k.Row)).ToList()) Left(t, lost);
     }
 
     static string Cell(TwoDA t, int row, string column)
@@ -194,8 +194,20 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
             if (!Test(t, row, carrier, target, effect) && SaveKind(Cell(t, row, "Save")) >= 0 && int.TryParse(Cell(t, row, "SaveImmune"), out int safe) && safe > 0)
                 _next[key] = world.GameTime + safe * HourSeconds;
         }
-        foreach (var gone in _inside.Where(k => k.Row == row && k.Carrier == carrier.Id && !here.Contains(k.Target)).ToList()) _inside.Remove(gone);
+        foreach (var gone in _inside.Where(k => k.Row == row && k.Carrier == carrier.Id && !here.Contains(k.Target)).ToList()) Left(t, gone);
     }
+
+    /// <summary>The creature is out of the aura, or the aura is gone: a calm it laid ends with it.</summary>
+    void Left(TwoDA t, (int Row, uint Carrier, uint Target) key)
+    {
+        _inside.Remove(key);
+        if (world.Get<Creature>(key.Target) is not { } c) return;
+        string tag = CalmTag(t.Get(key.Row, "Label"), key.Carrier);
+        var effects = world.System<EffectSystem>();
+        foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) effects.RemoveOnly(c, e);
+    }
+
+    static string CalmTag(string label, uint carrier) => TagPrefix + "CALM_" + label.Trim().ToUpperInvariant() + "_" + carrier;
 
     bool HitDice(TwoDA t, int row, Creature target)
     {
@@ -312,6 +324,11 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
             case "blind": Condition(k, carrier, target, "BLINDNESS", param); return true;
             case "deaf": Condition(k, carrier, target, "DEAF", param); return true;
             case "slow": Condition(k, carrier, target, "SLOW", param); return true;
+            case "calm":   // request 777 item 8: calm emotions for as long as it stays in the aura (use Period "enter")
+                var calm = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Creator = carrier.Id, SpellId = -1, Tag = CalmTag(t.Get(row, "Label"), carrier.Id) };
+                calm.Ints[0] = k["VFX_DUR_MIND_AFFECTING_POSITIVE"];
+                world.System<EffectSystem>().Apply(ForkConditions.MarkEffect(calm, ForkConditions.Calmed, 0, 0), k.Permanent, target, 0);
+                return true;
             case "positive" or "negative": Energy(carrier, target, name == "positive", param); return true;
             case "heal" or "damage" when second is "positive" or "negative": Energy(carrier, target, second == "positive", param); return true;
             case "heal": HitPoints.Heal(world, target, Math.Max(1, Roll(param, 1))); return true;

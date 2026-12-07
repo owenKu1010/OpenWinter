@@ -102,7 +102,7 @@ public static class ForkBonuses
     /// (a bonus on the caster level check to beat spell or power resistance, with conditions on the target after a '|':
     /// Type:Outsider, Race:row, Subtype:name, Align:Evil, e.g. "Penetration|Type:Outsider").
     /// </summary>
-    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", HardnessCutItem = "HardnessCut", PenetrationItem = "Penetration", CasterLevelTake10Item = "CasterLevelTake10";
+    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", HardnessCutItem = "HardnessCut", HardnessIgnoreItem = "HardnessIgnore", StrikeAsItem = "StrikeAs", WeaponShatterItem = "WeaponShatter", PenetrationItem = "Penetration", CasterLevelTake10Item = "CasterLevelTake10";
     /// <summary>
     /// Request 421 (divine mind auras): "SpellDC" (more on the save DC of the spells and powers the creature casts, the whole
     /// DC or only those whose descriptors include one of the named, "SpellDC|Descriptor:Light", "SpellDC|Descriptor:Darkness":
@@ -124,9 +124,10 @@ public static class ForkBonuses
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun", "Resist:Grapple", "Resist:Disarm", "Resist:Sunder" };
     public const char SunderMove = 's';
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30", "LowerHD" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30", "LowerHD", "Higher" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
-    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
+    static readonly string[] StrikeAsNames = { "Good", "Evil", "Lawful", "Chaotic", "Magic", "Silver", "ColdIron", "Adamantine" };
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30", "Higher" };
     /// <summary>
     /// Request 630 (incarnum feats). With conditions on the blow: "CritConfirm" (on the roll that confirms a threat), "CritDamage"
     /// (on a critical hit's weapon damage, multiplied with it). Plain: "PrecisionDamage" (once on a blow with sneak attack, sudden
@@ -271,9 +272,16 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
+        if (item.Split('|', 2) is [var head, var tail] && head.Trim().Equals(StrikeAsItem, StringComparison.OrdinalIgnoreCase))   // request 777
+        {
+            var p = tail.Split(',', StringSplitOptions.TrimEntries);
+            bool melee = p.Length == 2 && p[1].Equals("Melee", StringComparison.OrdinalIgnoreCase);
+            return (p.Length == 1 || melee) && StrikeAsNames.FirstOrDefault(n => n.Equals(p[0], StringComparison.OrdinalIgnoreCase)) is { } kind
+                ? StrikeAsItem + "|" + kind + (melee ? ",Melee" : "") : null;
+        }
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, HardnessCutItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item, HitPointsItem, SlipperyMindItem }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, HardnessCutItem, HardnessIgnoreItem, HardnessIgnoreItem + "|Melee", WeaponShatterItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item, HitPointsItem, SlipperyMindItem }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
             return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
@@ -417,6 +425,7 @@ public static class ForkBonuses
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Favored" => t != null && w.System<Combat.CombatSystem>().FavoredAgainst(attacker, t) > 0,   // request 630
                 "Within30" => a != null && a.Distance <= 9.15f,
+                "Higher" => a != null && Combat.ForkMountSystem.HigherGround(w, a) > 0,   // request 777 item 6
                 "LowerHD" => t != null && ForkMonsterClass.HitDice(w, t) < ForkMonsterClass.HitDice(w, attacker),   // request 675
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
@@ -717,6 +726,27 @@ public static class ForkBonuses
         if (Sum(w, striker, HardnessHalfItem, null) > 0) hardness /= 2;
         return Math.Max(0, hardness - Math.Max(0, Sum(w, striker, HardnessCutItem, null)));
     }
+
+    /// <summary>
+    /// Request 777 (tabletop rules): what the creature's weapon blows count as against damage reduction ("StrikeAs|Good",
+    /// "StrikeAs|Adamantine", each also with ",Melee"), and <see cref="BlowTraits.IgnoresHardness"/> from "HardnessIgnore".
+    /// </summary>
+    public static BlowTraits StruckAs(World w, Creature c, bool ranged)
+    {
+        var traits = BlowTraits.None;
+        if (!HasAny(w, c) || !ForkRaceGaps.Tabletop(w)) return traits;
+        foreach (var name in StrikeAsNames)
+            if (SumWhere(w, c, i => i == StrikeAsItem + "|" + name || !ranged && i == StrikeAsItem + "|" + name + ",Melee") > 0) traits |= Enum.Parse<BlowTraits>(name);
+        if (IgnoresHardness(w, c, ranged)) traits |= BlowTraits.IgnoresHardness;
+        return traits;
+    }
+
+    /// <summary>Request 777: the creature's blows meet no hardness ("HardnessIgnore", or "HardnessIgnore|Melee" for melee blows only).</summary>
+    public static bool IgnoresHardness(World w, Creature? c, bool ranged) =>
+        c != null && HasAny(w, c) && ForkRaceGaps.Tabletop(w) && SumWhere(w, c, i => i == HardnessIgnoreItem || !ranged && i == HardnessIgnoreItem + "|Melee") > 0;
+
+    /// <summary>Request 777 item 8 (Vow of Peace): the Fortitude DC a manufactured weapon that strikes the creature saves against ("WeaponShatter"); 0 none.</summary>
+    public static int WeaponShatterDc(World w, Creature c) => HasAny(w, c) && ForkRaceGaps.Tabletop(w) ? Math.Max(0, Sum(w, c, WeaponShatterItem, null)) : 0;
 
     /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>
     public static int ToPenetration(World w, Creature c, GameObject? target) =>

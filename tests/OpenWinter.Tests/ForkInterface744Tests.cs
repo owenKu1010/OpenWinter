@@ -159,4 +159,20 @@ public class ForkInterface744Tests
         Assert.Equal(2, s.Pc.Locals.Ints[ForkRelicEffects.HurtPrefix + foe.Id]);
         Assert.Equal(-1, ForkRelicEffects.Arm(s.W, s.Pc));
     }
+
+    [Fact]
+    public void StrikeAsHardnessAndATimedNaturalWeapon()   // request 777
+    {
+        using var s = new Scene();
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "strikeas|good", "untyped", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "StrikeAs|Adamantine,Melee", "untyped", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "HardnessIgnore|Melee", "untyped", 1, "Session"));
+        Assert.Equal(BlowTraits.Good | BlowTraits.Adamantine | BlowTraits.IgnoresHardness, ForkBonuses.StruckAs(s.W, s.Pc, ranged: false));
+        Assert.Equal(BlowTraits.Good, ForkBonuses.StruckAs(s.W, s.Pc, ranged: true));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "WeaponShatter", "untyped", 18, "Session"));
+        Assert.Equal(18, ForkBonuses.WeaponShatterDc(s.W, s.Pc));
+        s.Pc.Effects.Add(new Effect { Tag = ForkCombatGrants.NaturalEffectTag + "3_2" });
+        var natural = Assert.Single(ForkCombatGrants.NaturalsOf(s.Pc));
+        Assert.Equal((3, 2), (natural.Row, natural.ExtraDice));
+    }
 }

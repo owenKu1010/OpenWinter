@@ -8,6 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// Request 598, what was left (MIC relic weapons): effect codes of an open tier that work through the relic weapon's own blows.
 /// <list type="bullet">
 /// <item><c>KeenHurt</c>: keen while the wielder is below its full hit points.</item>
+/// <item><c>SpeedHalf</c>: a speed weapon (one more attack on a full attack, not with haste) while the wielder is below half its hit points.</item>
 /// <item><c>Retribution:n</c> (2): against a creature that has hurt the wielder, +n morale on attack and damage; keen against one whose critical hit hurt it.</item>
 /// <item><c>Dominate:dc</c> (22): what it hits saves on Will or is dominated, as by Dominate Monster at caster level 20; one thrall at a time.</item>
 /// <item><c>Poison:dc:dice:uses</c> (20, 2, 5): once armed (<see cref="Arm"/>), the next hit poisons: Fortitude or dice d6 Strength, and again a minute
@@ -43,6 +44,10 @@ public static partial class ForkRelicEffects
         int now = critical ? 2 : 1;
         if (c.Locals.Ints.GetValueOrDefault(key) < now) { c.Locals.Ints[key] = now; c.Locals.Touch(key); }
     }
+
+    /// <summary><c>SpeedHalf</c>: the weapon in hand has the speed quality now.</summary>
+    public static bool Speed(World w, Creature c, Item? weapon) =>
+        c.CurrentHitPoints * 2 < c.MaxHitPoints && Code(w, c, weapon, "SpeedHalf", out _);
 
     public static bool Keen(World w, AttackContext a) =>
         Code(w, a.Attacker, a.Weapon, "KeenHurt", out _) && a.Attacker.CurrentHitPoints < a.Attacker.MaxHitPoints
