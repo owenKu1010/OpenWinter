@@ -238,7 +238,7 @@ static class EnchantRequests
     {
         var w = r.World;
         var relics = RelicMaking.All(w)
-            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, text = RelicMaking.Summary(w, x.Code), basic = RelicMaking.BaseLines(w, x.Blueprint).ToArray() }).OrderBy(x => x.price).ToArray();
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price, resref = x.Blueprint, text = RelicMaking.Summary(w, x.Code), basic = RelicMaking.BaseLines(w, x.Blueprint).ToArray() }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
     }
 
@@ -267,7 +267,7 @@ static class EnchantRequests
     static void RelicDesignOpen(Request r)
     {
         var w = r.World;
-        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
         var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
             .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
         var abilities = Enumerable.Range(RelicDesign.MinSlot, RelicDesign.MaxSlot - RelicDesign.MinSlot + 1)
@@ -300,7 +300,7 @@ static class EnchantRequests
     static void RuneOpen(Request r)
     {
         var w = r.World;
-        var rings = RuneCircleMaking.Rings(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
+        var rings = RuneCircleMaking.Rings(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius, appearance = x.Appearance }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("rune-open", r.Player, new { rings }, r.Player);
     }
 
@@ -366,7 +366,7 @@ static class EnchantRequests
     static void BindOpen(Request r)
     {
         var w = r.World;
-        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
+        var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
         var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
         w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
     }
@@ -431,7 +431,7 @@ static class EnchantRequests
     static void SpecialOpen(Request r)
     {
         var w = r.World;
-        var items = SpecialItemMaking.Recipes(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        var items = SpecialItemMaking.Recipes(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, resref = x.Blueprint }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
     }
 
@@ -575,13 +575,13 @@ static class EnchantRequests
         if (r.Bool("fresh"))
         {
             var fresh = new List<(string Name, object Row)>();
-            foreach (var (baseItem, _) in ItemMaterials.PlainBlueprints(w))
+            foreach (var (baseItem, blueprint) in ItemMaterials.PlainBlueprints(w))
             {
                 if (ItemMaterials.PlainItem(w, baseItem) is not { } plain) continue;
                 string why = ItemMaterials.Reason(w, plain, material) ?? "";
                 int total = ItemMaterials.NewGold(w, plain, material);
                 if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
-                fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
+                fresh.Add((ItemName(w, plain), new { baseItem, resref = blueprint, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
             }
             w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
             return;
@@ -589,7 +589,7 @@ static class EnchantRequests
         var items = w.Inventory.AllItems(r.Player)
             .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
-            .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
+            .Select(x => new { id = x.item.Id, resref = x.item.ResRef, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
         w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
