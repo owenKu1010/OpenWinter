@@ -339,7 +339,7 @@ public sealed partial class CombatSystem
             var grab = new GrabOptions { NoTouch = true, NoAoo = true, HoldOnly = hold == 1 || hold == 2 && c.Locals.Ints.GetValueOrDefault(GrabHoldLocal) == 1,
                 SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0), KeepBreath = t.GetInt(i, "KeepBreath", 0) == 1, Limbs = t.GetInt(i, "Limbs", 0),
                 Snatch = t.GetInt(i, "Snatch", 0), SnatchType = t.GetInt(i, "SnatchType", 2), SnatchDice = t.Get(i, "SnatchDice") is { Length: > 0 } sd && sd != "****" ? sd : "" };
-            if (ConstrictOf(t.Get(i, "Constrict")) is var (n, die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
+            if (ConstrictOf(BySize(t.Get(i, "Constrict"), c.Size)) is var (n, die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
             Constricting(c, grab);
             return grab;
         }
@@ -348,6 +348,9 @@ public sealed partial class CombatSystem
         Constricting(c, own);
         return own;
     }
+
+    /// <summary>Constrict "1d3/1d4/1d6/1d8/2d6" (request 707): the dice by the grabber's size, tiny to huge.</summary>
+    static string BySize(string spec, int size) => spec.Split('/') is { Length: > 1 } by ? by[Math.Clamp(size - 1, 0, by.Length - 1)] : spec;
 
     static (int Count, int Die)? ConstrictOf(string spec)
     {

@@ -160,6 +160,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 369 | 需求 707：fork_race_choice 模版行 `Count`=`HD/4`（`Min` 为下限）；fork_template `ReqClass`（`职业行:等级`，`|` 任一，`ANY:3`；CanTake 回 -8）、`OnHit`（每次近战命中造成伤害时跑的脚本，带 `OW_ONATTACK_TARGET/DAMAGE/CRIT`）、`SaveMod` 收 `spell:行号:值`、`SRMax` 也限制 `SRVsSpells`、`SpreadHit`=`killed_by_drain[:str|…|energy]` 配 `Spread`=模版名或 `bp:蓝图`、`SpreadDelay`=`1d4r`/`1d4d`/小时；fork_template_cond `need:` 的 Penalty 收 `SAVE:fort|ref|will:DC:每次增量:效果[:周期小时]`，`>` 分阶段，效果 `fatigue`/`exhaust`/`Wis=1d6`，喂食解除；fork_spelllike `EveryDays`；fork_grab `Constrict` 收按体型 `1d3/1d4/1d6/1d8/2d6`（超小→超大，行可用 `Feat` 触发）；`OW_GetLastHitWasCritical` |
 | 368 | 需求 704：fork_natural 列 `Enh`、`Keen`、`Bypass`（该件天生武器）；fork_template `SkillVs`、`Companion`、`CompanionOffset` |
 | 367 | 需求 703：表 `fork_companionfeat`（Feat、Bonus、CapCharLevel、Kind=ANIMAL）提高动物伙伴的有效德鲁伊等级 |
 | 366 | 需求 701：规则 `PlayerQuickRebirth`（71，缺省关）；开启时玩家角色复生按 fork_rebirth `PCShortHours` 等待 |
@@ -1158,6 +1159,7 @@
 | `OpenWinter.TemplatePick` | 生物、组、选项（`Row` 标签或专长号，空串＝就这样定下） | 模板的选择（需求 591，PnP）：1 选了；2 没这组或这项；3 这组已定；4 已选满；5 经典规则；6 还没选够。包装 `OW_TemplatePick` |
 | `OpenWinter.TemplatePicked` | 生物、组 | 选了什么，`选项,选项`，空串＝还没选（需求 591）。包装 `OW_TemplatePicked` |
 | `OpenWinter.TemplateCommand` | 生物、被告知的字数 | 1 听懂了，0 没听懂（迷惑一轮）；模板有 `CommandLimit` 才会听错（需求 594）。包装 `OW_TemplateCommand` |
+| `OpenWinter.LastHitWasCritical` | 生物 | 它上一次命中是否重击：1/0（需求 707）。包装 `OW_GetLastHitWasCritical` |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3418,6 +3420,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
 | `OW_ON_LEGACY` | 事件：启动一项 `Kind`＝SCRIPT 的传古能力（ROW 能力行、CODE 即 Param1、TARGET 目标对象） |
 | `OW_EPIC_DESIGN_` | 引擎自己写（后接编号）：角色自己研发并保存的传奇法术设计（种子、要素与价钱）；脚本只读 |
+| `OW_LEG_` | 引擎自己写（前缀）：自制传古物品记在物品／角色上的变量，放弃该传古物时按前缀清掉 |
+| `OW_EPIC_OWN` | 效果标签：角色自己研发的传奇法术施放后挂的效果 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
@@ -3483,6 +3487,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_SR_RESIST` | 事件（需求 696）：自身法术抗力挡下法术时在该生物上发出；`SPELL`、`SPELL_LEVEL`、`CASTER` |
 | `OW_PP_BONUS` | 生物整数（需求 696）：职业与专长之外的额外灵能点，可由模版 `Locals` 给 |
 | `OW_TOUCH_REACH` | 生物整数（需求 696）：接触法术可从这么多尺施放（超过 5 才有效） |
+| `OW_LAST_HIT_CRIT` | 生物（整数）：上一次命中是否重击（需求 707，引擎写） |
+| `OW_NEED_STAGE_`+需求名、`OW_NEED_TRIES_`+需求名 | 生物（整数）：带豁免的需求现在第几阶段、豁免过几次（需求 707，引擎写） |
+| `OW_TEMPLATE_RISE` | 模块（字符串）：等着起身的吸取致死者（需求 707，引擎写） |
+| `OW_TEMPLATE_RISING` | 生物（整数）：这具尸体已排进起身（需求 707） |
+| `OW_ON_TEMPLATE_RISE` | 事件（需求 707）：起身的生物上发出；`TEMPLATE`（Spread 格）、`MASTER` |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

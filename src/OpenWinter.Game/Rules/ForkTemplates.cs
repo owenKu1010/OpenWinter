@@ -54,6 +54,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public const string ChangeEvent = "OW_ON_TEMPLATE";
     /// <summary>What ApplyTemplate answers when a script skipped OW_ON_TEMPLATE_BEFORE.</summary>
     public const int Skipped = -6, WrongAlignment = -7;
+    /// <summary>The creature lacks the class levels the template asks of whoever takes it (ReqClass, request 707).</summary>
+    public const int WrongClass = -8;
 
     /// <summary>Creature local int: PRC8's templates were looked at and moved (<see cref="MovePrc"/>).</summary>
     public const string MovedLocal = "OW_TEMPLATE_PRC_MOVED";
@@ -246,6 +248,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             return;
         }
         if (!On(world)) return;
+        RiseStep(world);   // request 707
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => !x.IsDead && x.Area != null).ToList())
         {
             if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
@@ -561,7 +564,17 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         var types = List(Cell(w, row, "Types")).ToList();
         if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
         if (!AlignmentOk(Cell(w, row, "Align"), c)) return WrongAlignment;   // 需求 393, 539
+        if (!ClassMet(Cell(w, row, "ReqClass"), c)) return WrongClass;   // request 707
         return Done;
+    }
+
+    /// <summary>ReqClass (request 707): "class:level" (classes.2da row), "|" between any one of which will do; "ANY:3" counts all class levels. Nothing: anyone.</summary>
+    static bool ClassMet(string cell, Creature c)
+    {
+        if (cell.Length == 0) return true;
+        return cell.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(part =>
+            part.Split(':', StringSplitOptions.TrimEntries) is [var who, var text] && int.TryParse(text, out int level)
+            && (who.Equals("ANY", StringComparison.OrdinalIgnoreCase) ? c.Classes.Sum(x => x.Level) : int.TryParse(who, out int cls) ? CreatureRules.ClassLevel(c, cls) : 0) >= level);
     }
 
     /// <summary>

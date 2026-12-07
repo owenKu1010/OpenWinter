@@ -43,11 +43,13 @@ public static class ForkTemplatePick
                 if (row is "****") row = "";
                 if (row.Length == 0 && feat < 0) continue;
                 // Request 696: Count may grow with Hit Dice, "1+HD/4": one, and one more for every four.
-                var grows = System.Text.RegularExpressions.Regex.Match((t.Get(r, "Count") ?? "").Trim(), @"^(\d+)\+HD/([1-9]\d*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                // Request 707: "HD/4": one for every four, never fewer than Min (1); kept as a negative Count, its floor.
+                var grows = System.Text.RegularExpressions.Regex.Match((t.Get(r, "Count") ?? "").Trim(), @"^(?:(\d+)\+)?HD/([1-9]\d*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 int per = grows.Success ? int.Parse(grows.Groups[2].Value) : 0;
-                int count = Math.Max(1, grows.Success ? int.Parse(grows.Groups[1].Value) : t.GetInt(r, "Count", 1));
+                int count = grows.Success && !grows.Groups[1].Success ? -Math.Max(1, t.GetInt(r, "Min", 1))
+                    : Math.Max(1, grows.Success ? int.Parse(grows.Groups[1].Value) : t.GetInt(r, "Count", 1));
                 string name = t.Get(r, "Name") is { Length: > 0 } n && n != "****" ? n : "";
-                list.Add((tpl, g, count, Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row, per));
+                list.Add((tpl, g, count, count < 0 ? count : Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row, per));
             }
             return list;
         });
@@ -69,8 +71,8 @@ public static class ForkTemplatePick
             if (groups.FirstOrDefault(x => x.Id == r.Group) is { } known) { if (!known.Options.Any(o => o.Key == key)) known.Options.Add(option); continue; }
             string title = r.Name.Length == 0 ? r.Group
                 : int.TryParse(r.Name, out int strref) && w.Resources.TlkString((uint)strref) is { Length: > 0 } s ? s : r.Name;
-            int more = r.Per > 0 ? c.TotalLevel / r.Per : 0;
-            groups.Add(new Group(r.Group, r.Template, title, r.Count + more, r.Min + more, new List<Option> { option }));
+            int most = CountFor(c, r.Count, r.Per);
+            groups.Add(new Group(r.Group, r.Template, title, most, r.Count < 0 ? most : r.Min + most - r.Count, new List<Option> { option }));
         }
         return groups;
     }
@@ -109,7 +111,7 @@ public static class ForkTemplatePick
         return Done;
     }
 
-    static int CountFor(Creature c, int count, int per) => count + (per > 0 ? c.TotalLevel / per : 0);
+    static int CountFor(Creature c, int count, int per) => count < 0 ? Math.Max(-count, c.TotalLevel / Math.Max(1, per)) : count + (per > 0 ? c.TotalLevel / per : 0);
 
     static void Set(Creature c, string group, string text) { c.Locals.Strings[Local + group] = text; c.Locals.Touch(Local + group); }
 

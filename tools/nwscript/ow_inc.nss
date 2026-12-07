@@ -8797,3 +8797,11 @@ int OW_DiedOfDeathEffect(object oCreature)
     NWNXCall("NWNX_OpenWinter", "DiedOfDeathEffect");
     return NWNXPopInt();
 }
+
+// Request 707: TRUE when oAttacker's last blow that hit was a critical hit (for the scripts run on a hit). ApiLevel 369.
+int OW_GetLastHitWasCritical(object oAttacker = OBJECT_SELF)
+{
+    NWNXPushObject(oAttacker);
+    NWNXCall("NWNX_OpenWinter", "LastHitWasCritical");
+    return NWNXPopInt();
+}

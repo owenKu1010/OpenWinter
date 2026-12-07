@@ -20,7 +20,8 @@ public static class ForkFatigue
     /// <summary>Tag of the effect (Str/Dex -2) a rage leaves behind (fork_rage Fatigue column, J3): counts as fatigue like PRC8's, with no slowing of its own.</summary>
     public const string RageFatigue = "OW_RAGE_FATIGUE";
     /// <summary>Creature locals: the steps a rest takes off (0-2), which of the surroundings' causes fatigue it (bits), what is applied now.</summary>
-    const string LevelLocal = "OW_FATIGUE", WeatherLocal = "OW_FATIGUE_WEATHER", AppliedLocal = "OW_FATIGUE_APPLIED";
+    internal const string CauseLocal = "OW_FATIGUE_WEATHER";
+    const string LevelLocal = "OW_FATIGUE", WeatherLocal = CauseLocal, AppliedLocal = "OW_FATIGUE_APPLIED";
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
     const string RestLocal = "OW_UNTIL_REST_FATIGUE";
     /// <summary>Request 633: creature floats, the game time each of the two steps that go by themselves ends at.</summary>
@@ -30,7 +31,7 @@ public static class ForkFatigue
     public const string RestLengthLocal = "OW_REST_LENGTH";
     public const int FatigueRestHours = 8;
     public const int Fatigued = 1, Exhausted = 2;
-    internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8;   // moderate hypothermia and worse exhaust on its own
+    internal const int Weather = 1, Thirst = 2, Altitude = 4, Hypothermia = 8, Craving = 16, Craving2 = 32;   // Craving: a template need (request 707), no rest takes it off   // moderate hypothermia and worse exhaust on its own
     const int IconFatigue = 8;      // EFFECT_ICON_FATIGUE
 
     /// <summary>0, <see cref="Fatigued"/> or <see cref="Exhausted"/>, whatever it is from; 0 under classic rules.</summary>
