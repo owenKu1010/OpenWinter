@@ -26,6 +26,7 @@
 | 472 | 需求 609 第一批（躲藏、感知、视觉，G11，只 PnP）：①新表 `fork_feat_conceal`（Feat Percent Light，选填 MinHD）：有专长在 Light 处有 Percent% 隐蔽（Dim＝昏暗或全黑处，Dark＝全黑处，Any＝到处；光亮等级是 `OW_LIGHT_LEVEL` 那套），和效果的隐蔽取最大；②新表 `fork_hide_rule`（Feat Place，选填 MinHD）：有专长在 Place 处可以在众目下进入潜行，像有「视线躲藏」专长一样（Any＝到处、Natural＝户外地上的自然区域、Urban＝不是自然的区域、Dim＝昏暗处）；③`fork_feat_gift` 加 GrantTremor（震颤感知尺数，写 `OW_TREMOR`）、GrantTelepathy（心灵感应尺数，写 `OW_TELEPATHY`），同其他 Grant 栏；④`OW_TREMOR` 现在也认效果标签 `OW_TREMOR_5`，所以「每日 3 次、每级 1 轮的 5 尺震颤感知」由脚本套一个带标签、有时限的效果即可。昏暗视觉、黑暗视觉、盲感本来就能用 `fork_visionhd`／`fork_darkvision`；解除装置时间短、用生存找陷阱用 `fork_variant` 的 DisarmSeconds、TrapFind。没做：移动中躲藏免 -5、对方刚移开注意力免 -10、借 5 尺内人当掩蔽、远程躲藏 -10、低调立场（城里除魔法外找不出）。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 330 | 需求 603 剩余（坐骑名单、部属、灵体／黑暗夥伴、龙魔宠吐息，只 PnP）：新表 `fork_mount`（Label BASERESREF Class MinLevel Variant）与脚本 `OW_MountCall(主人, 行)`：主人在该职业（classes.2da 行 Class）有 MinLevel 级、拿了变体就召出坐骑；`fork_companion_mod` 的 Assoc 可填 `Mount`、`Cohort`，并加选填列 `Class`、`MinLevel`（主人在该职业的级数够才套这一行：圣武士坐骑随等级的 HD、天防、力量、智力、闪避、法术共享各一行），Variant 可空。新表 `fork_cohort`（Label BASERESREF Level LevelAdj Feat Variant）与 `OW_CohortCall(主人, 行)`、`OW_CohortLimit(主人)`：领导力得分＝等级＋魅力调整值＋生物整数 `OW_LEADER_MOD`（声誉等），按 DMG 领导力表得最高部属等级，且不超过自己等级−2。`fork_companion_mod` 的 Stat 再加 `Conceal`（隐蔽百分比，黑暗夥伴）、`Store`（灵体夥伴可存的法术环数，`OW_SpiritKeep`／`OW_SpiritSpend`）、`Breath`（龙魔宠吐息：Value 个 d6，Param 能量，`OW_BreathBlow(生物, 目标)` 吹 9 米锥，反射减半，间隔 1d4 轮）。 |
 | 329 | 需求 610 剩余（歌曲持续表演、共享优雅、共享闪避，只 PnP）：新表 `fork_song`（Label Feat Skill Rank Rounds）：要有该专长、该技能够等级才能唱；靠专注维持（受伤要检定），Rounds 到了或专注断了就停。`OW_SongBegin(生物, 标签)`／`OW_SongEnd(生物)`。`fork_auraeffect` 加选填列 `Song`：施法者正在唱该歌时才有这个光环（效果沿用 588：ac、save、attack、skill、fear…，如法术破除歌、激发敬畏、治疗圣歌）；Effect 加 `feat:专长行号`：光环里的盟友在范围内得到该专长（共享闪避：Radius 5、Target ally、Effect feat:闪避；共享优雅同理）。 |
 | 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面，或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
 | 327 | 需求 597 第 10 项（超能共鸣，只 PnP）：`ForkResonance` 与脚本 `OW_ResonanceJoin(领袖, 成员)`、`OW_ResonanceLeave(生物)`（成员随时可主动离开，领袖离开则整组散）、`OW_ResonanceLeader(生物)`、`OW_ResonanceAssign(领袖, 从, 到, 属性, 点数)`（领袖把一个成员受的属性伤害分给另一个）。组内每人速度降到 10 尺（速度下降效果，标签 `RESONANCE_SPEED`），组内任一人得到的经验平均分给全体（`CreatureRules.GiveXP` 里）。 |
@@ -923,6 +924,12 @@
 | `OpenWinter.LavaTouch` | 生物、等级 | 这一轮碰到熔岩（1 接触、2 浸入）。包装 `OW_LavaTouch` |
 | `OpenWinter.SongBegin` | 生物、歌曲标签 | 开始表演歌曲，返回 1（需求 610）。包装 `OW_SongBegin` |
 | `OpenWinter.SongEnd` | 生物 | 停止歌曲。包装 `OW_SongEnd` |
+| `OpenWinter.MountCall` | 主人、fork_mount 行 | 召出专用坐骑，返回坐骑（需求 603）。包装 `OW_MountCall` |
+| `OpenWinter.CohortCall` | 主人、fork_cohort 行 | 召出部属，返回部属。包装 `OW_CohortCall` |
+| `OpenWinter.CohortLimit` | 主人 | 领导力允许的最高部属等级。包装 `OW_CohortLimit` |
+| `OpenWinter.SpiritKeep` | 夥伴、法术环数 | 灵体夥伴存法术能量，1 存下。包装 `OW_SpiritKeep` |
+| `OpenWinter.SpiritSpend` | 夥伴、法术环数 | 取回法术能量，1 取到。包装 `OW_SpiritSpend` |
+| `OpenWinter.BreathBlow` | 生物、目标 | 龙魔宠吐息，返回伤到几个，-1 不能。包装 `OW_BreathBlow` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
@@ -2406,6 +2413,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
 | `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
 | `OW_SONG_START` | 生物（整数）：歌曲开始的世界秒 |
+| `OW_FOLLOWER_KIND` | 生物（字符串）：`Mount` 或 `Cohort`，表示它是主人召的专用坐骑或部属（需求 603）；再召同种会换掉旧的 |
+| `OW_LEADER_MOD` | 生物（整数）：领导力的修正和（声誉、部属死亡等），加进领导力得分 |
+| `OW_SPIRIT_CAP` | 生物（整数）：灵体夥伴能存的法术环数 |
+| `OW_SPIRIT_STORED` | 生物（整数）：灵体夥伴已存的法术环数 |
+| `OW_BREATH_DICE` | 生物（整数）：龙魔宠吐息的 d6 数 |
+| `OW_BREATH_TYPE` | 生物（字符串）：吐息的能量 |
+| `OW_BREATH_NEXT` | 生物（整数）：下次可吐的世界秒 |
+| `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610）；`OW_SONG_START`（整数）：开始的世界秒 |
 | `OW_LAVA` | 触发区／圈／区域（整数）：1 接触熔岩、2 浸入熔岩（需求 597 第 12 项） |
 | `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
 | `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
@@ -3636,6 +3651,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
 | `fork_auraeffect` | Label Feat Template Local Song Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
 | `fork_song` | Label Feat Skill Rank Rounds | 持续表演的歌曲（需求 610，`ForkSong`，只 PnP）：写法见 ApiLevel 329 |
+| `fork_mount` | Label BASERESREF Class MinLevel Variant | 专用坐骑名单（需求 603，`ForkFollowers`，只 PnP）：写法见 ApiLevel 330 |
+| `fork_cohort` | Label BASERESREF Level LevelAdj Feat Variant | 部属名单（需求 603）：写法见 ApiLevel 330 |
 | `fork_template_cond` | Template Cond Kind Param Period Penalty | 模板效果附条件（需求 589，`ForkTemplateCond`，只 PnP）：条件成立时模板才有这效果；`need:名字` 是要定期满足的需求，写法见 ApiLevel 305 |
 | `fork_companion_mod` | Variant Assoc Row Stat Value Param | 职业变体改伙伴、魔宠（需求 603，`ForkCompanionMod`，只 PnP）：写法见 ApiLevel 313 |
 | `fork_feat_move` | Feat Kind Feet Cond | 专长给的游泳、攀爬、掘地、陆地速度（需求 613，`ForkFeatMove`，只 PnP）：写法见 ApiLevel 315 |
