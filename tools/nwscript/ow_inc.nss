@@ -7250,3 +7250,58 @@ int OW_CanTeleport(object oCreature, location lTo)
     if (NWNXPopInt() != OW_YES) return TRUE;
     return NWNXPopInt();
 }
+
+// Request 596: door states beyond locked (OW_DOOR_STATE; tabletop rules). Bits: 1 stuck, 2 barred, 4 secret; a door with any bit set will
+// not open (it opens itself still). OW_DoorState gets them, OW_SetDoorState sets them (0 clears all; returns 1 done), OW_ClearDoorState
+// takes the bits of nMask away and returns the bits that were taken (psionic knock, a search that finds the secret door). ApiLevel 309.
+int OW_DoorState(object oDoor)
+{
+    NWNXPushObject(oDoor);
+    NWNXCall("NWNX_OpenWinter", "DoorState");
+    return NWNXPopInt();
+}
+
+int OW_SetDoorState(object oDoor, int nBits)
+{
+    NWNXPushObject(oDoor);
+    NWNXPushInt(nBits);
+    NWNXCall("NWNX_OpenWinter", "SetDoorState");
+    return NWNXPopInt();
+}
+
+int OW_ClearDoorState(object oDoor, int nMask = 7)
+{
+    NWNXPushObject(oDoor);
+    NWNXPushInt(nMask);
+    NWNXCall("NWNX_OpenWinter", "ClearDoorState");
+    return NWNXPopInt();
+}
+
+// Request 596: oCreature's weight in pounds (the integer OW_WEIGHT, else appearance.2da ForkWeight, else the PHB average of its size). ApiLevel 309.
+int OW_CreatureWeight(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "CreatureWeight");
+    return NWNXPopInt();
+}
+
+// Request 597 item 11: oCreature comes down slowly for nRounds rounds (feather fall, 60 feet a round, no fall damage); call it when a flight ends.
+// Returns 1 done. ApiLevel 312.
+int OW_SlowFall(object oCreature, int nRounds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRounds);
+    NWNXCall("NWNX_OpenWinter", "SlowFall");
+    return NWNXPopInt();
+}
+
+// Request 597 item 20: pushes oThing (a creature, a loose item, an unfixed placeable) fMetresEast and fMetresNorth along the ground, as far as it will
+// go; returns the metres it went. ApiLevel 312.
+float OW_MoveBody(object oThing, float fMetresEast, float fMetresNorth)
+{
+    NWNXPushObject(oThing);
+    NWNXPushFloat(fMetresEast);
+    NWNXPushFloat(fMetresNorth);
+    NWNXCall("NWNX_OpenWinter", "MoveBody");
+    return NWNXPopFloat();
+}

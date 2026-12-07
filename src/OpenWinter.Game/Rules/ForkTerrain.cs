@@ -4,8 +4,8 @@ using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
-/// <summary>What kind of land a place is.</summary>
-public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plains, Beach, Rock, Underground, Aquatic, City }
+/// <summary>What kind of land a place is. Cliff, River and Lake (request 597 item 12) are names for the marking; "Swamp" is Marsh.</summary>
+public enum Terrain { None, Forest, Marsh, Hills, Mountain, Desert, Frozen, Plains, Beach, Rock, Underground, Aquatic, City, Cliff, River, Lake }
 
 /// <summary>
 /// Terrain (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off): the kind of land a place is, and
@@ -61,8 +61,12 @@ public static class ForkTerrain
         return area.IsUnderground ? Terrain.Underground : Terrain.None;
     }
 
-    static Terrain? Parse(string? name) =>
-        name is { Length: > 0 } && char.IsLetter(name[0]) && Enum.TryParse<Terrain>(name, ignoreCase: true, out var t) ? t : null;
+    static Terrain? Parse(string? name)
+    {
+        if (name is not { Length: > 0 } || !char.IsLetter(name[0])) return null;
+        if (name.Equals("Swamp", StringComparison.OrdinalIgnoreCase)) return Terrain.Marsh;
+        return Enum.TryParse<Terrain>(name, ignoreCase: true, out var t) ? t : null;
+    }
 
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)
