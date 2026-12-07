@@ -118,7 +118,7 @@ g('UnderdarkKnight', '平衡、攀爬与跳跃加值、地下低光视觉、塑�
 g('ChampionOfTheWild', '奖励专长名单与魔法物品禁令')
 g('SpiritualConnection', '每日的交谈类法术')
 g('SpiritGuide', '向导技能加值，以及每日的类问道自然法术')
-g('FriendsEvasion', '与相邻盟友共享闪避')
+done('FriendsEvasion')
 g('SpontaneousDivination', '把法术位转换成预言法术')
 g('VariantPaladin', '祝福武器、神圣之力、照料坐骑与神圣之剑')
 g('VariantRanger', '捷足、自然祝福、治愈之触与行动自如')

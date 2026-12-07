@@ -66,5 +66,7 @@ H = ['Label', 'Feat', 'Template', 'Radius', 'Target', 'Save', 'SaveType', 'DC', 
 wr('fork_auraeffect', H, [
     ('PaladinOfFreedomResolve', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfFreedom'),
     ('PaladinOfLibertyAura', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfLiberty'),
+    # 友伴之反射闪避（CC，需求 610 ApiLevel 329）：5 尺内同伴得到闪避专长（feat.2da 206）
+    ('FriendsEvasionAura', 29071, '', 5, 'ally', '', '', '', 'feat:206', '', 'round', ''),
 ])
 print('manual13 完成')
