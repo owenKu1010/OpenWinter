@@ -38,7 +38,7 @@ public partial class CheatWindow : UiTheme.Window
     public static Func<IEnumerable<(uint Id, string Name)>>? Party;
 
     /// <summary>The pages in the order of the category list on the left.</summary>
-    public enum Page { Character, Skills, Status, Feats, Spells, Powers, Items, Catalogue, Creatures, Arena, Stores, Systems, Templates, World, Transform, Log }
+    public enum Page { Character, Skills, Status, Feats, Spells, Powers, Items, Catalogue, Creatures, Arena, Stores, Systems, Templates, World, Marks, Transform, Log }
 
     /// <summary>The category list: a heading (page -1) or a page's button.</summary>
     static readonly (string Name, int Page)[] Rail =
@@ -46,7 +46,7 @@ public partial class CheatWindow : UiTheme.Window
         ("Your character", -1), ("Character", (int)Page.Character), ("Skills", (int)Page.Skills), ("Status", (int)Page.Status), ("Feats", (int)Page.Feats),
         ("Spells and powers", (int)Page.Spells), ("Other systems", (int)Page.Powers),
         ("Things", -1), ("Items", (int)Page.Items), ("Item catalogue", (int)Page.Catalogue), ("Creatures", (int)Page.Creatures), ("Arena", (int)Page.Arena), ("Stores", (int)Page.Stores),
-        ("Game", -1), ("System windows", (int)Page.Systems), ("Templates and classes", (int)Page.Templates), ("World", (int)Page.World),
+        ("Game", -1), ("System windows", (int)Page.Systems), ("Templates and classes", (int)Page.Templates), ("World", (int)Page.World), ("Ground marks", (int)Page.Marks),
         ("Transform", (int)Page.Transform), ("Log", (int)Page.Log),
     ];
 
@@ -63,6 +63,7 @@ public partial class CheatWindow : UiTheme.Window
         w._who = new OptionButton { Name = "CheatTarget", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         w._who.ItemSelected += i => { w._target = (uint)w._who.GetItemId((int)i); w._item = 0; w.Tab(w._tab); };
         top.AddChild(w._who);
+        w.MakeBanner(w.Body);
         var split = Ui.HBox(Palette.Space2);
         split.SizeFlagsVertical = SizeFlags.ExpandFill;
         w.Body.AddChild(split);
@@ -129,21 +130,23 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Items: _session.Request("inventory"); break;
             case Page.Stores: _session.Request("cheat-store", new { }); break;
             case Page.Log: _session.Request("cheat-log", new { target = _target }); break;
+            case Page.Character: AskSheet(); break;
             case Page.Skills: AskSheet(); break;
             case Page.Feats: AskSheet(); break;
             case Page.Spells: AskSheet(); if (_model == null) _session.Request("chargen-data"); break;
             case Page.Powers: AskPowers(); break;
             case Page.Templates: if (_model == null) _session.Request("chargen-data"); break;
         }
+        ShowBanner();
         Rebuild();
     }
 
     void Cheat(string key, string value) => Change("cheat", new { target = _target, key, value });
 
-    void Change(string kind, object data) { _changing = true; _logged = true; _session.Request(kind, data); }
+    void Change(string kind, object data) { _changing = true; _logged = true; Record(kind, data); _session.Request(kind, data); }
 
     /// <summary>A request whose effect the log does not keep.</summary>
-    void Do(string kind, object data) { _changing = true; _logged = false; _session.Request(kind, data); }
+    void Do(string kind, object data) { _changing = true; _logged = false; Record(kind, data); _session.Request(kind, data); }
 
     void Say(string text, Color color) { _status.Text = text; _status.Modulate = color; }
 
@@ -180,10 +183,11 @@ public partial class CheatWindow : UiTheme.Window
                 }), Palette.Hostile);
                 else if (_changing && Visible) Say(UiLanguage.T(_logged ? "Done. It is in the log and can be undone." : "Done."), Palette.Success);
                 // A change of the character may have moved ranks or feats: ask for the sheet again (the answer redraws those pages).
-                if (Visible && _changing && (Page)_tab is Page.Skills or Page.Feats or Page.Spells) AskSheet();
+                if (Visible && _changing && (Page)_tab is Page.Character or Page.Skills or Page.Feats or Page.Spells) AskSheet();
                 if (Visible && _changing && (Page)_tab == Page.Items) _session.Request("inventory");
                 if (Visible && _changing && (Page)_tab == Page.Powers) AskPowers();
                 _changing = false;
+                ShowBanner();
                 if (Visible && (Page)_tab == Page.Log) Rebuild();
                 break;
             }
@@ -218,6 +222,7 @@ public partial class CheatWindow : UiTheme.Window
             case "cheat-nearby": ReadNearby(m.Json); break;
             case "cheat-planes": ReadPlanes(m.Json); break;
             case "cheat-areamark": ReadMarks(m.Json); break;
+            case "cheat-mark": ReadGroundMarks(m.Json); break;
             case "cheat-effect": ReadEffects(m.Json); break;
             case "cheat-nocost": ReadNoCost(m.Json); break;
             case "cheat-item": ReadItem(m.Json); break;
@@ -240,6 +245,7 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Arena: BuildArena(); break;
             case Page.Templates: BuildTemplates(); break;
             case Page.World: BuildWorld(); break;
+            case Page.Marks: BuildMarks(); break;
             case Page.Items: BuildItems(); break;
             case Page.Stores: BuildStores(); break;
             case Page.Systems: BuildSystems(); break;
@@ -288,20 +294,8 @@ public partial class CheatWindow : UiTheme.Window
 
     void BuildCharacter()
     {
-        _body.AddChild(Ui.Section("Ready for testing"));
-        var ready = Ui.HBox(Palette.Space2);
-        ready.AddChild(Ui.Text("Level", Ui.TextStyle.Body));
-        var to = new SpinBox { Name = "CheatReadyLevel", MinValue = 1, MaxValue = 40, Value = 20, CustomMinimumSize = new Vector2(90, 0) };
-        ready.AddChild(to);
-        var make = Ui.Button("Experience, a million gold, all restored", () =>
-        {
-            Change("cheat-level", new { target = _target, level = (int)to.Value });
-            Change("cheat", new { target = _target, key = "gold", value = "1000000" });
-            Do("cheat-restore", new { target = _target });
-        });
-        make.Name = "CheatReady";
-        ready.AddChild(make);
-        _body.AddChild(ready);
+        BuildReady();
+        BuildKits();
         _body.AddChild(Ui.Section("Experience and gold"));
         Field("Experience", "CheatXp", "a number, e.g. 6000", v => Cheat("xp", v));
         Field("Level", "CheatLevel", "1–40", v => { if (int.TryParse(v, out int n)) Change("cheat-level", new { target = _target, level = n }); },

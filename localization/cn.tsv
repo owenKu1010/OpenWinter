@@ -10916,3 +10916,141 @@ It knows as many tricks as it can learn.	它能学的指令已经学满了。
 That doesn't suit this mount.	这匹坐骑不适用。
 A young animal wears no gear.	幼兽不能装备鞍具。
 That can't be done now.	现在做不到。
+Turn all off	全部关掉
+Switched on: {0}	已开启：{0}
+Recording: {0} steps	记录中：{0} 步
+Level up, a million gold, all restored	升级、给一百万金币、全部恢复
+The levels are taken in the class chosen, with automatic choices, and cannot be undone.	按所选职业升级，选项自动决定，无法还原。
+Test kits	测试组合
+Record what you do in this console (levels, feats, spells, items given, creatures spawned), save it, and apply it again with one press. Changes to one particular item or creature are not recorded. Levels are kept as how many were added.	记录你在作弊台做的操作（升级、专长、法术、给物品、生成生物），存下来后一键重做。针对某一件物品或某一只生物的改动不记录。等级记的是“加了几级”。
+Start recording	开始记录
+Name of the kit	组合名称
+Stop and save	停止并保存
+Nothing has been recorded yet.	还没记录到任何操作。
+Kit {0}	组合 {0}
+{0} ({1} steps)	{0}（{1} 步）
+Sent {0} steps.	已发出 {0} 步。
+Ground marks	场地标记
+Mark terrain, climate and hazards…	标记地形、气候与危害…
+The new rules that only work where something is marked. Most need the tabletop rules to be on.	有些新规则只在标记过的地方生效。大多数需要开着桌面规则。
+Terrain	地形
+Weather and hazards	气候与危害
+Light and magic	光与魔法
+Places	地点
+Objects	物件
+Which object	哪个物件
+Mark	标记
+The whole area	整个区域
+A circle around you	脚下一圈
+Radius (m)	半径（米）
+Only as a circle	只能标一圈
+Only the whole area	只能标整个区域
+Another mark	其他标记
+Marked here now	这里现在的标记
+Remove everything marked here	清掉这里标的全部
+The tabletop rules are off here: most marks do nothing.	这里没开桌面规则：大多数标记不起作用。
+Nothing is marked here.	这里什么都没标。
+Kind of terrain	地形种类
+Forest	森林
+Marsh	沼泽
+Hills	丘陵
+Mountain	山地
+Desert	沙漠
+Frozen	冰原
+Plains	平原
+Beach	海滩
+Rock	岩地
+Aquatic	水域
+City	城市
+Cliff	悬崖
+River	河流
+Lake	湖泊
+Difficult	困难
+Very difficult	极困难
+Undergrowth	灌木丛
+Quicksand	流沙
+Narrow footing (DC)	狭窄立足处（DC）
+Climbable face (DC)	可攀爬面（DC）
+Running water	流水
+Waves	浪况
+Calm	平静
+Rough	起浪
+Stormy	风暴
+No air	没有空气
+Wind (mph)	风速（英里/时）
+Dust storm	沙尘暴
+Smoke	浓烟
+High pass	高山隘口
+High peak	高峰
+Sunburn	曝晒
+Glare	强光反射
+White sand	白沙
+No water to be had	取不到水
+No food to be had	找不到食物
+Contact	接触
+Immersion	浸没
+Shelter	避难处
+Keep the weather as set	固定天气，不随机变化
+Dark	黑暗
+Dim	昏暗
+Bright	明亮
+Dead zone	无效力场
+Magic of the plane	位面魔法特性
+Concentration to cast (DC)	施法须专注（DC）
+Holy or unholy ground	圣地／亵渎地
+Hallowed	圣化
+Desecrated	亵渎
+Plane	位面
+Gravity	重力
+Heavy	重
+Light gravity	轻
+No gravity	无重力
+Objective	客体定向
+Subjective	主观定向
+Stable spot (Limbo)	稳定点（混沌海）
+Shelter from the plane	抵御位面环境
+Graft laboratory	移植实验室
+No crafting here	此处禁止制作
+No teleporting here	此处禁止传送
+No mounting here	此处禁止骑乘
+No turn-based mode here	此处禁用回合制
+Bed to rest in	可休息的床
+Door or container	门或容器状态
+Stuck	卡住
+Barred	上闩
+Secret	暗门
+Hidden (search DC)	隐藏（搜索 DC）
+Bars to squeeze through	可钻过的栅栏
+Airtight	气密
+Plane: Material	主物质界
+Plane: Ethereal	以太界
+Plane: Shadow	阴影界
+Plane: Astral	星界
+Plane: Air	气元素界
+Plane: Earth	土元素界
+Plane: Fire	火元素界
+Plane: Water	水元素界
+Plane: Positive	正能量界
+Plane: Negative	负能量界
+Plane: Ysgard	约瑟园
+Plane: Limbo	虚空区
+Plane: Pandemonium	喧癫空隧
+Plane: Abyss	无底深渊
+Plane: Carceri	卡瑟利
+Plane: Hades	哈迪斯
+Plane: Gehenna	焦炎地狱
+Plane: Baator	巴托九狱
+Plane: Acheron	修罗场
+Plane: Mechanus	机械境
+Plane: Arcadia	世外桃源
+Plane: Celestia	天堂山
+Plane: Bytopia	双生天堂
+Plane: Elysium	极乐境
+Plane: Beastlands	万兽园
+Plane: Arborea	奔放之野
+Plane: Outlands	外域
+Wild magic	狂野魔法
+Dead magic	死魔法
+Limited magic	受限魔法
+Normal magic	正常魔法
+Water	水

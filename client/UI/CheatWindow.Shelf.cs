@@ -17,6 +17,7 @@ public partial class CheatWindow
     {
         public Dictionary<string, List<string>> Starred { get; set; } = [];
         public Dictionary<string, List<string>> Recent { get; set; } = [];
+        public Dictionary<string, List<Step>> Kits { get; set; } = [];
     }
 
     static Shelf? _shelf;
@@ -121,6 +122,7 @@ public partial class CheatWindow
         {
             var chosen = _nearby.Where(n => n.Creature && n.Id != _session.ControlledId && which(n.Id)).ToList();
             foreach (var (id, _, _) in chosen) Do("cheat-creature", new { target = id, action });
+            _changing = false;   // each creature's own answer must not paint over the count
             Say(UiLanguage.F("Done to {0} creatures.", chosen.Count), chosen.Count > 0 ? Palette.Success : Palette.TextSecondary);
         };
         _session.Request("cheat-nearby");
