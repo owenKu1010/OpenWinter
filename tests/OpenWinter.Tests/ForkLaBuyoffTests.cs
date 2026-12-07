@@ -26,19 +26,16 @@ public class ForkLaBuyoffTests
     }
 
     [DataFact]
-    public void BuyingSpendsTheExperienceAndLowersTheAdjustment()
+    public void BuyingLowersTheAdjustmentAndSpendsNothing()
     {
-        // The book's gnoll: the third class level with two racial Hit Dice and +1 pays (6 - 1) x 1000; here 5 levels and +1.
         using var s = Adjusted(1, 5, 15000);
         var before = ForkLaBuyoff.Info(s.W, s.Pc);
-        Assert.Equal((1, 3, 5000, ""), (before.La, before.Needed, before.Cost, before.Why));
+        Assert.Equal((1, 3, 0, ""), (before.La, before.Needed, before.Cost, before.Why));
         Assert.True(ForkLaBuyoff.Buy(s.W, s.Pc));
-        Assert.Equal(10000, s.Pc.Experience);
+        Assert.Equal(15000, s.Pc.Experience);
         Assert.Equal(1, ForkTemplates.ReadPrc(s.W, s.Pc, ForkLaBuyoff.CountName));
-        Assert.Equal(10000, ForkTemplates.ReadPrc(s.W, s.Pc, ForkLaBuyoff.LastXpName));
         Assert.Equal((0, ForkLaBuyoff.NoAdjustment), (ForkLaBuyoff.Info(s.W, s.Pc).La, ForkLaBuyoff.Info(s.W, s.Pc).Why));
         Assert.False(ForkLaBuyoff.Buy(s.W, s.Pc));
-        Assert.Equal(10000, s.Pc.Experience);
     }
 
     [DataFact]
@@ -53,12 +50,14 @@ public class ForkLaBuyoffTests
     }
 
     [DataFact]
-    public void TooLittleExperienceBuysNothing()
+    public void NoExperienceIsNeededButTheClassLevelsAre()
     {
-        using var s = Adjusted(1, 3, 2999);
-        Assert.Equal(ForkLaBuyoff.ShortXp, ForkLaBuyoff.Info(s.W, s.Pc).Why);
+        using var s = Adjusted(1, 2, 0);
+        Assert.Equal(ForkLaBuyoff.ShortLevels, ForkLaBuyoff.Info(s.W, s.Pc).Why);
         Assert.False(ForkLaBuyoff.Buy(s.W, s.Pc));
-        Assert.Equal(2999, s.Pc.Experience);
+        s.Pc.Classes[0].Level = 3;
+        Assert.True(ForkLaBuyoff.Buy(s.W, s.Pc));
+        Assert.Equal(0, s.Pc.Experience);
     }
 
     [DataFact]

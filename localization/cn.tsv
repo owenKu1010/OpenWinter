@@ -9504,8 +9504,8 @@ Word Archon	真言执政官
 Red Slaad	红蛙怪
 Death Slaad	死蛙怪
 New level adjustment buy-off	原生等级调整买断
-Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count), then (ECL - 1) x 1000 XP. Off: PRC8's page.	照《破译奥秘》在引擎里买断等级调整：职业等级（种族生命骰不算）达到等级调整的三倍，付（有效角色等级－1）×1000 点经验。关闭：沿用 PRC8 的页面。
-Your level adjustment is one lower. The experience is spent: your levels stay, but you have to earn it again before the next one.	你的等级调整降低了 1。经验已经花掉：等级不会掉，但要先把这些经验重新赚回来才能再升级。
+Buying off level adjustment by Unearthed Arcana, in the engine: class levels equal to three times the adjustment (racial Hit Dice don't count) lower it by one; no experience is paid. Off: PRC8's page.	照《破译奥秘》在引擎里买断等级调整：职业等级（种族生命骰不算）达到等级调整的三倍就能降 1，不扣经验。关闭：沿用 PRC8 的页面。
+Your level adjustment is one lower. No experience is spent; what you gain from now on is cut less.	你的等级调整降低了 1。不扣经验；以后获得的经验打折会变少。
 You don't have the class levels to buy off level adjustment yet.	你的职业等级还不够买断等级调整。
 You don't have the experience to buy off level adjustment.	你的经验不够买断等级调整。
 You have no level adjustment to buy off.	你没有可以买断的等级调整。

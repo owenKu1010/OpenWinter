@@ -7,7 +7,9 @@ namespace OpenWinter.Game.Rules;
 /// Buying off level adjustment (Unearthed Arcana, "Reducing Level Adjustments"; system <see cref="ForkSystems.LaBuyoff"/>,
 /// tabletop rules; off: PRC8's page in its options conversation). When a character's class levels (racial Hit Dice don't
 /// count, nor do the levels of a monster class or a template class, which are the adjustment itself) reach three times its
-/// level adjustment it may pay (its effective character level − 1) × 1000 XP to lower the adjustment by one; the next step
+/// level adjustment it may lower the adjustment by one. No experience is paid (the user, 2026-12-07): the book charges
+/// (effective character level − 1) × 1000 where experience includes the adjustment, but this game counts experience by Hit
+/// Dice only and cuts what is gained, so charging would punish twice. The next step
 /// needs three times the new adjustment in further class levels (+3: 9th, 15th, 18th). The count of steps is PRC8's
 /// persistent "LA_Buyoff", so PRC's experience scripts stop counting what was bought. The adjustment is the one those
 /// scripts count: the race's (ecl.2da, the tabletop number where filled) and "template_LA".
@@ -16,7 +18,7 @@ namespace OpenWinter.Game.Rules;
 public static class ForkLaBuyoff
 {
     public const string CountName = "LA_Buyoff", LastXpName = "ecl_LastExperience";
-    public const string DoneMessage = "Your level adjustment is one lower. The experience is spent: your levels stay, but you have to earn it again before the next one.",
+    public const string DoneMessage = "Your level adjustment is one lower. No experience is spent; what you gain from now on is cut less.",
         LevelsMessage = "You don't have the class levels to buy off level adjustment yet.",
         XpMessage = "You don't have the experience to buy off level adjustment.",
         NoneMessage = "You have no level adjustment to buy off.";
@@ -33,10 +35,10 @@ public static class ForkLaBuyoff
     public static int Bought(World w, Creature c) => Math.Max(0, ForkTemplates.ReadPrc(w, c, CountName));
 
     /// <summary>
-    /// What a step costs: (ECL - 1) x 1000, the one place the price is set. The book's experience includes the adjustment;
-    /// here it is counted by Hit Dice, so what is paid has to be earned again (the levels stay).
+    /// The experience a step costs, the one place the price is set: none (see the class summary; the book's figure would be
+    /// <c>Math.Max(0, levels + la - 1) * 1000</c>).
     /// </summary>
-    public static int CostOf(int levels, int la) => Math.Max(0, levels + la - 1) * 1000;
+    public static int CostOf(int levels, int la) => 0;
 
     /// <summary>The class levels the next step needs, for an adjustment of <paramref name="start"/> before any was bought.</summary>
     public static int Needed(int start, int bought)
@@ -75,16 +77,19 @@ public static class ForkLaBuyoff
         return new { la = s.La, bought = s.Bought, classLevels = s.ClassLevels, needed = s.Needed, cost = s.Cost, why = s.Why };
     }
 
-    /// <summary>Takes one step: spends the experience and counts it. False, and nothing spent, when it can't be taken.</summary>
+    /// <summary>Takes one step and counts it (and spends what it costs, if anything). False when it can't be taken.</summary>
     public static bool Buy(World w, Creature c)
     {
         if (!ForkSystems.On(w, ForkSystems.LaBuyoff)) return false;
         var now = Info(w, c);
         if (now.Why.Length > 0) return false;
-        CreatureRules.SetXP(w, c, c.Experience - now.Cost);
         ForkTemplates.WritePrc(w, c, CountName, now.Bought + 1);
-        // PRC cuts the experience gained since its last heartbeat: it must count from what is left now.
-        ForkTemplates.WritePrc(w, c, LastXpName, c.Experience);
+        if (now.Cost > 0)
+        {
+            CreatureRules.SetXP(w, c, c.Experience - now.Cost);
+            // PRC cuts the experience gained since its last heartbeat: it must count from what is left now.
+            ForkTemplates.WritePrc(w, c, LastXpName, c.Experience);
+        }
         return true;
     }
 
