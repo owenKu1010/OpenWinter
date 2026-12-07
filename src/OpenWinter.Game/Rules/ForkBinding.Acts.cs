@@ -15,10 +15,18 @@ namespace OpenWinter.Game.Rules;
 /// Damage, Save (Fort Reflex Will; DC 10 + EBL/2 + Charisma), OnSave (Half, Negates, Partial), Feet (a <see cref="Formula"/>),
 /// Action (Standard Move Swift FullRound Free), Cooldown (rounds; the book's usual "once every 5 rounds" is 5 — Rapid Recovery
 /// makes 5 into 4; DAY, DAY:N), Status and Rounds (on a failed save, or a hit with no save).
+/// <para>
+/// NEXT (request 675): the binder's next attack, hit or miss, within <see cref="NextSeconds"/> gets what Items says —
+/// "attack=CHA;damage=EBL;damage=1d6|Electrical" (attack a <see cref="Formula"/>, only above 0; damage a flat Formula or "NdF",
+/// "|Type" an energy, else the weapon's type) — and only against the targets Status names: the condition after OW_NEXT_ATTACK
+/// ("ONLY:Good;Evil", "TYPE:Animal;Elemental;Fey;Plant", "TOUCH"). A target that does not fit neither uses nor spends it.
+/// </para>
 /// </summary>
 public static partial class ForkBinding
 {
     const string LocalActCool = "OW_BND_AC_", LocalActDay = "OW_BND_AD_";
+    /// <summary>How long a NEXT power waits for the attack (two rounds).</summary>
+    public const float NextSeconds = 12f;
 
     public enum ActError { None, Off, NoSuchAct, NotBound, Cooling, NoAction, NoTarget, TooFar, Missed, NoSpell, Pending }
 
@@ -141,6 +149,11 @@ public static partial class ForkBinding
             ForkCastAs.Cast(w, c, spell, on, new Location(c.Area?.Id ?? 0, on.Position, c.Facing), ebl, dc: dc);
             return ActError.None;
         }
+        if (shape == "NEXT")
+        {
+            NextAttack(w, c, a.Label, a.Items, status);
+            return ActError.None;
+        }
         if (shape == "HEAL")
         {
             var who = aimed != null && Vector3.Distance(aimed.Position, c.Position) <= 2.3f ? aimed : c;
@@ -201,6 +214,66 @@ public static partial class ForkBinding
                     Afflict(w, combat, c, foe, s, RoundsOf(w, c, combat, Col(w, row, "Rounds")));
         }
         return ActError.None;
+    }
+
+    /// <summary>The tag of a NEXT power's effects: OW_NEXT_ATTACK, its condition, and the power's label (so a second use replaces the first).</summary>
+    public static string NextTag(string label, string condition) =>
+        ForkNextAttack.Tag + (condition.Length > 0 ? "|" + condition : "") + "|BND:" + label;
+
+    static void NextAttack(World w, Creature c, string label, string items, string condition)
+    {
+        var k = EffectConstants.Of(w);
+        var system = w.System<EffectSystem>();
+        string tag = NextTag(label, condition.Trim());
+        system.RemoveWhere(c, e => e.Tag.EndsWith("|BND:" + label, StringComparison.Ordinal));
+        foreach (string part in items.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq <= 0) continue;
+            string what = part[..eq].Trim().ToLowerInvariant(), value = part[(eq + 1)..].Trim(), kind = "";
+            if (value.IndexOf('|') is > 0 and var bar) { kind = value[(bar + 1)..].Trim(); value = value[..bar].Trim(); }
+            if (what == "attack")
+            {
+                int amount = Formula(value, w, c, 0);
+                if (amount <= 0) continue;
+                var hit = new Effect { Type = CombatK.EffectAttackIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = tag };
+                hit.Ints[0] = amount; hit.Ints[1] = CombatK.AttackBonusMisc;
+                system.Apply(hit, k.Temporary, c, NextSeconds);
+            }
+            else if (what == "damage")
+            {
+                var (count, faces, flat) = DiceOf(w, c, value);
+                int cost = count > 0 ? DamageCost(w, count, faces) : DamageCost(w, 0, Formula(value, w, c, 0));
+                if (cost <= 0) continue;
+                var dmg = new Effect { Type = CombatK.EffectDamageIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = tag };
+                dmg.Ints[0] = cost; dmg.Ints[1] = kind.Length > 0 ? DamageTypeOf(kind) : CombatK.DamageBaseWeapon;
+                system.Apply(dmg, k.Temporary, c, NextSeconds);
+                if (count > 0 && flat > 0 && DamageCost(w, 0, flat) is > 0 and var extra)
+                {
+                    var more = new Effect { Type = CombatK.EffectDamageIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = tag };
+                    more.Ints[0] = extra; more.Ints[1] = dmg.Ints[1];
+                    system.Apply(more, k.Temporary, c, NextSeconds);
+                }
+            }
+        }
+        w.MarkChanged(c);
+    }
+
+    /// <summary>
+    /// The iprp_damagecost row of <paramref name="count"/>d<paramref name="faces"/> (count 0: a flat amount, faces the points; the largest
+    /// flat row not above it); 0 for none.
+    /// </summary>
+    internal static int DamageCost(World w, int count, int faces)
+    {
+        var t = w.Resources.TwoDA("iprp_damagecost");
+        int best = 0, bestDie = 0;
+        for (int r = 1; r < t.RowCount; r++)
+        {
+            int n = t.GetInt(r, "NumDice", -1), die = t.GetInt(r, "Die", 0);
+            if (count > 0 && n == count && die == faces) return r;
+            if (count == 0 && n == 0 && die <= faces && die > bestDie) (best, bestDie) = (r, die);
+        }
+        return best;
     }
 
     static int RoundsOf(World w, Creature c, CombatSystem combat, string cell)
