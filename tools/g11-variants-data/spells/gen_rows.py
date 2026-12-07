@@ -94,6 +94,17 @@ def main():
         feat += [(fid, 'SPELLID', row), (fid, 'TARGETSELF', 1 if tt == '0x01' else 0), (fid, 'TOOLSCATEGORIES', 6)]
         if uses: feat.append((fid, 'USESPERDAY', uses))
         act.append(('****', row, '****', cost, '****', '****'))
+    for parent, (first, subs) in pool_spells.FIXED_SUBS.items():
+        desc = next(t for r, f, t in tlk if r == parent and f == 'desc')
+        for j, (suffix, name) in enumerate(subs):
+            row = first + j
+            assert row not in out, row
+            c = dict(out[parent])
+            c.update(Label='%s_%s' % (out[parent]['Label'], suffix), Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', Master=str(parent))
+            out[parent]['SubRadSpell%d' % (j + 1)] = str(row)
+            out[row] = c
+            tlk += [(row, 'name', name), (row, 'desc', desc)]
+            act.append(('****', row, '****', next(a[3] for a in act if a[1] == parent), '****', '****'))
     json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
                            ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):
