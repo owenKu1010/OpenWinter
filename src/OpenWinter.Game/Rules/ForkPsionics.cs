@@ -793,7 +793,7 @@ public static class ForkPsionics
             if (c.IsPC && why.Length > 0) w.Output?.SendMessage(c, why);
             return true;
         }
-        Spend(w, c, power!.Points);
+        ForkPsiPool.Pay(w, c, power!);
         if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
         if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
@@ -857,9 +857,11 @@ public static class ForkPsionics
         int cut = options == Option.None ? ForkIncarnum.AugmentCut(w, c, spell, level, augment + augment2 - Math.Min(surge, augment + augment2)) : 0;
         paid -= cut;
         paid *= factor;
-        if (cost > most || paid > PointsLeft(w, c)) return null;
+        var crystal = ForkPsiPool.Source(w, c, paid);        // request 650: a cognizance crystal that holds it all pays
+        if (cost > most || crystal == null && paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
+            PoolItem = crystal?.Id ?? GameObject.InvalidId,
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, AugmentCut = cut, AugmentSpell = spell, Choice = ChoiceOf(w, c, spell),
             Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,

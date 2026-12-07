@@ -3270,6 +3270,10 @@ int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSec
 int OW_SilverCordHit(object oAttacker, object oTraveler, int nDamage);
 // An effect that takes away its bearer's own noises: footsteps and voice.
 effect OW_EffectMuteSounds();
+// Request 650: the cognizance crystal oCreature pays its powers from (OBJECT_INVALID: none). 0 ready, 1 attuning (10 minutes), 2 not a crystal it carries.
+int OW_PsiPoolSource(object oCreature, object oCrystal);
+// Puts up to nPoints of oCreature's power points into the item's pool; returns how many went in.
+int OW_PsiPoolCharge(object oCreature, object oItem, int nPoints);
 
 // ---------------------------------------------------------------------------------------------------------------
 // shadow walk (接口 597 item 13; PHB Shadow Walk and its psionic version; tabletop rules)
@@ -8245,4 +8249,21 @@ effect OW_EffectMuteSounds()
     NWNXCall("NWNX_OpenWinter", "EffectMuteSounds");
     if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
     return NWNXPopEffect();
+}
+
+int OW_PsiPoolSource(object oCreature, object oCrystal)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oCrystal);
+    NWNXCall("NWNX_OpenWinter", "PsiPoolSource");
+    return NWNXPopInt();
+}
+
+int OW_PsiPoolCharge(object oCreature, object oItem, int nPoints)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oItem);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "PsiPoolCharge");
+    return NWNXPopInt();
 }
