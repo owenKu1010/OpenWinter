@@ -152,4 +152,29 @@ public class ForkInvocationsTests
         Assert.Equal([23533, 23537, ForkInvocationsClass.ShadowmasterShades], feats);
         Assert.Empty(ForkInvocationsClass.FeatsOf(0, [18058], _ => false));
     }
+    static readonly ForkInvocationsBlast.Part Hellrime = new("Hellrime_Blast", Kind.Essence, "Cold", "Fort", "DexPenalty", "4", 100, false, false, false, "", 0);
+    static readonly ForkInvocationsBlast.Part Vitriolic = new("Vitriolic_Blast", Kind.Essence, "Acid", "", "AcidAfter", "2d6", -5, false, false, true, "", 0);
+    static readonly ForkInvocationsBlast.Part Spear = new("Eldritch_Spear", Kind.Shape, "", "", "", "", 0, false, false, false, "Ray", 250);
+    static readonly ForkInvocationsBlast.Part Chain = new("Eldritch_Chain", Kind.Shape, "", "", "", "", 0, false, false, false, "Chain", 30);
+    static readonly ForkInvocationsBlast.Part Cone = new("Eldritch_Cone", Kind.Shape, "", "Reflex", "Half", "", 0, false, false, false, "Cone", 30);
+
+    [Fact]
+    public void A_blast_is_put_together_from_its_essence_and_shape()
+    {
+        // CAr's example: a 6th-level warlock's hellrime eldritch spear is a 4th-level effect
+        var p = ForkInvocationsBlast.Build(6, 3, Hellrime, 4, Spear, 2)!;
+        Assert.Equal((3, 4, 17, "Cold", "Fort", 250, "Ray"), (p.Dice, p.SpellLevel, p.Dc, p.Damage, p.EffectSave, p.Feet, p.Area));
+        Assert.Equal("", p.DamageSave);
+
+        var plain = ForkInvocationsBlast.Build(1, 0, null, 0, null, 0)!;
+        Assert.Equal((1, 1, 11, "Ray", 60), (plain.Dice, plain.SpellLevel, plain.Dc, plain.Area, plain.Feet));
+
+        var acidCone = ForkInvocationsBlast.Build(15, 4, Vitriolic, 6, Cone, 5)!;
+        Assert.Equal(3, acidCone.EffectRounds);   // one round per five levels
+        Assert.True(acidCone.IgnoreSR);
+        Assert.Equal("Reflex", acidCone.DamageSave);
+
+        Assert.Equal(4, ForkInvocationsBlast.Build(20, 0, null, 0, Chain, 4)!.ChainTargets);
+        Assert.Null(ForkInvocationsBlast.Build(5, 0, Spear, 2, null, 0));   // a shape in the essence's place
+    }
 }
