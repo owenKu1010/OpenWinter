@@ -322,6 +322,7 @@ public partial class Main
         if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
         if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
         if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
+        if (_args.ContainsKey("verify-native")) await VerifyNativeWindows(dir);
         GD.Print("[verify] done");
         return 0;
     }
