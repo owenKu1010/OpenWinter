@@ -71,7 +71,10 @@ public static partial class ForkIncarnum
         if (seats >= ((doubled & chakra) != 0 ? 2 : 1)) return AbilityError.Occupied;
         if (!TurnEconomy.Spend(w, c, TurnEconomy.FullRound)) return AbilityError.NoAction;
         var now = new Shaped(newMeld, old.Class, chakra, Chakra.None, 0);
-        now = now with { Essentia = Math.Min(old.Essentia, CapacityOf(w, c, now)) };
+        // Expanded Soulmeld Capacity stays with the place: the soulmeld swapped in takes it from the one swapped out.
+        if (c.Locals.Ints.Remove(LocalExpandedPrefix + old.Meld)) c.Locals.Ints[LocalExpandedPrefix + newMeld] = 1;
+        have[index] = now;
+        now = now with { Essentia = Math.Min(old.Essentia, CapacityIn(w, c, now, have)) };
         have[index] = now;
         Store(c, have);
         c.Locals.Ints[LocalRapid] = c.Locals.Ints.GetValueOrDefault(LocalRapid) + 1;

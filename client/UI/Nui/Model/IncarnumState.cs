@@ -12,8 +12,22 @@ public sealed record IncarnumState(
     IReadOnlyList<IncarnumState.ClassInfo> Classes, IReadOnlyList<IncarnumState.Shaped> Melds, IReadOnlyList<IncarnumState.Available> Choices,
     IReadOnlyList<IncarnumState.Ability> Activated, IReadOnlyList<IncarnumState.Act> Acts, IReadOnlyList<IncarnumState.Receptacle> Others)
 {
+    /// <summary>A12: how many soulmelds Expanded Soulmeld Capacity can go on (0: no checkbox).</summary>
+    public int ExpandedCount { get; init; }
+    /// <summary>A12: Share Soulmeld — null without the feat, else whether the soulmelds are shared with the companion.</summary>
+    public bool? Share { get; init; }
+    /// <summary>A12: Shape Soulmeld feats still waiting for their soulmeld, each with the soulmelds it may take.</summary>
+    public IReadOnlyList<ShapeChoice> Choose { get; init; } = [];
+
+    public sealed record ShapeChoice(int Feat, string Name, IReadOnlyList<Pick> Melds);
+    public sealed record Pick(int Meld, string Label, string Name);
+
     public sealed record ClassInfo(int Cls, int Level, int Meldshaper, int MaxMelds, int Links, string[] Chakras, int Capacity, int TotemCapacity);
-    public sealed record Shaped(int Meld, string Label, string Name, int Cls, string[] Chakra, string[] Links, int Essentia, int Capacity, int Dc, bool Save);
+    public sealed record Shaped(int Meld, string Label, string Name, int Cls, string[] Chakra, string[] Links, int Essentia, int Capacity, int Dc, bool Save)
+    {
+        /// <summary>A12: Expanded Soulmeld Capacity is on it.</summary>
+        public bool Expanded { get; init; }
+    }
     public sealed record Available(int Meld, string Label, string Name, int Cls, string[] Chakras, string[] Align, bool Fits, bool Totem);
     public sealed record Ability(string Kind, int Left, int Uses, bool Active);
     public sealed record Act(string Label, string Name, int Meld, string Shape, bool Aimed, bool Cooling);
@@ -49,18 +63,26 @@ public sealed record IncarnumState(
     public static IncarnumState Parse(JsonElement s)
     {
         if (s.ValueKind != JsonValueKind.Object || !Bool(s, "enabled")) return Off;
+        var picks = new Dictionary<int, List<Pick>>();
+        foreach (var x in Many(s, "allMelds", x => x))
+            picks[Int(x, "feat")] = Many(x, "melds", y => new Pick(Int(y, "meld"), Str(y, "label"), Str(y, "name")));
         return new IncarnumState(
             true, Bool(s, "canShape"), Int(s, "pool"), Int(s, "free"), Int(s, "damage"), Int(s, "invested"), Int(s, "totalMelds"),
             Bool(s, "deadMagic"), Int(s, "rapidLeft"), Int(s, "rebindLeft"), Bool(s, "detect"),
             Many(s, "classes", c => new ClassInfo(Int(c, "cls"), Int(c, "level"), Int(c, "meldshaper"), Int(c, "maxMelds"), Int(c, "links"),
                 Strings(c, "chakras"), Int(c, "capacity"), Int(c, "totemCapacity"))),
             Many(s, "shaped", m => new Shaped(Int(m, "meld"), Str(m, "label"), Str(m, "name"), Int(m, "cls"), Strings(m, "chakra"), Strings(m, "links"),
-                Int(m, "essentia"), Int(m, "capacity"), Int(m, "dc"), Bool(m, "save"))),
+                Int(m, "essentia"), Int(m, "capacity"), Int(m, "dc"), Bool(m, "save")) { Expanded = Bool(m, "expanded") }),
             Many(s, "available", a => new Available(Int(a, "meld"), Str(a, "label"), Str(a, "name"), Int(a, "cls"), Strings(a, "chakras"),
                 Strings(a, "align"), Bool(a, "fits"), Bool(a, "totem"))),
             Many(s, "activated", x => new Ability(Str(x, "kind"), Int(x, "left"), Int(x, "uses"), Bool(x, "active"))),
             Many(s, "acts", x => new Act(Str(x, "label"), Str(x, "name"), Int(x, "meld"), Str(x, "shape"), Bool(x, "aimed"), Bool(x, "cooling"))),
-            Many(s, "others", o => new Receptacle(Str(o, "name"), Str(o, "label"), Int(o, "essentia"), Int(o, "capacity"))));
+            Many(s, "others", o => new Receptacle(Str(o, "name"), Str(o, "label"), Int(o, "essentia"), Int(o, "capacity"))))
+        {
+            ExpandedCount = Int(s, "expandedCount"),
+            Share = s.TryGetProperty("share", out var sh) && sh.ValueKind is JsonValueKind.True or JsonValueKind.False ? sh.GetBoolean() : null,
+            Choose = Many(s, "choose", x => new ShapeChoice(Int(x, "feat"), Str(x, "name"), picks.GetValueOrDefault(Int(x, "feat")) ?? [])),
+        };
     }
 
     /// <summary>

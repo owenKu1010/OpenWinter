@@ -34,7 +34,7 @@ public partial class IncarnumWindow : Control
         public int Meld, Cls, Essentia, Capacity, Dc;
         public string Name = "", Chakra = "";
         public HashSet<string> Links = new(StringComparer.OrdinalIgnoreCase);
-        public bool Save, Totem;
+        public bool Save, Totem, Expanded;
         public string[] Chakras = [];
     }
 
@@ -59,7 +59,9 @@ public partial class IncarnumWindow : Control
         "That soulmeld can't be on that chakra.", "That chakra already holds a soulmeld.", "You can't link that chakra yet.",
         "More links than you have.", "That chakra is already linked.", "A soulmeld you keep can't be changed until you rest.",
         "Only a totemist may link a soulmeld twice.", "No room for more soulmelds.",
+        "Expanded Soulmeld Capacity is on more soulmelds than you have the feat.",
     ];
+    static readonly string[] ChooseText = ["", "That soulmeld can't be chosen."];
     static readonly string[] AbilityText =
     [
         "", "The engine's incarnum is off.", "No uses of that ability left today.", "No such soulmeld.", "Its class cannot shape that soulmeld.",
@@ -203,7 +205,7 @@ public partial class IncarnumWindow : Control
             using var doc = JsonDocument.Parse(m.Json);
             int code = doc.RootElement.TryGetProperty("code", out var c) ? c.GetInt32() : 0;
             string op = doc.RootElement.TryGetProperty("op", out var o) ? o.GetString() ?? "" : "";
-            var text = op switch { "shape" => ShapeText, "activate" => ActivateText, "rapid" or "rebind" => AbilityText, "act" => ActText, _ => InvestText };
+            var text = op switch { "shape" => ShapeText, "choose" => ChooseText, "activate" => ActivateText, "rapid" or "rebind" => AbilityText, "act" => ActText, _ => InvestText };
             _rapidIndex = -1;
             if (op == "detect")
             {
@@ -237,6 +239,7 @@ public partial class IncarnumWindow : Control
             {
                 Meld = m.Meld, Cls = m.Cls, Essentia = m.Essentia, Capacity = m.Capacity, Dc = m.Dc, Save = m.Save,
                 Name = Label(m.Name, m.Label), Chakra = m.Chakra.FirstOrDefault() ?? "", Links = new(m.Links, StringComparer.OrdinalIgnoreCase),
+                Expanded = m.Expanded,
             };
             if (s.Choices.FirstOrDefault(a => a.Meld == m.Meld && a.Cls == m.Cls) is { } a) { d.Chakras = a.Chakras; d.Totem = a.Totem; }
             if (d.Chakras.Length == 0) d.Chakras = m.Chakra;
@@ -250,6 +253,7 @@ public partial class IncarnumWindow : Control
 
     string ClassName(int cls)
     {
+        if (cls >= 1_000_000) return UiLanguage.T("Shape Soulmeld");                // a Shape Soulmeld feat's place (1000000 + the feat)
         var res = Session.Content?.Resources;
         return res != null && uint.TryParse(res.TwoDA("classes").Get(cls, "Name"), out var strref) && res.Talk?.Get(strref) is { Length: > 0 } s
             ? NwnText.Strip(s) : UiLanguage.F("Class {0}", cls);
@@ -316,6 +320,28 @@ public partial class IncarnumWindow : Control
             all.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             _right.AddChild(all);
         }
+        foreach (var ch in _state.Choose)
+        {
+            // Shape Soulmeld: its one soulmeld, from any class's list (or the one its feat names), chosen once for good.
+            var row = Ui.HBox(Palette.Space2);
+            var label = Ui.Text(UiLanguage.F("{0}: choose its soulmeld (for good)", UiLanguage.T(ch.Name)), Ui.TextStyle.Body, Gold, 14);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill; label.ClipText = true;
+            row.AddChild(label);
+            var pick = new OptionButton { Name = "Choose" + ch.Feat };
+            foreach (var p in ch.Melds) pick.AddItem(Label(p.Name, p.Label));
+            row.AddChild(pick);
+            var feat = ch.Feat;
+            var melds = ch.Melds;
+            var go = Ui.Ghost(UiLanguage.T("Choose"), () =>
+            {
+                if (pick.Selected < 0 || pick.Selected >= melds.Count) return;
+                _message.Text = "";
+                Session.Request("incarnum-choose", new { feat, meld = melds[pick.Selected].Meld });
+            });
+            go.Disabled = melds.Count == 0;
+            row.AddChild(go);
+            _right.AddChild(row);
+        }
         var taken = _draft.Select(d => d.Chakra).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var a in _state.Choices.OrderByDescending(a => a.Fits).ThenBy(a => Label(a.Name, a.Label)))
         {
@@ -345,6 +371,13 @@ public partial class IncarnumWindow : Control
                 box.Toggled += on => _share = on;
                 _abilities.AddChild(box);
             }
+        }
+        if (_state.Share is bool sharing)
+        {
+            // Share Soulmeld: the familiar or companion within 5 feet takes the soulmelds too.
+            var box = new CheckBox { Text = UiLanguage.T("Share soulmelds with companion"), ButtonPressed = sharing, Name = "ShareMelds" };
+            box.Toggled += on => Session.Request("incarnum-share", new { on });
+            _abilities.AddChild(box);
         }
         if (_state.Detect)
         {
@@ -453,6 +486,18 @@ public partial class IncarnumWindow : Control
                 where.AddChild(box);
             }
             else if (on) where.AddChild(Chip(UiLanguage.F("Bound: {0}", ChakraName(k)), Gold));
+        }
+        if (_state.ExpandedCount > 0)
+        {
+            // Expanded Soulmeld Capacity: chosen at each shaping, on as many soulmelds as the feat is owned.
+            if (_state.CanShape)
+            {
+                var x = new CheckBox { Text = UiLanguage.T("Expanded capacity"), ButtonPressed = d.Expanded, Name = "Expanded" };
+                x.Disabled = !d.Expanded && _draft.Count(o => o.Expanded) >= _state.ExpandedCount;
+                x.Toggled += t => { d.Expanded = t; Redraw(); };
+                where.AddChild(x);
+            }
+            else if (d.Expanded) where.AddChild(Chip(UiLanguage.T("Expanded capacity"), Soul));
         }
         v.AddChild(where);
 
@@ -592,7 +637,7 @@ public partial class IncarnumWindow : Control
         _message.Text = "";
         Session.Request("incarnum-shape", new
         {
-            melds = _draft.Select(d => new { meld = d.Meld, @class = d.Cls, chakra = d.Chakra, links = d.Links.ToArray() }).ToArray(),
+            melds = _draft.Select(d => new { meld = d.Meld, @class = d.Cls, chakra = d.Chakra, links = d.Links.ToArray(), expanded = d.Expanded }).ToArray(),
         });
     }
 

@@ -48,6 +48,8 @@ public sealed class ForkIncarnumLinks : IWorldSystem
     {
         ForkIncarnum.Enforce(_world, c);
         ForkIncarnum.ApplyBonuses(_world, c);
+        // Share Soulmeld: the familiar or companion takes the soulmelds while within 5 feet, and loses them when not.
+        foreach (var partner in ForkIncarnum.SharePartners(_world, c)) ForkIncarnum.ApplyBonuses(_world, partner);
         var linked = ForkIncarnum.Enabled(_world) ? ForkIncarnum.LinkedBody(c) & ~ForkIncarnum.SplitChakras(_world, c) : ForkIncarnum.Chakra.None;
         var places = new List<(int Slot, int BaseItem)>();
         foreach (var k in Enum.GetValues<ForkIncarnum.Chakra>())
