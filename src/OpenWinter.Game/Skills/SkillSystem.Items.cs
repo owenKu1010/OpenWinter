@@ -162,7 +162,7 @@ public sealed partial class SkillSystem
         // NWNX_ON_VALIDATE_USE_ITEM, when an item is activated (not when it is equipped; nwnx_events_items): a skip with
         // a result decides alone ("0" unusable).
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_VALIDATE_USE_ITEM", c)?.Add("ITEM_OBJECT_ID", item);
-        bool ok = ev != null && ev.Before() ? ev.ResultIsTrue : CheckItemLimitations(c, item, out _) && !ForkSchools.ItemBarred(_world, c, item) && ForkNoHands.MayUse(_world, c, item);
+        bool ok = ev != null && ev.Before() ? ev.ResultIsTrue : CheckItemLimitations(c, item, out _) && !ForkSchools.ItemBarred(_world, c, item) && ForkNoHands.MayUse(_world, c, item) && !ForkSchemas.Barred(_world, c, item);
         ev?.Add("BEFORE_RESULT", ok).After();
         return ok;
     }

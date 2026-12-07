@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 296 | 需求 585（次级法纹的使用限制，MoE 第 122 页，K2）：物品有整数 OW_SCHEMA（该法纹法术的环数，由做它的脚本写）时，只有「它的施放法术在自己某个职业的法术列表上（或职业额外法术列表给的使用权）」且「读得懂」的生物能激活：读懂＝法术辨识检定 DC 20＋环数，过一次就记在物品上（OW_SCHEMA_READ 记生物号），失败后要法术辨识加值比上次失败时更高才能再试（OW_SCHEMA_FAIL_<生物号>）。只在书上规则（PnP）。没有新脚本函数，不影响旧存档。需求 585 |
 | 295 | 需求 534（符文环 Craft Rune Circle，石之族裔第 168 页，K2）：脚本在地上刻一个固定的魔法圆：`OpenWinter.RuneCircleCreate`（造者、位置、fork_runecircle 的 Label、半径尺数，回置放物；造者种族不符、没这个环＝无效对象）。圆是标签 OW_RUNECIRCLE 的置放物，随区域存档，有生命值（表的 HP 栏，默认 60），被毁效果就没了，能被看见、攻击。站在圆里的生物（Races 栏指定的种族，空＝人人）每秒得到它的效果，走出去或圆被毁就拿掉，效果打 OW_RUNE_<Label> 标签。表 `fork_runecircle`：Label、Name、Radius（尺）、Races、Maker（谁能刻）、HP、Appearance、Attack（攻击士气加值）、ACDeflect（AC 偏斜加值，原文「对邪恶」暂不分）、SaveAll（全豁免抗力）、SkillMod、Immune。让区内施法带超魔、额外召唤、给类法术能力的环还没做。`OpenWinter.RuneCircleLabel`、`OpenWinter.RuneCircleCount` 查询。不影响旧存档。需求 534 |
 | 294 | 需求 553 第二级客户端：背包窗口（现代界面）在库存视图 fourArms 为真（或槽 20、21 里有东西）时多画两个武器格（右手2＝槽 20、左手2＝槽 21），装备请求照旧送槽号；整模外观里槽 20、21（ItemVisual.Slot＝0x100000／0x200000）的武器挂在 rhand2、lhand2，取代第一级的复制主副手外观，格子空着第二对手就空着。经典界面（--ui classic）的背包还没画这两格。需求 553 |
 | 293 | 需求 553 第一级（只画面，客户端）：整模外观（appearance.2da MODELTYPE F）的骨架里有 rhand2、lhand2 节点时（四臂种族），主手、副手武器的外观也在那里再挂一份；盾牌挂 lforearm2。没有这些节点的模型、没拿武器的手都不变。不增加攻击次数，规则面不变。第二级（多两个装备格）等 J3 定格式。需求 553 |
@@ -2812,6 +2813,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BOOKS` | 模组字符串：书籍开关（需求 547），`+代码;-代码`，对着 fork_books 的 Default 开或关某本书；宿主用 World.ChooseBook 写，换模组与读档沿用。关掉的书其法术不进可学清单、其领域不能选，已会的不受影响。经典、PnP 都生效 |
 | `OW_TEMPLATE_CLASS` | 生物字符串，引擎写（需求 549）：模板职业套上的模板标签，`;` 隔开；这些模板不再另算 TemplateLA |
 | `OW_PSDOM_` | 生物字符串（需求 552）：这个自发施法职业的玩家自选拟似领域（domains.2da 行，`;` 隔开），脚本或选择画面写 |
+| `OW_SCHEMA` | 物品整数（需求 585）：这件物品是次级法纹，值是法术环数；有它才受使用限制（职业法术列表要有该法术、法术辨识 DC 20＋环数读懂）。做法纹的脚本写 |
+| `OW_SCHEMA_READ` | 物品字符串，引擎写（需求 585）：读懂过这个法纹的生物号，`|号|号|` |
+| `OW_SCHEMA_FAIL_` | 物品整数，引擎写（需求 585）：后接生物号，值是那个生物上次读不懂时的法术辨识加值；加值更高才准再试 |
 | `OW_RUNECIRCLE` | 置放物标签（需求 534）：符文环的标签，OW_RuneCircleCreate 刻出来的置放物都是这个标签 |
 | `OW_RUNECIRCLE_LABEL` | 置放物字符串，引擎写（需求 534）：符文环的 Label（fork_runecircle）；标签 OW_RUNECIRCLE 的置放物才算符文环 |
 | `OW_RUNECIRCLE_RADIUS` | 置放物整数，引擎写（需求 534）：符文环的半径，尺 |
