@@ -239,6 +239,38 @@ public class ForkIncarnumTests
     }
 
     [DataFact]
+    public void TheGeneratedRequest630RowsReadAsTheyShould()   // rows as class_port/newsys_g9_feats.py and newsys_g9_melds.py write them (Cond, Needs)
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        var source = new MemorySource("generated 630 rows");
+        source.Set(ResKey.Of("fork_inc_feat", ResType.TwoDA), Encoding.UTF8.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Feat Kind Arg Items Type Flat Per Name Cond\r\n" +
+            "0 IncarnumFortifiedBody 28232 FORTIFIED **** **** **** 0 0 \"Incarnum-Fortified Body\" ****\r\n" +
+            "1 CobaltRage 28248 CONTAINER **** Damage|Melee|Will insight 0 1 \"Cobalt Rage\" Rage\r\n" +
+            "2 MidnightMetamagic 28255 CONTAINER **** **** **** 0 0 \"Midnight Metamagic\" ****\r\n" +
+            "3 SapphireSprint 28261 CONTAINER IF:Feet:RunKeepDex:1;IF:Feet:RunAooAC:1 RunSpeed untyped 0 5 \"Sapphire Sprint\" ****\r\n" +
+            "4 FortifiedBodyMassive 28232 PERMELD **** MassiveSave untyped 4 0 \"Incarnum-Fortified Body\" ****\r\n"));
+        source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.UTF8.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds Spell Needs\r\n" +
+            "0 MidnightExtend \"Midnight extend\" F28255 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** **** **** 2 12\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Add(28232);
+        pc.Feats.Add(28255);
+        pc.Feats.Add(28261);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28255)] = 1, [ForkIncarnum.ContainerOf(28261)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));             // Sapphire Sprint: 5 feet a point
+        Assert.Equal(4, ForkBonuses.Extra(w, pc, "MassiveSave"));          // Incarnum-Fortified Body: a flat +4, whatever the essentia
+        Assert.Equal(1, ForkBonuses.Extra(w, pc, "RunAooAC"));             // IF:Feet: a 4th-level incarnate can link the feet
+        Assert.Equal(1, ForkBonuses.Extra(w, pc, "RunKeepDex"));
+        Assert.Equal(ForkIncarnum.ActError.NoSuchAct, ForkIncarnum.UseAct(w, pc, "MidnightExtend", null));   // Needs: Extend Spell
+        pc.Feats.Add(12);
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "MidnightExtend", null));
+    }
+
+    [DataFact]
     public void ThePsycarnumAndMetamagicActsSpendWhatTheyShould()   // request 630
     {
         var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
