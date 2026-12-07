@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 304 | 需求 563 第 2 项：`OpenWinter.CanTeleport`（ow_inc `OW_CanTeleport(生物, 地点)`），次元锚与区域禁传一起判；传送类脚本改调它，不再自己读 PRC 变量。 |
 | 303 | 需求 565 第 6 项：`OW_EffectUndeadTraits` 加部分 64＝只免力量／敏捷／体质的属性伤害（`OW_UNDEAD_PHYSICAL`）。565 第 2 项、563 第 1 项不用新接口：`OW_NEXT_ROLL_BONUS_SAVE` 设负数＝下一次豁免减值（用掉即清），`OW_NEXT_ROLL_BONUS_SPELLRESISTANCE` 设正数＝下一次穿透检定加值。 |
@@ -284,6 +285,8 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.AbilityPoints` | 生物、属性 0-5、种类 | 该属性失去的点数：种类 0 伤害（持久的能力值减值）、1 吸取（Tag `OW_DRAIN`）、2 两者（需求 563-3） |
+| `OpenWinter.HealAbilityDamage` | 生物、属性 0-5 或 -1、点数 | 治最多这么多点属性伤害（最旧先治，吸取不动），回治了的点数 |
 | `OpenWinter.ClassPrereqCount` | 生物、职业号 | 再升一级该职业要满足的条件数（`ProgressionRules.Prerequisites` 的列数），不是生物＝0（需求 199） |
 | `OpenWinter.ClassPrereqField` | 生物、职业号、序号（从 0）、字段名 | 该条件的一个字段（文字）：ROW、TYPE、PARAM1～3、NAME、NEED、HAVE、MET、WAIVED、CHECK（ENGINE／SCRIPT／NONE）、GROUP、GROUPNEED、GROUPHAVE、GROUPMET、SOURCE、CODE、TEXT、BLOCKS；超出或未知字段＝空串。ow_inc 的 `OW_ClassPrereqCount`、`OW_ClassPrereqField` |
 | `OpenWinter.PlaneLayerSet` | 生物（或物件）、层（0 物质、1 以太、2 阴影、3 力场＝只给物件） | 1＝设好了，0＝没有这一层。ow_inc 的 `OW_PlaneLayerSet`（见“同一区域的位面层”） |

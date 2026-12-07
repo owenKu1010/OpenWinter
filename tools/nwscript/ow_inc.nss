@@ -6946,3 +6946,27 @@ int OW_CanTeleport(object oCreature, location lTo)
     if (NWNXPopInt() != OW_YES) return TRUE;
     return NWNXPopInt();
 }
+
+
+// Request 563 item 3: the points of ABILITY_* nAbility that oCreature has lost to lasting damage (nKind 0), to drain (EffectAbilityDecrease tagged OW_DRAIN, 1)
+// or both (2). Old engine: 0.
+int OW_AbilityPoints(object oCreature, int nAbility, int nKind = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "AbilityPoints");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// Takes up to nPoints of ability damage off nAbility (ABILITY_*, or -1 for each of the six), the oldest first; drain stays. Returns the points healed.
+int OW_HealAbilityDamage(object oCreature, int nAbility, int nPoints)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "HealAbilityDamage");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
