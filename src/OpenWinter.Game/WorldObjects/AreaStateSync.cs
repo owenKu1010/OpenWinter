@@ -22,8 +22,8 @@ public sealed class AreaStateSync : IWorldSystem
         {
             if (o is Placeable lit && ForkFurniture.IsLight(lit)) world.After(0, () => ForkFurniture.Restore(world, lit));
             if (o is Creature { IsPC: true } pc && pc.Area is { } area) world.After(0, () => Send(pc, area));
-            // A placeable that comes into a running area with transforms from its file (furniture set down at home).
-            else if (o is Placeable { VisualTransforms.Count: > 0 } placed) world.After(0, () => SendTransforms(placed));
+            // An object that comes into a running area with transforms from its file (furniture set down at home).
+            else if (o.VisualTransforms is { Count: > 0 }) world.After(0, () => SendTransforms(o));
         };
     }
 
@@ -35,7 +35,7 @@ public sealed class AreaStateSync : IWorldSystem
         foreach (var pc in area.Objects.OfType<Creature>().Where(c => c.IsPC).ToList()) Send(pc, area);
     }
 
-    void SendTransforms(Placeable p)
+    void SendTransforms(GameObject p)
     {
         if (p.IsDestroyed || p.Area == null || _world.Output is not { } output || p.VisualTransforms == null) return;
         foreach (var ((scope, transform), vt) in p.VisualTransforms)
