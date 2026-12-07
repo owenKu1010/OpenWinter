@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 476 | 需求 597 第 13、26 项收尾（只 PnP 的影行术，其余两家规则）：①操控光亮（XPH 操控光亮：增强 200％即三倍亮，只撑一轮）：`OW_LightAreaOfEffect`／`OW_AreaLight` 的亮度上限由 200 改 300（150％以上视距按比例加大，300 就是三倍；超过 200 只撑一轮由脚本结束）；每 5％取整、半径随等级仍由脚本（`OW_ShapeAreaOfEffect`）。②影行术（PHB p.279）：`OW_ShadowWalkReady(生物)`（站在昏暗或更暗处才可用）、`OW_ShadowWalkLand(生物, 目标)`（结束时落点：从目标往随机水平方向 1d10×100 尺；那里不是可走地面就再同向 1d10×1000 尺；仍不行就取离目标最近的可走地面，并把生物整数 `OW_SHADOW_TIRED` 设 1＝全员疲乏，由脚本用 `OW_Fatigue`）、`OW_ShadowWalkStray()`（跟丢领队的人：1 在幽影界漫游、2 掉回物质界，各一半）；每小时 50 里的旅行时间、不愿者的意志豁免是脚本的。③星质墙（XPH 外质墙 p.73）：`OW_CreateWallDome`（脚本，球形或半球：一圈圈 `OW_CreateWallRing` 叠上去，每圈半径按球在该高度的截面，最上面盖一块平板）；墙的方向本来就跟着 `OW_CreateWall` 位置的朝向，A3 的异能脚本把朝向交给显能者调就行；墙最薄仍是 0.5 米的行走网格占位（`ForkWall.MinFootprint`），不改，免得快速移动穿墙，厚度只影响各片自己的生命值。 |
+| 475 | 需求 597 第 13 项之星界旅团／星界旅者（XPH 星界旅团，只 PnP）：新类 `ForkAstralJourney` 管旅程状态。`OW_AstralBegin(领队, 旗标, 修正)`：带上周围生物整数 `OW_ASTRAL_TRAVELER`＝1（星界旅者异能给）、彼此手牵手（相邻两人 2 米内，从领队往外最近的先）的成员；旗标 1＝增幅薄膜（不用牵手，速度 40，每 12 小时一次检定）。回 1、−2 已在旅程、−3 经典规则、−4 参数不对。引擎照书管：链断（任一环超过 2 米）连续 2 轮＝旅程终止、队伍滞留；每 24 小时（薄膜 12 小时）领队做一次知识（位面）检定，DC 20（领队整数 `OW_ASTRAL_DC` 可改）减去开始时给的修正（目的地知识、联系的加值由脚本算好给），可取 10 不可取 20；12 天内成功 6 次＝到达，领队整数 `OW_ASTRAL_MILES`＝10 到 1000 里（1d%×10）；成员整数 `OW_ASTRAL_SPEED`（视速度尺数，30 或 40）与 `OW_ASTRAL_CORD`＝1（银线还连着）。结束时（到达、滞留、`OW_AstralEnd` 给的文字如 dismissed／dispelled）清掉这些，领队字符串 `OW_ASTRAL_RESULT` 写结果，并以领队为 OBJECT_SELF 跑模块字符串 `OW_ON_ASTRAL_END` 指的脚本。带全队进星界与到终点都是模块自己用 `OW_PlaneTravel`（到达后半径可用 `OW_ASTRAL_MILES` 乘每里公尺数）。`OW_AstralEnd(领队, 结果)`、`OW_AstralProgress(领队)`（12 天内通过几次，没旅程 −1）、`OW_AstralMemberCount`、`OW_AstralMember(领队, 序号)`。旅程不进存档（读档后就没了）。不做：银线被斩（吉斯洋基银剑）的效果，只留 `OW_ASTRAL_CORD` 给脚本；星界遭遇表。 |
 | 474 | 需求 617 第一批（变体给的零散类法术能力，只 PnP）：`fork_spelllike` 增选填栏——Variant（`fork_variant` 标签，取了才有；和 Race、Feat 一样算“至少填一个”）、Req（职业等级要求，`;` 全部成立：`Paladin:6`、`Druid+Ranger:8`、`HD:5`，职业用 classes.2da 的 Label 或行号）、Swift（1＝快速动作使用）、Per（`week`＝用掉的次数一个游戏周后才回来，休息不回；不进存档，读档后算已回）、Pool（同名的几行共用次数：用任何一行都同时用掉同池其他每一行的一次，例如“每日 1＋智力调整值次”的五个小戏法）。Uses 与 CL 可写公式，`+` 连加：整数、`AGE`、属性缩写 `STR` 到 `CHA`（调整值，最少 0）、`HD/3`、`Paladin/3`（生命骰或该职业等级除以几，舍去）、裸职业名（该职业等级）；原有的 `AGE`、`HALF`、`HD/2` 照旧。代码在新类 `ForkReq`（`fork_form` 的 Req 也改用它）。例：医疗之池之外的治疗灵光与诅咒破除者（每周一次再每三级一次）、每日少次数的“毒之使用”都可以这样写；不能这样写的（龙息偷取、迅捷致命、强化夹击、毒血、制作龙息的治疗池点数）见 617 的回复。 |
 | 473 | 需求 612（野性变身变体的形态，只 PnP）：`fork_form` 增选填栏——Variant（`;` 隔开，生物须取了其中一个 `fork_variant` 标签才能变这个形态；标签前加 `!` 表示取了就不行，例如 `!SubHalflingDruidL5`；空＝谁都可以）、Req（`;` 隔开，全部要成立：职业等级写 `Druid:8`，几个职业等级相加写 `Druid+Ranger:8`，总生命骰写 `HD:5`，职业用 classes.2da 的 Label 或行号；这样自然变形五形态、城市化身 8／11／12／15 级逐级解锁、遂行者游侠只限中小型都是一列一行的资料）、Type（写 `swarm` 的形态免疫重击与偷袭，并把生物整数 OW_SWARM 设成 1，离开清掉）、Action（原文存进生物字符串 OW_FORM_ACTION 给脚本读，写 `swift` 或 `standard`，离开清掉）。变形时不够资格回 −4（新）；`OW_ShiftForm` 原有回传不变。新函数 `OpenWinter.FormsAvailable`（包装 `OW_FormsAvailable`）：此刻能变的所有形态标签，`;` 隔开（模板 Forms 列表加上每个形态的 Variant、Req）。`fork_variant` 的 WildSize 仍只给脚本问（需求 453），变身体型上限本身请写在各形态的 Req 里。物件形态（城市之魂）、龙的部位用 keep 形态：Appearance、Natural、Specials（`OW_FLY=` 之类）与 Control 本来就能表达；原书没有被拆成单独规则、也没有新增引擎机制的部分不另做。 |
 | 472 | 需求 609 第一批（躲藏、感知、视觉，G11，只 PnP）：①新表 `fork_feat_conceal`（Feat Percent Light，选填 MinHD）：有专长在 Light 处有 Percent% 隐蔽（Dim＝昏暗或全黑处，Dark＝全黑处，Any＝到处；光亮等级是 `OW_LIGHT_LEVEL` 那套），和效果的隐蔽取最大；②新表 `fork_hide_rule`（Feat Place，选填 MinHD）：有专长在 Place 处可以在众目下进入潜行，像有「视线躲藏」专长一样（Any＝到处、Natural＝户外地上的自然区域、Urban＝不是自然的区域、Dim＝昏暗处）；③`fork_feat_gift` 加 GrantTremor（震颤感知尺数，写 `OW_TREMOR`）、GrantTelepathy（心灵感应尺数，写 `OW_TELEPATHY`），同其他 Grant 栏；④`OW_TREMOR` 现在也认效果标签 `OW_TREMOR_5`，所以「每日 3 次、每级 1 轮的 5 尺震颤感知」由脚本套一个带标签、有时限的效果即可。昏暗视觉、黑暗视觉、盲感本来就能用 `fork_visionhd`／`fork_darkvision`；解除装置时间短、用生存找陷阱用 `fork_variant` 的 DisarmSeconds、TrapFind。没做：移动中躲藏免 -5、对方刚移开注意力免 -10、借 5 尺内人当掩蔽、远程躲藏 -10、低调立场（城里除魔法外找不出）。 |
@@ -751,8 +753,8 @@
 | `OpenWinter.TruthAreaOfEffect` | 效果、豁免难度、哪种豁免（1 强韧 2 反射 3 意志）、豁免类型 | 1，然后是标好的效果；2＝难度或豁免不对（见“不能说谎与诚实之域”，需求 260）。ow_inc 的 `OW_TruthAreaOfEffect` |
 | `OpenWinter.TruthZoneResistance` | 效果（已用 TruthAreaOfEffect 标好）、施法者等级、法术／异能行号（−1＝法术抗力） | 1，然后是标好的效果；2＝施法者等级不是正数。每个进到区域的生物先对施法者等级掷一次法术抗力（异能给行号就用异能抗力），抗住的不被困住、不掷豁免（需求 260 追加五，ApiLevel 206；ow_inc `OW_TruthZoneResistance`） |
 | `OpenWinter.TruthZoneHolds` | 区域效果、生物 | 1＝它在里面、豁免失败、不能说谎；2＝豁免过了、不在里面、或不是诚实之域。ow_inc 的 `OW_TruthZoneHolds` |
-| `OpenWinter.LightAreaOfEffect` | 效果、亮度百分比（0–200） | 1，然后是标好的效果；2＝百分比不对（见“区域亮度”，需求 262）。ow_inc 的 `OW_LightAreaOfEffect` |
-| `OpenWinter.AreaLight` | 区域效果、亮度百分比（0–200，−1＝取消） | 1；2＝不是区域效果或百分比不对。改已经放出来的区域的亮度。ow_inc 的 `OW_AreaLight` |
+| `OpenWinter.LightAreaOfEffect` | 效果、亮度百分比（0–300） | 1，然后是标好的效果；2＝百分比不对（见“区域亮度”，需求 262）。ow_inc 的 `OW_LightAreaOfEffect` |
+| `OpenWinter.AreaLight` | 区域效果、亮度百分比（0–300，−1＝取消） | 1；2＝不是区域效果或百分比不对。改已经放出来的区域的亮度。ow_inc 的 `OW_AreaLight` |
 | `OpenWinter.LightAt` | 区域、x、y、z | 那一点的亮度百分比，没有区域改它就是 100。ow_inc 的 `OW_LightAt` |
 | `OpenWinter.SeenAs` | 观看者、东西（生物／可放置物／门）、外观行号（−1＝原样）、名字（空＝原样）、大小百分比（0＝原样，生物 50–150）、开关（1 开 0 关 −1 原样，门与可放置物） | 1；2＝东西不对或数值不对（见“只对一个观看者换外观”，需求 263）。四项都原样＝清掉。ow_inc 的 `OW_SetAppearanceFor` |
 | `OpenWinter.SeenAsClear` | 观看者、东西（无效＝全部） | 清掉了几个。ow_inc 的 `OW_SeenAsClear` |
@@ -919,6 +921,14 @@
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |
 | `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。poly 形态结束时生物当场变回（不等变形的 0.5 秒），所以 OW_ON_FORM_AFTER 与 race_skin 里的 SetCreatureBodyPart（头、尾）作用在本来的外观上；引擎不存也不还原身体部件、翅膀、尾巴，形态只还原它改过的外观类型、体型、种族、头像、音效组。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
 | `OpenWinter.FormsAvailable` | 生物 | 字符串：此刻能变的 `fork_form` 形态标签，`;` 隔开（模板 Forms 列表，加上每个形态的 Variant、Req 两栏；经典规则或没有就是空串）。需求 612，包装 `OW_FormsAvailable` |
+| `OpenWinter.AstralBegin` | 领队、旗标、修正 | 整数：开始星界旅程（需求 597 第 13 项，见版本表 475）；1 开始、−2 已在旅程、−3 经典规则、−4 参数不对。包装 `OW_AstralBegin` |
+| `OpenWinter.AstralEnd` | 领队、结果文字 | 整数：结束领队的旅程并跑 `OW_ON_ASTRAL_END`；1 结束、0 没有旅程。包装 `OW_AstralEnd` |
+| `OpenWinter.AstralProgress` | 领队 | 整数：12 天内通过的检定次数，没有旅程 −1。包装 `OW_AstralProgress` |
+| `OpenWinter.AstralMemberCount` | 领队 | 整数：旅程中的人数（含领队），没有旅程 0。包装 `OW_AstralMemberCount` |
+| `OpenWinter.AstralMember` | 领队、序号 | 对象：旅程中第几个成员（0 是领队），没有则无效对象。包装 `OW_AstralMember` |
+| `OpenWinter.ShadowWalkReady` | 生物 | 整数：1＝站在昏暗或更暗处（影行术可用），否则 0（需求 597 第 13 项，版本表 476）。包装 `OW_ShadowWalkReady` |
+| `OpenWinter.ShadowWalkLand` | 生物、目标位置 | 位置：影行术结束时的落点（从目标往随机水平方向 1d10×100 尺；不是可走地面则再同向 1d10×1000 尺；仍不行取最近可走地面），无效位置＝没有生物或区域；找不到可走地面时生物整数 `OW_SHADOW_TIRED` 设 1。包装 `OW_ShadowWalkLand` |
+| `OpenWinter.ShadowWalkStray` | — | 整数：跟丢领队的人 1＝在幽影界漫游、2＝掉回物质界，各一半。包装 `OW_ShadowWalkStray` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2422,6 +2432,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FORM_RUINED` | 生物整数：形态变大时被毁的装备件数（`fork_form` Gear 含 ruin_if_bigger，子规则 FormGearRuin；离开形态清掉，需求 365） |
 | `OW_SWARM` | 生物整数（只 PnP，需求 612）：现形态 `fork_form` 的 Type 是 swarm 时为 1（同时免疫重击与偷袭），离开形态时清掉 |
 | `OW_FORM_ACTION` | 生物（字符串，需求 612）：现形态 `fork_form` 的 Action 格原文（`swift`、`standard`），变形时写、离开时清，脚本自己读 |
+| `OW_ASTRAL_TRAVELER` | 生物整数（只 PnP，需求 597 第 13 项）：1＝显出星界旅者异能，可以被星界旅团的领队带上（`OW_AstralBegin` 找手牵手的成员时看这个）；脚本自己设与清 |
+| `OW_ASTRAL_SPEED` `OW_ASTRAL_CORD` | 生物整数（需求 597 第 13 项）：星界旅程中的成员，别人看见的速度（尺，30，增幅薄膜 40）与银线还连着（1）；旅程结束引擎清掉，斩断银线由脚本做 |
+| `OW_ASTRAL_DC` `OW_ASTRAL_MILES` `OW_ASTRAL_RESULT` | 领队：整数 `OW_ASTRAL_DC`＝知识（位面）检定的 DC（预设 20）；旅程到达时引擎写整数 `OW_ASTRAL_MILES`（离目的地 10–1000 里，1d%×10）；结束时写字符串 `OW_ASTRAL_RESULT`（arrived、stranded 或 `OW_AstralEnd` 给的文字） |
+| `OW_SHADOW_TIRED` | 生物整数（需求 597 第 13 项）：最近一次 `OW_ShadowWalkLand` 找不到可走地面时设 1（全员疲乏），否则 0；脚本读 |
+| `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
 | `OW_NEXT_ROLL_BONUS_` | 生物（整数）：名字后接种类，`GRAPPLE`（下一次擒抱检定：发起、维持、挣脱、移动）或 `SPELLRESISTANCE`（下一次突破目标法术／异能抗力的检定），值加到那一次检定上，掷完（不论成败）引擎清掉（需求 345，PnP）。技能、豁免、属性检定、任一 d20 已有 `OW_SKILL_ONCE`、`OW_AFTER_BONUS`、`OW_CHECK_ONCE`、`OW_LUCK_SPEND`，这里不重做 |
