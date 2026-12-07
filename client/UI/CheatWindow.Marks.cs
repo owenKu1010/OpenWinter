@@ -80,6 +80,9 @@ public partial class CheatWindow
     VBoxContainer? _markList;
     uint _picked;   // an object clicked in the world (doors and things on the ground are not in the nearby list)
 
+    readonly HashSet<string> _typed = [];   // names typed by hand, so the list shows them too
+    static readonly (string Name, string Label)[] VehicleMarks = [("OW_WATER_ROUTE", "Water route"), ("OW_RAIL_STATION", "Rail station")];
+
     void SetMark(Where where, string name, object? value)
     {
         string scope = where == Where.Object ? "object" : where == Where.Here ? "here" : "area";
@@ -180,7 +183,7 @@ public partial class CheatWindow
         val.TextChanged += t => _ownValue = t.Trim();
         own.AddChild(val);
         var here = _markGroup == "Objects" ? Where.Object : _markHere ? Where.Here : Where.Area;
-        var set = Ui.Button("Set", () => SetMark(here, _ownName, _ownValue.Length == 0 ? null : int.TryParse(_ownValue, out int n) ? n : _ownValue));
+        var set = Ui.Button("Set", () => { _typed.Add(_ownName); SetMark(here, _ownName, _ownValue.Length == 0 ? null : int.TryParse(_ownValue, out int n) ? n : _ownValue); });
         set.Name = "CheatMarkSet";
         own.AddChild(set);
         _body.AddChild(own);
@@ -207,7 +210,11 @@ public partial class CheatWindow
         foreach (var m in Each(r, "marks"))
         {
             string name = Str(m, "name");
-            string label = MarkList.FirstOrDefault(x => x.Name == name) is { } known ? UiLanguage.T(known.Label) : name;
+            // the area also carries what the engine itself writes there (traces, counters): only marks are listed
+            string? label = MarkList.FirstOrDefault(x => x.Name == name) is { } known ? UiLanguage.T(known.Label)
+                : VehicleMarks.Where(v => v.Name == name).Select(v => UiLanguage.T(v.Label)).FirstOrDefault()
+                ?? (Str(m, "scope") == "here" || _typed.Contains(name) ? name : null);
+            if (label == null) continue;
             string where = Str(m, "scope") == "here" ? UiLanguage.T("A circle around you") : UiLanguage.T("The whole area");
             _markList.AddChild(Ui.Text($"{label}  =  {Str(m, "value")}  ·  {where}", Ui.TextStyle.Small));
             n++;

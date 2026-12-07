@@ -128,4 +128,88 @@ public partial class Main
         }
         _session.NotifyReceived -= Log;
     }
+
+    /// <summary>--verify-marks: the ground marks page against cheat-mark: an area mark, a circle, removing, clearing, save and load.</summary>
+    async Task VerifyMarks(string dir)
+    {
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        void Log(OpenWinter.Net.NotifyMessage m)
+        {
+            if (m.Kind is "cheat-result")
+            {
+                using var d = System.Text.Json.JsonDocument.Parse(m.Json);
+                GD.Print($"[verify] marks: result ok={d.RootElement.GetProperty("ok")} reason={d.RootElement.GetProperty("reason")}");
+            }
+            if (m.Kind == "cheat-mark")
+            {
+                using var d = System.Text.Json.JsonDocument.Parse(m.Json);
+                GD.Print("[verify] marks: list " + string.Join(" ", d.RootElement.GetProperty("marks").EnumerateArray()
+                    .Where(x => x.GetProperty("name").GetString() != "OW_TRACE")
+                    .Select(x => $"{x.GetProperty("scope")}:{x.GetProperty("name")}={x.GetProperty("value")}")));
+            }
+        }
+        void Step(string what) => GD.Print($"[verify] marks: step {what}");
+        CheatWindow? w = null;
+        async Task<bool> Open()
+        {
+            var hud = All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault(h => !h.IsQueuedForDeletion());
+            if (hud == null) { Step("no hud"); return false; }
+            HidePopups(hud);
+            if (Spellbook != null) Spellbook.Visible = false;
+            hud.OpenCheat?.Invoke();
+            await Wait(1.0);
+            w = CheatWindow.Instance;
+            if (w != null && !w.Visible) { hud.OpenCheat?.Invoke(); await Wait(1.0); }
+            All(GetTree().Root).FirstOrDefault(n => n.Name.ToString() == "ClassPanelNotice")?.QueueFree();
+            await Wait(0.2);
+            return w != null;
+        }
+        async Task Press(string name, double wait = 2.0)
+        {
+            var b = All(w!).OfType<Button>().FirstOrDefault(x => x.Name.ToString() == name && !x.IsQueuedForDeletion());
+            Step($"press {name} -> {b?.Name} disabled={b?.Disabled}");
+            b?.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(wait);
+        }
+        async Task Scope(int i)
+        {
+            if (All(w!).OfType<OptionButton>().FirstOrDefault(x => x.Name.ToString() == "CheatMarkScope" && !x.IsQueuedForDeletion()) is { } o) { o.Select(i); o.EmitSignal(OptionButton.SignalName.ItemSelected, (long)i); }
+            await Wait(1.0);
+        }
+
+        _session.NotifyReceived += Log;
+        if (!await Open()) { _session.NotifyReceived -= Log; return; }
+        w!.Tab((int)CheatWindow.Page.Marks);
+        await Wait(2.0);
+        await Press("CheatMark_OW_TERRAIN_0");   // the whole area is forest
+        await Press("CheatMarkGroup_Water", 1.0);
+        await Scope(1);
+        await Press("CheatMark_OW_RUNNING_WATER_0");   // a circle of running water
+        await Shot(dir, "150_marks_set");
+        await Press("CheatMarkGroup_Objects", 2.0);
+        await Press("CheatMark_ZH_CHAIN_0");   // on whatever the list has chosen (yourself): the server takes the name
+        await Press("CheatUnmark_ZH_CHAIN");
+        await Press("CheatMarkGroup_Weather_and_hazards", 1.0);
+        await Scope(0);
+        await Press("CheatMark_OW_WIND_3");
+        _saves!.SaveAs("verify-marks");
+        await Wait(4.0);
+        await Press("CheatUnmark_OW_WIND");
+        await Press("CheatMarkClear");
+        await Shot(dir, "151_marks_cleared");
+        Step("load");
+        _session.NotifyReceived -= Log;
+        if (!_saves.LoadNamed("verify-marks")) { Step("the save is not in the load list"); return; }
+        await Wait(12.0);
+        _session.NotifyReceived += Log;
+        if (await Open())
+        {
+            w!.Tab((int)CheatWindow.Page.Marks);
+            await Wait(2.0);
+            _session.Request("cheat-mark", new { });
+            await Wait(2.0);
+            await Shot(dir, "152_marks_after_load");
+        }
+        _session.NotifyReceived -= Log;
+    }
 }
