@@ -180,7 +180,7 @@ DeathsRuin	ALT	8	FULL
 FriendsEvasion	ALT	8	FULL	
 HolyStalker	ALT	8	FULL	
 DomainAccess	ALT	9	PART	29073(领域使用)
-SpontaneousDivination	ALT	10	NONE	29074(自发预言)
+SpontaneousDivination	ALT	10	FULL	
 VariantPaladin	ALT	6	NONE	29075(变体圣武士（无施法）)
 VariantRanger	ALT	7	NONE	29076(变体游侠（无施法）)
 SpellSenseBarbarian	ALT	0	PART	

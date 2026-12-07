@@ -87,12 +87,9 @@ wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
     ('feat', 28523, 2, 'adamantine', ''),   # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
 ])
 # ---- 604（J2 说明：fork_spont 一列一个 To 法术）----
-wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level'], [
-    (29036, 2, '', 97, ''), (29036, 2, '', 152, ''), (29036, 2, '', 70, ''),   # 神圣复原：牧师牺牲法术位自发次级复原术、复原术、高等复原术
-])
 # ---- 611／615 现有表可填的（J2：fork_magic Kind DC；fork_spellac）----
 # fork_magic：DivAwareDC（28978 预言 DC +1）早已有，不重复
-wr('fork_spellac', ['Feat', 'Bonus'], [(29077, 1)])   # 法术感知：对法术接触攻击 AC +1（随野蛮人／游荡者等级每 3 级 +1 没做）
+wr('fork_spellac', ['Feat', 'Bonus', 'Class', 'Start', 'Every'], [(29077, 1, 0, 3, 3), (29077, 1, 8, 3, 3)])   # 法术感知（J2 966a3649）：野蛮人／游荡者 3 级 +1，之后每 3 级 +1，两职业相加
 # ---- 605 技能精纯挑选窗（J6 zh-api-beholder 21423be7，ApiLevel 488）----
 wr('fork_skillmastery', ['Feat', 'Count', 'AddInt', 'ClassOnly', 'Prefix'], [
     (28586, 3, 1, 1, ''),                    # 半精灵游侠 13 级：技能精纯，挑 3＋智力调整值个本职技能取 10
@@ -100,4 +97,8 @@ wr('fork_skillmastery', ['Feat', 'Count', 'AddInt', 'ClassOnly', 'Prefix'], [
 ])
 # ---- 617 医疗之池（J6 92affa99，ApiLevel 490）：每日点数＝Mult×(Plus＋等级)，Classes＝牧师（职业行 2）----
 wr('fork_healpool', ['Feat', 'Mult', 'Plus', 'Classes'], [(29062, 5, 1, 2)])
+wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level', 'ToSchool', 'ToDescriptor', 'ToList'], [
+    (29036, 2, '', 97, '', '', '', ''), (29036, 2, '', 152, '', '', '', ''), (29036, 2, '', 70, '', '', '', ''),
+    (29074, 10, '', '', '', 'D', '', 'Wiz_Sorc'),   # 自发预言（法师）：法术位转成同级或更低的法师／术士表预言系法术
+])
 print('manual13 完成')
