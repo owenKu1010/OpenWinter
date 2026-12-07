@@ -3367,6 +3367,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TORNADO_RADIUS` | 龙卷风上：整数或浮点，作用半径（米），没设＝4.5（G3，6631e76a）。 |
 | `OW_INV_FEATS` | 生物：邪术职业能力（A13，ForkInvocations.Class）已发给它的专长清单的内部记录，引擎写，脚本只读。 |
 | `OW_INV_CLASS` `OW_INV_CLASS_SIGN` `OW_INV_TAKE10` | 邪术职业能力（A13）加给生物的效果标签（OW_INV_CLASS）、效果标记的符号记录（OW_INV_CLASS_SIGN），以及「取 10」标记（OW_INV_TAKE10，用魔法装置检定用）；引擎内部使用，脚本不必写。 |
+| `OW_INV_ENTHRALL` | 效果标签：靡靡之音（法术 21267，A13 `Rules/ForkInvocationsSpells`）给的迷魂效果；施法者专注结束 5 轮后随专注一起移除。引擎内部使用。 |
+| `OW_INV_ENTHRALL_BY` | 生物整数：被靡靡之音迷魂过、已对该施法者（值＝施法者编号）态度友好一级的记号，24 小时内同一施法者再用不再改变态度；到期引擎清掉。引擎写，脚本只读。 |
 | `OW_PHYLACTERY_CL` | 命匣物品：整数，做命匣的人的施法者等级（K2，PhylacteryMaking；做出来时写上，巫妖规则读它）。 |
 | `OW_BALANCE_DROP` `OW_BALANCE_OK` `OW_BALANCE_QUICK` `OW_BALANCE_ROUND` `OW_BALANCE_STEADY` `OW_BALANCE_TUMBLE` | 生物：平衡检定的内部记录（ForkBalance，OW_BALANCE_DC 的同伴）：掉落、通过、快速、回合、稳住、翻滚；引擎自己写，脚本只读。 |
 | `OW_DRAC_FEATS_OWED` `OW_DRAC_FLY_KEPT` | 生物：龙族专长的内部记录（F8-81，ForkDraconicFeats）：还欠几个龙族专长要补、重生后保留的飞行速度；引擎写，脚本只读。 |
