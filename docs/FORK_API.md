@@ -2816,6 +2816,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_PARTY_CONTROL` | 区域：非 0＝这个区域不能操作队友（已在操作的会被交还） |
 | `OW_PARTY_CONTROL_HOST` | 模块：主机在选项里选的「操作队友」（1＝开，没设＝关）；只在 `OW_PARTY_CONTROL` 没设时才看，一般不用自己写 |
 | `OW_ABILITY_AI` | 模块：1＝玩家一方的生物（追随者、跟班、伙伴、魔宠、召唤物，没人操作时）战斗中由引擎自动使用九剑招式与灵能（`Rules/ForkAbilityAi`，docs/ABILITY_AI.md）；法术、专长、攻击仍是原版脚本。实机验过前默认关 |
+| `OW_ABILITY_AI_AUGMENT` | 生物：能力 AI 自己设过的增幅点数＋1；`OW_PSI_AUGMENT` 与它不符就当是玩家设的，AI 不改 |
 | `OW_COHORT_NATIVE` | 模块：1＝追随者的生成、名字外观、起始装备、分经验、登记、删除由引擎做（`Rules/ForkCohortNative`，docs/COHORT.md）；没设或 0＝招募仍在背后跑 PRC8 手册脚本的最后一步。实机验过前默认关 |
 | `OW_COHORT` | 生物：1＝引擎做出来的追随者（跑原版跟班脚本，每轮分主人的经验）；引擎自己写，一般不用设 |
 | `OW_TEMPLATE_FREE` | 模块：1＝玩家可以在冒险者手册「模板一览」直接选模板，-1＝不行，没设＝由主机决定（记在模块变量 `OW_TEMPLATE_FREE_HOST`，默认关；设置 `Gameplay.FreeTemplates`，新游戏带入，换模块带到下一个模块）。只在桌面规则新版模板下有效。能不能选照 `ForkTemplates.CanTake`，选了走 `Apply`（同样发 `OW_ON_TEMPLATE`）。请求 `template-free { on }`（单人或城主、模块没设时才能改）、`template-pick { label }`；规则资讯带 `freePick`、`canSetFree`。F8-82。 |
