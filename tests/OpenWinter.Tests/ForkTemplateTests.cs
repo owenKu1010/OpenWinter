@@ -262,6 +262,11 @@ public class ForkTemplateTests
         var victim = s2.Creature!;
         Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Biter"));
         Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Drainer"));
+        foreach (var (row, bite, claw) in new[] { (69, false, true), (70, true, false), (71, false, false), (72, true, true) })
+        {
+            Assert.Equal(bite, ForkTemplates.SpreadHitMatches("bite", new Item { BaseItem = row }, true));
+            Assert.Equal(claw, ForkTemplates.SpreadHitMatches("claw", new Item { BaseItem = row }, true));
+        }
         var weapon = new Item { BaseItem = 72 };
         int seen = 0;
         Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => { seen = dc; return true; }));   // saved

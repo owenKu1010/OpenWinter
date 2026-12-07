@@ -266,8 +266,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (!creatureWeapon) return false;
         if (hit is "" or "natural") return true;
         if (weapon?.Locals.Strings.GetValueOrDefault(HitKindLocal) is { Length: > 0 } kind) return string.Equals(kind, hit, StringComparison.OrdinalIgnoreCase);
-        int b = weapon?.BaseItem ?? -1;                                // 71 slashing, 72 piercing, 73 bludgeoning, 74 slashing and piercing
-        return hit == "bite" ? b is 72 or 74 : hit == "claw" && b is 71 or 74;
+        int b = weapon?.BaseItem ?? -1;                                // baseitems.2da: 69 slashing, 70 piercing, 71 bludgeoning, 72 slashing and piercing
+        return hit == "bite" ? b is 70 or 72 : hit == "claw" && b is 69 or 72;
     }
 
     /// <summary>

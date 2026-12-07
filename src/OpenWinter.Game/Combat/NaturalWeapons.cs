@@ -246,7 +246,7 @@ public static class NaturalWeapons
     /// <summary>Creature local string such as 1d4 (request 340): the damage of each of its two rake attacks while it grapples.</summary>
     public const string RakeLocal = "OW_RAKE";
     /// <summary>Base item of a creature slashing weapon (baseitems.2da).</summary>
-    const int SlashingCreatureWeapon = 71;
+    const int SlashingCreatureWeapon = 69;
     /// <summary>Item local int on the rake's claw: it is no weapon of the creature's own (no grab or rend from it).</summary>
     public const string RakeMark = "OW_RAKE_CLAW";
     static readonly ConditionalWeakTable<World, Dictionary<(int, int, int), Item>> Raked = new();
