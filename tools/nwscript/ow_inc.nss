@@ -281,6 +281,11 @@ int OW_GetPickedIndex(object oPlayer);
 int OW_SkillMasteryAsk(object oPlayer);
 int OW_SkillMasteryOwed(object oCreature);
 
+// A pool of hit points to heal with each day (request 617, fork_healpool: Mult x (Plus + level) a day, kept like lay on hands). OW_HealPoolLeft: the points left today for the feat's pool (0 none);
+// OW_HealPoolHeal: spends up to nPoints on oTarget (a living creature is healed only up to what it is missing; an undead one takes them as positive energy) and returns the points spent.
+int OW_HealPoolLeft(object oCreature, int nFeat);
+int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints);
+
 // An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
 // against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
 int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
@@ -7427,5 +7432,23 @@ int OW_SkillMasteryOwed(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "SkillMasteryOwed");
+    return NWNXPopInt();
+}
+
+int OW_HealPoolLeft(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "HealPoolLeft");
+    return NWNXPopInt();
+}
+
+int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints)
+{
+    NWNXPushObject(oHealer);
+    NWNXPushInt(nFeat);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nPoints);
+    NWNXCall("NWNX_OpenWinter", "HealPoolHeal");
     return NWNXPopInt();
 }
