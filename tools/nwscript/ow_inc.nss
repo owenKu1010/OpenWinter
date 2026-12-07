@@ -640,6 +640,8 @@ object OW_RuneCircleCreate(object oMaker, location lAt, string sLabel, int nRadi
 string OW_RuneCircleLabel(object oCircle);
 // How many rune circles oCreature stands in and gets the effect of.
 int OW_RuneCircleCount(object oCreature);
+// TRUE when oViewer, in combat focus with Combat Awareness, knows oCreature's exact hit points: adjacent, alive, COMBATFORMS new version.
+int OW_CanSeeExactHitPoints(object oViewer, object oCreature);
 
 // The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
 // doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
@@ -3607,6 +3609,14 @@ int OW_RuneCircleCount(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "RuneCircleCount");
+    return NWNXPopInt();
+}
+
+int OW_CanSeeExactHitPoints(object oViewer, object oCreature)
+{
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "CanSeeExactHitPoints");
     return NWNXPopInt();
 }
 

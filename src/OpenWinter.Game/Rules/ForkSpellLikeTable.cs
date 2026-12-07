@@ -13,20 +13,47 @@ namespace OpenWinter.Game.Rules;
 /// (10 + the spell's innate level + the modifier). The entries join the creature's special abilities (the spellbook's
 /// special abilities, casting, GetHasSpell) and are looked at about once a second, so a gained feat or level is picked up
 /// and a lost one takes its entries away; under classic rules they are all taken away. Not saved: they come back from the table.
+/// Request 600: fork_psigrant.2da rows with a Race (and no Class) give a race a psi-like ability the same way: Race (racialtypes row),
+/// Level (the hit dice it comes at), Spell, Uses (a day; empty = 1; a creature without a manifesting class has no power points to spend),
+/// ManifesterLevel ("HD/2" or "HALF" half the hit dice, at least 1; a number; empty = the hit dice), optional DcAbility.
+/// Casting one leaves OW_PSI_ML (the manifester level) and OW_PSI_LEVEL on the creature for the power's script, as a manifested power does.
 /// </summary>
 public static class ForkSpellLikeTable
 {
     public const string Table = "fork_spelllike";
+    /// <summary>The marker of the entries a fork_psigrant row gives: this plus the row.</summary>
+    public const int PsiRowBase = 100000;
+
+    /// <summary>Whether fork_psigrant.2da has a Race column with rows (request 600).</summary>
+    public static bool HasRaceGrants(World w) => w.Resources.TwoDA(ForkPsionics.GrantTable) is { RowCount: > 0 } g && g.ColumnIndex("Race") >= 0;
 
     /// <summary>Brings the creature's table entries in line with the table: adds what's missing, takes back what no longer applies.</summary>
     public static void Sync(World w, Creature c)
     {
         if (c.IsDestroyed) return;
         var t = w.Resources.TwoDA(Table);
-        bool on = t.RowCount > 0 && Combat.ForkClassRules.Pnp(w);
-        if (!on && !c.SpellAbilities.Any(a => a.TableRow >= 0)) return;
+        bool pnp = Combat.ForkClassRules.Pnp(w);
+        bool on = t.RowCount > 0 && pnp, psi = pnp && HasRaceGrants(w);
+        if (!on && !psi && !c.SpellAbilities.Any(a => a.TableRow >= 0)) return;
         CreatureRules.EnsureInit(w, c);
         var want = new Dictionary<int, (int Spell, bool AtWill, int Uses, int Level, int Dc)>();
+        var psionic = new HashSet<int>();
+        if (psi)
+        {
+            var g = w.Resources.TwoDA(ForkPsionics.GrantTable);
+            for (int r = 0; r < g.RowCount; r++)
+            {
+                int race = g.GetInt(r, "Race", -1), spell = g.GetInt(r, "Spell", -1);
+                if (race < 0 || spell < 0 || !g.IsEmpty(r, "Class") || !Spells.SpellTable.Exists(w, spell)) continue;
+                if (c.Race != race && ForkRaceOverlay.TraitRace(c) != race) continue;
+                if (c.TotalLevel < Math.Max(1, g.GetInt(r, "Level", 1))) continue;
+                string ml = g.Get(r, "ManifesterLevel").Trim().ToUpperInvariant();
+                int cl = ml is "HALF" or "HD/2" ? Math.Max(1, c.TotalLevel / 2) : g.GetInt(r, "ManifesterLevel", 0) is > 0 and var fixedLevel ? fixedLevel : Math.Max(1, c.TotalLevel);
+                int dc = g.GetInt(r, "DcAbility", -1);
+                want[PsiRowBase + r] = (spell, false, Math.Max(1, g.GetInt(r, "Uses", 1)), cl, dc is >= 0 and <= 5 ? dc : -1);
+                psionic.Add(PsiRowBase + r);
+            }
+        }
         if (on)
             for (int r = 0; r < t.RowCount; r++)
             {
@@ -56,13 +83,13 @@ public static class ForkSpellLikeTable
             foreach (var a in have)
             {
                 if (a.Spell != g.Spell || a.AtWill != g.AtWill || a.CasterLevel != g.Level || a.DcAbility != g.Dc) changed = true;
-                a.Spell = g.Spell; a.AtWill = g.AtWill; a.CasterLevel = g.Level; a.DcAbility = g.Dc;
+                a.Spell = g.Spell; a.AtWill = g.AtWill; a.CasterLevel = g.Level; a.DcAbility = g.Dc; a.Psionic = psionic.Contains(row);
                 if (g.AtWill) a.Ready = true;
             }
             for (int i = have.Count - 1; i >= g.Uses; i--) { c.SpellAbilities.Remove(have[i]); changed = true; }
             for (int i = have.Count; i < g.Uses; i++)
             {
-                c.SpellAbilities.Add(new SpellAbility { Spell = g.Spell, AtWill = g.AtWill, CasterLevel = g.Level, DcAbility = g.Dc, TableRow = row, Ready = true });
+                c.SpellAbilities.Add(new SpellAbility { Spell = g.Spell, AtWill = g.AtWill, CasterLevel = g.Level, DcAbility = g.Dc, TableRow = row, Ready = true, Psionic = psionic.Contains(row) });
                 changed = true;
             }
         }

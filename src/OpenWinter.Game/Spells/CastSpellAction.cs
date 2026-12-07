@@ -907,6 +907,11 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
+            if (!IsPower && _slot is { Kind: SlotKind.Ability, Ability.Psionic: true } && caster is Creature psiLike)   // request 600: a psi-like ability's script reads the manifester level
+            {
+                psiLike.Locals.Ints["OW_PSI_ML"] = info.CasterLevel; psiLike.Locals.Touch("OW_PSI_ML");
+                psiLike.Locals.Ints["OW_PSI_LEVEL"] = SpellTable.Innate(world, Spell); psiLike.Locals.Touch("OW_PSI_LEVEL");
+            }
             if (IsPower) { info.PowerPoints = _slot!.Points; info.MetaMagic |= Rules.ForkPsionics.MetaWord(_slot.Options); }   // widened, chained, split
             if (IsPower && !Rules.ForkRemoteView.Manifests(world, caster, _slot!)) return;   // 接口 313: through a viewpoint
             if (IsPower) caster = Rules.ForkRemoteView.OntoBody(world, caster, info);   // 接口 328: a power at the sensor itself is the body's
