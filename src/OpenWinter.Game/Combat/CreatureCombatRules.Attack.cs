@@ -23,7 +23,8 @@ public sealed partial class CreatureCombatRules
         {
             ab += SizeAttackModifier(c.Size); // touch attacks don't get it in the original
             ab += WeaponAttackBonus(a);
-            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
+            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack
+                + OpenWinter.Game.Rules.ForkElemBound.Water(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
             ab += FeatAttackBonus(a, s);
             ab += ModeAttackModifier(a, s);
             ab += TwoWeaponModifier(a);
@@ -45,7 +46,7 @@ public sealed partial class CreatureCombatRules
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
         int str = StrMod(a);
-        if (Has(c, CombatK.FeatWeaponFinesse) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
+        if ((Has(c, CombatK.FeatWeaponFinesse) || OpenWinter.Game.Rules.ForkElemBound.Finesse(_w, WeaponItem(a))) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;
     }
 

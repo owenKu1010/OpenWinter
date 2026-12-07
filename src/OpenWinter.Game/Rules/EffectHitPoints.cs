@@ -506,6 +506,7 @@ public static class HitPoints
             c.LastKiller = killer;
             c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
             c.Locals.Touch(DiedAt);
+            ForkElemBound.Killed(world, c, killer);   // request 582: Keeper's Fang
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);

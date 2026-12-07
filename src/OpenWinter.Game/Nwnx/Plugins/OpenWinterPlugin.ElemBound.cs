@@ -14,4 +14,8 @@ public static partial class OpenWinterPlugin
         string label = n.PopString();
         n.Push(ForkElemBound.Bind(n.World, n.PopObject<Item>(), label, level));
     }
+
+    /// <summary>ElemFlare (push the creature; pops the uses left after this one, -1 when its armour can't flare).</summary>
+    [NwnxFunc("OpenWinter", "ElemFlare")]
+    static void ElemFlare(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkElemBound.Flare(n.World, c) : -1);
 }
