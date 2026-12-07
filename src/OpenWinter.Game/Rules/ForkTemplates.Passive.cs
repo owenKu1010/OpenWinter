@@ -155,6 +155,25 @@ public sealed partial class ForkTemplates
         return sum;
     }
 
+    /// <summary>Creature local string a blueprint or script may set to name its species for <see cref="KinBonus"/>.</summary>
+    public const string SpeciesLocal = "OW_SPECIES";
+
+    /// <summary>
+    /// Kin (request 719, 10; ";": appearance.2da rows, or words a creature's OW_SPECIES may carry): the animals of a template's own
+    /// kind (a werebear's bears and dire bears, MM lycanthropic empathy). KinBonus (4 when empty) is added to checks that
+    /// change such an animal's attitude, and the creature may make them without wild empathy. 0: the target is not its kind.
+    /// </summary>
+    public static int KinBonus(World w, Creature c, Creature target)
+    {
+        if (target == c || w.Resources.TwoDA(Table).ColumnIndex("Kin") < 0) return 0;
+        int best = 0;
+        foreach (int row in Rows(w, c))
+            if (List(Cell(w, row, "Kin")).Any(s => int.TryParse(s, out int look) ? target.AppearanceType == look
+                    : s.Equals(target.Locals.Strings.GetValueOrDefault(SpeciesLocal), StringComparison.OrdinalIgnoreCase)))
+                best = Math.Max(best, w.Resources.TwoDA(Table).ColumnIndex("KinBonus") >= 0 && Int(w, row, "KinBonus") is > 0 and var n ? n : 4);
+        return best;
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 

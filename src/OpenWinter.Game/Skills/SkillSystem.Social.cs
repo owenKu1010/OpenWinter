@@ -220,7 +220,7 @@ public sealed partial class SkillSystem
     {
         if (target == user || target.IsDead || target.IsDestroyed) return false;
         // Request 705: tabletop rules let anyone buy Handle Animal ranks, but only wild empathy is used on a creature.
-        if (ForkNature.Tabletop(_world)) return ForkNature.Empathy(_world, user).Level > 0 && WildEmpathy(user, target);
+        if (ForkNature.Tabletop(_world)) return (ForkNature.Empathy(_world, user).Level > 0 || ForkTemplates.KinBonus(_world, user, target) > 0) && WildEmpathy(user, target);
         if (!CanUse(user, SkillIds.AnimalEmpathy)) return false;
         int baseDc = target.Race switch
         {
