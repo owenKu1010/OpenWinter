@@ -562,7 +562,8 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        AddChild(new IncarnumWindow { Session = _session });
+        // In the HUD's layer like the other windows (it covers the chat, bars and minimap while open).
+        hud.AddChild(new IncarnumWindow { Session = _session, Interaction = _interaction });
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
         // incarnum and rune scar pages have no panel here.

@@ -8418,6 +8418,49 @@ Share with allies	分享给盟友
 No ally within reach.	附近没有可以触碰的盟友。
 Your alignment does not allow it.	你的阵营不允许这样做。
 No action left.	没有可用的动作了。
+# ---- 魂能窗：脉轮人像版（C，2026-12-07，A12 魂能窗协定）----
+Chakras	脉轮
+Totem	图腾
+Flame: a soulmeld (brighter with more essentia). Gold ring: linked. Click a chakra to list what fits it.	魂焰＝灵魂融合（魂能点越多越亮）。金环＝已链接。点脉轮可列出能放在那里的融合。
+Sends the essentia as set above. A swift action.	按上面的分配送出魂能点。迅捷动作。
+An incarnum feat takes essentia once a day.	魂能专长一天只能注入一次。
+No such ability.	没有这个能力。
+That soulmeld is not shaped.	这个灵魂融合没有塑造。
+It needs essentia invested in it.	要先给它注入魂能点。
+Not ready again yet.	还没准备好再次使用。
+Pick a target.	请选择目标。
+Too far away.	距离太远。
+Missed.	未命中。
+Not a valid target.	不是有效的目标。
+Meldshaper level {0}. Soulmelds {1}. Chakra binds {2}. Essentia capacity {3} (totem {4}).	塑魂者等级 {0}。灵魂融合 {1} 个。脉轮链接 {2} 个。魂容量 {3}（图腾 {4}）。
+Chakras it can bind: {0}	可链接的脉轮：{0}
+Essentia pool {0}: {1} invested, {2} free.	魂能池 {0}：已注入 {1}，空闲 {2}。
+Essentia burned by incarnum damage: {0}.	被魂能伤害烧掉的魂能点：{0}。
+Essentia {0} / {1}	魂能点 {0} / {1}
+Soulmelds {0} / {1}	灵魂融合 {0} / {1}
+Binds left {0}	剩余链接 {0}
+Shapes the soulmelds as set. Once a day, after rest.	照现在的安排塑造灵魂融合。一天一次，休息后。
+Swap {0} for	把 {0} 换成
+Can be shaped on the {0}	可塑在{0}的
+Show all	显示全部
+Already active.	已经生效。
+{0} of {1} uses left today.	今天还剩 {0} 次，共 {1} 次。
+Rapid meldshaping ×{0}	快速塑魂 ×{0}
+Rebind totem ×{0}	重链图腾 ×{0}
+Soulmeld abilities	融合能力
+Click a target after pressing.	按下后点选目标。
+The chakra it is shaped on.	它塑在哪个脉轮。
+Bind {0}	链接{0}
+A bound soulmeld gains its chakra bind power.	链接后，灵魂融合会获得该脉轮的链接能力。
+Bound: {0}	已链接：{0}
+An incarnum feat holds essentia like a soulmeld. Once a day.	魂能专长像灵魂融合一样容纳魂能点。一天一次。
+Your alignment or level does not suit it yet.	你的阵营或等级还不适合它。
+Your level does not reach it yet.	你的等级还不够。
+Every chakra it can take already holds a soulmeld.	它能放的脉轮都已有灵魂融合。
+empty	空
+Bound: the soulmeld's bind power works.	已链接：灵魂融合的链接能力生效。
+You can bind this chakra.	你可以链接这个脉轮。
+{0} soulmelds of your list fit here.	名册里有 {0} 个灵魂融合能放在这里。
 
 # ---- 规则细项（原 PRC8 模组开关，并入 PnP 子规则页）、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
 Show spell resistance roll details	显示法术抗力检定细节
