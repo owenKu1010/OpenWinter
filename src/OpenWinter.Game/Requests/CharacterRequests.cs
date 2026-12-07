@@ -137,6 +137,7 @@ public static class CharacterRequests
             spellResistance = CreatureRules.SpellResistance(w, c),
             powerResistance = Rules.ForkPowerResistance.Value(w, c),
             protections = ForkSheetProtections.Of(w, c),
+            casting = ForkSheetCasting.Of(w, c),   // 772 (5)
             arcaneFailure = CreatureRules.ArcaneSpellFailure(w, c),
             armourCheckPenalty = CreatureRules.ArmourCheckPenalty(w, c),
             weight = CreatureRules.CarriedWeight(w, c),

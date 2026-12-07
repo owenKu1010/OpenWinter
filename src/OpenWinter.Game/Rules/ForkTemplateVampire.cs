@@ -181,7 +181,8 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
 
     void Drain(Creature c)
     {
-        // dice, then optionally ":damage" (ability damage, which heals with rest) and ":tempN" (N temporary hit points instead of healing 5)
+        // dice, then optionally ":damage" (ability damage, which heals with rest), ":tempN" (N temporary hit points instead of healing 5)
+        // and ":cap" (request 780, the half-vampire: no more Constitution in a game hour than its own Constitution modifier)
         if (Cells(world, c, "BloodDrain").LastOrDefault() is not { } cell) return;
         var words = cell.ToLowerInvariant().Split(':', StringSplitOptions.TrimEntries);
         string dice = words[0];
@@ -191,16 +192,34 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         c.Area!.CreatureGrid.Near(c.Position, 6f, near);
         var victim = near.FirstOrDefault(o => o != c && !o.IsDead && combat.PinnedBy(o) == c && o.Race != NwRules.RacialTypeUndead && o.Race != CombatK.RaceConstruct);
         if (victim == null) return;
+        int amount = Math.Max(1, int.TryParse(dice, out int flat) ? flat : Roll(dice));
+        if (words.Contains("cap") && (amount = TakeFromHour(world, c, amount)) <= 0) return;
         ForkTemplateCond.Fed(world, c, "blood");   // request 696: a need:blood row is met by drinking
         var k = EffectConstants.Of(world);
         var drain = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
         drain.Ints[0] = NwRules.AbilityCon;
-        drain.Ints[1] = Math.Max(1, int.TryParse(dice, out int flat) ? flat : Roll(dice));
+        drain.Ints[1] = amount;
         if (words.Contains("damage")) drain.Ints[2] = 1;
         world.System<EffectSystem>().Apply(drain, k.Permanent, victim, 0);
         if (temp <= 0) { HitPoints.Heal(world, c, 5); return; }
         var more = new Effect { Type = k["EFFECT_TYPE_TEMPORARY_HITPOINTS"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
         more.Ints[0] = temp;
-        world.System<EffectSystem>().Apply(more, k.Temporary, c, 3600f);
+        world.System<EffectSystem>().Apply(more, k.Temporary, c, world.Clock.HourMs / 1000f);   // an hour
+    }
+
+    /// <summary>Creature local string: when the hour of drinking began (calendar milliseconds) and the points taken in it.</summary>
+    public const string BloodHourLocal = "OW_BLOOD_HOUR";
+
+    /// <summary>How much of <paramref name="wanted"/> the hour still allows (its Constitution modifier in all), counting it as taken.</summary>
+    public static int TakeFromHour(World w, Creature c, int wanted)
+    {
+        var parts = (c.Locals.Strings.GetValueOrDefault(BloodHourLocal) ?? "").Split('|');
+        long now = w.Clock.TotalMs, since = 0;
+        int taken = 0;
+        if (parts.Length != 2 || !long.TryParse(parts[0], out since) || now - since >= w.Clock.HourMs || !int.TryParse(parts[1], out taken)) { since = now; taken = 0; }
+        int can = Math.Clamp(CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon) - taken, 0, wanted);
+        c.Locals.Strings[BloodHourLocal] = since + "|" + (taken + can);
+        c.Locals.Touch(BloodHourLocal);
+        return can;
     }
 }

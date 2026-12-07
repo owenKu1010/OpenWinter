@@ -285,6 +285,86 @@ public class ClericPreparationTests
     }
 
     [Fact]
+    public void TheSheetSaysWhatAClassCasts()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        var e = Assert.Single(ForkSheetCasting.Of(w, c));
+        Assert.Equal((Cleric, NwRules.AbilityWis, 11, false), (e.@class, e.ability, e.dcBase, e.spontaneous));
+        Assert.Contains(0, e.domains.Select(d => d.id));
+        var third = e.slots.Single(s => s.level == 3);
+        Assert.Equal((2, 1), (third.max, third.left));
+        Assert.Null(e.powerPoints);
+        Assert.Equal("", e.school);
+        string before = CharacterSheetVersion.Read(w, c);
+        c.Classes[0].Memorized[3][0] = (Prayer, 0, false);
+        Assert.Equal(0, ForkSheetCasting.Of(w, c)[0].slots.Single(s => s.level == 3).left);
+        Assert.NotEqual(before, CharacterSheetVersion.Read(w, c));
+    }
+
+    [Fact]
+    public void ASubSpellIsCastWithItsMastersSlot()
+    {
+        var w = Make();
+        var src = new MemorySource("sub spells");
+        var rows = w.Resources.TwoDA("spells");
+        var text = new StringBuilder("2DA V2.0\n\n    " + string.Join(" ", rows.Columns) + " Master SubRadSpell1\n");
+        for (int r = 0; r < rows.RowCount; r++)
+            text.Append(r).Append("  ").Append(string.Join(" ", rows.Columns.Select(col => rows.Get(r, col) is { Length: > 0 } v ? v : "****")))
+                .Append(r == Burn ? " " + Prayer : " ****").Append(r == Prayer ? " " + Burn : " ****").Append('\n');
+        src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(text.ToString()));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Equal((Prayer, -1), (SpellSlots.MasterOf(w, Burn), SpellSlots.MasterOf(w, Prayer)));
+        var slot = SpellSlots.Find(w, c, Burn, SpellSlots.MetaAny, Cleric, 0, false, true)!;
+        SpellSlots.Spend(w, c, slot);
+        Assert.False(c.Classes[0].Memorized[3][0].Ready);
+        c.SpellAbilities.Add(new SpellAbility { Spell = Prayer, Ready = true, CasterLevel = 5 });
+        var ability = SpellSlots.Find(w, c, Burn, SpellSlots.MetaAny, NwRules.ClassInvalid, 0, false)!;
+        Assert.Equal(Prayer, ability.Ability!.Spell);
+    }
+
+    [Fact]
+    public void ALegacysLostSlotComesOutOfAPrcPreparedBook()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        c.Locals.Strings["Spellbook1_2_0"] = "7";
+        c.Locals.Strings["Spellbook1_2_1"] = "9";
+        c.Locals.Strings["Spellbook1_2_2"] = "7";
+        c.Locals.Strings["NewSpellbookMem_2_7"] = "2";
+        c.Locals.Strings["NewSpellbookMem_2_9"] = "1";
+        ForkLegacyCost.TakeFromPrepared(w, c);
+        Assert.Equal("2", c.Locals.Strings["NewSpellbookMem_2_7"]);     // nothing lost
+        c.Locals.Ints[ForkLegacyCost.SlotLocal + 1] = Cleric + 1;
+        ForkLegacyCost.TakeFromPrepared(w, c);
+        Assert.Equal(("1", "1"), (c.Locals.Strings["NewSpellbookMem_2_7"], c.Locals.Strings["NewSpellbookMem_2_9"]));
+    }
+
+    [Fact]
+    public void TargetsPickedForAFeatWaitForTheRaySpell()
+    {
+        var w = Make();
+        var src = new MemorySource("rays");
+        src.Set(ResKey.Of("fork_rays", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Spell\n0   " + Scorch + "\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Cleric);
+        ForkCastTargets.Picked(c, [5u, 6u]);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Burn));            // the feat's own spell leaves them
+        Assert.Equal([5u, 6u], ForkCastTargets.TakePicked(w, c, Scorch)!);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Scorch));
+        ForkCastTargets.Picked(c, [5u]);
+        ForkCastTargets.Picked(c, null);
+        Assert.Null(ForkCastTargets.TakePicked(w, c, Scorch));
+    }
+
+    [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {
         var w = Make();

@@ -46,7 +46,7 @@ public static class ForkPreCast
     public const string UnitsLocal = "OW_COMP_UNITS";
     /// <summary>Tags of the spell component pouch and of a holy symbol (any item with that tag, carried or worn).</summary>
     public const string PouchTag = "OW_COMPONENT_POUCH", HolySymbolTag = "OW_HOLY_SYMBOL";
-    const int SkillConcentration = 1, GrappleDC = 20;
+    const int GrappleDC = 20;
     const float StandardAction = 6f;
 
     /// <summary>
@@ -93,13 +93,13 @@ public static class ForkPreCast
             bool keeps = sla && w.System<Combat.CombatSystem>().KeepsBreath(c);
             if (TooSlowToBegin(w, c, spell, sla)) return "grappledslow";   // not begun at all: the spell is kept (request 144)
             if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
-            if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
+            if (!ForkMelodicCasting.Check(w, c, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
-        if (CloudDc(c) is > 0 and var cloud && !CreatureRules.SkillCheck(w, c, SkillConcentration, cloud + Math.Max(0, spellLevel))) return "grappled";   // request 432: under a storm cloud
-        if (w.System<ForkVortex>().Sand(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in the sand of a whirlpool
-        if (w.System<Combat.ForkWhirlwind>().Dust(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in a whirlwind's dust (request 424)
-        if (Combat.ForkWhirlwind.Caught(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // caught up in it
-        if (ForkVortex.Held(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // a whirlpool (request 424)
+        if (CloudDc(c) is > 0 and var cloud && !ForkMelodicCasting.Check(w, c, cloud + Math.Max(0, spellLevel))) return "grappled";   // request 432: under a storm cloud
+        if (w.System<ForkVortex>().Sand(c) > 0 && !ForkMelodicCasting.Check(w, c, 15 + Math.Max(0, spellLevel))) return "grappled";   // in the sand of a whirlpool
+        if (w.System<Combat.ForkWhirlwind>().Dust(c) > 0 && !ForkMelodicCasting.Check(w, c, 15 + Math.Max(0, spellLevel))) return "grappled";   // in a whirlwind's dust (request 424)
+        if (Combat.ForkWhirlwind.Caught(c) && !ForkMelodicCasting.Check(w, c, 10 + Math.Max(0, spellLevel))) return "grappled";   // caught up in it
+        if (ForkVortex.Held(c) && !ForkMelodicCasting.Check(w, c, 10 + Math.Max(0, spellLevel))) return "grappled";   // a whirlpool (request 424)
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
         if (!sla && Progression.ForkVariantEffects.SpellAlignRefuses(w, c, spellClass, spell)) return "alignment";   // request 416 (7)
         if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))

@@ -714,6 +714,33 @@ public class ClassPanelTests
         Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
     }
 
+    [DataFact]
+    public void AClassWithItsOwnSectionAlsoNamesWhatIsAlwaysInEffect()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Own");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new OpenWinter.Game.Persistence.MemorySource("own section");
+        void Table(string name, string text) => source.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes(text.Replace("|", ((char)10).ToString())));
+        Table("classes", "2DA V2.0||   Label Name PlayerClass FeatsTable PreReqTable|0 BearWarrior 16000000 1 zct_own ****|");
+        Table("zct_own", "2DA V2.0||   FeatIndex GrantedOnLevel List|0 0 1 3|1 27025 1 3|");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 0, Level = 1 });
+        pc.Feats.Add(0); pc.Feats.Add(27025);
+        var groups = ClassPanels.Describe(w, pc);
+        Assert.DoesNotContain(groups, x => x.Id.StartsWith(ClassPanels.GenericPrefix));
+        var g = groups.Single(x => x.Title == "Bear Warrior");
+        Assert.Single(Row(g, "Always in effect").Items);   // the passive one; the rage the section already has is left out
+    }
+
+    [Fact]
+    public void AnAbilityThatComesInStepsIsNamedOnce() =>
+        Assert.Equal(["Scales +2", "Uncanny Dodge II", "偷袭（+2d6）", "擅长武器（军用）"], ClassPanels.Highest(
+            [("Scales +1", 1), ("Scales +2", 5), ("Uncanny Dodge I", 2), ("Uncanny Dodge II", 5), ("偷袭（+1d6）", 1), ("偷袭（+2d6）", 3), ("擅长武器（军用）", 1)]));
+
     [Fact]
     public void AMissingDeedDoesNotHideTheQuestThatGivesIt()
     {

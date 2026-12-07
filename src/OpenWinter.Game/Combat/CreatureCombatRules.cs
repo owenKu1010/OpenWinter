@@ -191,7 +191,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
         var creature = new List<Item>();
-        if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0)   // request 446: a form without its own claws and bite
+        if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0 && !Rules.ForkTemplates.NoOldNatural(c))   // request 446: a form without its own claws and bite; 780: a template
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
                 // A creature that sang a spell this round can't bite (Rules.ForkBeholder).
                 if (c.Equipment.TryGetValue(slot, out var cw) && !(slot == EquipSlot.CreatureBite && Rules.ForkBeholder.Sang(_w, c))) creature.Add(cw);
@@ -261,7 +261,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         bool hasted = CreatureRules.IsHasted(c), slowed = CreatureRules.IsSlowed(c);
         int extra = 0;
         if (hasted) extra += RI("HASTED_BONUS_ATTACKS", 1);
-        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main)) extra++;
+        else if (KensaiRules.Speed(_w, c, main) || SoulbowRules.Speed(_w, c, main) || OpenWinter.Game.Rules.ForkRelicEffects.Speed(_w, c, main)) extra++;   // request 598: SpeedHalf
         if (slowed) count = Math.Max(1, RI("SLOWED_ATTACKS", 1));
         int modify = 0;
         foreach (var e in c.Effects) if (e.Type == CombatK.EffectModifyAttacks) modify += e.Ints[0];
@@ -277,6 +277,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
         extra += ForkRage.ExtraAttacks(_w, c);                              // request 401: fork_rage ExtraAttack
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
+        // Request 776: without Quick Draw the next thrown weapon has to be drawn, which a round of attacks has no time for.
+        bool drawLimited = ms.Thrown && ForkQuickDraw.OneThrowARound(_w, c, main);
+        if (drawLimited) { count = 1; extra = 0; }
         // A phase arrow takes the whole round.
         if (SoulbowRules.Phasing(_w, c, main)) { count = 1; extra = 0; }
         // A mind blade is thrown as a standard action, until Multiple Throw.
@@ -307,6 +310,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
             int offCount = often && Has(c, CombatK.FeatImprovedTwoWeaponFighting) ? 2 : 1;
             bool matched = false;
             if (often) (offCount, matched) = ForkTwoWeapon.OffAttacks(_w, c, offCount, count);     // request 272
+            if (Stats(off).Thrown && ForkQuickDraw.OneThrowARound(_w, c, off)) offCount = 1;     // request 776
             for (int i = 0; i < offCount; i++)
                 list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }

@@ -516,7 +516,19 @@ public sealed class AbilityUser
                 int types = f?.TargetType ?? TargetSelf;
                 if (s.Sub != 0 && f?.Subs.FirstOrDefault(x => x.Id == s.Sub) is { TargetType: > 0 } sub) types = sub.TargetType;
                 if (UI.PowerAttackWindow.Intercept(Session, s.Id)) return;
-                Aim(types, target, f?.Name ?? "the feat", (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = s.Id, ["sub"] = s.Sub }, t, pos)), ground: ground);
+                // Request 781 (4): what the feat casts may be rays, each aimed by the player (a power's tile knows its spell).
+                int rays = Book.Spells.FirstOrDefault(x => x.PsiFeat == s.Id && x.PsiSub == s.Sub)?.Spell
+                    ?? (s.Sub > 0 ? s.Sub : Session.Content?.Resources.TwoDA("feat").GetInt(s.Id, "SPELLID", -1) ?? -1);
+                Aim(types, target, f?.Name ?? "the feat", (t, pos) =>
+                {
+                    var args = Args(new() { ["feat"] = s.Id, ["sub"] = s.Sub }, t, pos);
+                    if (t is not { } first || pos != null) { Session.Request("use-feat", args); return; }
+                    Casting.PickRays(rays, -1, first, more =>
+                    {
+                        if (more != null) args["targets"] = more;
+                        Session.Request("use-feat", args);
+                    });
+                }, ground: ground);
                 break;
             }
             case "skill":
@@ -684,7 +696,7 @@ public sealed class AbilityUser
             case "spell":
             {
                 var info = Casting.Info.GetValueOrDefault(s.Id);
-                var counts = Book.SpellUses(s.Id, s.Class, s.Meta);
+                var counts = Book.SpellUses(info is { Master: >= 0 } ? info.Master : s.Id, s.Class, s.Meta);   // a sub-spell spends its master's
                 string cls = Book.ClassNames.GetValueOrDefault(s.Class, "");
                 string spellName = info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {s.Id}";
                 // A slot that arms Sudden / Instant metamagic first says so in its name, and greys out when one has no uses left.

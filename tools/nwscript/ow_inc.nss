@@ -33,6 +33,9 @@ int OW_Rule(string sName, int nDefault = 0);
 // 0 when PRC8's is (always under the classic rules).
 int OW_SystemOn(string sCode);
 
+// How many times oCreature took nFeat: 0 without it (or on an older engine), more than 1 only for a GAINMULTIPLE feat.
+int OW_FeatCount(object oCreature, int nFeat);
+
 // How long a bonus lasts (OW_Grant).
 const string OW_LASTS_SESSION = "Session";  // until the character leaves; a saved game keeps it. Give it again on entering
 const string OW_LASTS_REST = "Rest";        // until it rests, too
@@ -494,6 +497,8 @@ int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions 
 int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
 // The wind where the object stands, in miles an hour (request 766).
 int OW_WindAt(object oWhere);
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -1144,6 +1149,14 @@ int OW_CreatureInfo(object oCreature, string sName, int nDefault = 0)
     int nStatus = NWNXPopInt();
     int nValue = NWNXPopInt();
     return nStatus == OW_YES ? nValue : nDefault;
+}
+
+int OW_FeatCount(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "FeatCount");
+    return NWNXPopInt();
 }
 
 int OW_SystemOn(string sCode)
@@ -9317,5 +9330,20 @@ int OW_GazeReaches(object oGazer, object oTarget)
     NWNXPushObject(oGazer);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "GazeReaches");
+    return NWNXPopInt();
+}
+
+// ---- 需求 780：灵光压制、守护对象、休息不掉的效果（只桌面规则）----
+// 按住（bOff＝TRUE）或放开 fork_auraeffect 里 Suppress＝1、Label 为 sLabel 的灵光（脚本直接设，不收动作；昏迷时照样生效）。
+void OW_SuppressAura(object oCreature, string sLabel, int bOff) { SetLocalInt(oCreature, "OW_AURA_OFF_" + GetStringUpperCase(sLabel), bOff); }
+// 守望者随时知道守护对象的状况与所在区域，变化时收到消息；OBJECT_INVALID 解除。
+void OW_SetWatched(object oWatcher, object oWard) { SetLocalObject(oWatcher, "OW_WATCHED", oWard); }
+// 可以解除、但休息不掉的效果：施加前用它包一层标签（sMore 接在后面，用来认自己的效果）。
+effect OW_KeepThroughRest(effect eEffect, string sMore = "") { return TagEffect(eEffect, "OW_KEEP_REST" + sMore); }
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RelicArm");
     return NWNXPopInt();
 }

@@ -223,6 +223,10 @@ public static class ForkPsionics
             if (!Learnt(c, cls, p.Spell) && had.Add(p.Spell)) yield return (p.Spell, p.Level);
     }
 
+    /// <summary>The creature knows the power for good, learnt or given by a class (not lent for a while).</summary>
+    public static bool KnowsPower(World w, Creature c, int spell) =>
+        c.Classes.Any(k => Learnt(c, k.Class, spell) || GivenPowers(w, c, k.Class).Any(p => p.Spell == spell));
+
     static bool Learnt(Creature c, int cls, int spell) =>
         c.Classes.FirstOrDefault(k => k.Class == cls) is { } own && own.KnownSpells.Any(l => l.Contains(spell));
 
@@ -307,6 +311,7 @@ public static class ForkPsionics
     /// <summary>Power points a day: each manifesting class's table, plus half its ability modifier per manifester level.</summary>
     public static int MaxPoints(World w, Creature c)
     {
+        if (ForkTemplates.NoPsiPool(c)) return 0;   // request 780
         int total = 0;
         foreach (int cls in ClassesOf(w, c))
         {

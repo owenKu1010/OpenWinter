@@ -36,12 +36,15 @@ public static class HitPoints
     public static event Action<GameObject, uint>? Died;
 
     public const int PlayerDeathThreshold = -10;
+    /// <summary>Creature local int 1: no dying, it is destroyed at 0 hit points (tabletop rules).</summary>
+    public const string DiesAtZeroLocal = "OW_DIES_AT_ZERO";
 
     /// <summary>
     /// The hit points at which a creature is dead rather than dying: -10, or for player characters the limit
     /// NWNX_TWEAKS_PLAYER_DYING_HP_LIMIT sets. A death leaves one below it, and a blow past that is a spectacular one.
     /// </summary>
     public static int DeathThreshold(World world, Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(DiesAtZeroLocal) != 0 && Combat.ForkClassRules.Pnp(world) ? 0 :   // request 780: destroyed at 0 (a construct's way)
         (c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold) - (Combat.ForkClassRules.Pnp(world) ? Math.Max(0, c.Locals.Ints.GetValueOrDefault(DeathLowerLocal)) : 0);
 
     /// <summary>
@@ -322,6 +325,7 @@ public static class HitPoints
         // A creature the damage killed doesn't hear OnDamaged, by weapon or by script (nwserver, parity suite
         // combat_hitdelay kill.damaged.events / skill.damaged.events); OnDeath runs instead.
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
+        ForkRelicEffects.Hurt(world, target, damager, critical: false);   // request 598
         Damaged?.Invoke(target, damager, dealt, total);
         world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
         if (target is Creature carrier) ForkItemSaves.Struck(world, carrier, spellId, total);   // request 743-2
@@ -407,7 +411,7 @@ public static class HitPoints
 
         // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
         if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
-            && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+            && !(traits is { } with && ((with & BlowTraits.IgnoresHardness) != 0 || hardness < 20 && (with & BlowTraits.Adamantine) != 0)))
         {
             hardness = ForkBonuses.CutHardness(world, source as Creature, hardness);   // requests 396 and 774: OW_Grant "HardnessHalf", "HardnessCut"
             foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
@@ -422,13 +426,14 @@ public static class HitPoints
         }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
-        if (!ignoreReductions && !LegacyAbilities.Insight(source, target))
+        if (!ignoreReductions && !LegacyAbilities.Insight(source, target) && !ForkTemplates.DefencesOpen(world, target))
         {
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)
             {
                 Effect? bestEffect = null;
                 var blow = ForkReduction.Blow(world, power, traits, dealt.Where(kv => kv.Value > 0).Aggregate(0, (bits, kv) => bits | kv.Key));
+                blow = ForkTemplates.SwapReduction(target, blow);   // request 780
                 int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
                     if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
@@ -592,6 +597,7 @@ public static class HitPoints
             ForkSimulacrum.Died(world, c);   // request 708: snow
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
+            ForkTemplates.TaintDied(world, c);   // request 779
             Died?.Invoke(c, killer);
             world.Events.Died(c, killer);   // 接口 489
             ForkFinalUtterance.Begin(world, c);

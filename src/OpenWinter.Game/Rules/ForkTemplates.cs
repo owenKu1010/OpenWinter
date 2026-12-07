@@ -257,6 +257,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
             if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
             if (IsDown(c)) DownStep(world, c);                      // request 767
+            if (TaintTemplate(world, c) == TaintedRaver) TaintApply(world, c, TaintedRaver);   // request 779
         }
     }
 
@@ -896,7 +897,14 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         }
         string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
         for (int a = 0; a < 6; a++)
-            if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
+            if (Int(w, row, abilities[a]) is not 0 and var by && AbilityNeedMet(w, c, row, a)) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
+        // request 780, 4: AbilityEnh "Con:10;Str:4", an enhancement bonus (it doesn't stack with other enhancement bonuses) that goes with the template
+        foreach (var (a, by) in AbilityPairs(Cell(w, row, "AbilityEnh")))
+            if (by > 0)
+            {
+                var e = New("ABILITY_INCREASE", a, by);
+                if (ForkBonusTypes.MarkEffect(e, "enhancement") is { } typed) want[^1] = typed;
+            }
         // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
         // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
         if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
@@ -928,7 +936,13 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var (type, amount) in SaveTypeMods(w, k, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", 0, Math.Abs(amount), type);   // request 649
         foreach (var name in List(Cell(w, row, "Immune")))
         {
-            if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
+            // request 780: "ability_decrease@Undead", only against what such a creature does
+            var of = name.Split('@', 2, StringSplitOptions.TrimEntries);
+            if (of.Length == 2)
+            {
+                if (Constant(k, "IMMUNITY_TYPE_", of[0]) is { } only && RaceRow(w, of[1]) is >= 0 and var foe) New("IMMUNITY", only).VersusRace = foe;
+            }
+            else if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         if (Int(w, row, "SpeedMul") is > 0 and var mul && mul != 100) New(mul > 100 ? "MOVEMENT_SPEED_INCREASE" : "MOVEMENT_SPEED_DECREASE", Math.Abs(mul - 100));   // request 590
@@ -949,7 +963,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
         if (Int(w, row, "SRMax") is > 0 and var most) sr = Math.Min(sr, most);
-        if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
+        // request 780, 4: SRPerCR 1 adds the creature's base challenge rating (its Hit Dice when it has none)
+        if (Int(w, row, "SRPerCR") > 0) sr += c.ChallengeRating > 0 ? (int)c.ChallengeRating : hd;
+        if (Cell(w, row, "SR").Length + Cell(w, row, "SRPerHD").Length + Cell(w, row, "SRPerCR").Length > 0 && sr > 0) New("SPELL_RESISTANCE_INCREASE", sr);
 
         // request 685: UndeadTraits "all" (or ForkUndeadTraits' part bits); the other undead immunities are the Immune column's
         if (Cell(w, row, "UndeadTraits") is { Length: > 0 } undead)

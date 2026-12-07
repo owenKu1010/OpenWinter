@@ -489,7 +489,12 @@ public sealed partial class LevelSteps
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
         var pick = plan.Spells.FirstOrDefault(p => p.Needed);
-        if (pick == null && !plan.CanSwapSpells) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
+        if (pick == null && !plan.CanSwapSpells)
+        {
+            box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary));
+            if (plan.CanSwapMantles) box.AddChild(MantleSwapRow(plan, ch));
+            return box;
+        }
         pick ??= new LevelPlanView.SpellPickView();
         if (pick.Kind.Length > 0) return KnownSpells(plan, pick, ch);   // invocations, utterances, mysteries: the system's own step
         int picked = ch.Spells.Values.Sum(l => l.Count);
@@ -510,6 +515,7 @@ public sealed partial class LevelSteps
             }, needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
         // 自发施法换法术（术士等）：忘掉一个已知法术，换成同环的另一个
         if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
+        if (plan.CanSwapMantles) box.AddChild(MantleSwapRow(plan, ch));
         // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
         if (plan.CanSwapManeuvers)
         {
@@ -634,6 +640,34 @@ public sealed partial class LevelSteps
             Changed?.Invoke();
         }
         return box;
+    }
+
+    /// <summary>Request 774: the primary mantle that goes secondary and the secondary one that takes its place; both or neither.</summary>
+    Control MantleSwapRow(LevelPlanView plan, OpenWinter.Game.Progression.LevelChoice ch)
+    {
+        var col = Ui.VBox(4);
+        var row = Ui.HBox(8);
+        row.AddChild(Ui.Text(UiLanguage.T("Exchange mantles:"), Ui.TextStyle.Small));
+        OptionButton Pick(string name, string none, List<int> feats, int now, Action<int> set)
+        {
+            var box = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = name };
+            box.AddItem(UiLanguage.T(none));
+            foreach (int f in feats) box.AddItem(Model.FeatName(f));
+            box.Selected = feats.IndexOf(now) + 1;
+            box.ItemSelected += i =>
+            {
+                set(i <= 0 ? -1 : feats[(int)i - 1]);
+                if (i > 0) Describe?.Invoke("feat", feats[(int)i - 1]);
+                Changed?.Invoke();
+            };
+            return box;
+        }
+        row.AddChild(Pick("MantleSwapPrimary", "(primary mantle to give up)", plan.MantlePrimary, ch.MantleSwapPrimary, f => ch.MantleSwapPrimary = f));
+        row.AddChild(Ui.Text("⇄", Ui.TextStyle.Small));
+        row.AddChild(Pick("MantleSwapSecondary", "(secondary mantle to raise)", plan.MantleSecondary, ch.MantleSwapSecondary, f => ch.MantleSwapSecondary = f));
+        col.AddChild(row);
+        foreach (var err in plan.ErrorsFor("mantle-swap")) col.AddChild(Ui.Text(err, Ui.TextStyle.Small));
+        return col;
     }
 
     /// <summary>换法术：左边选要忘掉的已知法术，右边选同环的新法术（选了左边才列右边）。</summary>

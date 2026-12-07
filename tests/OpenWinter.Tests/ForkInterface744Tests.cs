@@ -122,4 +122,57 @@ public class ForkInterface744Tests
         Assert.False(plain.IsDestroyed);
         Assert.True(ForkSunder.RuinedByScript(s.W, plain, "prc_disp_rust"));
     }
+
+    [Fact]
+    public void ThrowingAndDrawingWithoutQuickDraw()   // request 776 item 1
+    {
+        using var s = new Scene();
+        var dart = s.Make(31);
+        s.Pc.Locals.Ints[CreatureCombatRules.ExtraAttackLocal] = 2;
+        s.Pc.Equipment[OpenWinter.Game.Objects.EquipSlot.RightHand] = dart;
+        Assert.Single(s.W.System<CombatSystem>().Rules.PlanRound(s.Pc), p => p.Weapon == dart);
+        s.Pc.Equipment.Remove(OpenWinter.Game.Objects.EquipSlot.RightHand);
+        s.Pc.InCombat = true;
+        var sword = s.Make(1);
+        Assert.True(ForkQuickDraw.Pay(s.W, s.Pc, sword, 4));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        Assert.False(ForkQuickDraw.Pay(s.W, s.Pc, s.Make(1), 5));
+    }
+
+    [DataFact]
+    public void TheRageIsTheSpellsTableRage()   // request 781
+    {
+        using var s = new Scene();
+        Assert.Contains("rage", s.W.Resources.TwoDA("spells").Get(CreatureRules.BarbarianRageSpell, "Label"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void BreakdownFieldsAreSentLowerCaseAndARelicWielderRemembers()   // requests 686 and 598
+    {
+        Assert.Contains("\"source\":\"x\"", System.Text.Json.JsonSerializer.Serialize(new StatPart("x", "", 1, 1)));
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var blade = s.Make(1);
+        blade.Locals.Strings[ForkRelic.RelicLocal] = "t598";
+        s.Pc.Equipment[OpenWinter.Game.Objects.EquipSlot.RightHand] = blade;
+        ForkRelicEffects.Hurt(s.W, s.Pc, foe.Id, critical: true);
+        Assert.Equal(2, s.Pc.Locals.Ints[ForkRelicEffects.HurtPrefix + foe.Id]);
+        Assert.Equal(-1, ForkRelicEffects.Arm(s.W, s.Pc));
+    }
+
+    [Fact]
+    public void StrikeAsHardnessAndATimedNaturalWeapon()   // request 777
+    {
+        using var s = new Scene();
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "strikeas|good", "untyped", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "StrikeAs|Adamantine,Melee", "untyped", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "HardnessIgnore|Melee", "untyped", 1, "Session"));
+        Assert.Equal(BlowTraits.Good | BlowTraits.Adamantine | BlowTraits.IgnoresHardness, ForkBonuses.StruckAs(s.W, s.Pc, ranged: false));
+        Assert.Equal(BlowTraits.Good, ForkBonuses.StruckAs(s.W, s.Pc, ranged: true));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t777", "WeaponShatter", "untyped", 18, "Session"));
+        Assert.Equal(18, ForkBonuses.WeaponShatterDc(s.W, s.Pc));
+        s.Pc.Effects.Add(new Effect { Tag = ForkCombatGrants.NaturalEffectTag + "3_2" });
+        var natural = Assert.Single(ForkCombatGrants.NaturalsOf(s.Pc));
+        Assert.Equal((3, 2), (natural.Row, natural.ExtraDice));
+    }
 }

@@ -55,7 +55,8 @@ public partial class HandbookNotice : PanelContainer
 
     public override void _Ready()
     {
-        Theme = GameTheme.Theme;
+        using var hudSurface = Palette.On(Surface.Hud);
+        Theme = GameTheme.HudTheme;
         ZIndex = 90;
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(Wide, 0);
@@ -128,6 +129,7 @@ public partial class HandbookNotice : PanelContainer
     /// <summary>The rules part: classic or tabletop, what that means here, and the new systems that are on.</summary>
     void FillRules()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (!IsInstanceValid(this)) return;
         foreach (var c in _rules.GetChildren()) { _rules.RemoveChild(c); c.QueueFree(); }
         var info = RulesInfo.Current;

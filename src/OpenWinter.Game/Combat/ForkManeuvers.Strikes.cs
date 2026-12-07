@@ -77,7 +77,7 @@ public sealed partial class CombatSystem
         var stats = r.Stats(weapon);
         var (count, die) = r.WeaponDiceOf(a, stats);
         int most = count * die + r.StrengthDamage(a, stats) + Math.Max(0, ForkSunder.Enhancement(_world, weapon)) + (ForkClassRules.ExoticSunder(_world, c, weapon) ? 6 : 0);
-        return most > ForkSunder.EffectiveHardness(OpenWinter.Game.Rules.ForkBonuses.CutHardness(_world, c, d.Hardness), weapon);
+        return most > (OpenWinter.Game.Rules.ForkBonuses.IgnoresHardness(_world, c, ranged: false) ? 0 : ForkSunder.EffectiveHardness(OpenWinter.Game.Rules.ForkBonuses.CutHardness(_world, c, d.Hardness), weapon));
     }
 
     /// <summary>A planned attack comes up: carries out the maneuver chosen in its place. False leaves the attack as it is.</summary>

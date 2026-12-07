@@ -27,6 +27,15 @@ public static partial class OpenWinterPlugin
         n.Push(index >= 0 && index < known.Count ? known[index].Spell : -1);
     }
 
+    /// <summary>FeatCount (push creature, feat; pops how many times it took the feat, 0 without it).</summary>
+    [NwnxFunc("OpenWinter", "FeatCount")]
+    static void FeatCount(NwnxCall n)
+    {
+        int feat = n.PopInt();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null ? 0 : CreatureRules.FeatCount(n.World, c, feat));
+    }
+
     /// <summary>PowerLevelOf (push creature, power; pops the level it learnt the power at, -1 when it didn't).</summary>
     [NwnxFunc("OpenWinter", "PowerLevelOf")]
     static void PowerLevelOf(NwnxCall n)

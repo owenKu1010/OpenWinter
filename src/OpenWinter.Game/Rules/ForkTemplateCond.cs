@@ -12,11 +12,11 @@ namespace OpenWinter.Game.Rules;
 /// OW_TCOND_ plus the template's label; when one stops holding the effect goes (looked at about once a second). Columns:
 /// <list type="bullet">
 /// <item>Cond, words with ";" between that must all be true, "!" in front turning a word round: area:NAME (the area's integer NAME is not 0), terrain:NAME (<see cref="Terrain"/>: Forest, Desert...),
-/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area), near:RACE[,FEET],
+/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), fog (inside a cloud, smoke or fog area of effect), indoors (an interior area), near:RACE[,FEET],
 /// wet (request 731 item 9, the dry lich's fast healing, Sandstorm: in water or still soaked, in the rain, in damp country (marsh, water, or the area's integer OW_HUMID),
 /// or under a water effect: a spell with the Water descriptor, or listed "Wet" in fork_spelldesc, for the round it lands and while its area covers the creature).</item>
 /// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), regen (fast healing, points a round), speed (percent of the movement speed, negative: slower),
-/// vuln ("fire:50", damage taken more of in percent), dmg (a number; added to damage), cureblock (no hit points come back from healing while it holds; Param empty).</item>
+/// vuln ("fire:50", damage taken more of in percent), check (a number added to ability checks; request 780), dmg (a number; added to damage), cureblock (no hit points come back from healing while it holds; Param empty).</item>
 /// <item>Need: instead of Cond, "need:NAME" with Period (game hours) and Penalty ("Con:1d4"): every Period hours the creature has not been fed NAME it takes the Penalty,
 /// an ability penalty that stays (cured by restoration, as ability damage is). A script feeds it with <see cref="Fed"/> (OW_TemplateFed); the clock starts when the template does.</item>
 /// </list>
@@ -24,7 +24,7 @@ namespace OpenWinter.Game.Rules;
 public sealed class ForkTemplateCond(World world) : IWorldSystem
 {
     public const string Table = "fork_template_cond";
-    public const string TagPrefix = "OW_TCOND_", FedPrefix = "OW_TCOND_FED_", NoCureLocal = "OW_TCOND_NOCURE";
+    public const string TagPrefix = "OW_TCOND_", FedPrefix = "OW_TCOND_FED_", NoCureLocal = "OW_TCOND_NOCURE", CheckLocal = "OW_TCOND_CHECK";
     /// <summary>"wet": the area's integer for a damp climate; on the creature, that water spells are watched for, and until when one holds.</summary>
     public const string HumidLocal = "OW_HUMID", WetWatchLocal = "OW_WET_WATCH", WetUntilLocal = "OW_WET_SPELL";
     const string WetNames = "Water,Wet";
@@ -34,6 +34,9 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
     public Func<int, int> Dice = sides => Random.Shared.Next(1, sides + 1);
 
     public static bool On(World w) => ForkTemplates.On(w) && w.Resources.TwoDA(Table).RowCount > 0;
+
+    /// <summary>What the check rows that hold add to the creature's ability checks.</summary>
+    public static int CheckBonus(Creature c) => c.Locals.Ints.Count > 0 ? c.Locals.Ints.GetValueOrDefault(CheckLocal) : 0;
 
     /// <summary>Whether healing is blocked on the creature (a cureblock row holds).</summary>
     public static bool CureBlocked(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(NoCureLocal) != 0;
@@ -64,6 +67,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
         var sys = world.System<EffectSystem>();
         var wanted = new Dictionary<string, List<Effect>>();
         bool noCure = false;
+        int check = 0;
         var owned = ForkTemplates.Of(c);
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -75,6 +79,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             string kind = t.Get(r, "Kind").Trim().ToLowerInvariant(), param = t.Get(r, "Param").Trim();
             string tag = TagPrefix + template.ToUpperInvariant();
             if (kind == "cureblock") { noCure = true; continue; }
+            if (kind == "check") { check += int.TryParse(param, out int by) ? by : 0; continue; }
             foreach (var e in Make(k, c, kind, param, tag))
             {
                 if (!wanted.TryGetValue(tag, out var list)) wanted[tag] = list = [];
@@ -83,6 +88,11 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
         }
         if (noCure) { if (c.Locals.Ints.GetValueOrDefault(NoCureLocal) == 0) { c.Locals.Ints[NoCureLocal] = 1; c.Locals.Touch(NoCureLocal); } }
         else if (c.Locals.Ints.Remove(NoCureLocal)) c.Locals.Touch(NoCureLocal);
+        if (check != c.Locals.Ints.GetValueOrDefault(CheckLocal))
+        {
+            if (check == 0) c.Locals.Ints.Remove(CheckLocal); else c.Locals.Ints[CheckLocal] = check;
+            c.Locals.Touch(CheckLocal);
+        }
         // Keep what is there and still wanted, add what is missing, take away what no longer holds: for every tag the creature has or is to have.
         var tags = c.Effects.Where(e => e.Tag is { } g && g.StartsWith(TagPrefix, StringComparison.Ordinal) && !g.StartsWith(DamagePrefix, StringComparison.Ordinal)).Select(e => e.Tag!).Concat(wanted.Keys).Distinct().ToList();
         foreach (var tag in tags)
@@ -144,6 +154,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             "daylight" => !area.IsInterior && !area.IsUnderground && world.Clock.IsDay,
             "dark" => area.IsUnderground || !area.IsInterior && !world.Clock.IsDay,
             "water" => SavantForm.InWater(world, c),
+            "fog" => area.Objects.OfType<AreaOfEffect>().Any(a => a.Contains(c.Position) && ForkCloudWalk.IsCloud(world, a)),   // request 780: in smoke or mist
             "indoors" => area.IsInterior,
             "wet" => Wet(c),
             "near" => Near(c, arg),

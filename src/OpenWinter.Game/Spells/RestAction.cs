@@ -74,7 +74,7 @@ public sealed class RestAction : GameAction
                 var effects = world.System<EffectSystem>();
                 int magical = EffectConstants.Of(world).Magical;
                 foreach (var target in world.AllObjects.ToArray())
-                    effects.RemoveWhere(target, e => e.Creator == c.Id && e.SubType == magical);
+                    effects.RemoveWhere(target, e => e.Creator == c.Id && e.SubType == magical && !CreatureRules.KeptThroughRest(world, e));   // request 780
                 // Losing one's own Constitution/temporary-HP buff is part of
                 // starting rest, not subsequent damage that should cancel it.
                 CreatureRules.SyncHitPoints(world, c);

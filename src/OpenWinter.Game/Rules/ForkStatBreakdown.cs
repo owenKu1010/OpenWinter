@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using OpenWinter.Game.Capabilities;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
@@ -6,12 +7,16 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>One line of a breakdown: an English key, the 3.5 bonus type ("" where there is none), what it says and what it adds here.</summary>
-public sealed record StatPart(string Source, string Type, int Value, int Counted, bool Overridden = false, double Seconds = -1, uint Item = GameObject.InvalidId, int Spell = -1);
+public sealed record StatPart([property: JsonPropertyName("source")] string Source, [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("value")] int Value, [property: JsonPropertyName("counted")] int Counted, [property: JsonPropertyName("overridden")] bool Overridden = false,
+    [property: JsonPropertyName("seconds")] double Seconds = -1, [property: JsonPropertyName("item")] uint Item = GameObject.InvalidId, [property: JsonPropertyName("spell")] int Spell = -1);
 
 public sealed record StatTotal(string Stat, int Total, IReadOnlyList<StatPart> Parts, bool Pnp);
 
 /// <summary>The d20 a check needs (2–20 on the die; 21 for only a natural 20 that does not succeed) and the chance of success, 0–1.</summary>
-public sealed record CheckOdds(string Action, int Bonus, int Against, int Need, double Chance, int Concealment = 0, bool Pnp = false);
+public sealed record CheckOdds([property: JsonPropertyName("action")] string Action, [property: JsonPropertyName("bonus")] int Bonus,
+    [property: JsonPropertyName("against")] int Against, [property: JsonPropertyName("need")] int Need, [property: JsonPropertyName("chance")] double Chance,
+    [property: JsonPropertyName("concealment")] int Concealment = 0, [property: JsonPropertyName("pnp")] bool Pnp = false);
 
 /// <summary>
 /// Request 744 (the interface): what a total is made of, the odds of a check, and what is left of a turn. Every number comes from the

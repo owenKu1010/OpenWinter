@@ -248,6 +248,8 @@ public static partial class ForkPlanes
     {
         if (Info(w, plane).Kind == PlaneKind.Transitive) return false;
         if (c.AssociateType == AssociateService.Summoned && !c.Locals.Strings.ContainsKey(HomeLocal)) return true;
+        // request 780: a template that gives the extraplanar subtype: not at home on the Material Plane
+        if (c.Locals.Strings.ContainsKey(ForkTemplates.ListLocal) && string.Equals(Name(plane) ?? Material, Material, StringComparison.OrdinalIgnoreCase) && ForkTemplates.AddsSubtype(w, c, "Extraplanar")) return true;
         return !HomeOf(w, c).Equals(Name(plane) ?? Material, StringComparison.OrdinalIgnoreCase);
     }
 }

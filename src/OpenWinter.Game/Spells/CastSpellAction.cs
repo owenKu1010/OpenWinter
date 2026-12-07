@@ -713,7 +713,7 @@ public sealed partial class CastSpellAction : GameAction
             CastItem = IsItem ? ItemId : GameObject.InvalidId,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
-            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
+            ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets ?? Rules.ForkCastTargets.TakePicked(world, owner, Spell)),
         };
         if (!Fake && !IsItem && !IsPower && _slot != null && FeatId < 0 && owner is Creature overcomer)
             _info.IgnoreResist = Rules.ForkMetaMagic.TakeIgnoreResist(world, overcomer);   // request 768 (1)
@@ -855,7 +855,7 @@ public sealed partial class CastSpellAction : GameAction
             // Native feedback raises the DC by four near an enemy unless Combat Casting is owned.
             if (book) { if (combatCasting) dc -= 4; }
             else if (!combatCasting && enemyNear) dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
-            if (!CreatureRules.SkillCheck(world, caster, SkillConcentration, dc))
+            if (!ForkMelodicCasting.Check(world, caster, dc))
                 return Lose(world, owner, "defensive-casting");
             if (caster.HasPlayer) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
         }
@@ -865,7 +865,7 @@ public sealed partial class CastSpellAction : GameAction
         // and a UseConcentration 0 spell always).
         if (!Fake && !IsItem && owner is Creature tangled && SpellTable.UsesConcentration(world, Spell)
             && (EffectQueries.Has(tangled, NwRules.EffectEntangle) || NetWeapon.Hampers(world, tangled))
-            && !CreatureRules.SkillCheck(world, tangled, SkillConcentration, EntangledConcentrationDC))
+            && !ForkMelodicCasting.Check(world, tangled, EntangledConcentrationDC))
             return Lose(world, owner, "entangled");
         if (!Fake && owner is Creature c && UsesSlot && FailureRoll(world, c))
             return Lose(world, owner, "failure");
@@ -1249,7 +1249,7 @@ public sealed partial class CastSpellAction : GameAction
         foreach (int damage in hits)
         {
             int dc = Math.Max(1, Ruleset.Int(world, "CONCENTRATION_BASE_DC", 10) + damage + level);
-            if (!CreatureRules.SkillCheck(world, c, SkillConcentration, dc)) { _failedCheck = true; return false; }
+            if (!ForkMelodicCasting.Check(world, c, dc)) { _failedCheck = true; return false; }
         }
         return true;
     }

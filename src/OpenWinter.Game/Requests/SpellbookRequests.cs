@@ -737,7 +737,7 @@ public static partial class SpellbookRequests
     }
 
     /// <summary>The ability a class casts with (its bonus slots' for an archivist is Wisdom); PRC's classes leave the 2da column empty.</summary>
-    static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
+    internal static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
         if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
@@ -1087,6 +1087,9 @@ public static partial class SpellbookRequests
             canCast = CreatureRules.HasFeat(w, c, ClassPanels.FeatCastStolen, ignoreUses: true),
             spells = held.Select(h => new { id = h.Id, sub = h.Sub, spell = h.Spell, level = h.Level, casterLevel = h.CasterLevel, sla = h.Sla, left = Math.Max(0, (int)Math.Ceiling(h.End - w.Time)) }).ToArray(),
         };
+        // Request 773: a spell with sub-spells is picked as one of them, so the client needs them too.
+        foreach (int s in used.ToList())
+            foreach (int part in Spells.SpellSlots.SubSpells(w, s)) used.Add(part);
         return new
         {
             classes,
@@ -1120,6 +1123,8 @@ public static partial class SpellbookRequests
                 // Bit flags from spells.2da TargetType: 1 self, 2 creature, 4 area/ground, 8 item, 16 door, 32 placeable, 64 trigger.
                 targetType = Convert.ToInt32(spells.Get(spell, "TargetType") is { Length: > 2 } hex && hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? hex[2..] : "0", 16),
                 hostile = SpellTable.Hostile(w, spell),
+                subs = Spells.SpellSlots.SubSpells(w, spell),
+                master = Spells.SpellSlots.MasterOf(w, spell),
             }).ToArray(),
         };
     }

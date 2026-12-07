@@ -272,7 +272,9 @@ public partial class SpellbookPanel : UiTheme.Window
             var meta = new SpellMeta(id, NwnText.Strip(S(i, "name")), S(i, "icon"), S(i, "range"), S(i, "school"), S(i, "components"),
                 I(i, "innate", -1), I(i, "metamagic"), I(i, "targetType"), i.TryGetProperty("hostile", out var h) && h.ValueKind == JsonValueKind.True);
             _info[id] = meta;
-            Casting.Info[id] = new SpellInfo(id, meta.Name, meta.Icon, meta.TargetType, meta.Hostile);
+            Casting.Info[id] = new SpellInfo(id, meta.Name, meta.Icon, meta.TargetType, meta.Hostile,
+                i.TryGetProperty("subs", out var sb) && sb.ValueKind == JsonValueKind.Array ? sb.EnumerateArray().Select(x => x.GetInt32()).ToArray() : null,
+                I(i, "master", -1));
         }
         _stolen = d.TryGetProperty("stolen", out var st) && st.ValueKind == JsonValueKind.Object && st.TryGetProperty("spells", out var ss) && ss.ValueKind == JsonValueKind.Array
             ? ss.EnumerateArray().ToList() : new();
@@ -501,6 +503,15 @@ public partial class SpellbookPanel : UiTheme.Window
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Augment +{0}", augment), Palette.TextSecondary,
                 tooltip: UiLanguage.T("Extra power points put into each power: only whole steps the power allows, and never more than your manifester level.")));
             AugmentButton("+", augment + 1, true);
+            // request 781 item 1: some powers have a second augmentation of their own (fork_powers Augment2).
+            if (HasSecondAugment(cls))
+            {
+                int second = I(psi, "augment2");
+                AugmentButton("−", second - 1, second > 0, "second");
+                _classInfo.AddChild(Chip.Create(UiLanguage.F("Second augment +{0}", second), Palette.TextSecondary,
+                    tooltip: UiLanguage.T("Extra power points for the second augmentation a few powers have, counted in that power's own steps.")));
+                AugmentButton("+", second + 1, true, "second");
+            }
         }
         else
         {
@@ -880,11 +891,40 @@ public partial class SpellbookPanel : UiTheme.Window
 
     bool LevelShown(JsonElement l) => _levelFilter < 0 || I(l, "level") == _levelFilter;
 
-    void AugmentButton(string text, int points, bool enabled)
+    void AugmentButton(string text, int value, bool enabled, string field = "points")
     {
         var button = new Button { Text = text, Disabled = !enabled, CustomMinimumSize = new Vector2(28, 0) };
-        button.Pressed += () => Session.Request("psi-augment", new { points });
+        button.Pressed += () => Session.Request("psi-augment", new Dictionary<string, int> { [field] = value });
         _classInfo.AddChild(button);
+    }
+
+    static bool HasSecondAugment(JsonElement cls) =>
+        cls.TryGetProperty("levels", out var levels) && levels.EnumerateArray().Any(l => l.TryGetProperty("spells", out var spells)
+            && spells.EnumerateArray().Any(s => s.TryGetProperty("augment2", out var a) && a.ValueKind == JsonValueKind.Number && a.GetInt32() > 0));
+
+    /// <summary>Request 781 item 1: a drop-down for each power that is manifested one way or another (psi-choice).</summary>
+    void RenderPsiChoices(List<JsonElement> spells)
+    {
+        var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("h_separation", 12);
+        row.AddThemeConstantOverride("v_separation", 4);
+        foreach (var s in spells)
+        {
+            if (!s.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0) continue;
+            int spell = I(s, "spell"), picked = I(s, "choice");
+            var values = choices.EnumerateArray().Select(c => I(c, "value")).ToList();
+            var box = new HBoxContainer();
+            box.AddThemeConstantOverride("separation", 4);
+            box.AddChild(Ui.Text(_info.GetValueOrDefault(spell)?.Name ?? spell.ToString(), Ui.TextStyle.Caption, Palette.TextSecondary));
+            var option = new OptionButton { Name = $"PsiChoice_{spell}", FocusMode = FocusModeEnum.None };
+            foreach (var c in choices.EnumerateArray()) option.AddItem(S(c, "label"));
+            option.Selected = Math.Max(0, values.IndexOf(picked));
+            option.ItemSelected += i => Session.Request("psi-choice", new { spell, value = values[(int)i] });
+            box.AddChild(option);
+            row.AddChild(box);
+        }
+        if (row.GetChildCount() > 0) _list.AddChild(row);
+        else row.QueueFree();
     }
 
     void RenderCast(JsonElement cls, int classId, bool memorizes, List<JsonElement> levels)
@@ -933,6 +973,7 @@ public partial class SpellbookPanel : UiTheme.Window
                     : SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
                 flow.AddChild(tile);
             }
+            if (_psionic) RenderPsiChoices(spells);
         }
         var spontaneous = cls.TryGetProperty("spontaneous", out var sp) && sp.ValueKind == JsonValueKind.Array
             ? sp.EnumerateArray().ToList() : [];

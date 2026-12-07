@@ -564,7 +564,7 @@ public static class MundaneCraft
                 // mithral is made by ItemMithral, which charges the surcharge; it was paid inside the raw materials, so lend it first
                 int extra = ItemMaterials.Gold(w, item, material);
                 if (extra > 0) w.Inventory.ChangeGold(maker, extra);
-                if (!ItemMaterials.Make(w, maker, item, material)) { if (extra > 0) w.Inventory.ChangeGold(maker, -extra); w.Destroy(item); return false; }
+                if (!ItemMaterials.Make(w, maker, item, material, rolled: true)) { if (extra > 0) w.Inventory.ChangeGold(maker, -extra); w.Destroy(item); return false; }
             }
             else if (!ItemMaterials.Apply(w, item, material)) { w.Destroy(item); return false; }   // the gold was paid in the raw materials
         }

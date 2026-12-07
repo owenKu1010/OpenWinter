@@ -397,6 +397,10 @@ public partial class Main : Node3D
         var gazeSlot = new CenterContainer { Name = "GazeSlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -330, OffsetBottom = -290, MouseFilter = Control.MouseFilterEnum.Ignore };
         hud.AddChild(gazeSlot);
         gazeSlot.AddChild(new UI.GazeBar { Session = _session });
+        // request 780: buttons to hold back an aura that may be held back, above the gaze ones.
+        var auraSlot = new CenterContainer { Name = "AuraSlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -374, OffsetBottom = -334, MouseFilter = Control.MouseFilterEnum.Ignore };
+        hud.AddChild(auraSlot);
+        auraSlot.AddChild(new UI.AuraBar { Session = _session });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();

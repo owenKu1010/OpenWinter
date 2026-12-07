@@ -334,6 +334,9 @@ public sealed class LevelPlanView
     public int SpellSwapClass = -1;
     public List<(int Spell, int Level)> SwappableSpells = new();
     public Dictionary<int, List<int>> SwapChoices = new();
+    /// <summary>Request 774: a primary and a secondary mantle may trade places at this level (the ardent's 8th and 15th); feat ids.</summary>
+    public bool CanSwapMantles;
+    public List<int> MantlePrimary = new(), MantleSecondary = new();
     public int[] Abilities = Array.Empty<int>();
     public int Bab, Fortitude, Reflex, Will;
     public JsonElement? Auto;
@@ -372,7 +375,7 @@ public sealed class LevelPlanView
     }
 
     public bool HasLanguages => LanguageSlots > 0;
-    public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
+    public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells || CanSwapMantles;
     /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
     public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
         List<(string Slot, string Name)> Replaces, List<string> Excludes, string Restore = "", string Source = "")
@@ -503,6 +506,12 @@ public sealed class LevelPlanView
             v.SpellSwapClass = swap.GetProperty("class").GetInt32();
             foreach (var k in swap.GetProperty("known").EnumerateArray()) v.SwappableSpells.Add((k.GetProperty("spell").GetInt32(), k.GetProperty("level").GetInt32()));
             foreach (var kv in swap.GetProperty("choices").EnumerateObject()) v.SwapChoices[int.Parse(kv.Name)] = Ints(kv.Value);
+        }
+        if (p.TryGetProperty("mantleSwap", out var mantles) && mantles.ValueKind == JsonValueKind.Object)
+        {
+            v.CanSwapMantles = true;
+            v.MantlePrimary = Ints(mantles.GetProperty("primary"));
+            v.MantleSecondary = Ints(mantles.GetProperty("secondary"));
         }
         foreach (var s in p.GetProperty("spells").EnumerateArray())
         {

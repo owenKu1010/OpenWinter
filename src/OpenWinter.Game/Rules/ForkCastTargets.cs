@@ -53,6 +53,30 @@ public static class ForkCastTargets
             .Select(t => uint.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint u) ? u : GameObject.InvalidId).ToList();
     }
 
+    /// <summary>Local string on a player: the targets picked while using a feat, waiting for the ray spell the feat leads to.</summary>
+    public const string LocalPicked = "OW_FEAT_TARGETS";
+
+    /// <summary>
+    /// Request 781 (4): "use-feat" with targets. A psionic power's feat casts a spell whose script orders the power itself, so
+    /// the list waits for the first cast of a spell in fork_rays.2da. Null or empty: forget any list still waiting.
+    /// </summary>
+    public static void Picked(GameObject caster, IReadOnlyList<uint>? ids)
+    {
+        if (ids is not { Count: > 0 }) caster.Locals.Strings.Remove(LocalPicked);
+        else caster.Locals.Strings[LocalPicked] = string.Join("|", ids.Take(Max).Select(i => i.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>The waiting list, taken when this cast is one of a spell in fork_rays.2da; else null.</summary>
+    public static List<uint>? TakePicked(World w, GameObject caster, int spell)
+    {
+        if (!caster.Locals.Strings.TryGetValue(LocalPicked, out var text)) return null;
+        var rays = w.Resources.TwoDA("fork_rays");
+        if (!Enumerable.Range(0, rays.RowCount).Any(r => rays.GetInt(r, "Spell", -1) == spell)) return null;
+        caster.Locals.Strings.Remove(LocalPicked);
+        return text.Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => uint.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint u) ? u : GameObject.InvalidId).ToList();
+    }
+
     /// <summary>
     /// The target the cast's n-th extra ray or secondary target goes to (n from 0). InvalidId when the cast carries no
     /// list (the script picks as before); else the listed one, or the cast's first target when the list has no n-th,

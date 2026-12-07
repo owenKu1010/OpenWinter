@@ -160,7 +160,8 @@ public sealed partial class CombatSystem
             if (!GrappleRowApplies(t, i, c, foe, out int times)) continue;
             m += times * (t.GetInt(i, "Check", 0) + (escaping ? t.GetInt(i, "Escape", 0) : 0) + (resisting ? t.GetInt(i, "Resist", 0) : 0));
         }
-        if (_grapples.TryGetValue(c.Id, out var g) && g.Grab is { } grab && g.Partners.Count > 0) m += grab.Bonus - HoldPenalty(c, grab);
+        if (_grapples.TryGetValue(c.Id, out var g) && g.Grab is { } grab && g.Partners.Count > 0)
+            m += grab.Bonus + locals.GetValueOrDefault(OpenWinter.Game.Rules.ForkTemplates.GrabBonusLocal) - HoldPenalty(c, grab);   // the template's GrabBonus: only in a grab it began
         return m;
     }
 
@@ -579,7 +580,7 @@ public sealed partial class CombatSystem
     {
         if (Creature is not { } r) return null;
         var (main, _, natural) = r.Weapons(c);
-        if (main != null && (NaturalWeapons.Is(main) || ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light && !r.Stats(main).Ranged)) return main;
+        if (main != null && (NaturalWeapons.Is(main) || (ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light || OpenWinter.Game.Rules.ForkRelicEffects.LightInGrapple(_world, c, main)) && !r.Stats(main).Ranged)) return main;
         // A race's or a script's natural weapon, which holds no slot, is one too.
         return natural.FirstOrDefault() ?? (main == null && NaturalWeapons.Items(_world, c) is [var own, ..] ? own.Item : null);
     }

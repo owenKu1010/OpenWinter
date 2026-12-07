@@ -10,6 +10,10 @@ public partial class Main
     {
         System.IO.Directory.CreateDirectory(dir);
         await Wait(1.5);
+        // The entering notices (pack, handbook, class abilities, PRC options…) would cover the sheet and block its tooltips.
+        await Wait(3.0);
+        foreach (var notice in GetTree().Root.FindChildren("*Notice*", "", true, false)) notice.QueueFree();
+        await Wait(0.3);
         Character.Toggle();
         await Wait(1.2);
         await Shot(dir, "30_sheet_skills");

@@ -21,7 +21,8 @@ public static class PsionicItemMaking
 {
     public enum Kind { Stone, Dorje, Tattoo, Seal }
     // Psionic seal (灵印; Lords of Madness): a power of up to 3rd level in a mark, used once; level × manifester level × 50 gp, manifester level 7. Done as a
-    // thing carried and used like a tattoo, or cut on a door or chest close by (ForkPsiSeal, request 676); spells put in a seal are not done.
+    // thing carried and used like a tattoo, or cut on a door or chest close by (ForkPsiSeal, request 676); a seal also takes a spell of up to 3rd level the maker can cast,
+    // at the lowest caster level that casts it, and that casting is used up as the work begins.
     public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo", "ZH_CraftPsionicSeal"];
     static readonly int[] MinManifester = [1, 5, 3, 7], PerLevel = [25, 750, 50, 50];
     public const int DorjeCharges = 50, TattooMaxLevel = 3;
@@ -34,7 +35,12 @@ public static class PsionicItemMaking
     public static List<GameObject> SealTargets(World w, Creature maker) =>
         maker.Area == null ? [] : maker.Area.Objects.Where(o => !o.IsDestroyed && (o is Door || o is Placeable && w.Inventory.HasInventory(o)) && Near(maker, o)).ToList();
 
-    public sealed record Power(int Spell, int Level, int Class, int ManifesterLevel);
+    public sealed record Power(int Spell, int Level, int Class, int ManifesterLevel, bool IsSpell = false);
+
+    /// <summary>The spells the maker could cut into a seal now.</summary>
+    public static List<Power> SealSpells(World w, Creature maker) =>
+        !ForkPsionics.On(w) ? [] : StaffMaking.Candidates(w, maker).Where(c => c.Level is >= 0 and <= TattooMaxLevel)
+            .Select(c => new Power(c.Spell, c.Level, -1, c.MinCasterLevel, true)).ToList();
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int ManifesterLevel, List<string> Problems);
 
@@ -72,16 +78,19 @@ public static class PsionicItemMaking
         var why = new List<string>();
         if (!ForkPsionics.On(w)) { why.Add("Psionics isn't in play."); return new Plan(0, 0, 0, 0, 0, why); }
         if (spell < 0) { why.Add("Choose the power to put in."); return new Plan(0, 0, 0, 0, 0, why); }
-        var p = Known(w, maker).FirstOrDefault(x => x.Spell == spell);
+        var p = Known(w, maker).FirstOrDefault(x => x.Spell == spell) ?? (kind == Kind.Seal ? SealSpells(w, maker).FirstOrDefault(x => x.Spell == spell) : null);
         if (p == null) { why.Add("You don't know this power."); return new Plan(0, 0, 0, 0, 0, why); }
         int ml = p.ManifesterLevel;
-        decimal market = p.Level * ml * PerLevel[(int)kind];
+        decimal market = (p.IsSpell && p.Level == 0 ? 0.5m : p.Level) * ml * PerLevel[(int)kind];
         var (cg, cx) = ItemCreation.Components(w, spell);
         int mult = kind == Kind.Dorje ? DorjeCharges : 1;
         var q = ItemCrafting.Cost(market, s, cx * mult, oneDay: kind == Kind.Tattoo);
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + cg * mult });
         if (s.NeedFeat && !HasFeat(w, maker, kind)) why.Add("You don't have the feat to make this.");
-        if (s.NeedCasterLevel && ml < MinManifester[(int)kind]) why.Add($"This needs manifester level {MinManifester[(int)kind]}.");
+        // a spell in a seal: the maker's own level has to reach the feat's, and the feat wants a psionic ability
+        if (s.NeedCasterLevel && (p.IsSpell ? ItemEnchanting.MakerCasterLevel(w, maker) : ml) < MinManifester[(int)kind])
+            why.Add(p.IsSpell ? $"This needs caster level {MinManifester[(int)kind]}." : $"This needs manifester level {MinManifester[(int)kind]}.");
+        if (p.IsSpell && s.NeedFeat && !ForkPsionics.ClassesOf(w, maker).Any()) why.Add("This needs a psionic ability.");
         if (kind == Kind.Tattoo)
         {
             if (p.Level > TattooMaxLevel) why.Add($"A tattoo holds a power of level {TattooMaxLevel} at most.");
@@ -90,7 +99,7 @@ public static class PsionicItemMaking
         if (kind == Kind.Seal && p.Level > TattooMaxLevel) why.Add($"A seal holds a power of level {TattooMaxLevel} at most.");
         if (ItemCreation.SpellRow(w, spell, ml) < 0) why.Add("This power can't be put into that item.");
         // the power's own points: a dorje takes them each day of the work, a stone, tattoo or seal once
-        int points = ForkPsionics.BaseCost(w, spell, p.Level);
+        int points = p.IsSpell ? 0 : ForkPsionics.BaseCost(w, spell, p.Level);
         if (ForkPsionics.PointsLeft(w, maker) < points) why.Add($"You need {points} power points today.");
         if (target != 0)
         {
@@ -106,8 +115,9 @@ public static class PsionicItemMaking
     {
         var plan = Evaluate(w, maker, kind, spell, target);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
-        var today = ItemCreationJobs.PowerGroups([[spell]]);
-        if (!w.System<ItemCreationJobs>().CastDay(maker, today)) { w.Output?.SendMessage(maker, "You don't have the power points for it today."); return false; }
+        bool cast = kind == Kind.Seal && Known(w, maker).All(x => x.Spell != spell);
+        var today = cast ? spell.ToString() : ItemCreationJobs.PowerGroups([[spell]]);
+        if (!w.System<ItemCreationJobs>().CastDay(maker, today)) { w.Output?.SendMessage(maker, cast ? "That spell isn't at hand." : "You don't have the power points for it today."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
         var job = new ItemCreationJobs.Job

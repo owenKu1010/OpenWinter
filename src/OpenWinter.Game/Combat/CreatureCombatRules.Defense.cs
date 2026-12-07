@@ -154,7 +154,7 @@ public sealed partial class CreatureCombatRules
         if ((s.Creature || s.Unarmed) && c.Locals.Ints.GetValueOrDefault(NaturalCritLocal) is > 1 and var natural)
             s = s with { CritThreat = Math.Max(s.CritThreat, 21 - Math.Min(natural, 20)), CritMult = Math.Max(s.CritMult, c.Locals.Ints.GetValueOrDefault(NaturalCritMultLocal)) };
         int range = s.CritThreat;
-        bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
+        bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen) || Rules.ForkRelicEffects.Keen(_w, a);   // request 598
         // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
         keen |= a.Ranged && !a.Thrown && ForkClassRules.Pnp(_w) && Props(a.Ammo).Any(p => p.Type == CombatK.IpKeen);
         bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical)

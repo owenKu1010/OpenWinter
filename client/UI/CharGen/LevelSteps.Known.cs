@@ -65,6 +65,7 @@ public sealed partial class LevelSteps
         box.AddChild(banner);
 
         if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
+        if (plan.CanSwapMantles) box.AddChild(MantleSwapRow(plan, ch));
 
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);

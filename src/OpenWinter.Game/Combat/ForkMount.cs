@@ -78,13 +78,18 @@ public sealed class ForkMountSystem : IWorldSystem
         return Mounted;
     }
 
+    /// <summary>How far above its foe a creature must stand for higher ground, in metres: a steep step or slope (request 777).</summary>
+    public const float HigherBy = 0.75f;
+
     /// <summary>
-    /// A rider's melee attack on a creature on foot smaller than its mount: +1 for higher ground (PHB p.157 "Mounted
-    /// Combat"; tabletop rules).
+    /// +1 on a melee attack from higher ground (PHB p.151 table 8-5; tabletop rules): the attacker stands at least
+    /// <see cref="HigherBy"/> above its foe (neither flying), or it rides and its foe is on foot and smaller than the mount
+    /// (PHB p.157 "Mounted Combat"). The two do not add up.
     /// </summary>
     public static int HigherGround(World w, AttackContext a)
     {
         if (a.Ranged || a.Target is not Creature t || !ForkClassRules.Pnp(w)) return 0;
+        if (a.Attacker.Position.Z - t.Position.Z >= HigherBy && !CreatureRules.IsFlying(a.Attacker) && !CreatureRules.IsFlying(t)) return 1;
         if (w.Systems.OfType<ForkMountSystem>().FirstOrDefault() is not { } mounts) return 0;
         return mounts.MountOf(a.Attacker) is { } mount && mount != a.Attacker && mounts.MountOf(t) == null && t.Size < mount.Size ? 1 : 0;
     }
