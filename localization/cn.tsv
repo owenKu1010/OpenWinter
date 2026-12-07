@@ -10917,3 +10917,14 @@ That doesn't suit this mount.	这匹坐骑不适用。
 A young animal wears no gear.	幼兽不能装备鞍具。
 That can't be done now.	现在做不到。
 This spell can't be made into an item.	这个法术不能做成物品。
+You can't build a boat while fighting.	战斗中不能造船。
+You already have that boat.	这种船你已经有一艘了。
+Not enough gold for the materials: a rowboat takes 16 gold, a launch 166.	材料费不够：划艇要16金币，小艇要166金币。
+The work failed and half the materials are ruined.	做坏了，损失一半材料。
+The work makes no headway; try again.	这次没有进展，再试一次。
+You have built a rowboat.	你造好了一艘划艇。
+You have built a launch.	你造好了一艘小艇。
+You put the boat away.	你把船收起来了。
+You have no boat. Build one first.	你还没有船，先造一艘。
+Your boat is launched: you can cross deep water in it.	船放好了：可以乘着它过深水。
+You can't put the boat away over deep water.	船还在深水上，靠岸才能收。
