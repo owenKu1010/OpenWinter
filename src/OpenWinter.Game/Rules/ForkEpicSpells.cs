@@ -52,7 +52,27 @@ public static class ForkEpicSpells
     public static bool Caster(World w, Creature c) => CreatureRules.HasFeat(w, c, Feat, ignoreUses: true);
 
     /// <summary>A row of epicspells.2da: the cast and research feats, the development DC and what it asks for.</summary>
-    public sealed record Spell(int Row, int Feat, int ResearchFeat, int RadialProperty, int Dc, int CastingXp, string School, int[] Seeds, int[] Requires);
+    public sealed record Spell(int Row, int Feat, int ResearchFeat, int RadialProperty, int Dc, int CastingXp, string School, int[] Seeds, int[] Requires)
+    {
+        /// <summary>What PRC8's table (and so its script) says where the book says otherwise.</summary>
+        public int ScriptDc { get; init; } = Dc;
+        public int ScriptXp { get; init; } = CastingXp;
+        /// <summary>d6 of backlash the book asks for and PRC8's script does not deal.</summary>
+        public int Backlash { get; init; }
+    }
+
+    /// <summary>
+    /// The ready-made spells whose numbers PRC8 changed, by epicspells.2da label: the book's Spellcraft DC, XP burnt at
+    /// casting and missing backlash (SRD epic spells; a null keeps the table's value).
+    /// </summary>
+    static readonly Dictionary<string, (int? Dc, int? Xp, int Backlash)> Book = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["DIREWIN"] = (319, 10000, 0), ["PESTIL"] = (104, 10000, 0), ["ET_FREE"] = (150, null, 0), ["RAINFIR"] = (50, 0, 0),
+        ["GR_SP_RE"] = (45, null, 0), ["ANBLAST"] = (50, null, 0), ["ANBLIZZ"] = (78, null, 0), ["ENSLAVE"] = (80, 2000, 2),
+        ["HELBALL"] = (90, null, 0), ["NAILSKY"] = (62, null, 0), ["SP_WORM"] = (45, null, 0), ["MASSPEN"] = (55, null, 0),
+        ["EP_RPLS"] = (52, null, 0), ["EP_SP_R"] = (68, 9500, 20), ["DRG_KNI"] = (38, null, 0), ["MORI"] = (86, null, 0),
+        ["RUIN"] = (27, 2000, 0), ["GR_RUIN"] = (null, 2000, 0), ["MUMDUST"] = (null, 2000, 0),
+    };
 
     public sealed record Seed(int Row, int Feat, int Dc);
 
@@ -71,8 +91,11 @@ public static class ForkEpicSpells
         if (feat <= 0 || dc <= 0) return null;
         int[] Numbers(string column, int count, int least) => Enumerable.Range(1, count)
             .Select(i => t.GetInt(row, column + i, -1)).Where(v => v >= least).ToArray();
-        return new Spell(row, feat, t.GetInt(row, "ResFeatID", -1), t.GetInt(row, "SpellFeatIPID", -1), dc, t.GetInt(row, "CastingXP", 0),
+        var spell = new Spell(row, feat, t.GetInt(row, "ResFeatID", -1), t.GetInt(row, "SpellFeatIPID", -1), dc, t.GetInt(row, "CastingXP", 0),
             t.Get(row, "School"), Numbers("PrereqSeed", 5, 0), Numbers("Prereq", 4, 1));
+        return Enabled(w) && Book.TryGetValue(t.Get(row, "LABEL"), out var b)
+            ? spell with { Dc = b.Dc ?? spell.Dc, CastingXp = b.Xp ?? spell.CastingXp, Backlash = b.Backlash }
+            : spell;
     }
 
     public static IEnumerable<Seed> Seeds(World w)
@@ -217,8 +240,13 @@ public static class ForkEpicSpells
             return true;
         }
         w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {s.Dc}.");
+        // The script takes the table's experience and no backlash: make up the difference with the book here.
+        if (s.CastingXp != s.ScriptXp && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0)
+            CreatureRules.SetXP(w, c, c.Experience - (s.CastingXp - s.ScriptXp));
+        if (s.Backlash > 0 && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_BACKLASH_DAMAGE") != 0)
+            HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, s.Backlash).Sum(_ => w.System<Combat.CombatSystem>().Dice.Roll(6)), 8);
         // The script rolls again (a 1 at worst) against a DC no higher than this one.
-        int lift = Math.Min(MaxSkillBonus, s.Dc - ranks - 1);
+        int lift = Math.Min(MaxSkillBonus, Math.Max(s.Dc, s.ScriptDc) - ranks - 1);
         if (lift > 0)
         {
             var k = Scripting.EffectConstants.Of(w);

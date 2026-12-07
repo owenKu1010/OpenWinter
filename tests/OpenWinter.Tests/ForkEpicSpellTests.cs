@@ -167,6 +167,24 @@ public class ForkEpicSpellTests
         Assert.False(ForkEpicCasting.Resolve(w, pc, d, pc));      // no slot left
     }
 
+    [DataFact]
+    public void ReadyMadeSpellsTakeTheBooksNumbers()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("epicbook");
+        source.Set(ResKey.Of(ForkEpicSpells.Table, ResType.TwoDA), Encoding.Latin1.GetBytes("""
+            2DA V2.0
+
+            LABEL SpellFeatID ResFeatID SpellFeatIPID DC CastingXP School
+            0 RUIN 30001 30002 1 29 0 T
+            """));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var ruin = ForkEpicSpells.Get(w, 0)!;
+        Assert.Equal((27, 2000, 29, 0), (ruin.Dc, ruin.CastingXp, ruin.ScriptDc, ruin.ScriptXp));
+        Assert.Equal(27 * 9000, ForkEpicSpells.GoldCost(w, ruin));
+    }
+
     [Fact]
     public void OwnSpellsAddSeedsThenFactorsThenMitigation()
     {
