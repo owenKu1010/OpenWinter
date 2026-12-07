@@ -876,7 +876,7 @@ public partial class EnchantWindow : Control
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (items.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no special item you can make."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (items.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no special item to make."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < items.Count; i++)
             {
                 int row = i;
@@ -899,12 +899,13 @@ public partial class EnchantWindow : Control
         var rings = d.GetProperty("rings").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("radius").GetInt32())).ToList();
         Frame(UiLanguage.T("Cut a rune circle"), "magic");
         _left.AddChild(BackButton());
+        _left.AddChild(Ui.Text(UiLanguage.T("Needs the Craft Rune Circle feat and caster level 5; some circles only their own people can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
         _left.AddChild(box);
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no rune circle you can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no rune circle to cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < rings.Count; i++)
             {
                 int row = i;
@@ -925,12 +926,13 @@ public partial class EnchantWindow : Control
         var glyphs = d.GetProperty("glyphs").EnumerateArray().Select(x => (x.GetProperty("key").GetString() ?? "", x.GetProperty("name").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Draw an aboleth glyph"), "magic");
         _left.AddChild(BackButton());
+        _left.AddChild(Ui.Text(UiLanguage.T("Needs: an aboleth, the Craft Aboleth Glyph feat, caster level 5."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
         _left.AddChild(box);
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (glyphs.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no glyph you can draw."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (glyphs.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no glyph to draw."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < glyphs.Count; i++)
             {
                 int row = i;
@@ -1066,6 +1068,7 @@ public partial class EnchantWindow : Control
     {
         _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
         _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
+        var basics = d.GetProperty("relics").EnumerateArray().Select(x => x.TryGetProperty("basic", out var b) ? string.Join(System.Environment.NewLine, b.EnumerateArray().Select(l => "· " + l.GetString())) : "").ToList();
         Frame(UiLanguage.T("Sanctify a relic"), "magic");
         _left.AddChild(BackButton());
         var box = Ui.VBox(Palette.Space1);
@@ -1080,6 +1083,7 @@ public partial class EnchantWindow : Control
                 var relic = _relics[i];
                 box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
+                if (_contSpell == row && basics[row].Length > 0) box.AddChild(Wrapped(UiLanguage.T("Base effect:") + System.Environment.NewLine + basics[row]));
                 if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
             }
         }

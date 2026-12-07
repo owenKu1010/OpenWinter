@@ -82,8 +82,6 @@ public static class SpecialItemMaking
         return !any;
     }
 
-    public static List<Recipe> Candidates(World w, Creature maker) => Recipes(w).Where(r => MayMake(w, maker, r)).ToList();
-
     /// <summary>Every feat of the recipe (<c>;</c> between them; numbers or feat.2da labels); none written = Craft Wondrous Item.</summary>
     static bool HasFeat(World w, Creature maker, Recipe rec)
     {
