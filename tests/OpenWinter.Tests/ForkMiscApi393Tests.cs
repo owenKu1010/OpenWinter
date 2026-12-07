@@ -463,6 +463,7 @@ public class ForkMiscApi393Tests
         Ask("cheat-spawn", new { resref = "nw_fm_bat01", hostile = true, count = 3 });
         Assert.Equal(before + 3, Count());
         var made = area.Objects.OfType<Creature>().Last(c => c != foe && c != s.Pc);
+        Assert.Equal(s.W.Factions.StandardFaction(0), made.Faction);   // hostile = STANDARD_FACTION_HOSTILE
         int level = made.TotalLevel;
         Ask("cheat-class", new { target = made.Id, @class = 4, levels = 2 });
         Assert.Equal(level + 2, made.TotalLevel);
