@@ -91,7 +91,7 @@ public static partial class ForkRods
 
     static void SpendCharges(World w, Item rod, int n)
     {
-        if (n <= 0) return;
+        if (n <= 0 || w.Inventory.Owner(rod) is Creature holder && ForkCheat.NoCost(holder)) return;
         int left = Charges(w, rod);
         int row = RowOf(rod);
         int max = row >= 0 ? w.Resources.TwoDA(Table).GetInt(row, "Uses", 10) : 10;

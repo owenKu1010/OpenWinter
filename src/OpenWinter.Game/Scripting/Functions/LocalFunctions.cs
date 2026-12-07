@@ -45,7 +45,12 @@ static class LocalFunctions
     static object? GetJson(Call c) =>
         NwnxPop(c, Nwnx.NwnxType.Json, out var n) ? n ?? JsonValue.Null : Vars(c, 0)?.Jsons.GetValue(c.S(1)) ?? JsonValue.Null;
 
-    [NwFunc("SetLocalInt")] static object? SetInt(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Int(c.I(2)))) return null; if (Vars(c, 0) is { } v) { v.Ints[c.S(1)] = c.I(2); v.Touch(c.S(1)); } return null; }
+    [NwFunc("SetLocalInt")] static object? SetInt(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Int(c.I(2)))) return null; if (Vars(c, 0) is { } v && !Unpaid(c)) { v.Ints[c.S(1)] = c.I(2); v.Touch(c.S(1)); } return null; }
+    /// <summary>cheat-nocost: PRC8's scripts count their power points and epic slots down in these locals; a lower value is not taken.</summary>
+    static bool Unpaid(Call c) =>
+        c.S(1) is Rules.PrcPsionics.PointsLocal or Rules.ClassResources.EpicSlotsLocal && c.World.Get(c.O(0)) is Objects.Creature who
+        && Rules.ForkCheat.NoCost(who) && c.I(2) < who.Locals.Ints.GetValueOrDefault(c.S(1));
+
     [NwFunc("SetLocalFloat")] static object? SetFloat(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Float(c.F(2)))) return null; if (Vars(c, 0) is { } v) { v.Floats[c.S(1)] = c.F(2) == 0 ? 0f : c.F(2); v.Touch(c.S(1)); Rules.ForkHeight.LocalChanged(c.World, c.Obj(0), c.S(1)); } return null; } // -0 reads back as 0
     [NwFunc("SetLocalString")] static object? SetString(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.String(c.S(2)))) return null; if (Vars(c, 0) is { } v) { v.Strings[c.S(1)] = c.S(2); v.Touch(c.S(1)); Rules.ForkHeight.LocalChanged(c.World, c.Obj(0), c.S(1)); } return null; }
     [NwFunc("SetLocalObject")] static object? SetObject(Call c) { if (NwnxPush(c, Nwnx.NwnxValue.Object(c.O(2)))) return null; if (Vars(c, 0) is { } v) { v.Objects[c.S(1)] = c.O(2); v.Touch(c.S(1)); } return null; }

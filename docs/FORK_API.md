@@ -22,6 +22,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 519 | 需求 687 补三（作弊台零消耗）：请求 `cheat-nocost {target?,on?}`，生物整数 `OW_CHEAT_NOCOST`。开着时法术位、灵能点（含 PRC8 的 `PRC_PowerPoints`）、专长与歌曲等每日次数、招式、传奇法术位、道具充能与次数、施法的材料与金币经验都不扣。 |
 | 518 | 需求 697（传古个人代价，《传古武器》第 1、4 章）：自制传古物品的代价永久记在角色身上（`OW_LEGCOST_*`），扣攻击、豁免、技能、生命上限、法术位、施法者等级、显能者等级、灵能点、技能点；到级且做过那一阶仪式就付，付不出则传古能力停在那一级；放弃或物品被毁整笔归还。只给 C# 接口 `ForkLegacyCost`，不加脚本函数和请求。 |
 | 517 | 需求 694（传古物品能力，《传古武器》）：引擎知道一件传古物品有哪些能力（表 `fork_legacy_item` 或物品本地 `OW_LEG_*`），类法术能力可启动、常驻能力自动套上、每日次数休息回满；传古斗士的次级／高级仪式免金币、替换能力、额外次数；`legacy-open` 加 `abilities`，新请求 `legacy-use`、`legacy-swap-list`、`legacy-swap`、`legacy-extra`；事件 `OW_ON_LEGACY`；七个传古专长（按专长 LABEL 认）与请求 `legacy-feat-pick`、`legacy-channel`、`legacy-master`、`legacy-transfer`。 |
 | 496 | 需求 624 第 2、5 项（启迪之魂、狱火术师；原生魔焰，系统 INVOCATIONS 开着才有）：①`fork_inv_dice` 表（Class From Every Dice Max）：不加魔焰师等级的职业按自己的等级加魔焰骰（如启迪之魂 2/4/6/8/10 级各＋1d6）。②`fork_inv_blast` 加可选列 `PerDie`（每骰加多少伤害）、`VsRace`（只对这个种族）、`VsEvil`（只对邪恶）、`Native`（1＝不必学会这个异变／塑形，职业给的）：心灵之焰、神圣魔焰可纯用数据写。③狱火魔焰：生物整数 `INV_HELLFIRE`（PRC8 自己的开关）不为 0，魔焰对每个命中目标再加 狱火术师等级×2d6 魔法伤害，每次射出花 1 点体质伤害（没有可给的就当普通魔焰）；`OW_INV_HELLSHIELD` 不为 0（3 级）：近战攻击它的生物挨一发狱火（反射 DC 10＋半角色等级＋魅力调整值减半，每次 1 点体质伤害）。④`OW_HellfireInfuse(生物, 种类)`（2 级，迅捷动作，每天魅力调整值次，至少 1，`OW_UNTIL_REST_HELLINFUSE` 计数）：下一次用物品施法套上强化(1)／扩大(2)／延长(3)／能量替换(10＋1 酸 2 冷 3 电 4 火 5 音)。 |
@@ -1365,6 +1366,7 @@
 | `cheat-log` | 无 | 只回 `cheat-result`（带日志；每条 `{n,target,key,before,after,beforeText,afterText}`，物品属性那类的两个 Text 是看得懂的属性文字） |
 | `cheat-restore` | `{target?}`（不给＝自己） | 立即得到休息完成的全部回复（生命、法术位、能力次数、灵能点、招式、魂能；并跑模块的休息脚本让 PRC8 的计数也回满），不耗时、不限地点；死亡时 reason=dead |
 | `cheat-clear` | `{target?}` | 清掉效果、疾病、毒、负向等级；休息也清不掉的（种族自带的永久超自然、unyielding）保留 |
+| `cheat-nocost` | `{target?,on?}` | 带 on：开／关这个生物的零消耗（记进作弊记录，可撤销），回 `cheat-result`；不带 on：回通知 `cheat-nocost {target,on}`。开着时不扣：法术位、已准备法术、类法术能力、灵能点、专长次数、歌曲池、招式、传奇法术位、道具充能／每日次数／消耗品、权杖能力、传古能力次数、施法的材料物品与金币经验（付不起也照放；器材和材料包仍要带着）。照收：制造与研发（造物、嫁接、研发传奇法术、传古仪式）、PRC8 脚本自己扣的经验／金币、PRC8 新法术书（NewSpellbook）的法术位 |
 | `cheat-cast` | `{spell,target?,pos?:{x,y,z},cl?}` | 玩家立刻、免费施放（会不会都行），对目标或地点（都不给＝自己）；cl 缺省＝人物等级，PRC8 法术也照（一轮内设 PRC_CASTERLEVEL_OVERRIDE） |
 | `cheat-learn` | `{target?,spell,class,forget?}` | 写进该生物那个职业的法术书／已知清单（环级照该职业）；记日志可还原；reason：no-class。PRC8 自己存在别处的清单（祈唤、言灵、招式）不在此列 |
 | `cheat-give` | `{target?,resref,count?}`（自己或队友，1–100） | 按蓝图给已鉴定的物品；不记日志 |
@@ -3223,6 +3225,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PSI_AUGMENT2` | 每次灵能第二种强化多花的点数 |
 | `OW_POWER_IMMUNE` | 生物整数 1＝对受异能抗力影响的灵能效果完全免疫，法术照常（需求 665，XPH，只 PnP） |
 | `OW_DISPEL_PSIONICS` | 生物整数＝检定加值（心灵术士杀手 10）：它自己每轮最多一次放解除灵能爆发（30 尺），有敌人身上带异能或范围内有敌人的异能区域时才放（需求 665，只 PnP） |
+| `OW_CHEAT_NOCOST` | 生物整数：作弊台零消耗打开（`cheat-nocost`，需求 687；引擎各扣除处看它） |
 | `OW_CHEAT_NOPREREQ` | 生物整数：作弊台 `flag:noprereq` 打开（升级时职业与专长先决不挡，需求 687，引擎写） |
 | `OW_CHOICE_` | 前缀：生物字符串 `OW_CHOICE_<Label>`＝`fork_choice` 已选的值 `"v,v"`（需求 654，引擎写） |
 | `OW_CHOICE_GAVE_` | 前缀：生物字符串，该项给出的专长（重选时撤掉用，引擎写） |

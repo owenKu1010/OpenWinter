@@ -235,7 +235,7 @@ public static class ForkEpicSpells
         int roll = !w.System<SkillSystem>().InCombat(c) && bonus + 10 >= s.Dc ? 10 : w.System<Combat.CombatSystem>().Dice.Roll(20);
         if (bonus + roll < s.Dc)
         {
-            Slots(c, left - 1);
+            if (!ForkCheat.NoCost(c)) Slots(c, left - 1);
             w.Output?.SendMessage(c, $"The epic spell fizzles: Spellcraft {bonus + roll} against {s.Dc}.");
             return true;
         }

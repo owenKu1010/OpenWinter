@@ -144,7 +144,7 @@ public static partial class LegacyAbilities
         if (ItemOf(w, c) is not { } item) return "You have no such legacy ability.";
         if (c.Locals.Ints.GetValueOrDefault(MasterUsed) > 0) return "You have used it up until you rest.";
         if (Slots(w, item).All(s => s.Level != c.TotalLevel + 1 || !RitualDone(w, c, Tier(s.Level)))) return "No ability waits one level ahead of you.";
-        c.Locals.Ints[MasterUsed] = 1;
+        if (!ForkCheat.NoCost(c)) c.Locals.Ints[MasterUsed] = 1;
         c.Locals.Floats[MasterUntil] = Now(w) + Hours(w, 1);
         Apply(w, c);
         w.After(Hours(w, 1) + 0.5f, () => Apply(w, c));
@@ -238,8 +238,8 @@ public static partial class LegacyAbilities
     static void Activated(World w, Creature c, Item item, Entry e, int meta)
     {
         TakeOver(w, c, item);
-        if ((meta & NwRules.MetaEmpower) != 0) Keep(item, EmpowerUsed + e.Index, item.Locals.Ints.GetValueOrDefault(EmpowerUsed + e.Index) + 1);
-        if ((meta & NwRules.MetaQuicken) != 0) Keep(item, QuickenUsed + e.Index, item.Locals.Ints.GetValueOrDefault(QuickenUsed + e.Index) + 1);
+        if ((meta & NwRules.MetaEmpower) != 0 && !ForkCheat.NoCost(c)) Keep(item, EmpowerUsed + e.Index, item.Locals.Ints.GetValueOrDefault(EmpowerUsed + e.Index) + 1);
+        if ((meta & NwRules.MetaQuicken) != 0 && !ForkCheat.NoCost(c)) Keep(item, QuickenUsed + e.Index, item.Locals.Ints.GetValueOrDefault(QuickenUsed + e.Index) + 1);
         if (e.Max > 0 && Picked(w, c, item, CurativePick, e.Index) && HasLegacyFeat(w, c, LabelCurative))
             HitPoints.Heal(w, c, Tier(e.Level) switch { 1 => 5, 2 => 10, _ => 25 });
         if (e.Level > c.TotalLevel && MasterActive(w, c) && e.Max > 0 && e.Left <= 1) EndMaster(w, c);

@@ -152,6 +152,7 @@ public static partial class ForkRods
 
     static void Spend(World w, Item rod, string power)
     {
+        if (w.Inventory.Owner(rod) is Creature holder && ForkCheat.NoCost(holder)) return;
         rod.Locals.Ints[DayLocal + power] = (int)w.Clock.DayNumber;
         rod.Locals.Touch(DayLocal + power);
     }

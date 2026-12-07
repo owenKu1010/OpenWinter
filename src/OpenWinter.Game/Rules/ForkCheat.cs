@@ -17,6 +17,13 @@ public static class ForkCheat
     public const string LogLocal = "OW_CHEAT_LOG";
     /// <summary>A creature int set by the cheat key flag:noprereq: class and feat prerequisites do not hold it back at level-up.</summary>
     public const string NoPrereqLocal = "OW_CHEAT_NOPREREQ";
+    /// <summary>
+    /// A creature int set by the cheat key flag:nocost (cheat-nocost, request 687): nothing it does is paid for - spell slots, power
+    /// points, daily uses, maneuvers, epic slots, charges, material components, gold and XP of a cast. Each place that takes one asks <see cref="NoCost"/>.
+    /// </summary>
+    public const string NoCostLocal = "OW_CHEAT_NOCOST";
+
+    public static bool NoCost(Creature c) => c.Locals.Ints.Count != 0 && c.Locals.Ints.GetValueOrDefault(NoCostLocal) != 0;
     static readonly JsonSerializerOptions Whole = new() { IncludeFields = true };
     public static readonly string[] Flags = ["plot", "immortal", "droppable", "cursed", "stolen", "pickpocketable"];
 
@@ -53,6 +60,7 @@ public static class ForkCheat
             if (key == "ge") return c.GoodEvil.ToString();
             if (key == "hp") return c.CurrentHitPoints.ToString();
             if (key == "flag:noprereq") return c.Locals.Ints.GetValueOrDefault(NoPrereqLocal) != 0 ? "1" : "0";
+            if (key == "flag:nocost") return NoCost(c) ? "1" : "0";
             if (key.StartsWith("ability:") && int.TryParse(key[8..], out int ab) && ab is >= 0 and < 6) return c.Abilities[ab].ToString();
             if (key.StartsWith("know:")) return Knowing(key) is var (system, id, _) && ForkCheatSystems.Catalog(w, system).Any(x => x.Id == id) ? ForkCheatSystems.Has(w, c, system, id) ? "1" : "0" : null;
             if (Known(c, key) is var (book, learnt) && book != null) return book.KnownSpells.Any(l => l.Contains(learnt)) ? "1" : "0";
@@ -107,6 +115,10 @@ public static class ForkCheat
             {
                 case "xp": if (n < 0) return false; CreatureRules.SetXP(w, c, n); w.MarkChanged(c); return true;
                 case "hp": if (n < 1 || n > c.MaxHitPoints && n > c.CurrentHitPoints || c.IsDead) return false; c.CurrentHitPoints = n; w.MarkChanged(c); return true;
+                case "flag:nocost":
+                    if (flag) c.Locals.Ints[NoCostLocal] = 1; else c.Locals.Ints.Remove(NoCostLocal);
+                    c.Locals.Touch(NoCostLocal);
+                    return true;
                 case "flag:noprereq":
                     if (flag) c.Locals.Ints[NoPrereqLocal] = 1; else c.Locals.Ints.Remove(NoPrereqLocal);
                     c.Locals.Touch(NoPrereqLocal);

@@ -59,6 +59,8 @@ public sealed partial class InventorySystem
         bool singleUse = prop.CostTable == 3 && prop.CostTableValue == 1;
         int maxPerDay = MaxUsesPerDay(prop);
         if (maxPerDay > 0 && prop.UsesPerDay > maxPerDay) { prop.UsesPerDay = maxPerDay; Changed(item); } // 255 = never used yet
+        // cheat-nocost: nothing of the item is used up (charges, uses a day, one of a stack)
+        if (decrement && user is Creature unpaid && OpenWinter.Game.Rules.ForkCheat.NoCost(unpaid)) decrement = false;
         if (decrement)
         {
             if (perUse > 0 && item.Charges < perUse) return false;

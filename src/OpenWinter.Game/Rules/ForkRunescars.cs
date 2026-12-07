@@ -149,12 +149,13 @@ public static class ForkRunescars
         var error = Check(w, c, place, spell, casterLevel);
         if (error != Error.None) return error;
         int tier = TierOf(w, spell), gold = GoldCost(tier, casterLevel), xp = XpCost(tier, casterLevel);
-        if (!w.Inventory.ChangeGold(c, -gold)) return Error.Gold;
-        if (xp > 0) CreatureRules.SetXP(w, c, c.Experience - xp);
+        bool unpaid = ForkCheat.NoCost(c);
+        if (!unpaid && !w.Inventory.ChangeGold(c, -gold)) return Error.Gold;
+        if (!unpaid && xp > 0) CreatureRules.SetXP(w, c, c.Experience - xp);
         if (w.AllObjects.OfType<Creature>().Count(p => p is { IsPC: true, HasPlayer: true }) <= 1) w.Clock.AddHours(1);
         Set(c, ScarLocal + place, spell + 1);
         Set(c, ScarLevelLocal + place, casterLevel);
-        Set(c, UsedLocal + tier, c.Locals.Ints.GetValueOrDefault(UsedLocal + tier) + 1);
+        if (!unpaid) Set(c, UsedLocal + tier, c.Locals.Ints.GetValueOrDefault(UsedLocal + tier) + 1);
         var k = Scripting.EffectConstants.Of(w);
         var pain = new Scripting.Effect { Type = k.Damage, Creator = c.Id };
         var dice = w.System<Combat.CombatSystem>().Dice;

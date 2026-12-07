@@ -532,7 +532,7 @@ public sealed partial class CastSpellAction : GameAction
             LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
             if (LongLeft <= 0) return false;
             // A grappled caster can't begin it at all (request 144): StartCast refuses it, unspent.
-            if (owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, SpellLikeAbility || _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
+            if (!Free && owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, SpellLikeAbility || _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
             // The spell is committed from here: breaking off loses it.
             if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
             Spend(world, owner);
@@ -1070,7 +1070,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && owner is Creature committed)
             committed.LastCommittedCastClass = _slot?.Kind == SlotKind.Ability ? NwRules.ClassInvalid : _slot?.Class ?? -1;
         // A subscriber can keep the slot (NWNX_ON_DECREMENT_SPELL_COUNT): only a slot really spent is given back later.
-        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree
+        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree && !Rules.ForkCheat.NoCost(c)
             && (Fake || IsItem || FeatId >= 0 || !Rules.ForkRods.PayFromRod(world, c, _slot.Kind, _slot.SpellLevel))   // request 397: a Rod of Absorption pays
             && DecrementEvent(world, c);
         // Request 396: a power was paid for with points; nearby scripts (an aura that drains power points) hear of it.
@@ -1151,7 +1151,7 @@ public sealed partial class CastSpellAction : GameAction
     void ConcentrationCost(World world, Creature c)
     {
         int cls = c.LastCommittedCastClass;
-        if (cls < 0) return;
+        if (cls < 0 || Rules.ForkCheat.NoCost(c)) return;
         if (cls == NwRules.ClassInvalid)
         {
             if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) { ability.Ready = false; Rules.ForkSpellLikeTable.Spent(world, c, ability); }

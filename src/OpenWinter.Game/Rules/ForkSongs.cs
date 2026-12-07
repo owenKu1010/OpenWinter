@@ -148,6 +148,7 @@ public static class ForkSongs
     static bool Spend(World w, Creature c, string pool)
     {
         if (Uses(w, c, pool) <= 0) return false;
+        if (ForkCheat.NoCost(c)) return true;
         if (BardFeat(w, c, pool)) CreatureRules.AdjustFeatUses(w, c, NwRules.FeatBardSongs, -1);
         else c.Locals.Ints[UsedLocal + pool] = c.Locals.Ints.GetValueOrDefault(UsedLocal + pool) + 1;
         return true;
