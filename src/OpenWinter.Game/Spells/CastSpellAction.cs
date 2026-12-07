@@ -1043,6 +1043,8 @@ public sealed partial class CastSpellAction : GameAction
             var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
             // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
             if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast, FullRoundSpontaneous(world, joined))) return;
+            if (!IsPower && !Fake && !Cheat && caster is Creature hooked && cast.ClassType != NwRules.ClassInvalid && cast.CastItem == GameObject.InvalidId)   // request 740 (9)
+                Rules.ForkAfterCast.Begin(world, hooked, Spell, cast.SpellLevel >= 0 ? cast.SpellLevel : SpellTable.Innate(world, Spell), cast.ClassType, cast.Target, SpellTable.Hostile(world, Spell));
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower || copied != null);
             if (Themed(caster) is { } marked) Rules.ForkSpellThematics.Hit(world, marked, world.Get(Target), cast.TargetLocation);   // request 688
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again

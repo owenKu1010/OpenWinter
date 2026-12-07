@@ -320,6 +320,12 @@ int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallbac
 string OW_GetPickedKey(object oPlayer);
 int OW_GetPickedIndex(object oPlayer);
 
+// Use up a prepared spell (request 740): only classes that prepare, never a domain spell. nClass -1 any; nMax -1 up to 9. OW_SpendPrepared takes the lowest one in
+// the range and returns its level (-1 none). OW_SpendPreparedAsk lets the player pick and returns how many were offered (-1 could not ask); then sCallback runs with
+// OBJECT_SELF the player. Both leave on the creature the local ints OW_SPENT_LEVEL (-1 cancelled), OW_SPENT_SPELL (-1 a bare slot under 5e preparation) and OW_SPENT_CLASS.
+int OW_SpendPrepared(object oCreature, int nClass = -1, int nMin = 0, int nMax = -1);
+int OW_SpendPreparedAsk(object oPlayer, string sTitle, string sCallback, int nClass = -1, int nMin = 0, int nMax = -1);
+
 // Skill Mastery the player picks (request 605, fork_skillmastery): the server asks by itself; this opens the window again (1 opened) or counts the picks still owed.
 int OW_SkillMasteryAsk(object oPlayer);
 int OW_SkillMasteryOwed(object oCreature);
@@ -8978,5 +8984,27 @@ int OW_MakeSpellVessel(object oItem, object oMaker, int nCapacity)
     NWNXPushObject(oMaker);
     NWNXPushObject(oItem);
     NWNXCall("NWNX_OpenWinter", "MakeSpellVessel");
+    return NWNXPopInt();
+}
+
+int OW_SpendPrepared(object oCreature, int nClass = -1, int nMin = 0, int nMax = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nMin);
+    NWNXPushInt(nMax);
+    NWNXCall("NWNX_OpenWinter", "SpendPrepared");
+    return NWNXPopInt();
+}
+
+int OW_SpendPreparedAsk(object oPlayer, string sTitle, string sCallback, int nClass = -1, int nMin = 0, int nMax = -1)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nMin);
+    NWNXPushInt(nMax);
+    NWNXPushString(sTitle);
+    NWNXPushString(sCallback);
+    NWNXCall("NWNX_OpenWinter", "SpendPreparedAsk");
     return NWNXPopInt();
 }

@@ -50,6 +50,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
         Rules.ForkFallen.SpellLanded(_world, target, caster, spell);
         if (target is Door) _world.Events.Tried(target, _world.Get(caster), DoorAttempt.Spell, spell);   // 677 C: knock, dispel
+        Rules.ForkAfterCast.Landed(_world, target, caster, spell, harmful);   // request 740 (9)
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
 
