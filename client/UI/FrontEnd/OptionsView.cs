@@ -1040,7 +1040,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["hasteNoDoubleCast"] = g.HasteNoDoubleCast, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["itemNoStack"] = g.PnpItemNoStack, ["hasteNoDoubleCast"] = g.HasteNoDoubleCast, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack, ["prcSwitches"] = g.PrcSwitches, ["racialHitDice"] = g.RacialHitDice,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -1064,6 +1064,7 @@ public partial class OptionsView : VBoxContainer
             _work.Interface.LooseManeuverRecovery = Is("looseRecovery", _work.Interface.LooseManeuverRecovery);
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
+            g.PnpItemNoStack = Is("itemNoStack", g.PnpItemNoStack);
             g.HasteNoDoubleCast = Is("hasteNoDoubleCast", g.HasteNoDoubleCast);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
             int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test

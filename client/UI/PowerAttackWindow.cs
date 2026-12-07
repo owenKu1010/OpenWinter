@@ -45,8 +45,12 @@ public partial class PowerAttackWindow : Control
         return false;
     }
 
-    /// <summary>The step last set through PRC8's Power Attack (its window shows here instead).</summary>
-    public static int PrcStep;
+    /// <summary>The step last set through PRC8's Power Attack (its window shows here instead), kept for each character of a session.</summary>
+    public static int PrcStep(ClientSession session) => PrcSteps.GetOrCreateValue(session).GetValueOrDefault(session.ControlledId);
+
+    public static void SetPrcStep(ClientSession session, int step) => PrcSteps.GetOrCreateValue(session)[session.ControlledId] = step;
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientSession, Dictionary<uint, int>> PrcSteps = new();
 
     /// <summary>
     /// PRC8's Power Attack window (its /pa with no number, when our own step is off): set the step here and send it back as
@@ -54,7 +58,7 @@ public partial class PowerAttackWindow : Control
     /// </summary>
     public static void OpenPrc(ClientSession session) =>
         Open(session, UiLanguage.T("Power Attack"), UiLanguage.T("PRC8 Power Attack: 0 = off; up to your base attack bonus, at most 24."),
-            PrcStep, PrcMax, PrcRequest);
+            PrcStep(session), PrcMax, PrcRequest);
 
     const string PrcRequest = "/pa";
     const int PrcMax = 24;
@@ -120,7 +124,7 @@ public partial class PowerAttackWindow : Control
             int step = (int)_spin.Value;
             if (_request == PrcRequest)
             {
-                PrcStep = step;
+                SetPrcStep(Session, step);
                 Session.Send(new OpenWinter.Net.ChatSendMessage { Text = PrcRequest + " " + step }.Write());
             }
             else Session.Request(_request, new { step });
