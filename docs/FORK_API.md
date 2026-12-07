@@ -2301,6 +2301,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EXTRA_MOVE`、`OW_EXTRA_STANDARD` | 生物整数（需求 563 第 4 条）：这一轮多这么多个移动／标准动作（和 `OW_EXTRA_SWIFT` 一样，轮末清掉；用掉时 `OW_EXTRA_SWIFT_USED`＝1）。`OW_GrantSwiftStep(生物)`：本轮多一次 5 尺步伐（不引发借机攻击、不算本轮的移动） |
 | `OW_LIVING_ARROW` | 生物整数（需求 243，565 第 5 条改）：每轮前这么多发远程攻击无视掩蔽与隐蔽（1＝只第一发，和以前一样）。射出时发事件 `OW_ON_LIVING_ARROW`（`TARGET`），命中或落空时发 `OW_ON_LIVING_ARROW_END`（`TARGET`、`HIT`），脚本据此开箭矢视点（`OW_ViewFrom`） |
 | `OW_ON_LIVING_ARROW`、`OW_ON_LIVING_ARROW_END` | NWNX 事件（需求 578 第 1 条）：活化箭矢射出时（`TARGET`）、命中或落空时（`TARGET`、`HIT`），事件的主体是射手 |
+| `OW_DON_HASTY` | 生物整数（需求 579，PHB p.123 Donning Armor；PnP，只在战斗中）：非 0＝下一件身体护甲快速穿上（AC 少 1、检定减值多 1，戴快速着装束带不加减值）。战斗中穿身体护甲要时间，穿好前新甲不生效、旧甲还在：时间照 fork_armor 选填栏 `DonRounds`／`HastyRounds`（轮数），没填照 Kind（light／medium／heavy，没写 Kind 看底 AC 1 到 4 算轻）：轻甲 10 轮、快速 5 轮；中重甲 40 轮、快速 10 轮；脱下不花时间，PHB 的「有人帮忙减半」没做。fork_gear 选填栏 `QuickDon`＝1 是快速着装束带。战外一律立刻穿上 |
+| `OW_HASTY_DON`、`OW_DON_ARRIVING`、`OW_DONNING_UNTIL` | 需求 579 引擎自己写：护甲物品整数（快速穿上的标记；穿好那一刻的内部标记）、生物整数（穿甲结束的世界秒数）；脚本只读 |
 | `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
 | `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
 | `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |

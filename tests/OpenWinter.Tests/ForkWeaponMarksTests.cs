@@ -57,3 +57,20 @@ public class ForkWeaponMarksTests
         Assert.False(TurnEconomy.Used(c, TurnEconomy.Move));
     }
 }
+
+public class ForkDonningTests
+{
+    [Fact]
+    public void ArmourWithNoTableTakesTheMediumAndHeavyTimeAndAHastyOneIsOneLessAcAndOneMoreCheck()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var armour = new Item { BaseItem = 16 };
+        Assert.Equal(40, ForkDonning.Rounds(w, armour, hasty: false));
+        Assert.Equal(10, ForkDonning.Rounds(w, armour, hasty: true));
+        Assert.False(ForkDonning.Hasty(armour));
+        Assert.Equal(0, ForkDonning.CheckAdd(w, armour));
+        armour.Locals.Ints[ForkDonning.HastyMark] = 1;
+        Assert.True(ForkDonning.Hasty(armour));
+        Assert.Equal(1, ForkDonning.CheckAdd(w, armour));
+    }
+}

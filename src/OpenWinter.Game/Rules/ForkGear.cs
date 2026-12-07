@@ -99,6 +99,9 @@ public static class ForkGear
         return table.GetInt(row, column, 0);
     }
 
+    /// <summary>1 when the gear on the armour is a quick-don harness (optional column <c>QuickDon</c>; request 579): a hasty donning costs no extra check penalty.</summary>
+    public static int QuickDon(World w, Item? item) => Column(w, item, "QuickDon");
+
     /// <summary>Points the gear adds to the armour check penalty of the item it is on (<c>AcCheck</c>, positive = worse).</summary>
     public static int CheckAdd(World w, Item? item) => Column(w, item, "AcCheck");
 

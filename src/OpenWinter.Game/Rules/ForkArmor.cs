@@ -76,6 +76,12 @@ public static class ForkArmor
     /// <summary>The armour check penalty, as a negative number or 0, or <see cref="Unknown"/>.</summary>
     public static int CheckPenalty(World w, Item item) => Cell(w, Row(w, item), "CheckPenalty");
 
+    /// <summary>Rounds to put the armour on (optional column <c>DonRounds</c>), or <see cref="Unknown"/> (request 579).</summary>
+    public static int DonRounds(World w, Item item) => Cell(w, Row(w, item), "DonRounds");
+
+    /// <summary>Rounds to put the armour on in a hurry (optional column <c>HastyRounds</c>), or <see cref="Unknown"/> (request 579).</summary>
+    public static int HastyRounds(World w, Item item) => Cell(w, Row(w, item), "HastyRounds");
+
     /// <summary>Arcane spell failure percentage, or <see cref="Unknown"/>.</summary>
     public static int SpellFailure(World w, Item item) => Cell(w, Row(w, item), "SpellFailure");
 

@@ -866,7 +866,7 @@ public static partial class CreatureRules
         // Polymorphed: the armour and shield are put away and size doesn't count; the form's natural armour does.
         var poly = Polymorph(w, c);
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
-        p.Armour = armour != null ? ArmourItemAC(w, armour) : 0;
+        p.Armour = armour != null ? Math.Max(0, ArmourItemAC(w, armour) - (ForkDonning.Hasty(armour) ? 1 : 0)) : 0;   // request 579: put on in a hurry, 1 less
         bool bashed = Combat.ForkShieldBash.Lowered(w, c);
         p.Shield = bashed ? 0 : ShieldBaseAC(w, c);
         if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
@@ -1139,7 +1139,7 @@ public static partial class CreatureRules
     }
 
     /// <summary>The armour's check penalty as a positive number, after the mithral cut (the table's figure is the source; mithral applies once, here).</summary>
-    public static int ArmourCheck(World w, Item armour) => ForkMithral.Check(w, armour, Math.Abs(ArmourCheckPenaltyOf(w, armour)));
+    public static int ArmourCheck(World w, Item armour) => ForkMithral.Check(w, armour, Math.Abs(ArmourCheckPenaltyOf(w, armour))) + ForkDonning.CheckAdd(w, armour);
 
     /// <summary>The shield's check penalty as a positive number, after the mithral cut.</summary>
     public static int ShieldCheck(World w, Item shield) => ForkMithral.Check(w, shield, Math.Abs(ShieldCheckPenalty(w, shield)));
