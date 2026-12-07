@@ -14,6 +14,8 @@ namespace OpenWinter.Game.Rules;
 public static class ForkSaveVersus
 {
     public const string Mark = "OW_SAVE_KIND|";
+    /// <summary>Request 706-18: the kind of a gaze attack: every spells.2da row with GAZE in its label, and any row fork_spell_effect.2da says.</summary>
+    public const string Gaze = "OW_GAZE", GazeMark = "GAZE";
 
     /// <summary>The effect: <paramref name="bonus"/> on the saves of <paramref name="save"/> (SAVING_THROW_ALL, FORT, REFLEX or WILL) against spells of the <paramref name="kinds"/> (";" between).</summary>
     public static Effect Make(int save, int bonus, string kinds)
@@ -43,6 +45,7 @@ public static class ForkSaveVersus
         if (power) has.Add("SRC_POWER");
         if (like) has.Add("SRC_SPELLLIKE");
         if (!power && !like) has.Add("SRC_SPELL");
+        if (spell >= 0 && w.Resources.TwoDA("spells").Get(spell, "Label").Contains(GazeMark, StringComparison.OrdinalIgnoreCase)) has.Add(Gaze);   // request 706-18
         return has;
     }
 
@@ -51,14 +54,18 @@ public static class ForkSaveVersus
     {
         if (spell < 0) return 0;
         HashSet<string>? has = null;
-        int best = 0;
+        int best = 0, worst = 0;
         foreach (var e in CreatureRules.Effects(c))
         {
             if (Kinds(e) is not { } kinds || e.Ints[0] != NwRules.SaveAll && e.Ints[0] != save) continue;
             has ??= SpellKinds(w, spell, cast);
-            if (kinds.Any(has.Contains)) best = Math.Max(best, e.Ints[1]);   // the same kind of cover does not add up with itself
+            if (kinds.Any(has.Contains))
+            {
+                best = Math.Max(best, e.Ints[1]);   // the same kind of cover does not add up with itself
+                worst = Math.Min(worst, e.Ints[1]);   // request 706-18: nor do penalties
+            }
         }
-        return best;
+        return best + worst;
     }
 
     /// <summary>EffectSaveVersus (push the save, the bonus, the kinds; pops OW_YES, then the effect).</summary>

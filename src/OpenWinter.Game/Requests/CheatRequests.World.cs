@@ -20,7 +20,7 @@ static class CheatWorldRequests
 {
     /// <summary>Int local on a creature <c>cheat-spawn</c> made.</summary>
     const string SpawnedLocal = "OW_CHEAT_SPAWN";
-    const int MaxSpawn = 20, HostileFaction = 1, CommonerFaction = 2;
+    const int MaxSpawn = 20, HostileFaction = 0, CommonerFaction = 1;   // STANDARD_FACTION_*
     const float NearbyRange = 20f;
     const int NearbyMost = 60;
 

@@ -849,6 +849,9 @@
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
 | `OpenWinter.QuickRecovery` | 生物 | 需求 702 快速恢复（只 PnP）：震慑或晕眩时用移动动作重做豁免（用造成它的那次豁免种类与 DC；没有豁免的效果用意志，DC 10＋施放者½HD＋魅力调整）。0 没有震慑晕眩；1 解除；2 失败；3 移动动作用掉了 |
+| `OpenWinter.ActNow` | 生物 | 需求 706：这轮还没动过就立刻插队行动（1），否则下一轮最先动（2）；0 没有生物。回合制用 |
+| `OpenWinter.TimeRewindTurn` | 生物 | 需求 706：生物所在区域退回到它上一个自己回合开始时（即时制同 `TimeRewind`）。弹出退回的生物数 |
+| `OpenWinter.EffectBonusOnceVersus` | 加值, 种类, 种族 | 需求 706：同 `EffectBonusOnce`，种类另有 64＝下一次法术／异能的豁免难度、128＝下一次伤害掷骰；种族（-1 任意）只对这两种有效 |
 | `OpenWinter.LuckPoints` | 生物 | 需求 702：今天剩的幸运点（`fork_luck`，只 PnP） |
 | `OpenWinter.LuckSpend` | 生物, 掷骰名, 技能 | 花点做某种重掷（脚本自己重掷用，如 damage、init、caster、heal）。1 成功；0 没有专长、点数或次数 |
 | `OpenWinter.LuckReroll` | 生物, 掷骰编号 | 花点重掷记下的一次掷骰（编号见 `OpenWinter.RollId`）。-1 没有可用专长，其余同 `RollAgain` |
@@ -3146,6 +3149,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_COUNTER` | 模组或生物（整数，位元）：1＝绊摔失败时防守方不反绊，2＝卸除失败时不反卸；生物自己设的优先，−1＝照常反击。不设＝照原书都会反击 |
 | `OW_SHIELD_BASH` | 生物（整数）：1＝盾击开着（按钮、PRC8 选单 2344 或脚本）；−1＝非玩家生物不会自己用盾打（不设时手持武器、有精通盾击或双武器战斗、智力 4 以上的非同伴敌人会自己用盾打） |
 | `OW_GRAPPLE_REQ` | 物件：要擒抱的目标（PnP 新擒抱时带上要求者自己的 `fork_grab` 列：缠勒、体型限制、加值） |
+| `OW_GRAPPLE_REACH_FT` | 生物整数（需求 710）：它用 `OW_GRAPPLE_REQ` 发起的擒抱，双方相距多少英尺以内维持（鏈魔的链条）；不设或小于 4 米照旧 4 米。设着就一直有效，PnP 新擒抱也认 |
 | `OW_GRAPPLE_DRAG` `OW_GRAPPLE_TO` | 物件：拖动的对象；选好的地点 |
 | `OW_DROP_WEAPON` | 立刻放下手中武器 |
 | `OW_DISARM_WEAPON` | 物件：被缴械打掉的武器，引擎立刻让它掉落（PRC8 的 DoDisarm） |
@@ -3515,6 +3519,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_VERMIN_TURNED_`、`OW_VERMIN_TRIED_`、`OW_VERMIN_SPOILED` | 引擎写在持虫之友者身上（需求 702）：前两个后接虫的对象编号，值是到期的游戏秒（被劝退／本轮已检定过）；SPOILED 是专长失效到期 |
 | `OW_CHEAT_EFFECT` | `cheat-effect` 挂上的效果的标记（需求 687 补三） |
 | `OW_LUCK_AUTO` | 生物局部整数（需求 702）：大于 0 时幸运重掷不询问直接用（技能检定只有这样才重掷） |
+| `OW_ALSO_NATURAL` | 物品整数（需求 706）：这件武器同时算天生武器（天生武器能量、加值、魔法天生武器照样套用） |
+| `OW_NATURAL_ENERGY`、`OW_DAMAGE_AS` | 需求 706（只 PnP）：天生武器的伤害整个算一种能量（值＝DAMAGE_TYPE_*）。前者生物整数，后者武器整数（`fork_natural` 选填栏 `AllEnergy` 写能量名） |
+| `OW_GAZE` | 需求 706：豁免种类名，凝视攻击。spells.2da 标签含 GAZE 的行自动算，其余在 `fork_spell_effect.2da` 写。`OW_EffectSaveVersus` 现在收负值（对凝视 -4） |
+| `OW_ON_GRAPPLE_DAMAGE` | NWNX 事件（需求 706）：擒抱中造成伤害后（HOLDER、HELD、AMOUNT） |
 | `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |

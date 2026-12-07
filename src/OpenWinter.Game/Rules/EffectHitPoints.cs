@@ -174,6 +174,10 @@ public static class HitPoints
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
         ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
+        // request 706-2: a damage bonus the one dealing it kept for its next damage roll
+        if (damager != target.Id && world.Get(damager) is Creature dealer && byType.FirstOrDefault(x => x.Value > 0) is { Value: > 0 } first
+            && ForkOnceEffect.TakeAimed(world, dealer, ForkOnceEffect.Damage, target, spellId) is > 0 and var kept)
+            byType = new Dictionary<int, int>(byType) { [first.Key] = first.Value + kept };
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();

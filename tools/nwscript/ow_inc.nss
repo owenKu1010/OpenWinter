@@ -238,6 +238,11 @@ int OW_RollAgain(int nId);
 int OW_MimicVoice(object oCreature, object oTarget);
 // Request 702: Quick Recovery. 0 not stunned or dazed, 1 recovered, 2 failed, 3 the move action is spent.
 int OW_QuickRecovery(object oCreature);
+// Request 706: take this round's turn now (1), else first next round (2); turn an area back to before the caster's previous turn.
+int OW_ActNow(object oCreature);
+int OW_TimeRewindTurn(object oCreature);
+// Request 706: a one-time bonus kept for one race (kinds 64 save DC, 128 damage roll).
+effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace);
 // Request 702: luck points left; spend on a kind of roll (nSkill for "skill"); roll a kept roll again (-1 no feat for it).
 int OW_LuckPoints(object oCreature);
 int OW_LuckSpend(object oCreature, string sRoll, int nSkill = -1);
@@ -4912,6 +4917,30 @@ int OW_LuckReroll(object oCreature, int nRollId)
     NWNXPushInt(nRollId);
     NWNXCall("NWNX_OpenWinter", "LuckReroll");
     return NWNXPopInt();
+}
+
+int OW_ActNow(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ActNow");
+    return NWNXPopInt();
+}
+
+int OW_TimeRewindTurn(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TimeRewindTurn");
+    return NWNXPopInt();
+}
+
+effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace)
+{
+    NWNXPushInt(nBonus);
+    NWNXPushInt(nKinds);
+    NWNXPushInt(nRace);
+    NWNXCall("NWNX_OpenWinter", "EffectBonusOnceVersus");
+    NWNXPopInt();
+    return NWNXPopEffect();
 }
 
 int OW_QuickRecovery(object oCreature)

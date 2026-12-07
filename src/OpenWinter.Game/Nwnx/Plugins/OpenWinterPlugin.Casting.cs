@@ -458,6 +458,14 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c && Combat.ForkTurnBased.ActNext(n.World, c, on) ? 1 : 0);
     }
 
+    /// <summary>ActNow (push the creature; pops 1 it acts now, 2 first next round, 0 no creature). Request 706.</summary>
+    [NwnxFunc("OpenWinter", "ActNow")]
+    static void ActNow(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Combat.ForkTurnBased.ActNow(n.World, c) : 0);
+
+    /// <summary>TimeRewindTurn (push the creature; pops how many creatures of its area went back to before its previous turn). Request 706.</summary>
+    [NwnxFunc("OpenWinter", "TimeRewindTurn")]
+    static void TimeRewindTurn(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? n.World.System<Rules.ForkTimeRewind>().RewindTurn(c) : 0);
+
     /// <summary>TimeRewind (push the area or an object in it; pops how many creatures went back a round). 接口 256.</summary>
     [NwnxFunc("OpenWinter", "TimeRewind")]
     static void TimeRewind(NwnxCall n) =>

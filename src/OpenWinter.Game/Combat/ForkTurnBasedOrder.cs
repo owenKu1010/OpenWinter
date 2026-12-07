@@ -206,6 +206,21 @@ public sealed class ForkTurnOrder
         return Take(e);
     }
 
+    /// <summary>
+    /// Request 706-13: one that has not had its turn this round takes it now, ahead of the turn under way (which goes on
+    /// afterwards), and its initiative becomes the highest from now on. Null: it cannot (no turn under way, its own, already
+    /// had its turn this round, or another interruption is going on).
+    /// </summary>
+    public Entry? Interrupt(uint id)
+    {
+        if (Current == 0 || id == Current || Interrupted != 0 || Find(id) is not { } e || e.TurnRound >= Round) return null;
+        Entries.Remove(e);
+        if (Entries.Count > 0) (e.Total, e.Modifier) = (Math.Max(e.Total, Entries[0].Total + 1), Entries[0].Modifier);
+        Place(e, 0);
+        Interrupted = Current;
+        return Take(e);
+    }
+
     /// <summary>Puts an entry in the list at <paramref name="at"/>, its slot halfway between its neighbours' (but after <paramref name="after"/>).</summary>
     void Place(Entry e, int at, double after = 0)
     {

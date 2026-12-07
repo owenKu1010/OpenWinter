@@ -463,6 +463,7 @@ public class ForkMiscApi393Tests
         Ask("cheat-spawn", new { resref = "nw_fm_bat01", hostile = true, count = 3 });
         Assert.Equal(before + 3, Count());
         var made = area.Objects.OfType<Creature>().Last(c => c != foe && c != s.Pc);
+        Assert.Equal(s.W.Factions.StandardFaction(0), made.Faction);   // hostile = STANDARD_FACTION_HOSTILE
         int level = made.TotalLevel;
         Ask("cheat-class", new { target = made.Id, @class = 4, levels = 2 });
         Assert.Equal(level + 2, made.TotalLevel);
@@ -485,6 +486,31 @@ public class ForkMiscApi393Tests
         Assert.True(Ask("cheat-planes", new { }));
         Ask("cheat-creature", new { target = foe.Id, action = "destroy" });
         Assert.True(foe.IsDestroyed);
+    }
+
+    /// <summary>706: kept DC and damage bonuses by race; a natural weapon's damage as one energy; save penalties against a kind.</summary>
+    [Fact]
+    public void KeptBonusesNaturalEnergyAndPenalties()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var other = s.Foe(2, 0);
+        var k = EffectConstants.Of(s.W);
+        foe.Race = 24;
+        other.Race = 6;
+        s.W.System<EffectSystem>().Apply(ForkOnceEffect.BonusOnceVersus(s.W, 5, ForkOnceEffect.Damage, 24), k.Permanent, s.Pc, 0);
+        Assert.Equal(0, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, other, -1));
+        Assert.Equal(5, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, foe, -1));
+        s.F.Server.Tick(.1f);
+        Assert.Equal(0, ForkOnceEffect.TakeAimed(s.W, s.Pc, ForkOnceEffect.Damage, foe, -1));
+
+        var sword = s.Make(1);
+        s.Give(s.Pc, EquipSlot.RightHand, sword);
+        sword.Locals.Ints[NaturalWeapons.AlsoLocal] = 1;
+        s.Pc.Locals.Ints[NaturalWeapons.CreatureEnergyLocal] = k["DAMAGE_TYPE_COLD"];
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var roll = rules.Damage(rules.Context(s.Pc, foe, sword, false, new HighDice()), critical: false);
+        Assert.Equal(k["DAMAGE_TYPE_COLD"], Assert.Single(roll.ByType).Key);
     }
 
     /// <summary>702: luck feats give points; a failed save is rolled again for them.</summary>
@@ -535,6 +561,24 @@ public class ForkMiscApi393Tests
             Assert.False(ForkAberrantFeats.TurnsAway(s.W, foe, s.Pc));
         }
         finally { ForkAberrantFeats.Dice = dice; }
+    }
+
+    /// <summary>710: a grapple asked for by script can be held from farther off than 4 m.</summary>
+    [Fact]
+    public void AScriptedGrappleHeldFromAfar()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(8, 0);
+        var grapples = s.W.System<GrappleSystem>();
+        s.Pc.Locals.Ints[GrappleSystem.ReachLocal] = 35;
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.True(grapples.IsHolding(s.Pc));
+        grapples.Release(s.Pc);
+        s.Pc.Locals.Ints.Remove(GrappleSystem.ReachLocal);
+        Assert.True(grapples.Begin(s.Pc, foe, 100, 1));
+        grapples.Step(1f);
+        Assert.False(grapples.IsHolding(s.Pc));
     }
 
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
