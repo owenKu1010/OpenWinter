@@ -3219,6 +3219,12 @@ int OW_OutOfTime(object oObject, float fSeconds, int nMaxPounds = 300);
 int OW_BackInTime(object oObject);
 // The seconds still left out of the time stream (0 when it is not).
 float OW_OutOfTimeLeft(object oObject);
+// moving and resizing an area of effect already there (接口 565 item 9; Control Flames)
+// Moves oAoE to lTo (the same area): 1 moved, -1 not an area of effect, -2 lTo is in another area. Who is in it is worked out again, the clients are told.
+int OW_AreaOfEffectMove(object oAoE, location lTo);
+// Sets a circle's radius (metres) or a rectangle's length and width; 0 or less keeps what it was. 1 done, -1 not an area of effect. Who is in it is worked out
+// again; the look of a persistent visual effect is for the script to remake.
+int OW_AreaOfEffectResize(object oAoE, float fRadiusMeters, float fLength = 0.0, float fWidth = 0.0);
 
 // ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
@@ -7708,4 +7714,22 @@ float OW_OutOfTimeLeft(object oObject)
     NWNXPushObject(oObject);
     NWNXCall("NWNX_OpenWinter", "OutOfTimeLeft");
     return NWNXPopFloat();
+}
+
+int OW_AreaOfEffectMove(object oAoE, location lTo)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushLocation(lTo);
+    NWNXCall("NWNX_OpenWinter", "AreaOfEffectMove");
+    return NWNXPopInt();
+}
+
+int OW_AreaOfEffectResize(object oAoE, float fRadiusMeters, float fLength = 0.0, float fWidth = 0.0)
+{
+    NWNXPushObject(oAoE);
+    NWNXPushFloat(fRadiusMeters);
+    NWNXPushFloat(fLength);
+    NWNXPushFloat(fWidth);
+    NWNXCall("NWNX_OpenWinter", "AreaOfEffectResize");
+    return NWNXPopInt();
 }

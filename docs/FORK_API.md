@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 481 | 需求 565 第 9 项（操控火焰：事后移动、缩放已有的区域效果）：`OW_AreaOfEffectMove(区域效果, 位置)`（同一区域内移动，1 成功、-1 不是区域效果、-2 位置在别的区域；里面的人下一步重算进出，并通知客户端挪特效）、`OW_AreaOfEffectResize(区域效果, 半径米, 长, 宽)`（圆用半径、矩形用长宽，0 或更小＝不变；里面的人下一步重算；持续特效的外观大小由脚本重做）。 |
 | 480 | 需求 565 第 3 项（混沌裂隙的狂乱魔法区，DMG p.149）：区域效果上设整数 `OW_WILD_ZONE`（非 0）就是狂乱魔法区——站在里面的生物施法／类法术／异能，照狂乱魔法特性判（施法者等级检定 DC 15＋法术环，失败掷 d% 查 DMG 狂乱魔法表，沿用 `ForkPlaneMagic` 的现成实现）；所在位面已有死魔法或限制魔法时以位面的为准。只 PnP 且 `PlaneMagic` 规则开着。脚本在区域效果的进入脚本里对 `OBJECT_SELF`（那个区域效果物件）设变量即可。同时回复 563 第 10 项（范围感知）、565 第 1 项（`OpenWinter.TruthZoneResistance` 已有）、577 第 7 项（水面用 `OW_MarkWaterWalk` 效果，墙面用整数 `OW_CLIMB`，天花板用 `OW_CEILING`；装备／拾取的拦阻用 `NWNX_ON_ITEM_EQUIP`／`NWNX_ON_INVENTORY_ADD_ITEM` 事件跳过）：都不用新接口。 |
 | 479 | 需求 577 第 2 项（物件离开时间流）：`OW_OutOfTime(物件, 秒, 磅数上限=300)`——地上的物品或放置物（不含有人拿着的、门、生物）离开这么久：没人看得见（不发给客户端）也碰不到（不能捡、用、打、法术瞄），放置物不再挡路；时间到自己回原处（物件一直在区域里，跟着存档）。放置物自己没重量：脚本设它的整数 `OW_WEIGHT_LB`（磅，里面的物品加上去），没设或静态放置物算太重。返回 1 成功、-1 不是地上物品或放置物、-2 太重或无重量、-3 没有时间。`OW_BackInTime(物件)` 立即放回，`OW_OutOfTimeLeft(物件)` 问还剩几秒。内部用新的平面层 4（`OW_PLANE_LAYER`＝4，只给物件，不受平面特性规则开关影响）。 |
 | 478 | 需求 564 第 6 项（旧探知法术触发 OW_ON_SCRY）：新表 `fork_scryspell.2da`（一栏 `Spell`），列在表里的法术（PRC8 的探知／遥视类旧法术，由 A3／数据线填编号）放出时，引擎照 `OW_ViewFrom` 一样发 `OW_ON_SCRY`（SPELL_ID＝法术、KIND＝script、SENSOR 无；被看的是法术目标，只有地点就发在区域上），处理器跳过就整个法术不生效（已耗的法术位不退）。 |
@@ -959,6 +960,8 @@
 | `OpenWinter.OutOfTime` | 物件, 秒（浮点）, 磅数上限 | 整数：1＝已离开时间流，-1＝不是地上物品或放置物，-2＝太重／无重量／静态，-3＝没有时间（需求 577 第 2 项，版本表 479）。包装 `OW_OutOfTime` || `OpenWinter.BackInTime` | 物件 | 整数：1＝本来在外、现在放回。包装 `OW_BackInTime` || `OpenWinter.OutOfTimeLeft` | 物件 | 浮点：还剩几秒（0＝不在外）。包装 `OW_OutOfTimeLeft` |
 | `OpenWinter.BackInTime` | 物件 | 整数：1＝本来在外、现在放回。包装 `OW_BackInTime` |
 | `OpenWinter.OutOfTimeLeft` | 物件 | 浮点：还剩几秒（0＝不在外）。包装 `OW_OutOfTimeLeft` |
+| `OpenWinter.AreaOfEffectMove` | 区域效果、位置 | 整数：1＝已移动，-1＝不是区域效果，-2＝位置在别的区域（需求 565 第 9 项，版本表 481）。包装 `OW_AreaOfEffectMove` |
+| `OpenWinter.AreaOfEffectResize` | 区域效果、半径（米）、长、宽 | 整数：1＝已改，-1＝不是区域效果；0 或更小的数＝不变（版本表 481）。包装 `OW_AreaOfEffectResize` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
