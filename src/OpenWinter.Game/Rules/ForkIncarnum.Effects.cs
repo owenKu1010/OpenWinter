@@ -65,6 +65,11 @@ public static partial class ForkIncarnum
         list.AddRange(ActivatedBonuses(w, c));
         list.AddRange(MeldBonuses(w, c));
         list.AddRange(SharedFrom(w, c));
+        if (SoulDefensePoints(c) is > 0 and var guard)   // request 780
+        {
+            list.Add(new Given(BonusSource + SoulDefense, "AC", "insight", guard));
+            list.Add(new Given(BonusSource + SoulDefense, "AllSaves", "insight", guard));
+        }
         return list;
     }
 

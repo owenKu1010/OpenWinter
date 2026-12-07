@@ -231,6 +231,7 @@ public static partial class ForkIncarnum
         if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
         list.AddRange(InvocationContainers(w, c));   // request 677
         if (SoulSpeedMost(c) is > 0 and var soul) list.Add((SoulSpeed, "Soul Speed", soul));   // request 719
+        if (SoulDefenseMost(c) is > 0 and var guard) list.Add((SoulDefense, "Incarnum Defense", guard));   // request 780
         return list;
     }
 
