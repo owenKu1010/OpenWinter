@@ -3089,6 +3089,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_METACONCERT` `OW_METACONCERT_POOL` | 生物（指挥），字符串与整数：超能共鸣的成员（物件号，逗号分隔）与共用池剩几点（需求 244）。引擎写，请用 `OpenWinter.MetaconcertJoin`／`MetaconcertLeave`／`MetaconcertPool`，不要直接改。 |
 | `OW_PSI_PARASITE` | **效果标签**，`"OW_PSI_PARASITE"` 或 `"OW_PSI_PARASITE:n"`（需求 245 人格寄生，只在 PnP）：有这种标签的效果时，引擎每轮（6 秒）替它显现一个它自己会的异能，花它自己的灵能点、不占它的动作：从「比它最高可显现环至少低 n 环」（没写＝3，照原书）且付得起的异能里挑环级最高的；敌对异能（spells.2da HostileSetting 1）对它自己显现，其他的对效果的创造者显现（创造者不在射程内就改挑别的）。没有可显现的那一轮就过去。 |
 | `OW_DUST` | 区域或触发区：沙暴；触发区 −1＝有遮蔽 |
+| `OW_SMOKE` | 区域或触发区：烟雾（DMG p.304，PnP，归尘暴那一项）：每轮强韧 DC 15 起每次 +1，失败那轮呛咳（昏眩一轮），连续两轮起每轮 1d6 非致命伤；触发区 −1＝没有 |
+| `OW_QUICKSAND` | 区域或触发区：流沙（DMG p.88，PnP，归困难地形）：每轮游泳 DC 10，差 5 以上被拖到沙下（没有空气，走游泳窒息检定）；飞行、掘地、游泳、漂浮不受影响 |
+| `OW_LAVA` | 区域或触发区：熔岩（DMG p.304，PnP，归寒冷与炎热）：1 碰到每轮 2d6 火焰，2 泡在里面每轮 20d6；飞行、漂浮不受影响 |
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
 | `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
