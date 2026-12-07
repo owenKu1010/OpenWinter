@@ -258,6 +258,17 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'new_classes')); import g11_zh
 _missing = desc_tail_zh.missing([(r[0], r[h.index('Desc')]) for r in rows if not (g11_zh.V.get(r[0]) and g11_zh.V[r[0]][1])])
 assert not _missing, '说明里有英文注释却没有译文（补 desc_tail_zh.py）：%s' % _missing
 for r in rows: r[h.index('Desc')] = desc_tail_zh.apply(r[0], r[h.index('Desc')])
+import pending_if  # 缺引擎能力的变体：说明里「（尚未实作：」改成「（尚未实作，待接口 NNN：」（工作流 §16、§21）
+_pif = pending_if.build_map()
+import csv as _csv
+_RS = {x[0]: x[3] for x in _csv.reader(open(os.path.join(HERE, '變體還原狀態.tsv'), encoding='utf-8'), delimiter='	') if len(x) > 3}
+for r in rows:
+    _n = _pif.get(r[0]); _d = r[h.index('Desc')]
+    if _n and '（尚未实作：' in _d and '待接口' not in _d: r[h.index('Desc')] = _d.replace('（尚未实作：', '（尚未实作，待接口_%d：' % _n, 1)
+    elif _n and '待接口' not in _d and '尚未实作' not in _d and not (g11_zh.V.get(r[0]) and g11_zh.V[r[0]][1]):
+        _st = _RS.get(r[0])
+        if _st == 'NONE': r[h.index('Desc')] = _d + '（尚未实作，待接口_%d：整项效果）' % _n
+        elif _st == 'PART': r[h.index('Desc')] = _d + '（部分尚未实作，待接口_%d）' % _n
 wr('fork_variant.2da', h, rows)
 for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
     h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))
