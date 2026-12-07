@@ -1068,6 +1068,7 @@ public partial class EnchantWindow : Control
     {
         _mode = "relic"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _relicCode = ""; _relicName = "";
         _relics = d.GetProperty("relics").EnumerateArray().Select(x => (x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
+        var basics = d.GetProperty("relics").EnumerateArray().Select(x => x.TryGetProperty("basic", out var b) ? string.Join(System.Environment.NewLine, b.EnumerateArray().Select(l => "· " + l.GetString())) : "").ToList();
         Frame(UiLanguage.T("Sanctify a relic"), "magic");
         _left.AddChild(BackButton());
         var box = Ui.VBox(Palette.Space1);
@@ -1082,6 +1083,7 @@ public partial class EnchantWindow : Control
                 var relic = _relics[i];
                 box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
+                if (_contSpell == row && basics[row].Length > 0) box.AddChild(Wrapped(UiLanguage.T("Base effect:") + System.Environment.NewLine + basics[row]));
                 if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
             }
         }

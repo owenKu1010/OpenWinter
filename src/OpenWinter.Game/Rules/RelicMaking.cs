@@ -65,6 +65,20 @@ public static class RelicMaking
         return "";
     }
 
+    /// <summary>The base effect line by line: the properties of the relic's blueprint, as the item would show them.</summary>
+    public static List<string> BaseLines(World w, string blueprint)
+    {
+        var list = new List<string>();
+        try
+        {
+            if (w.Items.FromBlueprint(blueprint) is { } item)
+                foreach (var p in item.Properties.Where(p => p.Valid))
+                    if (Requests.Examine.PropertyText(w, p) is { Length: > 0 } line) list.Add(line);
+        }
+        catch (Exception) { list.Clear(); }
+        return list;
+    }
+
     /// <summary>How many of the relic there are in the world: made ones lying about or carried, and ones still being made.</summary>
     public static int InWorld(World w, string code) =>
         w.AllObjects.OfType<Item>().Count(i => !i.IsDestroyed && i.Locals.Strings.GetValueOrDefault(RelicLocal) == code)
