@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Runtime.CompilerServices;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
@@ -80,6 +80,9 @@ public sealed partial class ForkFlight : IWorldSystem
     public IDice Dice = new RandomDice();
 
     public ForkFlight(World world) { _world = world; }
+
+    // Request 541: the catch is one of the handlers ForkFall asks before it deals damage (every source: climb, flight, push, release).
+    static ForkFlight() => ForkFall.Absorb += (w, c, metres, _) => w.Systems.OfType<ForkFlight>().FirstOrDefault()?.Catch(c, metres) ?? false;
 
     static int Int(Creature c, string name, int fallback = 0) => c.Locals.Ints.GetValueOrDefault(name, fallback);
 
@@ -499,7 +502,6 @@ public sealed partial class ForkFlight : IWorldSystem
             return;
         }
         int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c));
-        if (dice > 0 && !c.IsDead && Catch(c, f.FellFrom)) { Settle(c); return; }
         Settle(c);
         if (dice <= 0 || c.IsDead) return;
         ForkFall.Fall(_world, c, f.FellFrom, FallSource.Flight, wingsHold: Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c), roll: Dice.Roll);   // request 541
