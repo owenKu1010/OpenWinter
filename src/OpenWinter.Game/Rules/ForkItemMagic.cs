@@ -23,6 +23,9 @@ public static class ForkItemMagic
         return NullField.Magic(w, at.Area, at.Position);
     }
 
+    /// <summary>Request 584 (b): whether an Antimagic Field touches the item: not a non-magic one (<see cref="ForkMaterial.NonMagic"/>, local OW_NONMAGIC).</summary>
+    public static bool AffectedByAntimagic(World w, Item item) => !ForkMaterial.NonMagic(w, item) && InAntimagic(w, item);
+
     public static int Strip(World w, Item item)
     {
         if (item.IsDestroyed || item.Properties.Count == 0) return 0;

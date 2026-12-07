@@ -186,7 +186,7 @@ public static partial class ProgressionRules
         string? racialHd = Rules.ForkRacialHitDice.Refusal(w, c, cls);
         Rule("RACIALHD", 1, racialHd == null ? 1 : 0, racialHd == null, racialHd ?? "", waived: racialHd == null);
         // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
-        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls) ?? Rules.ForkTemplateClass.Refusal(w, c, cls);
+        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls) ?? Rules.ForkTemplateClass.Refusal(w, c, cls) ?? Rules.ForkTemplates.ClassRefusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         // A class whose levels aren't all built yet: listed only when it refuses.
         if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
@@ -281,6 +281,9 @@ public static partial class ProgressionRules
                 case "BLADEDUEL": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel), NeedsDuel); p.Waived = !c.IsPC; break;
                 case "ILLITHIDSLAIN": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid), NeedsIllithid); p.Waived = !c.IsPC; break;
                 case "DEED": Yes(Combat.ForkDeedTable.Has(w, c, p1), Combat.ForkDeedTable.Needs(w, p1), p1); p.Waived = !c.IsPC; break;   // request 551: fork_deed
+                // request 569: ReqParam1 a deity's name (empty = the character's own): the alignment is the deity's or one step from it (fork_deity); NPCs aren't asked
+                case "DEITY_NEAR":
+                    { string god = string.IsNullOrWhiteSpace(p1) ? c.Deity : p1; Yes(ForkDeity.Near(w, c, god), "Your alignment must be within one step of your deity's.", p1); p.Waived = !c.IsPC; break; }
                 case "UNDERGROUND": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal), NeedsOrdeal); p.Waived = !c.IsPC; break;
                 // psionics of the fork's own, which the classic rules don't have
                 case "PSIPOINT":

@@ -773,9 +773,14 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && UsesSlot && !Immediate && owner is Creature caster && caster.ActionModes.Contains(ActionModeDefensiveCast))
         {
             int dc = Ruleset.Int(world, "DEFENSIVE_CASTING_BASE_DC", 15) + _info!.SpellLevel;
+            bool combatCasting = CreatureRules.HasFeat(world, caster, FeatCombatCasting, ignoreUses: true);
+            bool enemyNear = EnemyNear(world, caster);
+            // Request 620 (PHB p.140, p.170; tabletop rules): the book's DC is 15 + the spell's level and nothing more (Combat Casting is +4 on the check, which
+            // comes to the same as 4 off the DC). The check is still made with no one near, as the original measured (a spell on the defensive is a spell at risk).
+            bool book = Combat.ForkClassRules.Pnp(world);
             // Native feedback raises the DC by four near an enemy unless Combat Casting is owned.
-            if (!CreatureRules.HasFeat(world, caster, FeatCombatCasting, ignoreUses: true) && EnemyNear(world, caster))
-                dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
+            if (book) { if (combatCasting) dc -= 4; }
+            else if (!combatCasting && enemyNear) dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
             if (!CreatureRules.SkillCheck(world, caster, SkillConcentration, dc))
                 return Lose(world, owner, "defensive-casting");
             if (caster.HasPlayer) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
@@ -886,6 +891,7 @@ public sealed partial class CastSpellAction : GameAction
             // 招式：放出去的这一刻算「已消耗」（架势除外，NoteManeuverCast 自己跳过）
             OpenWinter.Game.Rules.PrcManeuvers.NoteManeuverCast(world, stanceCaster, Spell);
         }
+        if (OpenWinter.Game.Rules.ForkScry.OldSpell(world, owner as Creature, Spell, world.Get(Target), TargetLocation)) return;
         if (!CastEvent(world, owner)) return;
         // "X casts <spell>" at the release, before the impact's own lines (castlines).
         if (_castingLines != null) CastingLines.Release(world, owner, Spell, _castingLines);
@@ -907,6 +913,11 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
+            if (!IsPower && _slot is { Kind: SlotKind.Ability, Ability.Psionic: true } && caster is Creature psiLike)   // request 600: a psi-like ability's script reads the manifester level
+            {
+                psiLike.Locals.Ints["OW_PSI_ML"] = info.CasterLevel; psiLike.Locals.Touch("OW_PSI_ML");
+                psiLike.Locals.Ints["OW_PSI_LEVEL"] = SpellTable.Innate(world, Spell); psiLike.Locals.Touch("OW_PSI_LEVEL");
+            }
             if (IsPower) { info.PowerPoints = _slot!.Points; info.MetaMagic |= Rules.ForkPsionics.MetaWord(_slot.Options); }   // widened, chained, split
             if (IsPower && !Rules.ForkRemoteView.Manifests(world, caster, _slot!)) return;   // 接口 313: through a viewpoint
             if (IsPower) caster = Rules.ForkRemoteView.OntoBody(world, caster, info);   // 接口 328: a power at the sensor itself is the body's
@@ -1064,7 +1075,7 @@ public sealed partial class CastSpellAction : GameAction
         if (cls < 0) return;
         if (cls == NwRules.ClassInvalid)
         {
-            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) ability.Ready = false;
+            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) { ability.Ready = false; Rules.ForkSpellLikeTable.Spent(world, c, ability); }
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);
@@ -1152,7 +1163,7 @@ public sealed partial class CastSpellAction : GameAction
             && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell)   // channeled from another list
             || _slot == null && UsesSlot && StolenClass >= 0 && classes.GetInt(StolenClass, "Arcane") != 0;   // an arcane spell a Spellthief stole
         if (arcane && !IsPower && classes.GetInt(_slot?.Class ?? StolenClass, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
-            chance += CreatureRules.ArcaneSpellFailure(world, c, skipArmour: Rules.ForkSpellthief.IgnoresArmourFailure(world, c, _slot?.Class ?? -1));
+            chance += CreatureRules.ArcaneSpellFailure(world, c, skipArmour: Rules.ForkSpellthief.IgnoresArmourFailure(world, c, _slot?.Class ?? -1) || Rules.ForkMaterial.ColdArcaneFree(world, c, Rules.ForkDescriptorResistance.Descriptors(world, c, Spell)));   // request 580: blue ice, cold spells
         var k = EffectConstants.Of(world);
         int school = SpellTable.School(world, Spell);
         foreach (var e in EffectQueries.Active(c, k["EFFECT_TYPE_SPELL_FAILURE"]))

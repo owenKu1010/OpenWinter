@@ -75,6 +75,19 @@ public static class ForkFatigue
         if (w.Pnp(PnpRule.Fatigue) && !c.IsDead && !Tireless(w, c)) Set(w, c, Exhausted);
     }
 
+    /// <summary>
+    /// A rest taken in medium or heavy armour (PHB p.145; DMG p.304: sleeping in it leaves you fatigued): the rest cures what it
+    /// would, then the creature wakes fatigued. Under the tabletop rules (fatigue rule on) only; the armour kind is the
+    /// "Kind" column of the armour table (<see cref="ForkArmor.Kind"/>). A creature that is never tired (the undead, warforged) is not.
+    /// </summary>
+    public static void SleptInArmour(World w, Creature c)
+    {
+        if (!w.Pnp(PnpRule.Fatigue) || c.IsDead || Tireless(w, c)) return;
+        if (!c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) || ForkArmor.Kind(w, armour) is not ("medium" or "heavy")) return;
+        Cure(w, c);
+        Tire(w, c);
+    }
+
     /// <summary>Takes away the fatigue a rest would (not that of the surroundings).</summary>
     public static void Cure(World w, Creature c) => Set(w, c, 0);
 

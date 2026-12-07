@@ -86,6 +86,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     {
         Hook();
         ForkFatigue.Step(_world, c);
+        if (!c.IsDead) March(c);
         bool environment = _world.Pnp(PnpRule.Environment), survival = _world.Pnp(PnpRule.HungerAndThirst);
         if (!environment && !survival || ForkFatigue.Immune(c) || c.IsDead)
         {
@@ -110,7 +111,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
         if (!c.IsDead && _world.Pnp(PnpRule.Sunlight)) Sun(c, seconds, heat);
         if (!c.IsDead && _world.Pnp(PnpRule.ColdWater)) Water(c, seconds, cold);
-        if (!c.IsDead && _world.Pnp(PnpRule.DustStorms)) Dust(c, seconds);
+        if (!c.IsDead && _world.Pnp(PnpRule.DustStorms)) { Dust(c, seconds); Smoke(c, seconds); }
+        if (!c.IsDead && _world.Pnp(PnpRule.DifficultTerrain)) Quicksand(c, seconds);
+        if (!c.IsDead && _world.Pnp(PnpRule.ColdAndHeat)) Lava(c, seconds);
         if (!c.IsDead && _world.Pnp(PnpRule.Altitude)) Altitude(c, seconds);
     }
 
@@ -137,7 +140,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
             _wet.Remove(c.Id);
             if (c.Locals.Floats.Remove(WetLocal)) c.Locals.Touch(WetLocal);
         }
-        if (!_world.Pnp(PnpRule.DustStorms)) _dust.Remove(c.Id);
+        if (!_world.Pnp(PnpRule.DustStorms)) { _dust.Remove(c.Id); _smoke.Remove(c.Id); }
+        if (!_world.Pnp(PnpRule.DifficultTerrain)) _sand.Remove(c.Id);
+        if (!_world.Pnp(PnpRule.ColdAndHeat)) _lava.Remove(c.Id);
         if (!_world.Pnp(PnpRule.Altitude))
         {
             _air.Remove(c.Id);
@@ -409,6 +414,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         {
             _exposed.Remove(c.Id);
             _dust.Remove(c.Id);
+            _smoke.Remove(c.Id);
+            _sand.Remove(c.Id);
+            _lava.Remove(c.Id);
             _air.Remove(c.Id);
             _wet.Remove(c.Id);
             _sky.Remove(c.Id);

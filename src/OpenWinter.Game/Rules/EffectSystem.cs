@@ -298,6 +298,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
     bool AbilityDamageTaken(Effect e, Creature c)
     {
+        if (e.Ints[0] is >= 0 and <= 2 && ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility)) return false;   // request 565 item 6
         // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
         if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
         {
@@ -1086,6 +1087,7 @@ public sealed partial class EffectSystem : IWorldSystem
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         };
         ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
+        ForkVisibleChange.AreaMade(_world, aoe);                // request 564 item 12: the maker changed the surroundings, for those who watch
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
         _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;

@@ -423,6 +423,16 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void AMinorSchemaNeedsASpellOfUpToSixthLevelWithoutCostlyComponents()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the spell to etch.", MinorSchemaMaking.Evaluate(w, maker, -1).Problems);
+        Assert.Equal(6, MinorSchemaMaking.MaxSpellLevel);
+        Assert.Equal(400, MinorSchemaMaking.GoldPerLevel);
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;
@@ -479,5 +489,75 @@ public class ItemEnchantingTests
         Assert.True(table.Length >= 50);
         Assert.Equal(3, ConstructMaking.Find("soulbreaker")!.Count);
         Assert.All(table.Where(k => k.Key.StartsWith("topiary")), k => Assert.True(k.NeedsBlueprint));
+    }
+
+    [Fact]
+    public void ARelicNeedsAChosenRelicAndTheMakersOwnGod()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the relic to make.", RelicMaking.Evaluate(w, maker, "").Problems);
+        maker.Deity = "Pelor";
+        Assert.True(RelicMaking.Worships(maker, "Heironeous | pelor"));
+        Assert.False(RelicMaking.Worships(maker, "Kord"));
+        maker.Deity = "";
+        Assert.False(RelicMaking.Worships(maker, "Kord"));
+    }
+
+    [Fact]
+    public void NoRelicIsMadeOrCountedWithoutTheTable()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Equal(0, RelicMaking.InWorld(w, "HelmPurplePlume"));
+        Assert.Empty(RelicMaking.All(w));
+    }
+
+    [Fact]
+    public void ADesignedRelicHasABudgetOfHalfTheSlotSquared()
+    {
+        Assert.Equal(new[] { 12, 18, 24, 32 }, new[] { 5, 6, 7, 8 }.Select(RelicDesign.Budget).ToArray());
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("The item has to be yours.", RelicDesign.Evaluate(w, maker, 0, [new RelicDesign.Tier(5, [new RelicDesign.Pick(1, 1)], [])]).Problems);
+    }
+
+    [Fact]
+    public void ARelicDesignTravelsAsTextAndTheWeaponBudgetGrowsWithTheSlot()
+    {
+        var tiers = new List<RelicDesign.Tier> { new(5, [new RelicDesign.Pick(12, 2)], [new RelicDesign.AbilityPick("SaveFear", 4)]), new(7, [], [new RelicDesign.AbilityPick("WeaponKeen", 1)]) };
+        var back = RelicDesign.FromWire(RelicDesign.ToWire(tiers));
+        Assert.Equal(2, back.Count);
+        Assert.Equal(("SaveFear", 4), (back[0].Abilities[0].Code, back[0].Abilities[0].Value));
+        Assert.Equal(new[] { 0, 1, 2, 2, 3, 3 }, new[] { 3, 4, 5, 6, 7, 8 }.Select(RelicDesign.WeaponBudget).ToArray());
+    }
+
+    [Fact]
+    public void ARuneCircleNeedsAChosenRing()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the rune circle to make.", RuneCircleMaking.Evaluate(w, maker, "").Problems);
+        Assert.Empty(RuneCircleMaking.Rings(w));
+    }
+
+    [Fact]
+    public void BindingAnElementalNeedsAnItemAndAProperty()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("The item has to be yours.", ElementBindMaking.Evaluate(w, maker, 0, "burningweapon").Problems);
+        Assert.Empty(ElementBindMaking.Properties(w));
+    }
+
+    [Fact]
+    public void APhylacteryCostsWhatTheBookSaysAndNeedsCasterLevel11()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = PhylacteryMaking.Evaluate(w, maker);
+        Assert.Equal(PhylacteryMaking.GoldCost, (int)plan.Market);
+        Assert.Contains($"You need {plan.Gold} gold.", plan.Problems);
+        Assert.Equal("OW_PHYLACTERY", ConstructMaking.PhylacteryLocal);
     }
 }

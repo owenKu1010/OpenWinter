@@ -160,7 +160,18 @@ public class ForkIncarnumTests
 13 TestGauntlets ALWAYS Retaliate:6:Fire untyped 1 1
 14 TestGauntlets ALWAYS Sense:Darkvision untyped 0 30
 15 TestGauntlets ALWAYS HitPoints untyped 0 3
-16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0");
+16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0
+17 TestGauntlets ALWAYS Feat:Alertness untyped 1 0
+18 TestGauntlets ALWAYS Conceal untyped 20 0
+19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10");
+        Table("fork_meld_act", @"2DA V2.0
+
+  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds
+0 TestBurn Burn TestGauntlets ALWAYS BURST 6 1 1 Fire **** 10 0 Free **** **** **** ****
+1 TestGaze Gaze TestGauntlets ALWAYS TARGET 0 0 0 **** Will 30 0 Free DAY **** Shaken 1
+2 TestTurn Turn TestGauntlets ALWAYS TOUCH 6 1 0 Positive **** 5 0 Free **** Undead **** ****
+3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****
+4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -173,7 +184,11 @@ public class ForkIncarnumTests
 6 Acolyte 28206 ACOLYTE **** **** **** 0 0
 7 CeruleanFort 28207 CONTAINER **** Fortitude insight 0 1
 8 Heart 28208 HEART **** **** **** 0 0
-9 Fortified 28209 FORTIFIED **** **** **** 0 0");
+9 Fortified 28209 FORTIFIED **** **** **** 0 0
+10 Toughness 28210 CONTAINER TEMPHP:3 **** **** 0 0
+11 Healing 28211 CONTAINER **** **** **** 0 0
+12 Resist 28212 RESIST **** **** **** 0 0
+13 UndeadShaper 28213 UNDEAD **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -802,12 +817,55 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
         Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
         Assert.Equal(ForkIncarnum.ContainerOf(28207), Assert.Single(ForkIncarnum.FeatContainers(w, pc)).Container);
+        // It took its essentia for the day: no change until a rest.
+        others[ForkIncarnum.ContainerOf(28207)] = 1;
+        Assert.Equal(ForkIncarnum.InvestError.FeatLocked, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
+        ForkIncarnum.Rested(w, pc);
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
         // Hit points: the pool for the heart, 2 for each incarnum feat for the fortified body.
         int hp = CreatureRules.HitPointBonus(w, pc);
         pc.Feats.Add(28209);
         Assert.Equal(hp + 2, CreatureRules.HitPointBonus(w, pc));
         pc.Feats.Add(28208);
         Assert.Equal(hp + 2 + ForkIncarnum.Pool(w, pc), CreatureRules.HitPointBonus(w, pc));
+    }
+
+    [DataFact]
+    public void AzureToughnessHealingSoulIncarnumResistanceAndUndeadMeldshaperDoWhatTheBookSays()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        // Azure Toughness: 3 temporary hit points for each essentia, gone at a rest.
+        pc.Feats.Add(28210);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28210)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        var temp = Assert.Single(pc.Effects, e => e.Tag == ForkIncarnum.TempHpTag + 28210);
+        Assert.Equal(6, temp.Ints[0]);
+        ForkIncarnum.Rested(w, pc);
+        Assert.DoesNotContain(pc.Effects, e => e.Tag.StartsWith(ForkIncarnum.TempHpTag));
+        // Healing Soul: a swift act, 2 hit points for each essentia, as many times a day as the essentia.
+        pc.Feats.Add(28211);
+        others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28211)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Contains(ForkIncarnum.Acts(w, pc), a => a.Label == "TestHeal" && !a.Cooling);
+        pc.CurrentHitPoints = 1;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        Assert.True(pc.CurrentHitPoints >= 5);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        // Incarnum Resistance: +2 only without an essentia pool.
+        pc.Feats.Add(28212);
+        Assert.Equal(0, ForkIncarnum.ResistanceToMelds(w, pc));
+        var (g, w2, plain) = Setup(); using var __ = g;
+        plain.Feats.Add(28212);
+        Assert.Equal(2, ForkIncarnum.ResistanceToMelds(w2, plain));
+        // Undead Meldshaper: Wisdom for Constitution, only for an undead creature.
+        int melds = ForkIncarnum.MaxMelds(w, pc, Incarnate);
+        pc.Feats.Add(28213);
+        Assert.Equal(melds, ForkIncarnum.MaxMelds(w, pc, Incarnate));
     }
 
     [DataFact]
@@ -934,6 +992,66 @@ public class ForkIncarnumTests
         Assert.Empty(OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc));
         Assert.Equal(0, ForkSenses.Named(pc, "OW_DARKVISION"));
         Assert.Equal(0, ForkIncarnum.MeldHitPoints(w, pc));
+    }
+
+    [DataFact]
+    public void ASoulmeldGivesAFeatConcealmentAndAFlySpeedAndKeepsTheCreaturesOwnFlySpeed()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        int alertness = w.Resources.TwoDA("feat").Find("LABEL", "Alertness");
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        Assert.Contains(alertness, CreatureRules.BonusFeats(w, pc));
+        Assert.Contains(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag && e.Type == OpenWinter.Game.Combat.CombatK.EffectConcealment && e.Ints[0] == 20);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));               // 10 feet for each point: none yet
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        Assert.Equal(20, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
+        Assert.DoesNotContain(alertness, CreatureRules.BonusFeats(w, pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        // its own fly speed, faster than the soulmeld's, stays and is not taken away
+        pc.Locals.Ints["OW_FLY_SPEED"] = 60;
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        Assert.Equal(60, pc.Locals.Ints["OW_FLY_SPEED"]);
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
+        Assert.Equal(60, pc.Locals.Ints["OW_FLY_SPEED"]);
+    }
+
+    [DataFact]
+    public void ASoulmeldsActsHurtWhatTheyReachOnlyAsOftenAsTheyMayAndOnlyWhatTheyMay()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 200;
+        Assert.Equal(ForkIncarnum.ActError.NotShaped, ForkIncarnum.UseAct(w, pc, "TestBurn", null));
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        var acts = ForkIncarnum.Acts(w, pc).Select(a => a.Label).ToList();
+        Assert.Equal(["TestBurn", "TestGaze", "TestTurn"], acts);                          // not linked to the palm: no ray
+        CreatureRules.EnsureInit(w, foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 200;
+        int before = foe.CurrentHitPoints;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestBurn", null));
+        Assert.True(before - foe.CurrentHitPoints is >= 1 and <= 6, $"{before} -> {foe.CurrentHitPoints}");   // 1d6 fire, no essentia yet
+        Assert.Equal(ForkIncarnum.ActError.WrongTarget, ForkIncarnum.UseAct(w, pc, "TestTurn", foe));   // a goblin is not undead
+        Assert.Equal(ForkIncarnum.ActError.NoTarget, ForkIncarnum.UseAct(w, pc, "TestGaze", null));
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));   // once a day
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Acts(w, pc).Single(a => a.Label == "TestGaze").Cooling == false);
+        foe.Position = pc.Position + new System.Numerics.Vector3(20, 0, 0);                // about 65 feet
+        Assert.Equal(ForkIncarnum.ActError.TooFar, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);                                     // unmelded, so it may come back linked
+        ForkIncarnum.Rested(w, pc);
+        var linked = ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm, Chakra.Palm)]);
+        Assert.True(linked.Ok, linked.Error.ToString());
+        Assert.Contains("TestLinked", ForkIncarnum.Acts(w, pc).Select(a => a.Label));
     }
 
     [DataFact]

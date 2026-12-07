@@ -1,4 +1,6 @@
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -10,7 +12,11 @@ namespace OpenWinter.Game.Rules;
 /// small bonus), DOUBLE (Arg: a chakra two soulmelds may sit at), SPLIT (Arg: a chakra a linked soulmeld leaves its item
 /// place working), EXPANDED (one soulmeld holds 1 more essentia, up to the Constitution modifier), IMPROVED (the other
 /// receptacles hold 1 more), ACOLYTE (soulmelds of the evil descriptor, whatever the alignment), HEART (hit points as
-/// many as the pool) and FORTIFIED (2 hit points for each container feat).
+/// many as the pool) and FORTIFIED (2 hit points for each container feat). A12: a CONTAINER row's Arg TEMPHP:&lt;n&gt; gives n temporary
+/// hit points for each essentia when it is invested, lost or not they last to the next rest (Azure Toughness); RESIST (+2 on the saves
+/// against what soulmelds do, while the creature has no essentia pool: Incarnum Resistance); UNDEAD (an undead creature counts its
+/// Wisdom for the number of soulmelds and for the DCs that use Constitution: Undead Meldshaper). An incarnum feat takes its essentia
+/// once a day (<see cref="FeatLockPrefix"/>; a rest frees it).
 /// </summary>
 public static partial class ForkIncarnum
 {
@@ -56,6 +62,33 @@ public static partial class ForkIncarnum
         int mod = CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon);
         return index < Owned(w, c, "EXPANDED") && capacity < mod ? 1 : 0;
     }
+
+    public const string TempHpTag = "OW_INC_TEMPHP";
+
+    /// <summary>An incarnum feat took its essentia: what that does at once (Azure Toughness's temporary hit points).</summary>
+    static void FeatInvested(World w, Creature c, string container, int essentia)
+    {
+        var t = w.Resources.TwoDA(FeatTable);
+        foreach (var f in OwnedFeats(w, c))
+        {
+            if (ContainerOf(f.Feat) != container || !f.Arg.StartsWith("TEMPHP:", StringComparison.OrdinalIgnoreCase) || !int.TryParse(f.Arg[7..], out int per)) continue;
+            string tag = TempHpTag + f.Feat;
+            var system = w.System<EffectSystem>();
+            system.RemoveWhere(c, e => e.Tag == tag, includeHidden: true);
+            if (essentia <= 0) continue;
+            var k = Scripting.EffectConstants.Of(w);
+            var e = new Effect { Type = k["EFFECT_TYPE_TEMPORARY_HITPOINTS"], SubType = k.Extraordinary, Creator = c.Id, Tag = tag };
+            e.Ints[0] = per * essentia;
+            system.Apply(e, k.Permanent, c, 0);
+        }
+    }
+
+    /// <summary>Incarnum Resistance: +2 on saves against soulmelds while the creature has no essentia pool.</summary>
+    public static int ResistanceToMelds(World w, Creature c) => Owned(w, c, "RESIST") > 0 && EssentiaPool(w, c) <= 0 ? 2 : 0;
+
+    /// <summary>Undead Meldshaper: the ability an undead creature counts in place of Constitution.</summary>
+    static int ConstitutionFor(World w, Creature c) =>
+        c.Race == Combat.CombatK.RaceUndead && Owned(w, c, "UNDEAD") > 0 ? NwRules.AbilityWis : NwRules.AbilityCon;
 
     public static Chakra SplitChakras(World w, Creature c) => FeatChakras(w, c, "SPLIT");
 

@@ -554,6 +554,7 @@ public sealed partial class CombatSystem
     }
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
+        ForkFreeMove.Has(_world, foe) && !ForkFreeMove.Has(_world, c) ? Lost(out mine, out theirs) :   // 563-15: freedom of movement wins every check against a grapple
         WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
@@ -674,7 +675,8 @@ public sealed partial class CombatSystem
     {
         var pinner = GrapplePartners(c).FirstOrDefault(p => _grapples.Any(x => x.Key != c.Id && x.Value.PinnedBy == p.Id && _world.Time < x.Value.PinUntil));
         if (pinner == null) { GrappleDamage(c, g, foe, penalty); return; }
-        if (!GrappleCheck(c, pinner, penalty, 0, out int mine, out int theirs)) { TellBoth(c, pinner, $"Grapple: the pin holds ({mine} vs. {theirs})."); return; }
+        int mine = 0, theirs = 0;
+        if (!ForkFreeMove.Has(_world, c) && !GrappleCheck(c, pinner, penalty, 0, out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: the pin holds ({mine} vs. {theirs})."); return; }
         foreach (var other in _grapples.Values) if (other.PinnedBy == pinner.Id) other.PinnedBy = GameObject.InvalidId;
         TellBoth(c, pinner, $"Grapple: the pin is broken ({mine} vs. {theirs}).");
     }
@@ -746,10 +748,11 @@ public sealed partial class CombatSystem
             if (skills.Added("EscapeArtist") is var row and >= 0 && skills.Rank(c, row) is var rank and >= 0) skill = rank;
         }
         if (standard && skill > check) { check = skill; usedSkill = true; }
-        int mine, theirs;
+        int mine = 0, theirs = 0;
+        bool free = ForkFreeMove.Has(_world, c);   // 563-15: freedom of movement escapes a grapple or a pin by itself
         if (PinnedBy(c) is { } pinner)
         {
-            if (!WinsOpposed(check, Against(pinner, c), out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
+            if (!free && !WinsOpposed(check, Against(pinner, c), out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
             g.PinnedBy = GameObject.InvalidId;
             TellBoth(c, pinner, $"Grapple: the pin is broken ({mine} vs. {theirs}).");
             GrappleEscaped?.Invoke(pinner, c, true);
@@ -757,7 +760,7 @@ public sealed partial class CombatSystem
             return true;
         }
         var others = GrapplePartners(c).ToList();
-        bool won = others.Count == 1 ? WinsOpposed(check, Against(others[0], c), out mine, out theirs) : BeatsAll(c, check, others, out mine, out theirs);
+        bool won = free || (others.Count == 1 ? WinsOpposed(check, Against(others[0], c), out mine, out theirs) : BeatsAll(c, check, others, out mine, out theirs));
         foreach (var o in others) ForkManeuvers.Tell(_world, o, won ? "Your opponent breaks free of your grapple." : $"Your opponent fails to break free ({mine} vs. {theirs}).");
         ForkManeuvers.Tell(_world, c, won ? $"You break free of the grapple ({mine} vs. {theirs})." : $"You fail to break free ({mine} vs. {theirs}).");
         if (won)
@@ -771,6 +774,8 @@ public sealed partial class CombatSystem
         }
         return won;
     }
+
+    static bool Lost(out int mine, out int theirs) { mine = 0; theirs = 99; return false; }
 
     // ------------------------------------------------------------------ the clock
 

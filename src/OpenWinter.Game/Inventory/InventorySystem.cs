@@ -730,6 +730,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if ((bit & EquipSlot.ExtraHands) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 553: the second pair of hands holds only weapons, and only a creature with four arms has it
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
+        if (bit == EquipSlot.Chest && !force && Game.Rules.ForkDonning.Begin(_world, this, c, item, slot)) return true;   // 579: putting on body armour in combat takes time
         // Moving an equipped item to another slot only works into an empty one.
         if (current != null && SlotOf(c, item) >= 0) return false;
         // NWNX_ON_VALIDATE_ITEM_EQUIP: a skip with a result decides alone, "0" refusing and anything else allowing any slot.
@@ -822,6 +823,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (item.BaseItem == ItemRules.BaseItemArmor)
         {
             int feat = ArmorProficiency(item);
+            if (global::OpenWinter.Game.Rules.ForkArmor.ExoticFeat(_world, item) is var exotic and >= 0 && !global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, exotic, ignoreUses: true)) return false;   // 586-1: an exotic armour needs its own feat too
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
         if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught
@@ -847,6 +849,7 @@ public sealed partial class InventorySystem : IWorldSystem
         int slot = SlotOf(c, item);
         if (slot < 0 || c.PolymorphForm != null) return false; // nor unequipped
         if (slot is 4 or 5) ResetPowerAttack(c);
+        if (EquipSlot.Bit(slot) == EquipSlot.Chest && !force && Game.Rules.ForkDonning.BeginRemoval(_world, this, c, item)) return true;   // 579: taking body armour off takes time
         (int X, int Y)? place = cell is { } at && FitsAt(c, item, at.X, at.Y) ? at : FirstFit(c, item);
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
@@ -102,6 +103,112 @@ public class ForkHazardTests
         pc.Area.Locals.Ints["OW_HEAT"] = 2;                              // fire is another matter
         weather.Pass(pc, weather.Seconds(10));
         Assert.Equal(1, Nonlethal.Of(pc));
+    }
+
+    [DataFact]
+    public void SmokeMakesYouChokeAndTwoBadRoundsInARowHurt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        var area = pc.Area!;
+        area.Locals.Ints["OW_SMOKE"] = 1;
+        weather.Dice = _ => 20;                                          // holds on
+        for (int i = 0; i < 3; i++) weather.Pass(pc, 6);
+        Assert.Equal(0, Nonlethal.Of(pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_STUNNED"]);
+        weather.Dice = _ => 1;                                           // chokes
+        weather.Pass(pc, 6);
+        Assert.Equal(0, Nonlethal.Of(pc));                               // the first round only costs the round
+        Assert.Contains(pc.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_STUNNED"]);
+        weather.Pass(pc, 6);
+        Assert.Equal(1, Nonlethal.Of(pc));                               // the second in a row hurts (d6 rolled as 1)
+        area.Locals.Ints.Remove("OW_SMOKE");
+        weather.Pass(pc, 6);
+        weather.Pass(pc, 6);
+        Assert.Equal(1, Nonlethal.Of(pc));
+    }
+
+    [DataFact]
+    public void QuicksandPullsDownWhoMissTheSwimCheckByFive()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        pc.Area!.Locals.Ints["OW_QUICKSAND"] = 1;
+        weather.Dice = _ => 20;                                          // swims clear
+        for (int i = 0; i < 3; i++) weather.Pass(pc, 6);
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_NO_AIR_UNTIL"));
+        weather.Dice = _ => 1;
+        int bonus = CreatureRules.SwimBonus(w, pc);
+        weather.Pass(pc, 6);
+        Assert.Equal(CreatureRules.SwimOutcome(1, bonus, 10) == 2, pc.Locals.Ints.GetValueOrDefault("OW_NO_AIR_UNTIL") > 0);
+        pc.Locals.Ints.Remove("OW_NO_AIR_UNTIL");
+        pc.Area.Locals.Ints.Remove("OW_QUICKSAND");
+        weather.Pass(pc, 6);
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_NO_AIR_UNTIL"));
+    }
+
+    [DataFact]
+    public void LavaBurnsTwoDiceTouchedAndTwentyWhenInIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        weather.Dice = _ => 3;
+        pc.Area!.Locals.Ints["OW_LAVA"] = 1;
+        int hp = HitPoints.Current(pc);
+        weather.Pass(pc, 6);
+        Assert.Equal(hp - 6, HitPoints.Current(pc));
+        weather.Pass(pc, 6);
+        Assert.Equal(hp - 12, HitPoints.Current(pc));
+        pc.Area.Locals.Ints["OW_LAVA"] = 2;
+        weather.Pass(pc, 6);
+        Assert.True(HitPoints.Current(pc) <= Math.Max(0, hp - 12 - 60));      // twenty dice of 3
+        pc.Area.Locals.Ints.Remove("OW_LAVA");
+        int now = HitPoints.Current(pc);
+        weather.Pass(pc, 6);
+        Assert.Equal(now, HitPoints.Current(pc));
+    }
+
+    [DataFact]
+    public void SleepingInMediumOrHeavyArmourLeavesYouFatigued()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, _) = Start(f);
+        var source = new MemorySource("armour kinds");
+        source.Set(ResKey.Of(ForkArmor.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Label Name AC MaxDex CheckPenalty SpellFailure Weight Cost Kind Part\n0 shirt Shirt 4 4 -2 20 250 100 light ****\n1 scale Scale 4 3 -4 25 300 50 medium ****\n"));
+        w.Resources.AddFirst(source);
+        Item Armour(string kind) => new() { BaseItem = 16, Template = new GffStruct(0).SetString(ForkArmor.KindField, kind) };
+        pc.Equipment[EquipSlot.Chest] = Armour("shirt");
+        ForkFatigue.SleptInArmour(w, pc);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));                       // light armour lets you sleep
+        pc.Equipment[EquipSlot.Chest] = Armour("scale");
+        ForkFatigue.SleptInArmour(w, pc);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, pc));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        ForkFatigue.Cure(w, pc);
+        ForkFatigue.SleptInArmour(w, pc);
+        Assert.Equal(0, ForkFatigue.Level(w, pc));                       // the classic rules leave it
+    }
+
+    [DataFact]
+    public void AForcedMarchCostsAConstitutionCheckForEachHourPastEight()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, weather) = Start(f);
+        double hour = w.Clock.HourMs / 1000.0;
+        weather.Dice = _ => 1;                                           // fails every check; a d6 of 1
+        pc.Locals.Ints["OW_WALKED_SECONDS"] = (int)(8 * hour);
+        weather.Pass(pc, 1);
+        Assert.Equal(0, Nonlethal.Of(pc));                               // eight hours are free
+        pc.Locals.Ints["OW_WALKED_SECONDS"] = (int)(10.5 * hour);
+        weather.Pass(pc, 1);
+        Assert.Equal(2, Nonlethal.Of(pc));                               // two more hours, two checks
+        weather.Pass(pc, 1);
+        Assert.Equal(2, Nonlethal.Of(pc));                               // not again for the same hours
+        pc.Locals.Ints.Remove("OW_WALKED_SECONDS");                      // rested
+        weather.Pass(pc, 1);
+        pc.Locals.Ints["OW_WALKED_SECONDS"] = (int)(9.5 * hour);
+        weather.Pass(pc, 1);
+        Assert.Equal(3, Nonlethal.Of(pc));                               // a new day starts its count over
     }
 
     [DataFact]
@@ -720,7 +827,7 @@ public class ForkHazardTests
         Assert.Equal((0, hp, 0), (Nonlethal.Of(pc), HitPoints.Current(pc), ForkFatigue.Level(w, pc)));
         Assert.False(pc.Locals.Floats.ContainsKey("OW_DRY_HOURS"));
         w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
-        foreach (var name in new[] { "OW_COLD", "OW_DUST", "OW_ALTITUDE", "OW_DRY", "OW_BARREN" }) pc.Area!.Locals.Ints[name] = 3;
+        foreach (var name in new[] { "OW_COLD", "OW_DUST", "OW_SMOKE", "OW_QUICKSAND", "OW_LAVA", "OW_ALTITUDE", "OW_DRY", "OW_BARREN" }) pc.Area!.Locals.Ints[name] = 3;
         for (int i = 0; i < 60; i++) weather.Pass(pc, Hours(w, 1));
         Assert.Equal((0, hp, 0), (Nonlethal.Of(pc), HitPoints.Current(pc), ForkFatigue.Level(w, pc)));
     }

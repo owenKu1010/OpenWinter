@@ -24,7 +24,7 @@ public static partial class ForkIncarnum
 
     static string? SkillItem(World w, string name)
     {
-        if (IsEffect(name) || IsGrant(name) || IsHitPoints(name)) return name;
+        if (IsEffect(name) || IsGrant(name) || IsHitPoints(name) || IsLocal(name)) return name;
         if (!name.Equals("Check", StringComparison.OrdinalIgnoreCase) && !name.Contains(':') && w.Resources.TwoDA("skills").Find("Label", name) is >= 0 and var row)
             return "Skill:" + row;
         return name.Contains(':') || NwRulesNames.Contains(name.Split('|')[0], StringComparer.OrdinalIgnoreCase) ? name : null;
@@ -53,7 +53,7 @@ public static partial class ForkIncarnum
     }
 
     static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills",
-        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce"];
+        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce", "Penetration"];
 
     static List<Given> Bonuses(World w, Creature c)
     {
@@ -92,7 +92,45 @@ public static partial class ForkIncarnum
     static bool IsEffect(string item) =>
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
+        item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
         (item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase) && DamageOf(item[7..]) != 0);
+
+    /// <summary>
+    /// "Local:&lt;name&gt;": the creature integer of that name is at least the value while the soulmeld is there (OW_FLY_SPEED, OW_FLY_MAN,
+    /// OW_FLYBY ...). What it had of its own is kept: the value is written only if higher, and taken away only if still the one written
+    /// (the marker &lt;name&gt;_INCGIVEN, as ForkFeatGifts does for feats).
+    /// </summary>
+    static bool IsLocal(string item) => item.StartsWith("Local:", StringComparison.OrdinalIgnoreCase) && item.Length > 6;
+
+    public const string LocalLocals = "OW_INC_LOCALS", GivenMark = "_INCGIVEN";
+
+    static void ApplyLocals(Creature c, List<Given> locals)
+    {
+        var want = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var g in locals)
+        {
+            string name = g.Item[6..];
+            want[name] = Math.Max(want.GetValueOrDefault(name), g.Value);
+        }
+        var ints = c.Locals.Ints;
+        var names = c.Locals.Strings.GetValueOrDefault(LocalLocals, "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        names.UnionWith(want.Keys);
+        foreach (var name in names)
+        {
+            int w = want.GetValueOrDefault(name), marker = ints.GetValueOrDefault(name + GivenMark), now = ints.GetValueOrDefault(name);
+            if (w == marker && (w == 0 || now >= w)) continue;
+            if (w > now || marker > 0 && now == marker)
+            {
+                if (w > 0) ints[name] = w; else ints.Remove(name);
+                c.Locals.Touch(name);
+            }
+            if (w > 0 && ints.GetValueOrDefault(name) == w) ints[name + GivenMark] = w; else ints.Remove(name + GivenMark);
+            c.Locals.Touch(name + GivenMark);
+        }
+        string sign = string.Join(';', want.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        if (sign.Length == 0) c.Locals.Strings.Remove(LocalLocals); else c.Locals.Strings[LocalLocals] = sign;
+    }
 
     /// <summary>
     /// Items that are neither a typed bonus nor an effect of their own (request 335): "Natural:&lt;fork_natural row&gt;", a natural attack
@@ -218,7 +256,8 @@ public static partial class ForkIncarnum
         var want = Bonuses(w, c);
         var fx = want.Where(g => IsEffect(g.Item)).ToList();
         var grants = want.Where(g => IsGrant(g.Item)).ToList();
-        var typed = want.Where(g => !IsEffect(g.Item) && !IsGrant(g.Item) && !IsHitPoints(g.Item)).ToList();
+        var locals = want.Where(g => IsLocal(g.Item)).ToList();
+        var typed = want.Where(g => !IsEffect(g.Item) && !IsGrant(g.Item) && !IsHitPoints(g.Item) && !IsLocal(g.Item)).ToList();
         string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}"));
         if (sign != c.Locals.Strings.GetValueOrDefault(LocalBonuses, ""))
         {
@@ -228,6 +267,7 @@ public static partial class ForkIncarnum
         }
         ApplyEffects(w, c, fx);
         ApplyGrants(w, c, grants);
+        ApplyLocals(c, locals);
     }
 
     // The effects are real ones (the engine works out what counts); redone only if they are not as wanted.
@@ -263,6 +303,23 @@ public static partial class ForkIncarnum
         {
             e = ForkInitiative.Make(w, g.Value, InitiativeType(g.Type));
             e.SubType = k.Extraordinary;
+        }
+        else if (item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase))
+        {
+            // by the LABEL of feat.2da (a feat the module does not have is passed over)
+            if (w.Resources.TwoDA("feat").Find("LABEL", item[5..]) is not (>= 0 and var feat)) return null;
+            e = new Effect { Type = NwRules.EffectBonusFeat, SubType = k.Extraordinary };
+            e.Ints[0] = feat;
+        }
+        else if (item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase))
+        {
+            e = new Effect { Type = k[item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ? "EFFECT_TYPE_TRUESEEING" : "EFFECT_TYPE_SEEINVISIBLE"], SubType = k.Extraordinary };
+        }
+        else if (item.Equals("Conceal", StringComparison.OrdinalIgnoreCase))
+        {
+            // the value is the miss chance in percent (the book's top is 50)
+            e = new Effect { Type = Combat.CombatK.EffectConcealment, SubType = k.Extraordinary };
+            e.Ints[0] = Math.Clamp(g.Value, 1, 100); e.Ints[1] = Combat.CombatK.MissNormal;
         }
         else if (item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase))
         {

@@ -1,4 +1,4 @@
-using OpenWinter.Game.Objects;
+﻿using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
@@ -115,7 +115,6 @@ public static class ForkClimb
         c.Area.CreatureGrid.Update(c);
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
-        if (w.System<ForkFlight>().Catch(c, feet * CreatureRules.FeetToMeters)) return;      // a friend aloft may catch it
         ForkFall.Fall(w, c, feet * CreatureRules.FeetToMeters, FallSource.Climb, minDice: 1);   // request 541: one entry for every fall
     }
 }

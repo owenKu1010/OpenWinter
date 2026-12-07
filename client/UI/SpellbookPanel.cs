@@ -91,6 +91,9 @@ public partial class SpellbookPanel : UiTheme.Window
         p.Session = session;
         p.Casting = casting;
         p.OffsetLeft = 40; p.OffsetTop = 70;
+        // PRC8's character resources (power points, spontaneous slots, epic spells) open from here, no /res to type.
+        p.HeaderExtras.AddChild(UI.PrcNativeWindows.ClassWindowButtons(session));
+        p.HeaderExtras.AddChild(UI.PrcNativeWindows.ResourcesButton(session));
         return p;
     }
 

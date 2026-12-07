@@ -9,6 +9,7 @@ public partial class Main
 {
     /// <summary>The first node under <paramref name="n"/> (itself included) that <paramref name="what"/> picks.</summary>
     static Node? FindNode(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => FindNode(c, what)).FirstOrDefault(x => x != null);
+    static List<Node> FindNodes(Node n, Func<Node, bool> what) => [.. (what(n) ? [n] : Array.Empty<Node>()), .. n.GetChildren().SelectMany(c => FindNodes(c, what))];
 
     /// <summary>
     /// --capture-verify dir [--verify-race N] [--verify-class N] [--verify-xp N]: makes a character of that race (default
@@ -317,6 +318,9 @@ public partial class Main
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
+        if (_args.ContainsKey("verify-runescar")) await VerifyRunescar(dir);
+        if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
+        if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -419,6 +423,62 @@ public partial class Main
             await Shot(dir, "40_known_learnt");
         }
         if (Spellbook.Visible) Spellbook.Toggle();
+        // --verify-prcwin a,b,...: each PRC8 window script run (/script) and shot as 45_<script>.png; ours stand in for
+        // prc_nui_dsc_view, prc_playerinfo and prc_nui_res_view (PrcNativeWindows).
+        if (_args.TryGetValue("verify-prcwin", out var prcWindows))
+            foreach (var win in prcWindows.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                _session.Send(new ChatSendMessage { Text = "/script " + win }.Write());
+                await Wait(4);
+                if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+                await Wait(0.5f);
+                await Shot(dir, "45_" + win);
+                foreach (var w in FindNodes(GetTree().Root, n => n is UI.PrcNativeWindows.SpellCard or UI.PrcNativeWindows.ResourceWindow)) ((UI.UiTheme.Window)w).Close();
+                if (Character.Visible) Character.Toggle();
+                await Wait(1);
+            }
+        // --verify-entries: the buttons that replace PRC8's chat commands (/res from the spellbook, /relevel and /resetSpells
+        // from the character panel, /pa from the Power Attack chip).
+        if (_args.ContainsKey("verify-entries"))
+        {
+            if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+            foreach (var nui in Nui.Windows.Values) nui.Visible = false;
+            if (!Spellbook.Visible) Spellbook.Toggle();
+            await Wait(1.5f);
+            await Shot(dir, "46_spellbook_header");
+            if (FindNode(Spellbook, n => n.Name == "ResourcesButton") is UI.PrcNativeWindows.ResourceStrip strip)
+            {
+                GD.Print("[verify] resources strip: " + strip.Visible + " " + strip.TooltipText.Replace('\n', '|'));
+                strip.Hold = true;
+                // A sample of every kind at once (a psion-sorcerer with epic spells, partly spent), then the character's own again.
+                strip.Show(new OpenWinter.Client.UI.Nui.Model.ResourceSummary(new(7, 20, true),
+                    [new(9, "术士", true, [new(0, 6, 6), new(1, 3, 5), new(2, 0, 4), new(3, 2, 3)]), new(57, "宠眷之魂", false, [new(1, 4, 4)])],
+                    new(1, 2)));
+                await Wait(0.5f);
+                await Shot(dir, "46_resources_strip_sample");
+                strip.Show(new OpenWinter.Client.UI.Nui.Model.ResourceSummary(new(0, 20, false), [], new(0, 2)));
+                await Wait(0.5f);
+                await Shot(dir, "46_resources_strip_spent");
+                strip.Hold = false;
+                _session.Request("abilities");
+                await Wait(1);
+            }
+            if (FindNode(Spellbook, n => n.Name == "ResourcesButton") is Button res) res.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(4);
+            await Shot(dir, "46_resources_from_button");
+            foreach (var w in FindNodes(GetTree().Root, n => n is UI.PrcNativeWindows.ResourceWindow)) ((UI.UiTheme.Window)w).Close();
+            if (Spellbook.Visible) Spellbook.Toggle();
+            if (!Character.Visible) Character.Toggle();
+            await Wait(2);
+            if (FindNode(Character, n => n.Name == "StartOver") is MenuButton redo) { redo.ShowPopup(); }
+            await Wait(0.8f);
+            await Shot(dir, "46_character_rebuild");
+            if (FindNode(Character, n => n.Name == "StartOver") is MenuButton redo2) redo2.GetPopup().Hide();
+            if (Character.Visible) Character.Toggle();
+            await Wait(1);
+            GD.Print("[verify] pa chip: " + string.Join(" ", FindNodes(GetTree().Root, n => n is UI.PowerAttackChip).Select(n => $"{((UI.PowerAttackChip)n).Kind}:{((Control)n).Visible}")));
+            await Shot(dir, "46_hud_pa_chip");
+        }
         if (_args.TryGetValue("verify-rite", out var script))
         {
             _session.Send(new ChatSendMessage { Text = "/script " + script }.Write());

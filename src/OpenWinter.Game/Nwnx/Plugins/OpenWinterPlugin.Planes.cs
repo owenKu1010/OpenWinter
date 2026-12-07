@@ -53,6 +53,15 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "PlaneEntryCount")]
     static void PlaneEntryCount(NwnxCall n) => Answer(n, ForkPlaneRules.Of(n.World).Entries(n.PopString()).Count);
 
+    /// <summary>CanTeleport (push the creature, the location; pops OW_YES, then 1 or 0): whether anchoring or an area's teleport bar leaves it free to go there. Request 563 item 2.</summary>
+    [NwnxFunc("OpenWinter", "CanTeleport")]
+    static void CanTeleportCall(NwnxCall n)
+    {
+        var loc = n.PopLocation();
+        n.Push(n.PopObject<Creature>() is { } c && ForkPlanes.CanTeleport(n.World, c, loc) ? 1 : 0);
+        n.Push(1);
+    }
+
     /// <summary>PlaneEntry (push the plane, then the index from 0; pops the entry, invalid past the end).</summary>
     [NwnxFunc("OpenWinter", "PlaneEntry")]
     static void PlaneEntry(NwnxCall n)

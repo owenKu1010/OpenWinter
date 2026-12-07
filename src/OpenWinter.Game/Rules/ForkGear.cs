@@ -99,6 +99,16 @@ public static class ForkGear
         return table.GetInt(row, column, 0);
     }
 
+    /// <summary>The base item of the blade the gear on this item carries (fork_gear <c>Blade</c>: a bayonet's spear), or -1 for none (request 586 item 11).</summary>
+    public static int BladeBase(World w, Item? item)
+    {
+        if (item == null || w.ClassicRules || Row(w, item.Template) is var row && row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Blade") < 0) return -1;
+        return table.GetInt(row, "Blade", -1);
+    }
+
+    /// <summary>1 when the gear on the armour is a quick-don harness (optional column <c>QuickDon</c>; request 579): a hasty donning costs no extra check penalty.</summary>
+    public static int QuickDon(World w, Item? item) => Column(w, item, "QuickDon");
+
     /// <summary>Points the gear adds to the armour check penalty of the item it is on (<c>AcCheck</c>, positive = worse).</summary>
     public static int CheckAdd(World w, Item? item) => Column(w, item, "AcCheck");
 
@@ -107,6 +117,12 @@ public static class ForkGear
 
     /// <summary>Points the gear adds to the maximum Dexterity bonus (<c>MaxDex</c>, negative = lower).</summary>
     public static int DexAdd(World w, Item? item) => Column(w, item, "MaxDex");
+
+    /// <summary>The bonus the gear on the worn armour gives against being bull rushed, tripped or overrun (<c>StableBonus</c>; stability weights, request 586 item 9).</summary>
+    public static int StableBonus(World w, Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? Column(w, armour, "StableBonus") : 0;
+
+    /// <summary>1 when the gear on the worn armour keeps its check penalty from counting twice on Swim checks (<c>SwimOnce</c>; the buoyancy aid, request 586 item 5).</summary>
+    public static bool SwimOnce(World w, Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Column(w, armour, "SwimOnce") == 1;
 
     /// <summary>The gear does what armour spikes do when the wearer grapples (<c>Spikes</c> = 1: armour razors, netcutter spikes).</summary>
     public static bool Spikes(World w, Item? item) => Column(w, item, "Spikes") == 1;

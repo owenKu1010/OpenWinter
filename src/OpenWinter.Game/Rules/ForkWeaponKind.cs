@@ -42,6 +42,9 @@ public static class ForkWeaponKind
         return int.TryParse(said, out int index) && index >= 0 && index < table.RowCount ? index : Unknown;
     }
 
+    /// <summary>The label of the weapon's row in fork_weapons.2da, or empty when it has none (request 586 item 3: fork_weaponuse may name it).</summary>
+    public static string Label(World w, Item item) => Row(w, item) is var row && row != Unknown && Sheet(w) is { } table ? table.Get(row, "Label").Trim() : "";
+
     /// <summary>The base item the weapon is made as, or <see cref="Unknown"/>.</summary>
     public static int Borrow(World w, Item item) => Cell(w, Row(w, item), "Borrow");
 

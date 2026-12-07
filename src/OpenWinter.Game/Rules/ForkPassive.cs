@@ -51,12 +51,15 @@ public sealed class ForkPassive : IWorldSystem
         if (_world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0 || _world.Resources.TwoDA(ForkMonsterClass.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkFeatGifts.Sync(_world, c);        // request 380: speeds and fast healing a feat gives
+        foreach (var c in _world.AllObjects.OfType<Creature>().ToList())   // A13: the warlock's class features under the native invocations
+            if (c.Area != null && !c.IsDead && (CreatureRules.ClassLevel(c, ForkInvocationsClass.Warlock) > 0 || c.Locals.Strings.ContainsKey(ForkInvocationsClass.SignLocal) || c.Locals.Ints.ContainsKey(ForkInvocationsClass.TakeTenMarker)))
+                ForkInvocationsClass.Sync(_world, c);
         if (_world.Resources.TwoDA(ForkRage.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkRage.Sync(_world, c);               // request 380: a rage that lasts longer
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
             if (c.Area != null && !c.IsDead && c.Locals.Strings.Keys.Any(k => k.StartsWith(Progression.ForkVariantPick.Local, StringComparison.Ordinal))) Progression.ForkVariantPick.Sync(_world, c);   // request 453: a picked spell's abilities
-        if (_world.Resources.TwoDA(ForkSpellLikeTable.Table).RowCount > 0 || _spellLikeSeen)
+        if (_world.Resources.TwoDA(ForkSpellLikeTable.Table).RowCount > 0 || ForkSpellLikeTable.HasRaceGrants(_world) || _spellLikeSeen)
         {
             bool any = false;
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())

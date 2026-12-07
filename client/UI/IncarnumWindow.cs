@@ -17,6 +17,8 @@ namespace OpenWinter.Client.UI;
 public partial class IncarnumWindow : Control
 {
     public required ClientSession Session;
+    /// <summary>For aiming a soulmeld's act at a creature (null: acts that need one are not offered aiming).</summary>
+    public SpellCasting? Casting;
 
     sealed class Draft
     {
@@ -32,6 +34,7 @@ public partial class IncarnumWindow : Control
     Label _head = null!, _message = null!;
     HBoxContainer _abilities = null!;
     readonly List<(string Kind, int Left, bool Active)> _activated = new();
+    readonly List<(string Label, string Name, bool Aimed, bool Cooling)> _acts = new();
     bool _share;
     Button _shape = null!, _invest = null!;
     JsonElement _state;
@@ -61,10 +64,17 @@ public partial class IncarnumWindow : Control
         "", "The engine's incarnum is off.", "No uses of that ability left today.", "No ally within reach.", "Refused.",
         "Your alignment does not allow it.", "", "", "", "", "No action left.", "No soulmeld works in a dead magic zone.",
     ];
+    static readonly string[] ActText =
+    [
+        "", "The engine's incarnum is off.", "No such soulmeld ability.", "That soulmeld is not shaped or not linked.", "It needs essentia invested.",
+        "No soulmeld works in a dead magic zone.", "Still recharging.", "No action left.", "Choose a creature.", "Too far away.", "Missed.",
+        "That ability does not work on this creature.",
+    ];
     static readonly string[] InvestText =
     [
         "", "The engine's incarnum is off.", "No essentia moves in a dead magic zone.", "No swift action left.", "More soulmelds than are shaped.",
         "More essentia than a soulmeld holds.", "More essentia than your pool.", "That container has no name.",
+        "That incarnum feat already took its essentia today.",
     ];
 
     public override void _Ready()
@@ -151,7 +161,7 @@ public partial class IncarnumWindow : Control
             int code = doc.RootElement.GetProperty("code").GetInt32();
             bool shape = doc.RootElement.GetProperty("op").GetString() == "shape";
             string op = doc.RootElement.GetProperty("op").GetString() ?? "";
-            var text = shape ? ShapeText : op == "activate" ? ActivateText : op is "rapid" or "rebind" ? AbilityText : InvestText;
+            var text = shape ? ShapeText : op == "act" ? ActText : op == "activate" ? ActivateText : op is "rapid" or "rebind" ? AbilityText : InvestText;
             _rapidIndex = -1;
             _message.Text = code == 0 ? "" : UiLanguage.T(code < text.Length ? text[code] : "Refused.");
         }
@@ -164,8 +174,12 @@ public partial class IncarnumWindow : Control
         _draft.Clear();
         _others.Clear();
         _activated.Clear();
+        _acts.Clear();
         if (_enabled)
         {
+            if (s.TryGetProperty("acts", out var actList))
+                foreach (var a in actList.EnumerateArray())
+                    _acts.Add((a.GetProperty("label").GetString() ?? "", a.GetProperty("name").GetString() ?? "", a.GetProperty("aimed").GetBoolean(), a.GetProperty("cooling").GetBoolean()));
             if (s.TryGetProperty("others", out var os))
                 foreach (var o in os.EnumerateArray())
                     _others.Add((o.GetProperty("name").GetString() ?? "", o.GetProperty("label").GetString() ?? "", o.GetProperty("essentia").GetInt32(), o.GetProperty("capacity").GetInt32()));
@@ -241,6 +255,26 @@ public partial class IncarnumWindow : Control
                 box.Toggled += on => _share = on;
                 _abilities.AddChild(box);
             }
+        }
+        foreach (var (label, name, aimed, cooling) in _acts)
+        {
+            string shown = UiLanguage.T(name.Length > 0 ? name : label);
+            var b = Ui.Ghost(cooling ? UiLanguage.F("{0} (recharging)", shown) : shown, () =>
+            {
+                _message.Text = "";
+                if (!aimed || Casting == null) { Session.Request("incarnum-act", new { label, target = Session.ControlledId }); return; }
+                _message.Text = UiLanguage.T("Click a creature to aim at.");
+                var casting = Casting;
+                casting.Interaction.Targeting = (target, _) =>
+                {
+                    casting.Interaction.Targeting = null;
+                    _message.Text = "";
+                    if (target is not Views.CreatureView) return;
+                    Session.Request("incarnum-act", new { label, target = target.ObjectId });
+                };
+            });
+            b.Disabled = cooling;
+            _abilities.AddChild(b);
         }
         int used = _draft.Sum(d => d.Essentia) + _others.Sum(o => o.Essentia);
         _head.Text = UiLanguage.F("Essentia: {0} free of {1}. Soulmelds: {2} of {3}.", _pool - used, _pool, _draft.Count, _totalMelds)

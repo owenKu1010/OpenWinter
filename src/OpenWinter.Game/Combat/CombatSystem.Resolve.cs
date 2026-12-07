@@ -51,6 +51,7 @@ public sealed partial class CombatSystem
                 Counters(tState);
             }
         }
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEvent, att)?.Add("TARGET", a.Target).Fire();   // request 578 item 1: a living arrow leaves the bow
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         if (tc != null) ForkConfusion.NoteAttacked(_world, tc, att);
@@ -122,6 +123,7 @@ public sealed partial class CombatSystem
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
         if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
+        if (hit && tc != null && GuardsMount(tc, o.Roll + o.AttackBonus)) { hit = false; o.Feedback.Add("Mounted Combat"); }
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
         if (hit && OpenWinter.Game.Rules.ForkOnceEffect.TakeMiss(_world, t, a.Ranged ? ForkOnceEffect.MissRanged : ForkOnceEffect.MissMelee)) { hit = false; o.Feedback.Add("Foreseen"); }   // 接口 417 item 9
@@ -145,7 +147,7 @@ public sealed partial class CombatSystem
                 o.Threat = true;
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
-                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus >= o.ArmorClass;
+                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
                 // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
                 if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
@@ -261,6 +263,7 @@ public sealed partial class CombatSystem
         var t = a.Target;
         var tc = t as Creature;
         SoulbowRules.Loosed(a, hit);
+        if (a.LivingArrow) Nwnx.NwnxEvent.Begin(_world, LivingArrowEndEvent, att)?.Add("TARGET", t).Add("HIT", hit).Fire();   // request 578 item 1: it hit or missed
         if (hit)
         {
             if (o.Damage != null)
@@ -291,7 +294,9 @@ public sealed partial class CombatSystem
                     _world.MarkChanged(soft);
                 }
                 ForkDeeds.Blow(null);
+                if (o.Dealt > 0 && tc != null && !tc.IsDead && ForkWeaponMarks.ExtraNonlethal(_world, a) is > 0 and var more) { Nonlethal.Add(_world, tc, more); _world.MarkChanged(tc); }   // request 563 item 7
                 o.Killed = HitPoints.IsDead(t);
+                ForkWeaponMarks.Vampiric(_world, a, o);   // request 563 item 5
                 if (o.Dealt > 0) ForkRaceWords.OnHurt(_world, att, t, o.Critical || o.Damage.Sneak > 0);
                 if (o.Dealt > 0 && !a.Ranged && tc != null && att != tc) tc.HurtInMelee(att.Id, _world.Time);
                 if (o.Damage.Bleed && o.Dealt > 0 && tc != null && !tc.IsDead) ForkClassRules.StartBleeding(_world, att, tc);
@@ -348,6 +353,7 @@ public sealed partial class CombatSystem
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
+        ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
         SpendSmiteOnce(att);
         SwallowCut(o);
         EngulfShare(o);

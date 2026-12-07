@@ -18,6 +18,8 @@ public enum BlowTraits
     Grounded = 8192,
     /// <summary>The blow counts as having an element (request 423: elemental weapons and creatures' reductions name one).</summary>
     Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
+    /// <summary>The blow counts as psionic (request 564 item 9: a psionic weapon, or a creature that counts as such; "10/psionic" is overcome by it).</summary>
+    Psionic = 262144,
 }
 
 /// <summary>
@@ -253,7 +255,10 @@ public static partial class ForkReduction
                 traits |= Alignment(p) | Material(p);
                 if (p.Type == CombatK.IpEnhancement) enhancement = Math.Max(enhancement, CreatureRules.PropertyValue(w, p));
             }
-        if (enhancement >= 1) traits |= BlowTraits.Magic;
+        // Request 581: the material row of the weapon (or of its ammunition) says what the blow counts as (DrBypass).
+        traits |= ForkMaterial.Traits(w, launched && a.Ammo != null ? a.Ammo : rules.WeaponItem(a));
+        if (enhancement >= 1 || ForkWeaponMarks.Magic(rules.WeaponItem(a))) traits |= BlowTraits.Magic;   // request 563 item 6: a weapon marked as magic
+        if (ForkWeaponMarks.Psionic(rules.WeaponItem(a))) traits |= BlowTraits.Psionic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
@@ -288,7 +293,7 @@ public static partial class ForkReduction
     static BlowTraits KiStrike(World w, Creature c)
     {
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         bool epic = Has(CombatK.FeatEpicKiStrike4) || Has(CombatK.FeatEpicKiStrike5);
         bool adamantine = monk >= KiAdamantineLevel || Has(CombatK.FeatKiStrike3);
         bool lawful = adamantine || monk >= KiLawfulLevel || Has(CombatK.FeatKiStrike2);

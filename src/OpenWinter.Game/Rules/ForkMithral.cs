@@ -18,7 +18,7 @@ public static class ForkMithral
     public static bool Is(World w, Item? item) => ForkMaterial.Of(w, item) != null;
 
     /// <summary>Check penalty (positive) after the material's cut.</summary>
-    public static int Check(World w, Item item, int penalty) => Math.Max(0, (ForkMaterial.Of(w, item) is { } m ? penalty - m.CheckCut : penalty) + ForkGear.CheckAdd(w, item));
+    public static int Check(World w, Item item, int penalty) => Math.Max(0, (ForkMaterial.Of(w, item) is { } m ? penalty - m.CheckCut : penalty) + ForkGear.CheckAdd(w, item) - (ForkMaterial.AlwaysMasterwork(w, item) ? 1 : 0));
 
     /// <summary>Arcane spell failure percent after the material's cut.</summary>
     public static int Failure(World w, Item item, int percent) => Math.Max(0, (ForkMaterial.Of(w, item) is { } m ? percent - m.AsfCut : percent) + ForkGear.ArcaneAdd(w, item));
