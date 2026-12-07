@@ -1,0 +1,11 @@
+2DA V2.0
+
+   Label Area Kind Name Description Pack Entries Gate Mid Nook Heart
+0 tavern stg_tavern interior 酒馆 "A tavern hall with a bar, a hearth and tables; a booth to the east for private talk and a kitchen behind it. One street door. The module starts here; the innkeeper has no dialog, the game master speaks for him." base 1 0 3 3 0
+1 shop stg_shop interior 商店 "A small shop: the sales floor with a built-in counter and shelves, one street door, and a back room through a door to the east. Good for buying, selling and haggling." base 1 0 3 3 0
+2 camp stg_camp outdoor 营地 "A forest clearing with a tent, a campfire, bedrolls and a wagon; a road comes in from the west and a track from the south. A rest stop, or an enemy camp to scout and raid from two sides." base 2 2 3 3 0
+3 forest_road stg_forest_road outdoor 林间道路 "A road through open woods from west to east, crossing a stream by a ford; a track leaves it to the north and rejoins on the far side; cliffs to the south-east. For travel, ambushes and chases." base 2 2 2 2 1
+4 cave stg_cave underground 洞穴 "A dark cave with two mouths on the south side. The tunnels form a ring round a mass of rock, so a party can go either way, and lead north-east to a cavern by underground water. A lair or a small dungeon." base 2 2 2 2 1
+5 dungeon stg_dungeon underground 地城房间 "Seven rooms joined by corridors, with ways in at both ends (south and north-west) and a loop between them through the middle hall. The deepest room (north-east, wide, a throne and a sarcophagus) is reached by the east wing or along the north corridor. A secret door off the east wing (Search DC 20) hides a small treasure room. Fits a five-room dungeon." base 2 3 3 3 1
+6 ruins stg_ruins outdoor 废墟 "An overgrown ruined plaza walled round, with a chasm in the middle, a broken tower (north-east), a raised stage to fight on (south-east), and two ways that look like they lead underground: stairs going down into the dark (north-west, ending at a door) and a dry well (north-east). Two ways in, south and east." base 2 2 2 2 2
+7 village_square stg_square outdoor 村庄广场 "A village square round a well and a market stall, with an inn, houses, a wagon and stocks; roads leave west, east and south. For markets, rumours, crowds and meetings." base 3 3 2 2 1

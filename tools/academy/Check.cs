@@ -783,6 +783,12 @@ static class Check
             Desk("NPC_PS_NEW", word);
             Ok(lastPage.Contains(must), $"the new psionics desk: {word}");
         }
+        // M2 batch 4 (12-07): the info desk in the hall, pages only.
+        foreach (var (word, must) in new[] { ("模版建角。", "先天模版"), ("语言系统。", "通用语"), ("冒险者手册。", "模板一览"), ("回合制与队友。", "操作队友"), ("兽化人变身。", "标准动作") })
+        {
+            Desk("NPC_H_INFO", word);
+            Ok(lastPage.Contains(must), $"the info desk: {word}");
+        }
         Desk("NPC_PS_DESK", "回庭院");
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall", "the psionics desk leads back to the hall");

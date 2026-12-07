@@ -89,7 +89,17 @@ public static partial class ForkIncarnum
     /// <summary>Tag of the effects given here (armour class, spell resistance, initiative, immunities, resistances).</summary>
     public const string EffectTag = "OW_INCARNUM_EFFECT", LocalEffects = "OW_INC_EFFECTS";
 
+    /// <summary>
+    /// "CountsAs:&lt;Good|Evil|Lawful|Chaotic|Magic|…&gt;": every blow of the creature counts as that against damage reduction (ForkReduction's
+    /// OW_WEAPON_COUNTS_AS effect tag, marked as this system's by <see cref="CountsAsMark"/>). "SaveVsRace:&lt;racialtypes row&gt;": the value on
+    /// every saving throw against a creature of that race (Totem's Protection: magical beasts).
+    /// </summary>
+    const string CountsAsPrefix = "CountsAs:", SaveVsRacePrefix = "SaveVsRace:", CountsAsMark = ";IncarnumFx";
+
+    static bool IsOurs(Effect e) => e.Tag == EffectTag || e.Tag.StartsWith(ForkReduction.CountsAsTag, StringComparison.Ordinal) && e.Tag.EndsWith(CountsAsMark, StringComparison.Ordinal);
+
     static bool IsEffect(string item) =>
+        item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase) ||
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) || item.Equals("DR", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
@@ -312,10 +322,10 @@ public static partial class ForkIncarnum
     static void ApplyEffects(World w, Creature c, List<Given> fx)
     {
         string sign = string.Join(';', fx.Select(g => $"{g.Item}={g.Type}={g.Value}").OrderBy(s => s, StringComparer.Ordinal));
-        int have = c.Effects.Count(e => e.Tag == EffectTag);
+        int have = c.Effects.Count(IsOurs);
         if (sign == c.Locals.Strings.GetValueOrDefault(LocalEffects, "") && have >= fx.Count(g => Make(w, c, g) != null)) return;
         var system = w.System<EffectSystem>();
-        system.RemoveWhere(c, e => e.Tag == EffectTag, includeHidden: true);
+        system.RemoveWhere(c, IsOurs, includeHidden: true);
         var k = EffectConstants.Of(w);
         foreach (var g in fx)
             if (Make(w, c, g) is { } e) system.Apply(e, k.Permanent, c, 0);
@@ -327,7 +337,22 @@ public static partial class ForkIncarnum
         var k = EffectConstants.Of(w);
         Effect e;
         string item = g.Item;
-        if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
+        if (item.StartsWith(CountsAsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            // A carrier that does nothing itself (armour class +0): the tag is what damage reduction reads.
+            string what = item[CountsAsPrefix.Length..];
+            if (what.Length == 0 || !what.All(char.IsAsciiLetter)) return null;
+            e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Supernatural, Creator = c.Id, Tag = ForkReduction.CountsAsTag + what + CountsAsMark };
+            e.Ints[1] = NwRules.AcDodge; e.Ints[2] = NwRules.AcVsDamageTypeAll;
+            return e;
+        }
+        if (item.StartsWith(SaveVsRacePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!int.TryParse(item[SaveVsRacePrefix.Length..], out int race) || race < 0) return null;
+            e = new Effect { Type = NwRules.EffectSavingThrowIncrease, SubType = k.Extraordinary, VersusRace = race };
+            e.Ints[0] = NwRules.SaveAll; e.Ints[1] = g.Value; e.Ints[2] = NwRules.SaveTypeAll;
+        }
+        else if (item.Equals("AC", StringComparison.OrdinalIgnoreCase))
         {
             e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary };
             e.Ints[0] = g.Value; e.Ints[1] = AcKind(g.Type); e.Ints[2] = NwRules.AcVsDamageTypeAll;

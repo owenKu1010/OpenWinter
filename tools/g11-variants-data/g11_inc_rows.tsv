@@ -1,0 +1,7 @@
+表	專長號	Kind	Arg	Items	Type	Flat	Per	職業	等級	Align	Feat	備註
+fork_inc_feat	28629	RECEPTACLE		Speed	enhancement	0	10					暮精野蛮人 1 级 魂能之速：每点 +10 尺（A12 給的數）
+fork_inc_feat	28629	RECEPTACLE		Initiative	insight	0	2					同上，先攻洞察每点 +2（另一列）
+fork_inc_feat	28630	RECEPTACLE		Resist:Acid|Resist:Cold|Resist:Electrical|Resist:Fire|Resist:Sonic	untyped	0	1					暮精野蛮人 7 级 魂能防御：每点全能量抗力 1
+fork_inc_feat	28630	RECEPTACLE		DR	untyped	0	1					每点 DR 1/—：Items 名不確定，請 A12 改成引擎認的寫法
+fork_inc_feat	28635	RECEPTACLE		AC	insight	0	1					棘民武僧 5 级 防御洞察：每点 AC 洞察 1（Type insight 不在 AC 的 armor/natural/shield/deflection/dodge 清單，請 A12 確認）
+fork_inc_ability	28847	DEFENSE		Immune:Mind	untyped	0	0	77	2	CG	28847	精灵天魂者 2 级：A12 說 Immune:Charm 或照現有名；表上沒有 Charm，暫寫 Mind，請 A12 改。只寫 CG（A12 給的）；LG／其他陣營原書沒給我查不到

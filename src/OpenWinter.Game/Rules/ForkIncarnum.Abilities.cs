@@ -35,6 +35,8 @@ public static partial class ForkIncarnum
 
     static int Total(World w, Creature c, string kind) => ClassesOf(w, c).Sum(k => Ability(w, c, k, kind));
 
+    /// <summary>Whether the creature has Detect Opposition (an incarnate's).</summary>
+    public static bool CanDetect(World w, Creature c) => Total(w, c, "DETECT") > 0;
     public static int RapidUses(World w, Creature c) => Total(w, c, "RAPID");
     public static int RebindUses(World w, Creature c) => Total(w, c, "REBIND");
     public static int RapidLeft(World w, Creature c) => Math.Max(0, RapidUses(w, c) - c.Locals.Ints.GetValueOrDefault(LocalRapid));
@@ -110,21 +112,74 @@ public static partial class ForkIncarnum
         return (d.HasFlag(Descriptor.Lawful) ? "L" : d.HasFlag(Descriptor.Chaotic) ? "C" : "") + (d.HasFlag(Descriptor.Good) ? "G" : d.HasFlag(Descriptor.Evil) ? "E" : "");
     }
 
-    /// <summary>What a class gives its levels for the alignment (Incarnum Defense): rows of kind DEFENSE as bonuses.</summary>
+    /// <summary>
+    /// What a class gives its levels: rows of kind DEFENSE (Incarnum Defense, for the alignment in Align) and PASSIVE (always: Totem's
+    /// Protection, True Incarnation) as bonuses. The item "CountsAs:Mine" is the incarnate's one alignment part (True Incarnation).
+    /// </summary>
     static IEnumerable<Given> AbilityBonuses(World w, Creature c)
     {
         var t = w.Resources.TwoDA(AbilityTable);
         string align = AlignLetters(c);
         for (int row = 0; row < t.RowCount; row++)
         {
-            if (!string.Equals(t.Get(row, "Kind"), "DEFENSE", StringComparison.OrdinalIgnoreCase)) continue;
+            string kind = t.Get(row, "Kind");
+            bool defense = string.Equals(kind, "DEFENSE", StringComparison.OrdinalIgnoreCase);
+            if (!defense && !string.Equals(kind, "PASSIVE", StringComparison.OrdinalIgnoreCase)) continue;
             int cls = t.GetInt(row, "Class", -1);
             if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || BookOf(w, cls) == null || !FeatFits(w, c, t, row)) continue;
             string want = t.Get(row, "Align");
-            if (want != align && !(want.Length == 1 && align.Contains(want))) continue;
+            if (defense && want != align && !(want.Length == 1 && align.Contains(want))) continue;
             int n = 0;
-            foreach (var name in Items(t.Get(row, "Items")))
-                if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}A{row}/{n++}", item, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));
+            foreach (var raw in Items(t.Get(row, "Items")))
+            {
+                string name = raw.Equals(CountsAsPrefix + "Mine", StringComparison.OrdinalIgnoreCase)
+                    ? RadiancePart(c) switch { "G" => "CountsAs:Good", "E" => "CountsAs:Evil", "L" => "CountsAs:Lawful", "C" => "CountsAs:Chaotic", _ => "" } : raw;
+                if (name.Length > 0 && SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}A{row}/{n++}", item, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));
+            }
         }
+    }
+
+    /// <summary>
+    /// Detect Opposition (an incarnate's, at will; fork_inc_ability Kind DETECT): the creatures within 60 feet in front (a quarter
+    /// circle) whose alignment has the part opposed to the incarnate's, with the strength of their aura as detect evil reads it
+    /// (an incarnate's or soulborn's aura counts its class level as a cleric's). Told to the creature by message.
+    /// </summary>
+    public static AbilityError DetectOpposition(World w, Creature c, out List<(Creature Who, string Aura)> found)
+    {
+        found = [];
+        if (!Enabled(w)) return AbilityError.Off;
+        if (Total(w, c, "DETECT") <= 0) return AbilityError.NoUses;
+        if (InDeadMagic(w, c)) return AbilityError.DeadMagic;
+        Descriptor seek = RadiancePart(c) switch { "G" => Descriptor.Evil, "E" => Descriptor.Good, "L" => Descriptor.Chaotic, "C" => Descriptor.Lawful, _ => Descriptor.None };
+        if (seek == Descriptor.None) return AbilityError.Alignment;
+        const float Metres = 60 * 0.3048f;
+        var ahead = new System.Numerics.Vector2(MathF.Cos(c.Facing), MathF.Sin(c.Facing));
+        foreach (var o in w.AllObjects)
+        {
+            if (o is not Creature t || t == c || t.IsDestroyed || HitPoints.IsDead(t) || t.Area != c.Area) continue;
+            var d = new System.Numerics.Vector2(t.Position.X - c.Position.X, t.Position.Y - c.Position.Y);
+            if (d.Length() > Metres || d.Length() > 0.01f && System.Numerics.Vector2.Dot(System.Numerics.Vector2.Normalize(d), ahead) < MathF.Cos(MathF.PI / 4)) continue;
+            if (!AlignmentOf(t).HasFlag(seek)) continue;
+            found.Add((t, AuraOf(w, t)));
+        }
+        string what = seek switch { Descriptor.Evil => "邪恶", Descriptor.Good => "善良", Descriptor.Chaotic => "混乱", _ => "守序" };
+        w.Output?.SendMessage(c, found.Count == 0 ? $"侦测对立：前方 60 尺内没有{what}灵光。"
+            : $"侦测对立：前方 60 尺内有 {found.Count} 个{what}灵光：" + string.Join("、", found.Take(8).Select(f => $"{f.Who.DisplayName(w.Resources.Talk)}（{f.Aura}）")) + (found.Count > 8 ? "……" : ""));
+        return AbilityError.None;
+    }
+
+    /// <summary>The strength of a creature's alignment aura (detect evil's table): by Hit Dice, undead and outsiders stronger; a cleric's, an incarnate's or a soulborn's by that class level.</summary>
+    static string AuraOf(World w, Creature t)
+    {
+        int hd = ForkMonsterClass.HitDice(w, t);
+        int priest = Math.Max(CreatureRules.ClassLevel(t, NwRules.ClassCleric), ClassesOf(w, t).Where(k => Ability(w, t, k, "AURA") > 0).Select(k => CreatureRules.ClassLevel(t, k)).DefaultIfEmpty(0).Max());
+        int step(int x, int a, int b, int d) => x >= d ? 3 : x >= b ? 2 : x >= a ? 1 : 0;
+        int s = Math.Max(priest > 0 ? step(priest, 2, 5, 11) : 0, t.Race switch
+        {
+            Combat.CombatK.RaceUndead => step(hd, 3, 9, 21),
+            20 => step(hd, 2, 5, 11),   // outsider
+            _ => step(hd, 11, 26, 51),
+        });
+        return s switch { 0 => "微弱", 1 => "中等", 2 => "强烈", _ => "压倒性" };
     }
 }

@@ -142,7 +142,12 @@ public class ForkIncarnumTests
 6 76 3 RADIANCE 1 **** **** **** 0 ****
 7 76 6 PERFECT 1 **** **** **** 0 ****
 8 77 2 DEFENSE 0 LG Spot insight 2 28216
-9 76 3 RADIANCE_ITEM 0 **** Listen insight 3 28216");
+9 76 3 RADIANCE_ITEM 0 **** Listen insight 3 28216
+10 77 1 SMITE 1 **** **** **** 0 ****
+11 77 5 SMITE 2 **** **** **** 0 ****
+12 76 1 DETECT 1 **** **** **** 0 ****
+13 78 3 PASSIVE 0 **** SaveVsRace:19 untyped 4 ****
+14 76 20 PASSIVE 0 **** CountsAs:Mine untyped 1 ****");
         Table("fork_meld_bonus", @"2DA V2.0
 
   Meld When Items Type Flat Per
@@ -1145,5 +1150,66 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Perfect));
         int full = ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]);
         Assert.Equal(plain + 3 * full, ForkIncarnum.MeldHitPoints(w, pc));                // counted as full of essentia
+    }
+
+    static Creature Beside(World w, Creature pc, int race, int goodEvil, int lawChaos, float dx = 2)
+    {
+        var c = new Creature { Tag = "other", Faction = 2, Race = (ushort)race, CurrentHitPoints = 10, MaxHitPoints = 10 };
+        c.GoodEvil = goodEvil; c.LawfulChaotic = lawChaos;
+        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(dx, 0, 0), 0);
+        CreatureRules.EnsureInit(w, c);
+        return c;
+    }
+
+    [DataFact]
+    public void ASoulbornsSmiteOppositionArmsTheNextAttackOnlyAgainstAnOpposedFoeAndIsSpentEitherWay()
+    {
+        var (f, w, pc) = Setup((Soulborn, 5)); using var _ = f;
+        Align(pc, 80, 80); SetScore(w, pc, NwRules.AbilityCha, 14);                         // lawful good, Cha +2
+        Assert.Equal(2, ForkIncarnum.Left(w, pc, ForkIncarnum.Activated.Smite));            // twice a day from fifth level
+        var neutralGood = Beside(w, pc, 6, 80, 50);
+        Assert.Equal(ForkIncarnum.AbilityError.Alignment, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: neutralGood));
+        Assert.Equal(1, ForkIncarnum.Left(w, pc, ForkIncarnum.Activated.Smite));            // wrong side: spent for nothing
+        Assert.DoesNotContain(pc.Effects, e => OpenWinter.Game.Combat.ForkNextAttack.Is(e));
+        var chaoticNeutral = Beside(w, pc, 6, 50, 20, 3);                                  // chaos is opposed to law
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: chaoticNeutral));
+        var armed = pc.Effects.Where(OpenWinter.Game.Combat.ForkNextAttack.Is).ToList();
+        Assert.Equal(2, armed.Count);                                                       // +2 to hit, +5 damage
+        Assert.All(armed, e => Assert.True(OpenWinter.Game.Combat.ForkNextAttack.Fits(e, chaoticNeutral)));
+        Assert.All(armed, e => Assert.False(OpenWinter.Game.Combat.ForkNextAttack.Fits(e, neutralGood)));
+        Assert.Contains(armed, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectAttackIncrease && e.Ints[0] == 2);
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Smite, target: chaoticNeutral));
+    }
+
+    [DataFact]
+    public void AnIncarnateDetectsTheOpposedAlignmentInFront()
+    {
+        var (f, w, pc) = Setup((Incarnate, 2)); using var _ = f;
+        Align(pc, 80, 50); pc.Facing = 0;                                                   // neutral good, facing east
+        var evilAhead = Beside(w, pc, 6, 20, 50, 5);
+        Beside(w, pc, 6, 20, 50, -5);                                                       // behind: not seen
+        Beside(w, pc, 6, 80, 50, 4);                                                        // good: not sought
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.DetectOpposition(w, pc, out var found));
+        Assert.Equal(evilAhead, Assert.Single(found).Who);
+        var (f2, w2, soulborn) = Setup((Soulborn, 2)); using var _2 = f2;
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.DetectOpposition(w2, soulborn, out var none));
+    }
+
+    [DataFact]
+    public void TotemsProtectionAndTrueIncarnation()
+    {
+        var (f, w, pc) = Setup((Totemist, 3)); using var _ = f;
+        ForkIncarnum.ApplyBonuses(w, pc);
+        var beast = Beside(w, pc, 19, 50, 50);
+        var man = Beside(w, pc, 6, 50, 50, 3);
+        Assert.Equal(4, CreatureRules.SavingThrow(w, pc, NwRules.SaveFort, versus: beast) - CreatureRules.SavingThrow(w, pc, NwRules.SaveFort, versus: man));
+        var (f2, w2, inc) = Setup((Incarnate, 20)); using var _2 = f2;
+        Align(inc, 20, 50);                                                                  // neutral evil
+        ForkIncarnum.ApplyBonuses(w2, inc);
+        Assert.Contains(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Evil", StringComparison.Ordinal));
+        Align(inc, 50, 80);                                                                  // lawful neutral now
+        ForkIncarnum.ApplyBonuses(w2, inc);
+        Assert.DoesNotContain(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Evil", StringComparison.Ordinal));
+        Assert.Contains(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Lawful", StringComparison.Ordinal));
     }
 }

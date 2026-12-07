@@ -166,7 +166,7 @@ public static class ForkBonuses
     /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
-    const string RageTable = "fork_rage", RageCondition = "Rage";
+    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow", TerrainCondition = "Terrain", TwoLightCondition = "TwoLight";
     static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
@@ -349,6 +349,14 @@ public static class ForkBonuses
         return true;
     }
 
+    /// <summary>A weapon in each hand, both light for the wielder (PHB p.113: smaller than the wielder), a double weapon not counting.</summary>
+    static bool FightsWithTwoLight(World w, Creature c)
+    {
+        if (w.System<Combat.CombatSystem>().Rules is not Combat.CreatureCombatRules rules) return false;
+        var (main, off, _) = rules.Weapons(c);
+        return main != null && off != null && main != off && rules.Stats(main).Size < c.WieldSize && rules.Stats(off).Size < c.WieldSize;
+    }
+
     static bool AttackedMeRecently(World w, Creature me, Creature foe)
     {
         var combat = w.System<Combat.CombatSystem>();
@@ -371,6 +379,7 @@ public static class ForkBonuses
         foreach (var part in parts)
         {
             if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
+            if (part.Equals(TwoLightCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(TwoLightCondition); continue; }
             var p = part.Split(':');
             if (p.Length == 3 && p[0].Equals("Until", StringComparison.OrdinalIgnoreCase) && p[1].Equals("NextTurn", StringComparison.OrdinalIgnoreCase))
             {
@@ -379,6 +388,19 @@ public static class ForkBonuses
                 // turn-based: until its next turn begins; real time: its round is six seconds
                 long ms = (long)(w.Time * 1000) + (w.System<Combat.ForkTurnBased>().InEncounter(giver) ? 3_600_000 : 6000);
                 all.Add($"{TurnCondition}:{id}:{Round(giver)}:{ms}");
+                continue;
+            }
+            if (p.Length == 3 && p[0].Equals(HpBelowCondition, StringComparison.OrdinalIgnoreCase))   // request 607
+            {
+                if (all.Count >= MaxConditions || !int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int row) || row >= w.Resources.TwoDA("classes").RowCount
+                    || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out int each) || each <= 0) return null;
+                all.Add($"{HpBelowCondition}:{row}:{each}");
+                continue;
+            }
+            if (p.Length == 2 && p[0].Equals(TerrainCondition, StringComparison.OrdinalIgnoreCase))   // request 614
+            {
+                if (all.Count >= MaxConditions || !Enum.TryParse<Terrain>(p[1], ignoreCase: true, out var land) || !Enum.IsDefined(land) || int.TryParse(p[1], out _)) return null;
+                all.Add($"{TerrainCondition}:{land}");
                 continue;
             }
             var numbers = new int[p.Length];
@@ -404,6 +426,9 @@ public static class ForkBonuses
             {
                 "Focus" => PsionicFocus.Has(c),
                 "Rage" => ForkRage.Raging(c),
+                TwoLightCondition => FightsWithTwoLight(w, c),   // request 606 (blade shield)
+                // request 607 (berserker strength): below so many hit points for each level of that class
+                HpBelowCondition => Number(1) >= 0 && Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) is > 0 and var levels && c.CurrentHitPoints < Number(2) * levels,
                 "Turn" => p.Length == 4 && uint.TryParse(p[1], out uint giverId) && int.TryParse(p[2], out int round) && long.TryParse(p[3], out long until)
                     && w.Time * 1000 < until && (w.Get(giverId) is not Creature giver || Round(giver) == round),
                 "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
@@ -411,6 +436,8 @@ public static class ForkBonuses
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
                     && p[1].Split(',').Any(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row == held.BaseItem),
+                // request 614 (favoured environment): standing on that kind of land (OW_TERRAIN / fork_terrain)
+                TerrainCondition => p.Length == 2 && c.Area is { } area && ForkTerrain.Of(w, area, c.Position).ToString() == p[1],
                 _ => false,                                       // one this engine doesn't know
             };
             if (!met) return false;

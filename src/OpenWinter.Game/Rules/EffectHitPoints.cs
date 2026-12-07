@@ -315,6 +315,17 @@ public static class HitPoints
     /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
     public const string HardnessLocal = "OW_HARDNESS";
 
+    public const string AbsorbedEvent = "OW_ON_DAMAGE_ABSORBED";
+
+    /// <summary>Request 563 item 13: tells <see cref="AbsorbedEvent"/>'s listeners, once the blow is worked out, what a resistance took off.</summary>
+    static void NoteAbsorbed(World world, GameObject target, uint damager, int type, int amount, string tag) =>
+        world.After(0, () =>
+        {
+            if (target.IsDestroyed || Nwnx.NwnxEvent.Begin(world, AbsorbedEvent, target) is not { } ev) return;
+            ev.Add("TYPE", type).Add("AMOUNT", amount).Add("TAG", tag).AddObject("DAMAGER", damager);
+            ev.Fire();
+        });
+
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
     /// then damage reduction against physical damage the power doesn't overcome. With <paramref name="consume"/>
@@ -370,6 +381,7 @@ public static class HitPoints
                 }
                 amount -= absorbed;
                 if (breakdown != null) breakdown.Resistance += absorbed;
+                if (consume && absorbed > 0 && target is Creature) NoteAbsorbed(world, target, damager, type, absorbed, bestEffect?.Tag ?? "");
             }
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }

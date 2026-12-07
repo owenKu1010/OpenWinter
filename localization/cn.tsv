@@ -4714,7 +4714,7 @@ End turn	结束回合
 Its turns: leave to the computer	回合制：交给电脑
 Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
-Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
 This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
@@ -8410,12 +8410,55 @@ Incarnum radiance	魂能光辉
 Perfect meldshaper	完美塑魂
 Totem embodiment	图腾化身
 Share incarnum defense	共享魂能防护
+Smite opposition	破对斩
+Detect opposition	侦测对立
+Smites the creature you are fighting.	对正在交战的目标使用破对斩。
 {0} (active)	{0}（生效中）
 {0} ({1} left)	{0}（剩 {1} 次）
 Share with allies	分享给盟友
 No ally within reach.	附近没有可以触碰的盟友。
 Your alignment does not allow it.	你的阵营不允许这样做。
 No action left.	没有可用的动作了。
+# ---- 魂能窗：脉轮人像版（C，2026-12-07，A12 魂能窗协定）----
+Chakras	脉轮
+Totem	图腾
+Flame: a soulmeld (brighter with more essentia). Gold ring: linked. Click a chakra to list what fits it.	魂焰＝灵魂融合（魂能点越多越亮）。金环＝已链接。点脉轮可列出能放在那里的融合。
+Sends the essentia as set above. A swift action.	按上面的分配送出魂能点。迅捷动作。
+Not ready again yet.	还没准备好再次使用。
+Too far away.	距离太远。
+Missed.	未命中。
+Meldshaper level {0}. Soulmelds {1}. Chakra binds {2}. Essentia capacity {3} (totem {4}).	塑魂者等级 {0}。灵魂融合 {1} 个。脉轮链接 {2} 个。魂容量 {3}（图腾 {4}）。
+Chakras it can bind: {0}	可链接的脉轮：{0}
+Essentia pool {0}: {1} invested, {2} free.	魂能池 {0}：已注入 {1}，空闲 {2}。
+Essentia burned by incarnum damage: {0}.	被魂能伤害烧掉的魂能点：{0}。
+Essentia {0} / {1}	魂能点 {0} / {1}
+Soulmelds {0} / {1}	灵魂融合 {0} / {1}
+Binds left {0}	剩余链接 {0}
+Shapes the soulmelds as set. Once a day, after rest.	照现在的安排塑造灵魂融合。一天一次，休息后。
+Swap {0} for	把 {0} 换成
+Can be shaped on the {0}	可塑在{0}的
+Show all	显示全部
+Already active.	已经生效。
+{0} of {1} uses left today.	今天还剩 {0} 次，共 {1} 次。
+Rapid meldshaping ×{0}	快速塑魂 ×{0}
+Rebind totem ×{0}	重链图腾 ×{0}
+Soulmeld abilities	融合能力
+Click a target after pressing.	按下后点选目标。
+The chakra it is shaped on.	它塑在哪个脉轮。
+Bind {0}	链接{0}
+A bound soulmeld gains its chakra bind power.	链接后，灵魂融合会获得该脉轮的链接能力。
+Bound: {0}	已链接：{0}
+An incarnum feat holds essentia like a soulmeld. Once a day.	魂能专长像灵魂融合一样容纳魂能点。一天一次。
+Your alignment or level does not suit it yet.	你的阵营或等级还不适合它。
+Your level does not reach it yet.	你的等级还不够。
+Every chakra it can take already holds a soulmeld.	它能放的脉轮都已有灵魂融合。
+empty	空
+Bound: the soulmeld's bind power works.	已链接：灵魂融合的链接能力生效。
+You can bind this chakra.	你可以链接这个脉轮。
+{0} soulmelds of your list fit here.	名册里有 {0} 个灵魂融合能放在这里。
+You sense {0} creatures of an opposed alignment.	你察觉到 {0} 个阵营对立的生物。
+You sense no opposed alignment nearby.	附近没有察觉到阵营对立的生物。
+Shape soulmelds, bind chakras and move essentia.	塑造灵魂融合、链接脉轮、分配魂能点。
 
 # ---- 规则细项（原 PRC8 模组开关，并入 PnP 子规则页）、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
 Show spell resistance roll details	显示法术抗力检定细节
@@ -9483,3 +9526,18 @@ Forsakers cannot use invocations.	弃魔者不能使用邪术。
 Become incorporeal	化为虚体
 Turn ethereal	化为灵体
 Phase step	相位穿行
+Make a special item	制作特定奇物
+Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
+You know no special item you can make.	你没有能制作的特定奇物。
+Choose the item to make.	请选择要制作的物品。
+Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
+Lesser iceheart	次级冰心
+Greater iceheart	高级冰心
+Metamagic armed: click a shape to throw it, or the feat again to put it away	超魔已备好：点一个塑形施放，或再点专长收回
+Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
+{0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
+Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+{0} ({1}/{2})	{0}（{1}/{2}）
+This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。

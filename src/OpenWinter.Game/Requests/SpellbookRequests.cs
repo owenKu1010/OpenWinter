@@ -105,9 +105,36 @@ public static class SpellbookRequests
                 else PrcKnownLearning.OfferPathBonus(w, pc);
                 break;
             case "path": PrcKnownLearning.OfferPathBonus(w, pc); break;
+            case "slameta": SlaMetaBlast(r); break;
             default: return;
         }
         SendBook(r);
+    }
+
+    /// <summary>
+    /// Request 628 from the blast card: {feat, spell (the blast or a shape, its real spell), target or pos} throws it with the spell-like
+    /// ability metamagic feat (ForkSlaMeta). A feat not chosen yet is chosen for the eldritch blast; one chosen for the blast throws any
+    /// of its shapes too (CAr: a shaped blast is still the eldritch blast). Invoker level as the caster level, the blast's equivalent
+    /// spell level with the essence set on it.
+    /// </summary>
+    static void SlaMetaBlast(Request r)
+    {
+        var w = r.World; var pc = r.Player;
+        int feat = r.Int("feat", -1), spell = r.Int("spell", PrcKnownControls.BlastSpell);
+        if (!ForkInvocations.On(w) || !ForkRaceGaps.Tabletop(w) || !PrcKnownControls.IsNativeBlast(spell)) return;
+        int chosen = ForkSlaMeta.Chosen(pc, feat);
+        if (chosen < 0 && ForkSlaMeta.Choose(w, pc, feat, PrcKnownControls.BlastSpell)) chosen = PrcKnownControls.BlastSpell;
+        if (!PrcKnownControls.IsNativeBlast(chosen)) { w.Output?.SendMessage(pc, "This feat is chosen for another ability, not the eldritch blast."); return; }
+        var target = w.Get(r.Id("target"));
+        var at = r.Element("pos") != null ? new Location(pc.Area.Id, r.Vec("pos"), 0) : target?.Location ?? pc.Location;
+        int essence = pc.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
+        int level = PrcKnownLearning.Level(w, pc, ForkInvocationsClass.Warlock);
+        int spellLevel = ForkInvocationsCast.PlanFor(w, pc, essence, spell)?.SpellLevel ?? 1;
+        // the feat keeps one choice: a shape of the blast is put in for this throw and the blast put back
+        if (spell != chosen) ForkSlaMeta.Choose(w, pc, feat, spell);
+        bool cast = ForkSlaMeta.Cast(w, pc, feat, target, at, level, spellLevel);
+        if (spell != chosen) ForkSlaMeta.Choose(w, pc, feat, chosen);
+        if (!cast) w.Output?.SendMessage(pc, "The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.");
     }
 
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>

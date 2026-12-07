@@ -16,8 +16,8 @@ namespace OpenWinter.Game.Rules;
 /// (<see cref="ForkOnceBonus.Attack"/>, <see cref="ForkOnceBonus.Save"/>, <see cref="ForkOnceBonus.Skill"/>,
 /// <see cref="ForkOnceBonus.Check"/>, added together); whichever comes first spends it. The reroll goes to the first of
 /// those rolls that fails; the bonus to the first that fails and that it turns into a success. Skill checks with take 20
-/// and opposed rolls without a DC don't ask. The engine's own ability checks don't either: the script that rolls one
-/// asks (OW_TakeRerollOnce, OW_TakeBonusOnce).</para>
+/// don't ask. The engine's own ability checks do (<see cref="CheckPasses"/>), and the loser of an opposed trip, bull rush or
+/// overrun check may reroll; a script that rolls its own asks (OW_TakeRerollOnce, OW_TakeBonusOnce).</para>
 /// Kept in the effect's fourth string: <see cref="Mark"/>save|bonus, <see cref="Mark"/>confirm,
 /// <see cref="Mark"/>reroll|0|kinds or <see cref="Mark"/>bonus|bonus|kinds.
 /// </summary>
@@ -104,6 +104,18 @@ public static class ForkOnceEffect
         w.System<EffectSystem>().Remove(c, best.Effect);
         if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
         return best.Bonus;
+    }
+
+    /// <summary>
+    /// A d20 ability check against a DC that the engine throws (requests 563 item 12 and 564 item 7): the total reaches the DC, or a kept reroll
+    /// (rolled with <paramref name="again"/>) or bonus covering checks makes it.
+    /// </summary>
+    public static bool CheckPasses(World w, Creature c, int die, int bonus, int dc, out int roll, Func<int>? again = null)
+    {
+        roll = die;
+        if (die + bonus >= dc) return true;
+        if (TakeReroll(w, c, ForkOnceBonus.Check)) roll = again?.Invoke() ?? ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
+        return roll + bonus >= dc || TakeBonus(w, c, ForkOnceBonus.Check, dc - roll - bonus) > 0;
     }
 
     /// <summary>A threat that wasn't confirmed: whether a confirmation kept for it confirms it (and is now spent).</summary>
