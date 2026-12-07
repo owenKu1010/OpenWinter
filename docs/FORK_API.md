@@ -3030,6 +3030,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POWER_NORMAL` | 生物（整数）：本轮已用正常动作展现过异能（需求 599；轮边界清） |
 | `OW_SPECIAL` | 物品（字符串）：特殊物品配方的标签（`lesserice`、`greaterice`、`cerulean1`…`cerulean5` 等）；制作系统写，`fork_deed` 的 `Craft` 事件读（需求 627） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
+| `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
 | `OW_FATIGUE_TIMED2` | 生物（浮点）：第二份限时疲乏（需求 633，引擎写） |
 | `OW_INC_FULL` | 生物（字符串）：念能灌注选中的容器名（需求 630，引擎写） |

@@ -724,6 +724,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
 
     // ------------------------------------------------------------------ effects
 
+    /// <summary>Creature local ints set only on the copy a legal-character replay levels up: it has no template effects of its own.</summary>
+    public const string ReplayAbilityPrefix = "OW_TEMPLATE_REPLAY_";
+
+    /// <summary>A score once the templates' lowest scores (AbilityMin) are counted: for feat and skill point rules that add to the base score.</summary>
+    public static int Floored(Creature c, int ability, int score) => Math.Max(AbilityFloor(c, ability), score);
+
     /// <summary>
     /// What the templates add to an ability score (their tagged ability effects, summed). A template is part of what the
     /// character is, so the sheet counts it as the character's own, white like the creature skin; only effects and items colour a score.
@@ -731,7 +737,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static int AbilityBonus(World w, Creature c, int ability)
     {
         var k = EffectConstants.Of(w);
-        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = 0;
+        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
         foreach (var e in c.Effects)
             if (e.Tag is { } tag && tag.StartsWith(EffectTagPrefix, StringComparison.Ordinal) && e.Ints.Length > 1 && e.Ints[0] == ability)
                 sum += e.Type == inc ? e.Ints[1] : e.Type == dec ? -e.Ints[1] : 0;

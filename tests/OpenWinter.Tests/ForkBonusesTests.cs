@@ -113,6 +113,18 @@ public class ForkBonusesTests
     }
 
     [DataFact]
+    public void ALegalCharacterReplayCountsWhatTemplatesRaise()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        Assert.Equal(0, ForkTemplates.AbilityBonus(w, c, NwRules.AbilityStr));
+        c.Locals.Ints[ForkTemplates.ReplayAbilityPrefix + NwRules.AbilityStr] = 4;
+        Assert.Equal(4, ForkTemplates.AbilityBonus(w, c, NwRules.AbilityStr));
+        c.Locals.Ints[ForkTemplates.AbilityMinPrefix + NwRules.AbilityInt] = 3;
+        Assert.Equal(3, ForkTemplates.Floored(c, NwRules.AbilityInt, 1));
+        Assert.Equal(12, ForkTemplates.Floored(c, NwRules.AbilityInt, 12));
+    }
+
+    [DataFact]
     public void OfOneTypeTheBestCountsAndDifferentTypesAdd()
     {
         var (w, c) = Make(); using var _ = w.Resources;
