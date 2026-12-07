@@ -214,6 +214,76 @@ public class ClericPreparationTests
         Assert.Null(Convert(w, c, CureLight));
     }
 
+    static void Feats(World w, string spont)
+    {
+        var src = new MemorySource("fork spont 768");
+        src.Set(ResKey.Of("fork_spont", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + spont));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    LABEL SUCCESSOR\n" + string.Concat(Enumerable.Range(0, 901).Select(i => i + "   f" + i + " ****\n"))));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+    }
+
+    [Fact]
+    public void AConversionPaidByASumOfLevelsTakesSeveralSpellsAndGivesThemBack()
+    {
+        var w = Make();
+        Feats(w, "    Feat Class From To Level Total\n0   900  3     **** 6  3     4\n");
+        var c = Caster(Druid);
+        c.Feats.Add(900);
+        Assert.Null(Prepare(w, c, 1, 0, NaturesAlly));
+        Assert.Null(Prepare(w, c, 3, 0, CallLightning));
+        CreatureRules.RestoreSpells(w, c);
+        var slot = Convert(w, c, Prayer)!;                              // 1 + 3
+        Assert.NotNull(slot.Also);
+        Assert.Single(slot.Also!);
+        Assert.Null(Convert(w, c, Prayer, NwRules.MetaQuicken));
+        Assert.Equal(1, SpellSlots.Conversions(w, c, 0).Single(x => x.Spell == Prayer).Uses);
+        Assert.NotNull(SpellSlots.FindSummedCounter(w, c, Prayer));
+        SpellSlots.Spend(w, c, slot);
+        Assert.False(c.Classes[0].Memorized[1][0].Ready);
+        Assert.False(c.Classes[0].Memorized[3][0].Ready);
+        Assert.Null(Convert(w, c, Prayer));
+        SpellSlots.Restore(w, c, slot);
+        Assert.True(c.Classes[0].Memorized[1][0].Ready);
+        Assert.True(c.Classes[0].Memorized[3][0].Ready);
+        c.Classes[0].Memorized[3][0] = (CallLightning, 0, false);
+        Assert.Null(Convert(w, c, Prayer));                             // 1 level is not 4
+    }
+
+    [Fact]
+    public void SpontaneousDomainCastingReplacesTheCureConversion()
+    {
+        var w = Make();
+        Feats(w, "    Feat Class From To Level ToDomain\n0   900  2     **** **** ****  1\n");
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.NotNull(Convert(w, c, CureLight));
+        Assert.Null(Convert(w, c, Burn));
+        c.Feats.Add(900);
+        Assert.Null(Convert(w, c, CureLight));
+        var slot = Convert(w, c, Burn)!;                                // a first-level domain spell for a third-level one
+        Assert.Equal((3, 1), (slot.SlotLevel, slot.SpellLevel));
+        Assert.Contains(SpellSlots.Conversions(w, c, 0), x => x.Spell == Burn);
+        Assert.Contains(CureLight, SpellbookRequests.Preparable(w, c, 0, 1, domainSlot: true));
+        Assert.Null(Prepare(w, c, 1, 1, CureLight));
+    }
+
+    [Fact]
+    public void ASuddenMetamagicKeptToASchoolWaitsForOne()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        c.Locals.Ints[ForkMetaMagic.SuddenLocal] = NwRules.MetaExtend;
+        Assert.Equal(NwRules.MetaExtend, ForkMetaMagic.PendingSudden(w, c, Bless, 0));
+        c.Locals.Strings[ForkMetaMagic.SuddenSchoolLocal] = "E";
+        Assert.Equal(0, ForkMetaMagic.TakeSudden(w, c, Bless, 0));      // no School column here: not an enchantment
+        Assert.Equal(NwRules.MetaExtend, c.Locals.Ints[ForkMetaMagic.SuddenLocal]);
+        c.Locals.Ints[ForkMetaMagic.NextIgnoreResistLocal] = 10;
+        Assert.Equal(10, ForkMetaMagic.TakeIgnoreResist(w, c));
+        Assert.Equal(0, ForkMetaMagic.TakeIgnoreResist(w, c));
+    }
+
     [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {

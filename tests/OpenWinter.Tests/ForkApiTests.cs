@@ -219,6 +219,38 @@ public class ForkApiTests
         Assert.Equal(2, i["heard"]);
     }
 
+    /// <summary>Request 768 (1): damage of the cast that took the points passes that much energy resistance, later damage too.</summary>
+    [DataFact]
+    public void ACastCarriesWhatItPassesOfEnergyResistance()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var caster = new Creature { RulesInitialised = true, CurrentHitPoints = 50, MaxHitPoints = 50 };
+        var target = new Creature { RulesInitialised = true, CurrentHitPoints = 50, MaxHitPoints = 50 };
+        w.Register(caster);
+        w.Register(target);
+        w.Module.Locals.Objects["t"] = target.Id;
+        Run(w, """
+            object t = GetLocalObject(GetModule(), "t");
+            ApplyEffectToObject(DURATION_TYPE_PERMANENT, EffectDamageResistance(DAMAGE_TYPE_FIRE, 10), t);
+            """);
+        var spells = w.System<OpenWinter.Game.Spells.SpellSystem>();
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        int Hurt(int spell)
+        {
+            int before = target.CurrentHitPoints;
+            var e = new Effect { Type = k.Damage, Creator = caster.Id, SpellId = spell };
+            e.Ints[0] = 15;
+            e.Ints[1] = OpenWinter.Game.Combat.CombatK.DamageFire;
+            w.System<OpenWinter.Game.Rules.EffectSystem>().Apply(e, k.Instant, target, 0);
+            return before - target.CurrentHitPoints;
+        }
+        Assert.Equal(5, Hurt(58));
+        spells.PushContext(caster.Id, 58, false, ignoreResist: 10);
+        Assert.Equal(15, Hurt(58));
+        Assert.Equal(5, Hurt(59));
+        Assert.Equal(0, spells.ResistPassing);
+    }
+
     const int OW_SIZE_DONE = 1, OW_SIZE_NOT_APPLICABLE = 2, OW_SIZE_CANCELLED = 3;
 
     static World Scripted()

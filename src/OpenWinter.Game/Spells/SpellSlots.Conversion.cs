@@ -17,11 +17,7 @@ public static partial class SpellSlots
     static bool ConvertsInto(World w, Creature c, CreatureClass cc, int spell)
     {
         if (!w.Pnp(PnpRule.Conversion)) return SpellTable.SpontaneouslyCast(w, spell) && CanSpontaneouslyConvert(w, cc.Class);
-        if (cc.Class == NwRules.ClassCleric)
-        {
-            bool inflicts = c.GoodEvil <= 30 || c.GoodEvil < 70 && w.NeutralClericsInflict;
-            return Words(w, spell).Contains(inflicts ? "Inflict" : "Cure", StringComparer.OrdinalIgnoreCase);
-        }
+        if (cc.Class == NwRules.ClassCleric) return !ForkSpont.SwapsDomain(w, c, cc) && IsHealingConversion(w, c, spell);
         if (cc.Class == NwRules.ClassDruid)
         {
             int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
@@ -29,6 +25,13 @@ public static partial class SpellSlots
                 && !ProgressionRules.ClassSpells(w, cc.Class, level, cc.School).Any(s => IsNaturesAlly(w, s));
         }
         return SpellTable.SpontaneouslyCast(w, spell) && CanSpontaneouslyConvert(w, cc.Class);
+    }
+
+    /// <summary>A cure spell for a good cleric, an inflict spell for an evil one, a neutral one's as the host chose.</summary>
+    public static bool IsHealingConversion(World w, Creature c, int spell)
+    {
+        bool inflicts = c.GoodEvil <= 30 || c.GoodEvil < 70 && w.NeutralClericsInflict;
+        return Words(w, spell).Contains(inflicts ? "Inflict" : "Cure", StringComparer.OrdinalIgnoreCase);
     }
 
     static string[] Words(World w, int spell) => SpellTable.Get(w, spell, "Label").Split('_');
@@ -52,6 +55,103 @@ public static partial class SpellSlots
         }
     }
 
+    static int UsesOf(World w, Creature c, int ci, int spell, int level, int from) =>
+        ForkSpont.Total(w, c, c.Classes[ci], spell) is > 0 and var total
+            ? Burnable(w, c, ci, 1).Sum(x => x.Level) / total
+            : Burnable(w, c, ci, level, from).Count();
+
+    /// <summary>The creature string that keeps the spells a player chose to give up for a conversion paid by a sum of levels.</summary>
+    public const string PickLocal = "OW_SPONT_PICK_";
+
+    /// <summary>
+    /// The prepared spells that pay a sum of levels: the player's own choice while all of it is still there and enough,
+    /// else the lowest ones, none that is not needed. Null when there is not enough.
+    /// </summary>
+    static List<(int Level, int Index)>? Paying(World w, Creature c, int ci, int spell, int total)
+    {
+        var open = Burnable(w, c, ci, 1).ToList();
+        if (c.Locals.Strings.GetValueOrDefault(PickLocal + spell) is { Length: > 0 } picked)
+        {
+            var left = open.ToList();
+            var chosen = new List<(int Level, int Index)>();
+            foreach (var part in picked.Split(','))
+            {
+                var p = part.Split(':');
+                if (p.Length != 3 || !int.TryParse(p[0], out int pci) || pci != ci || !int.TryParse(p[1], out int level) || !int.TryParse(p[2], out int index)) break;
+                if (!left.Remove((level, index))) { chosen.Clear(); break; }
+                chosen.Add((level, index));
+            }
+            if (chosen.Sum(x => x.Level) >= total) return chosen;
+        }
+        var take = new List<(int Level, int Index)>();
+        foreach (var entry in open.OrderBy(x => x.Level))
+        {
+            take.Add(entry);
+            if (take.Sum(x => x.Level) >= total) break;
+        }
+        int sum = take.Sum(x => x.Level);
+        if (sum < total) return null;
+        foreach (var entry in take.ToList())
+            if (sum - entry.Level >= total) { take.Remove(entry); sum -= entry.Level; }
+        return take;
+    }
+
+    /// <summary>
+    /// The player picks, one after another, the prepared spells to give up the next time the conversion into
+    /// <paramref name="spell"/> is cast. Nothing is spent now; cancelling keeps nothing. <paramref name="then"/> gets true when
+    /// the choice adds up. False when it could not ask (no such conversion, not enough prepared, no player).
+    /// </summary>
+    public static bool AskPayment(World w, Creature c, int spell, string title, Action<bool> then)
+    {
+        CreatureRules.EnsureInit(w, c);
+        for (int ci = 0; ci < c.Classes.Count; ci++)
+        {
+            if (ForkSpont.Total(w, c, c.Classes[ci], spell) is not (> 0 and var total)) continue;
+            var open = Burnable(w, c, ci, 1).ToList();
+            if (open.Sum(x => x.Level) < total) continue;
+            c.Locals.Strings.Remove(PickLocal + spell);
+            return AskNext(w, c, ci, spell, total, title, open, [], then);
+        }
+        return false;
+    }
+
+    static bool AskNext(World w, Creature c, int ci, int spell, int total, string title, List<(int Level, int Index)> open, List<(int Level, int Index)> chosen, Action<bool> then)
+    {
+        var rows = open.Select(x => x.Index < 0 ? $"Spell level {x.Level} slot" : $"Spell level {x.Level}: {ProgressionRules.SpellName(w, c.Classes[ci].Memorized[x.Level][x.Index].Spell)}").ToList();
+        return Rules.ForkPrompt.Choose(w, c, $"{title} ({chosen.Sum(x => x.Level)}/{total})", rows.Take(Rules.ForkPrompt.MaxListRows).ToList(), at =>
+        {
+            chosen.Add(open[at]);
+            open.RemoveAt(at);
+            if (chosen.Sum(x => x.Level) >= total)
+            {
+                c.Locals.Strings[PickLocal + spell] = string.Join(',', chosen.Select(x => $"{ci}:{x.Level}:{x.Index}"));
+                c.Locals.Touch(PickLocal + spell);
+                then(true);
+            }
+            else if (!AskNext(w, c, ci, spell, total, title, open, chosen, then)) then(false);
+        }, () => then(false));
+    }
+
+    /// <summary>The slot of a conversion paid by a sum of levels, or null; what counterspelling with one asks for too.</summary>
+    static SpellSlot? FindSummed(World w, Creature c, int ci, int spell, int level, int total)
+    {
+        if (w.Pnp(PnpRule.Conversion) && Paying(w, c, ci, spell, total) is { Count: > 0 } pay)
+            return new SpellSlot
+            {
+                Kind = SlotKind.Memorized, ClassIndex = ci, Class = c.Classes[ci].Class, SlotLevel = pay[0].Level, SlotIndex = pay[0].Index,
+                SpellLevel = level, Spontaneous = true, FiveE = w.FiveESpellPrep, Also = pay.Skip(1).ToList(), SummedSpell = spell,
+            };
+        return null;
+    }
+
+    /// <summary>A counterspell paid by a sum of levels (request 768 (4)): the slot, or null.</summary>
+    public static SpellSlot? FindSummedCounter(World w, Creature c, int spell)
+    {
+        for (int ci = 0; ci < c.Classes.Count; ci++)
+            if (ForkSpont.Total(w, c, c.Classes[ci], spell) > 0 && Find(w, c, spell, NwRules.MetaNone, c.Classes[ci].Class, 0, true) is { } slot) return slot;
+        return null;
+    }
+
     /// <summary>The spells a prepared class can convert into, with how many prepared spells could go for each.</summary>
     public static List<(int Spell, int Level, int Uses)> Conversions(World w, Creature c, int ci)
     {
@@ -71,12 +171,12 @@ public static partial class SpellSlots
             return result;
         }
         if (cc.Class is not (NwRules.ClassCleric or NwRules.ClassDruid) && !CanSpontaneouslyConvert(w, cc.Class))
-            return feats.Select(x => (x.Spell, x.Level, Burnable(w, c, ci, x.Level, x.From).Count())).ToList();
+            return feats.Select(x => (x.Spell, x.Level, UsesOf(w, c, ci, x.Spell, x.Level, x.From))).ToList();
         for (int level = 0; level < 10; level++)
             foreach (int spell in ProgressionRules.ClassSpells(w, cc.Class, level, cc.School).Distinct())
                 if (SpellTable.Exists(w, spell) && ConvertsInto(w, c, cc, spell)) result.Add((spell, level, Burnable(w, c, ci, level).Count()));
         foreach (var (spell, level, from) in feats)
-            if (SpellTable.Exists(w, spell) && !result.Any(x => x.Item1 == spell)) result.Add((spell, level, Burnable(w, c, ci, level, from).Count()));
+            if (SpellTable.Exists(w, spell) && !result.Any(x => x.Item1 == spell)) result.Add((spell, level, UsesOf(w, c, ci, spell, level, from)));
         return result;
     }
 }

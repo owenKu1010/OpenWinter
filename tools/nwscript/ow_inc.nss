@@ -9111,3 +9111,17 @@ int OW_WorkSkip(object oWorker, int bForce = FALSE)
     NWNXCall("NWNX_OpenWinter", "WorkSkip");
     return NWNXPopInt();
 }
+
+// Request 768 (4): a fork_spont row with Total (UA Spontaneous Dispelling) is paid with prepared spells of level 1 and up
+// adding to at least that much; cast it from the spontaneous list as any conversion (and it counterspells). Without a choice
+// the lowest ones go. This asks oPlayer to choose them beforehand for the next cast of nSpell: nothing is spent now, and
+// sScript then runs on the player with the int OW_SPONT_PICKED (1 chosen, 0 cancelled). 1 asked, 0 not.
+int OW_SpontPickAsk(object oPlayer, int nSpell, string sTitle, string sScript = "")
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushInt(nSpell);
+    NWNXPushString(sTitle);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "SpontPickAsk");
+    return NWNXPopInt();
+}

@@ -708,6 +708,8 @@ public sealed partial class CastSpellAction : GameAction
             TargetLocation = target != null ? world.System<SpellSystem>().TargetLocationOf(target) : TargetLocation,
             ExtraTargets = Rules.ForkCastTargets.Check(world, owner, Rules.ForkCastTargets.TakeQueued(owner) ?? ExtraTargets),
         };
+        if (!Fake && !IsItem && !IsPower && _slot != null && FeatId < 0 && owner is Creature overcomer)
+            _info.IgnoreResist = Rules.ForkMetaMagic.TakeIgnoreResist(world, overcomer);   // request 768 (1)
 
         // Item creation that can't be made: told before anything is spent (the slot stays)
         if (!Fake && !IsItem && !IsPower && owner is Creature previewer && previewer.IsPC && target is Item blankTarget && Rules.ItemCreation.Preview(world, previewer, _info, blankTarget)) return false;

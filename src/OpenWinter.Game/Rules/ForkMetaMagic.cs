@@ -240,6 +240,8 @@ public static partial class ForkMetaMagic
     static int Sudden(World w, Creature c, int spell, int slotMeta)
     {
         if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0) return 0;
+        if (c.Locals.Strings.GetValueOrDefault(SuddenSchoolLocal) is { Length: > 0 } schools
+            && (spell < 0 || Spells.SpellTable.Get(w, spell, "School") is not { Length: > 0 } school || !schools.Contains(school, StringComparison.OrdinalIgnoreCase))) return 0;
         int got = pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
         if ((got & EnergySub) != 0) got |= pending & (7 << EnergyShift);   // request 733: a free Energy Substitution brings its energy
         return got;
@@ -271,6 +273,22 @@ public static partial class ForkMetaMagic
         if (c.Locals.Ints.Remove(FastUsedLocal)) c.Locals.Touch(FastUsedLocal);
     }
 
+    /// <summary>
+    /// Request 768 (1), Evoker Overcome Resistance (UA): the creature int a script sets, the points of energy resistance the
+    /// next spell cast from a slot ignores; and the creature string that keeps <see cref="SuddenLocal"/> for spells of those
+    /// schools (spells.2da School letters) only, request 768 (2).
+    /// </summary>
+    public const string NextIgnoreResistLocal = "OW_NEXT_IGNORERESIST", SuddenSchoolLocal = "OW_SUDDEN_SCHOOL";
+
+    /// <summary>The points the cast that starts now takes with it; the local is used up.</summary>
+    public static int TakeIgnoreResist(World w, Creature c)
+    {
+        if (Classic(w) || !c.Locals.Ints.TryGetValue(NextIgnoreResistLocal, out int points) || points <= 0) return 0;
+        c.Locals.Ints.Remove(NextIgnoreResistLocal);
+        c.Locals.Touch(NextIgnoreResistLocal);
+        return points;
+    }
+
     /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
     public static int TakeSudden(World w, Creature c, int spell, int slotMeta, int level = -1)
     {
@@ -284,6 +302,7 @@ public static partial class ForkMetaMagic
             if (left != 0) c.Locals.Ints[SuddenLocal] = left;
             else c.Locals.Ints.Remove(SuddenLocal);
             c.Locals.Touch(SuddenLocal);
+            if (left == 0 && c.Locals.Strings.Remove(SuddenSchoolLocal)) c.Locals.Touch(SuddenSchoolLocal);
             ForkIncarnum.MetaSpent(w, c, sudden);   // request 630: Midnight Metamagic
         }
         return taken;

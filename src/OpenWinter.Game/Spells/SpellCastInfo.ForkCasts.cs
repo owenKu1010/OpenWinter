@@ -6,6 +6,8 @@ public sealed partial class SpellCastInfo
     public int CastId;
     /// <summary>Power points a psionic power was paid for with.</summary>
     public int PowerPoints;
+    /// <summary>Points of energy resistance this cast's damage ignores (request 768 (1)).</summary>
+    public int IgnoreResist;
     /// <summary>Spell turning sent this back on its caster (<see cref="Rules.ForkSpellTurning"/>).</summary>
     public bool Turned;
     /// <summary>The creature or object the spell came out of instead of its caster (<see cref="Rules.ForkSpellEmitter"/>).</summary>

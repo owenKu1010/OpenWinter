@@ -65,6 +65,26 @@ public static partial class OpenWinterPlugin
         n.Push(c == null ? -1 : Spells.SpellSlots.SpendPrepared(n.World, c, cls, min, max));
     }
 
+    /// <summary>
+    /// SpontPickAsk (push player, spell, title, callback script; pops 1 asked, 0 not): the player chooses the prepared spells a
+    /// fork_spont Total conversion into the spell will give up when it is next cast; nothing is spent now. The callback reads the
+    /// int OW_SPONT_PICKED (1 chosen, 0 cancelled). Request 768 (4).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpontPickAsk")]
+    static void SpontPickAsk(NwnxCall n)
+    {
+        string callback = n.PopString(), title = n.PopString();
+        int spell = n.PopInt();
+        var c = n.PopObject<Creature>();
+        if (c == null) { n.Push(0); return; }
+        var world = n.World;
+        n.Push(Spells.SpellSlots.AskPayment(world, c, spell, title, chosen =>
+        {
+            c.Locals.Ints["OW_SPONT_PICKED"] = chosen ? 1 : 0;
+            if (callback.Length > 0) world.Scripts?.Run(callback, c.Id);
+        }) ? 1 : 0);
+    }
+
     /// <summary>SpendPreparedAsk (push player, class, lowest, highest, title, callback script; pops how many spells were offered, -1 when it could not ask). The callback reads OW_SPENT_LEVEL.</summary>
     [NwnxFunc("OpenWinter", "SpendPreparedAsk")]
     static void SpendPreparedAsk(NwnxCall n)
