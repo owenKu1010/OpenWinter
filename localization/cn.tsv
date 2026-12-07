@@ -10103,3 +10103,8 @@ You hold no pact.	你没有任何契约。
 Suppress my signs (a poor pact's sign still shows)	压制我的表征（有害契约的表征仍会显示）
 Vestige abilities	契灵能力
 ({0} rounds)	（{0} 轮）
+Law of Sequence: this utterance is still in effect.	序列法则：这条言灵还在生效中。
+The silence garbles the truename: the utterance fails.	寂静让真名念不准：言灵失败。
+Truespeak check failed (DC {0}).	真名咏唱检定失败（DC {0}）。
+Your Intelligence is too low to use this mystery.	你的智力太低，不能使用这个秘术。
+You have used this mystery as many times as you can today.	这个秘术今天的使用次数已经用完了。
