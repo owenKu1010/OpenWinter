@@ -164,12 +164,12 @@ public static class ForkSunder
     /// <see cref="DestroyedScriptLocal"/> script runs first; an item marked <see cref="KeepRemainsLocal"/> becomes its
     /// remains instead of vanishing (request 161: a kensai's signature weapon, CW p.50), repaired the usual way.
     /// </summary>
-    public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon)
+    public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon, Creature? striker = null)
     {
         if (item.Plot || Of(w, item) is not { } d) return (0, false);
         // a legacy weapon striking a legacy item goes past what the legacy adds
         int hardness = weapon != null && IsLegacy(w, weapon) && IsLegacy(w, item) ? d.Hardness - LegacyHardness : d.Hardness;
-        int dealt = damage - EffectiveHardness(hardness, weapon);
+        int dealt = damage - EffectiveHardness(Rules.ForkBonuses.CutHardness(w, striker, hardness), weapon);
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
         if (taken < d.HitPoints) { SetDamage(item, taken); ForkWeaponGraft.Hurt(w, item, dealt, destroyed: false); return (dealt, false); }
@@ -177,6 +177,22 @@ public static class ForkSunder
         ForkWeaponGraft.Hurt(w, item, dealt, destroyed: ForkWeaponGraft.Is(item));
         Destroy(w, item, d.HitPoints);
         return (dealt, true);
+    }
+
+    /// <summary>PRC8 scripts that eat a weapon outright with DestroyObject (rusting touches and the like).</summary>
+    static readonly HashSet<string> RuiningScripts = new(StringComparer.OrdinalIgnoreCase) { "prc_disp_rust", "prc_onhitcast", "prc_evnt_strmtl" };
+
+    /// <summary>
+    /// Request 775 item 1 (Weapons of Legacy ch.1: even a spell like disintegrate leaves the remains): <paramref name="script"/> is
+    /// about to delete <paramref name="item"/>. True when it is a ruining script and the item a legacy one, which is then destroyed by
+    /// <see cref="Destroy"/> instead. Every other deletion (quests, shops, tidying) is left alone.
+    /// </summary>
+    public static bool RuinedByScript(World w, Item item, string script)
+    {
+        if (!RuiningScripts.Contains(script) || item.IsDestroyed
+            || !IsLegacy(w, item) && item.Locals.Ints.GetValueOrDefault(Rules.LegacyDiscovery.RemainsFlag) == 0) return false;
+        Destroy(w, item);
+        return true;
     }
 
     /// <summary>

@@ -11,5 +11,5 @@ public sealed partial class CombatSystem
     /// </summary>
     public int GrappleCheck(Creature a, Creature b, int bonus) =>
         !ForkClassRules.Pnp(_world) ? -1
-        : WinsOpposed(GrappleBonus(a, foe: b) + bonus, GrappleBonus(b, resisting: true, foe: a), out _, out _) ? 1 : 0;
+        : WinsOpposed(GrappleBonus(a, foe: b) + bonus, GrappleBonus(b, resisting: true, foe: a), out _, out _, a, b, OpenWinter.Game.Rules.ForkOnceBonus.Attack) ? 1 : 0;
 }

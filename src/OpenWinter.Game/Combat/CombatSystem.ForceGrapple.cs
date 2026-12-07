@@ -50,7 +50,7 @@ public sealed partial class CombatSystem
         BeginHostility(holder, target);
         if (!sure && (!held || pin || only))
         {
-            bool won = WinsOpposed(bonus, GrappleBonus(target, resisting: true, foe: holder), out int mine, out int theirs);
+            bool won = WinsOpposed(bonus, GrappleBonus(target, resisting: true, foe: holder), out int mine, out int theirs, null, target, OpenWinter.Game.Rules.ForkOnceBonus.Attack);
             TellBoth(holder, target, won ? $"Grapple by force: succeeded ({mine} vs. {theirs})." : $"Grapple by force: failed ({mine} vs. {theirs}).");
             if (!won) return ManeuverFailed;
         }

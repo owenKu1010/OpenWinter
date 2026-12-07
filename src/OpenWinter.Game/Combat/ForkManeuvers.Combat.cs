@@ -103,10 +103,11 @@ public sealed partial class CombatSystem
         var theirWeapon = r.Weapons(target).Main;
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Penalty = penalty;
-        int die = Dice.Roll(20), bonus = Rules.AttackBonus(a) + SunderModifier(c, weapon, target, improved) + (how?.Bonus ?? 0) + OpenWinter.Game.Rules.ForkBonuses.Extra(_world, c, "Sunder"), myRoll = die + bonus;
+        int die = Dice.Roll(20), bonus = Rules.AttackBonus(a) + SunderModifier(c, weapon, target, improved) + (how?.Bonus ?? 0) + OpenWinter.Game.Rules.ForkBonuses.Extra(_world, c, "Sunder") + KeptAtOnce(c), myRoll = die + bonus;
         // The one attacked defends with what is struck at; behind a shield, with the weapon in hand.
-        int theirRoll = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, shield ? theirWeapon : item, false, Dice))
-            + SunderModifier(target, shield ? theirWeapon : item, c, false) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, OpenWinter.Game.Rules.ForkBonuses.SunderMove);
+        int defence = Rules.AttackBonus(Rules.Context(target, c, shield ? theirWeapon : item, false, Dice))
+            + SunderModifier(target, shield ? theirWeapon : item, c, false) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, OpenWinter.Game.Rules.ForkBonuses.SunderMove) + KeptAtOnce(target);
+        int theirRoll = Dice.Roll(20) + defence;
         // Request 736-4: a creature within 30 feet, no enemy of the one struck, spends luck so the sunder is rolled again.
         if (myRoll > theirRoll && c.Area?.Objects.OfType<Creature>().Any(o => o != c && !o.IsDead && !_world.Factions.IsEnemyOf(o, target)
             && _world.Factions.IsEnemyOf(o, c) && System.Numerics.Vector3.Distance(o.Position, c.Position) <= 9.2f
@@ -115,8 +116,9 @@ public sealed partial class CombatSystem
             die = Dice.Roll(20);
             myRoll = die + bonus;
         }
-        ShowStrike(a, myRoll > theirRoll, die, bonus, theirRoll, swing);
-        if (myRoll <= theirRoll)
+        bool won = KeptOnAttacks(c, target, ref die, bonus, defence, ref myRoll, ref theirRoll);
+        ShowStrike(a, won, die, myRoll - die, theirRoll, swing);
+        if (!won)
         {
             TellBoth(c, target, $"Sunder failed ({myRoll} vs. {theirRoll}).");
             return false;
@@ -125,7 +127,7 @@ public sealed partial class CombatSystem
         var blow = new AttackContext { World = _world, Attacker = c, Target = item, Dice = Dice, Weapon = weapon };
         int damage = ForkSunder.AgainstObject(Rules.Damage(blow, critical: false));
         if (ForkClassRules.ExoticSunder(_world, c, weapon)) damage += Dice.Roll(6);
-        var (dealt, destroyed) = ForkSunder.Damage(_world, item, damage, weapon);
+        var (dealt, destroyed) = ForkSunder.Damage(_world, item, damage, weapon, c);
         TellBoth(c, target, destroyed ? $"Sunder: destroyed ({myRoll} vs. {theirRoll})."
             : dealt > 0 ? $"Sunder: {dealt} damage ({myRoll} vs. {theirRoll})." : $"Sunder: the hardness stops the blow ({myRoll} vs. {theirRoll}).");
         return true;

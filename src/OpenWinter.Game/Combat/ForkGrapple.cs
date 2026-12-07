@@ -255,7 +255,7 @@ public sealed partial class CombatSystem
             if (!touched) { TellBoth(c, target, "Grapple: the touch misses."); return false; }
         }
         int my = GrappleBonus(c, foe: target) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
-        if (!WinsOpposed(my, GrappleBonus(target, resisting: true, foe: c), out int mine, out int theirs))
+        if (!WinsOpposed(my, GrappleBonus(target, resisting: true, foe: c), out int mine, out int theirs, c, target, OpenWinter.Game.Rules.ForkOnceBonus.Attack))
         {
             TellBoth(c, target, $"Grapple failed ({mine} vs. {theirs}).");
             return false;
@@ -572,7 +572,7 @@ public sealed partial class CombatSystem
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
         ForkFreeMove.Has(_world, foe) && !ForkFreeMove.Has(_world, c) ? Lost(out mine, out theirs) :   // 563-15: freedom of movement wins every check against a grapple
-        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs, c, foe);
+        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs, c, foe, OpenWinter.Game.Rules.ForkOnceBonus.Attack);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
     Item? GrappleWeapon(Creature c)
@@ -723,15 +723,21 @@ public sealed partial class CombatSystem
     /// <summary>One roll against a roll of each of the others; a tie goes to the higher modifier, and to the others when those are the same.</summary>
     bool BeatsAll(Creature c, int modifier, List<Creature> others, out int mine, out int best)
     {
+        modifier += KeptAtOnce(c);
         mine = Dice.Roll(20) + modifier;
         best = int.MinValue;
-        bool won = true;
+        var rolls = new List<(Creature Who, int Modifier, int Total)>();
         foreach (var o in others)
         {
-            int their = Against(o, c), total = Dice.Roll(20) + their;
-            best = Math.Max(best, total);
-            if (mine < total || mine == total && modifier <= their) won = false;
+            int their = Against(o, c) + KeptAtOnce(o);
+            rolls.Add((o, their, Dice.Roll(20) + their));
+            best = Math.Max(best, rolls[^1].Total);
         }
+        bool Wins(int total) => rolls.All(r => total > r.Total || total == r.Total && modifier > r.Modifier);
+        bool won = Wins(mine);
+        // 774-1: a kept reroll, then a kept bonus, of the one moving or breaking free
+        if (!won && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, c, OpenWinter.Game.Rules.ForkOnceBonus.Attack)) won = Wins(mine = Dice.Roll(20) + modifier);
+        if (!won && OpenWinter.Game.Rules.ForkOnceEffect.TakeBonus(_world, c, OpenWinter.Game.Rules.ForkOnceBonus.Attack, best - mine + 1) is > 0 and var more) won = Wins(mine += more);
         return won;
     }
 
@@ -770,7 +776,7 @@ public sealed partial class CombatSystem
         bool free = ForkFreeMove.Has(_world, c);   // 563-15: freedom of movement escapes a grapple or a pin by itself
         if (PinnedBy(c) is { } pinner)
         {
-            if (!free && !WinsOpposed(check, Against(pinner, c), out mine, out theirs)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
+            if (!free && !WinsOpposed(check, Against(pinner, c), out mine, out theirs, c, pinner, OpenWinter.Game.Rules.ForkOnceBonus.Attack)) { TellBoth(c, pinner, $"Grapple: still pinned ({mine} vs. {theirs})."); return false; }
             g.PinnedBy = GameObject.InvalidId;
             TellBoth(c, pinner, $"Grapple: the pin is broken ({mine} vs. {theirs}).");
             GrappleEscaped?.Invoke(pinner, c, true);
@@ -778,7 +784,7 @@ public sealed partial class CombatSystem
             return true;
         }
         var others = GrapplePartners(c).ToList();
-        bool won = free || (others.Count == 1 ? WinsOpposed(check, Against(others[0], c), out mine, out theirs) : BeatsAll(c, check, others, out mine, out theirs));
+        bool won = free || (others.Count == 1 ? WinsOpposed(check, Against(others[0], c), out mine, out theirs, c, others[0], OpenWinter.Game.Rules.ForkOnceBonus.Attack) : BeatsAll(c, check, others, out mine, out theirs));
         foreach (var o in others) ForkManeuvers.Tell(_world, o, won ? "Your opponent breaks free of your grapple." : $"Your opponent fails to break free ({mine} vs. {theirs}).");
         ForkManeuvers.Tell(_world, c, won ? $"You break free of the grapple ({mine} vs. {theirs})." : $"You fail to break free ({mine} vs. {theirs}).");
         if (won)

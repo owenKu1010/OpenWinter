@@ -77,7 +77,7 @@ public sealed partial class CombatSystem
         var stats = r.Stats(weapon);
         var (count, die) = r.WeaponDiceOf(a, stats);
         int most = count * die + r.StrengthDamage(a, stats) + Math.Max(0, ForkSunder.Enhancement(_world, weapon)) + (ForkClassRules.ExoticSunder(_world, c, weapon) ? 6 : 0);
-        return most > ForkSunder.EffectiveHardness(d.Hardness, weapon);
+        return most > ForkSunder.EffectiveHardness(OpenWinter.Game.Rules.ForkBonuses.CutHardness(_world, c, d.Hardness), weapon);
     }
 
     /// <summary>A planned attack comes up: carries out the maneuver chosen in its place. False leaves the attack as it is.</summary>
@@ -168,26 +168,52 @@ public sealed partial class CombatSystem
     /// Opposed checks whose rule names no winner of a tie (trip, overrun): the higher modifier wins one, and with the
     /// same modifier both roll again (PHB "Opposed Checks"). True when the first side wins.
     /// </summary>
-    bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs, Creature? me = null, Creature? them = null)
+    bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs, Creature? me = null, Creature? them = null, int kind = OpenWinter.Game.Rules.ForkOnceBonus.Check)
     {
         // request 706-2: a bonus kept to be used at once counts on the engine's own opposed checks, and one that turns the loss around is spent on it
-        if (me != null) myModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, me, OpenWinter.Game.Rules.ForkOnceBonus.Check);
-        if (them != null) theirModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, them, OpenWinter.Game.Rules.ForkOnceBonus.Check);
+        if (me != null) myModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, me, kind);
+        if (them != null) theirModifier += OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, them, kind);
         bool won = Opposed(myModifier, theirModifier, out mine, out theirs);
         // An ability check (trip, bull rush, overrun: the callers that name the two sides): the loser may use a kept reroll (request 564 item 7).
-        if ((won ? them : me) is { } loser && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, loser, OpenWinter.Game.Rules.ForkOnceBonus.Check))
+        if ((won ? them : me) is { } loser && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, loser, kind))
         {
             if (won) theirs = Dice.Roll(20) + theirModifier; else mine = Dice.Roll(20) + myModifier;
             if (mine != theirs) won = mine > theirs;
             else if (myModifier != theirModifier) won = myModifier > theirModifier;
         }
-        if ((won ? them : me) is { } behind && OpenWinter.Game.Rules.ForkOnceEffect.TakeBonus(_world, behind, OpenWinter.Game.Rules.ForkOnceBonus.Check, Math.Abs(mine - theirs) + 1) is > 0 and var more)
+        if ((won ? them : me) is { } behind && OpenWinter.Game.Rules.ForkOnceEffect.TakeBonus(_world, behind, kind, Math.Abs(mine - theirs) + 1) is > 0 and var more)
         {
             if (won) theirs += more; else mine += more;
             won = !won;
         }
         return won;
     }
+
+    /// <summary>
+    /// Request 774 item 1: opposed attack rolls already thrown (disarm, sunder; the attacker wins only by more). Whoever is behind may use a
+    /// kept reroll, then a kept bonus that turns it round. <paramref name="die"/> follows the attacker's reroll.
+    /// </summary>
+    bool KeptOnAttacks(Creature me, Creature them, ref int die, int myBonus, int theirBonus, ref int mine, ref int theirs)
+    {
+        const int Kind = OpenWinter.Game.Rules.ForkOnceBonus.Attack;
+        bool won = mine > theirs;
+        var loser = won ? them : me;
+        if (OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, loser, Kind))
+        {
+            if (won) theirs = Dice.Roll(20) + theirBonus;
+            else { die = Dice.Roll(20); mine = die + myBonus; }
+            won = mine > theirs;
+        }
+        loser = won ? them : me;
+        if (OpenWinter.Game.Rules.ForkOnceEffect.TakeBonus(_world, loser, Kind, Math.Abs(mine - theirs) + 1) is > 0 and var more)
+        {
+            if (won) theirs += more; else mine += more;
+            won = mine > theirs;
+        }
+        return won;
+    }
+
+    int KeptAtOnce(Creature c) => OpenWinter.Game.Rules.ForkOnceEffect.TakeAlways(_world, c, OpenWinter.Game.Rules.ForkOnceBonus.Attack);
 
     bool Opposed(int myModifier, int theirModifier, out int mine, out int theirs)
     {
@@ -362,13 +388,14 @@ public sealed partial class CombatSystem
         bool melee = ForkWeapons.IsMelee(_world, item);
         var a = Rules.Context(c, target, weapon, false, Dice);
         a.Penalty = penalty;
-        int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, false) + (how?.Bonus ?? 0);
+        int roll = Dice.Roll(20), bonus = Rules.AttackBonus(a) + DisarmModifier(c, weapon, target) + (improved ? 4 : 0) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, false) + (how?.Bonus ?? 0) + KeptAtOnce(c);
         // Something that isn't a melee weapon is defended bare-handed, at -4 more.
         var held = melee ? item : null;
-        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, ForkBodyMods.Disarm);
-        bool won = roll + bonus > theirs;
-        ShowStrike(a, won, roll, bonus, theirs, swing);
-        TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
+        int defence = Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, c) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, target, ForkBodyMods.Disarm) + KeptAtOnce(target);
+        int total = roll + bonus, theirs = Dice.Roll(20) + defence;
+        bool won = KeptOnAttacks(c, target, ref roll, bonus, defence, ref total, ref theirs);
+        ShowStrike(a, won, roll, total - roll, theirs, swing);
+        TellBoth(c, target, won ? $"Disarm: disarmed ({total} vs. {theirs})." : $"Disarm failed ({total} vs. {theirs}).");
         if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
         if (how?.NoCounter == true || Declines(target, NoCounterDisarm) || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
