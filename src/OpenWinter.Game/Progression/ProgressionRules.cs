@@ -618,6 +618,8 @@ public static partial class ProgressionRules
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
             Fail($"requires the creature type {types.Replace(";", " or ")}.");
+        // Request 780, tabletop rules only: a template's FeatBan.
+        if (Combat.ForkClassRules.Pnp(w) && Rules.ForkTemplates.FeatBanned(w, after, feat)) Fail("barred by a template.");
         // Request 776, tabletop rules only: ForkNotSubtype, subtypes that can't take the feat ("Air;Aquatic").
         if (t.Get(feat, "ForkNotSubtype") is { Length: > 0 } barred && Combat.ForkClassRules.Pnp(w)
             && barred.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(s => Rules.ForkRaceGaps.HasSubtype(w, after, s)))

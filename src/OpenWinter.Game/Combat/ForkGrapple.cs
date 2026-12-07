@@ -160,7 +160,8 @@ public sealed partial class CombatSystem
             if (!GrappleRowApplies(t, i, c, foe, out int times)) continue;
             m += times * (t.GetInt(i, "Check", 0) + (escaping ? t.GetInt(i, "Escape", 0) : 0) + (resisting ? t.GetInt(i, "Resist", 0) : 0));
         }
-        if (_grapples.TryGetValue(c.Id, out var g) && g.Grab is { } grab && g.Partners.Count > 0) m += grab.Bonus - HoldPenalty(c, grab);
+        if (_grapples.TryGetValue(c.Id, out var g) && g.Grab is { } grab && g.Partners.Count > 0)
+            m += grab.Bonus + locals.GetValueOrDefault(OpenWinter.Game.Rules.ForkTemplates.GrabBonusLocal) - HoldPenalty(c, grab);   // the template's GrabBonus: only in a grab it began
         return m;
     }
 

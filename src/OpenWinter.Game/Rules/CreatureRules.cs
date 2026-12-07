@@ -1136,7 +1136,7 @@ public static partial class CreatureRules
 
     // ------------------------------------------------------------------ skills
 
-    public static int SkillRankBase(Creature c, int skill) => skill >= 0 && skill < c.Skills.Length && !ForkTemplates.NoSkills(c) ? c.Skills[skill] : 0;   // request 533a: a template that leaves no skills
+    public static int SkillRankBase(Creature c, int skill) => skill >= 0 && skill < c.Skills.Length && !ForkTemplates.NoSkills(c) ? c.Skills[skill] : ForkTemplates.PoolRanks(c, skill);   // request 780: SkillPool   // request 533a: a template that leaves no skills
 
     /// <summary>GetHasSkill: the skill exists and is usable untrained or the creature has ranks in it.</summary>
     public static bool HasSkill(World w, Creature c, int skill)

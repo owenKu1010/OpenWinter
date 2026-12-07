@@ -191,7 +191,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (main == null && off == null && ExtraHeld(c) is { Count: > 0 } held) main = held[0];
         if (ForkHiddenBlade.StandIn(_w, c, main) is { } blade) main = blade;   // request 516: a blade got out of its hiding place
         var creature = new List<Item>();
-        if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0)   // request 446: a form without its own claws and bite
+        if (main == null && c.Locals.Ints.GetValueOrDefault(Rules.ForkForms.NoNaturalLocal) == 0 && !Rules.ForkTemplates.NoOldNatural(c))   // request 446: a form without its own claws and bite; 780: a template
             foreach (int slot in new[] { EquipSlot.CreatureRight, EquipSlot.CreatureLeft, EquipSlot.CreatureBite })
                 // A creature that sang a spell this round can't bite (Rules.ForkBeholder).
                 if (c.Equipment.TryGetValue(slot, out var cw) && !(slot == EquipSlot.CreatureBite && Rules.ForkBeholder.Sang(_w, c))) creature.Add(cw);

@@ -248,6 +248,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 597 | Request 780 (5), tabletop rules: fork_template columns `SkillPool` (skills sharing (2+Int)x4 points, with `NoSkills`), `NoOldNatural` (blueprint and race natural weapons gone), `SwimSpeed` `none`, `DRSwap` `good:evil`, `NoPsiPool`, `FeatBan` (feat rows or `a-b`), `ItemBan` `psionic`. |
+| 596 | Request 780 (4), tabletop rules: fork_template columns `FlyMax` (feet), `SRPerCR`, `GrabBonus` (grapple bonus only in a grab the creature began), `CommandStep` (percent a word over `CommandLimit`), `AbilityNeed` (`Int:3`: that modifier only with that own score), `AbilityEnh` (`Con:10;Str:4`, enhancement bonus), `SpeedAddOne` (SpeedAdd to one way of moving; `OW_SPEEDADD_MODE` 1 land 2 flight); fork_template_cond Kind `check` (ability checks). |
 | 369 | 需求 707：fork_race_choice 模版行 `Count`=`HD/4`（`Min` 为下限）；fork_template `ReqClass`（`职业行:等级`，`|` 任一，`ANY:3`；CanTake 回 -8）、`OnHit`（每次近战命中造成伤害时跑的脚本，带 `OW_ONATTACK_TARGET/DAMAGE/CRIT`）、`SaveMod` 收 `spell:行号:值`、`SRMax` 也限制 `SRVsSpells`、`SpreadHit`=`killed_by_drain[:str|…|energy]` 配 `Spread`=模版名或 `bp:蓝图`、`SpreadDelay`=`1d4r`/`1d4d`/小时；fork_template_cond `need:` 的 Penalty 收 `SAVE:fort|ref|will:DC:每次增量:效果[:周期小时]`，`>` 分阶段，效果 `fatigue`/`exhaust`/`Wis=1d6`，喂食解除；fork_spelllike `EveryDays`；fork_grab `Constrict` 收按体型 `1d3/1d4/1d6/1d8/2d6`（超小→超大，行可用 `Feat` 触发）；`OW_GetLastHitWasCritical` |
 | 368 | 需求 704：fork_natural 列 `Enh`、`Keen`、`Bypass`（该件天生武器）；fork_template `SkillVs`、`Companion`、`CompanionOffset` |
 | 367 | 需求 703：表 `fork_companionfeat`（Feat、Bonus、CapCharLevel、Kind=ANIMAL）提高动物伙伴的有效德鲁伊等级 |
@@ -3749,6 +3751,17 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TAINT_LOST` | creature | int | 731/779: past severe taint: 1 corruption, 2 depravity. |
 | `OW_CORRUPTION` `OW_DEPRAVITY` | creature | int | 731/779: the taint points of body and mind. |
 | `OW_TAINT_TEMPLATED` | creature | int | 779: the tainted template has been given (engine). |
+| `OW_TEMPLATE_SPEED_ONE` | int, creature | kept by the templates: SpeedAdd that goes to one way of moving |
+| `OW_TEMPLATE_SPEED_ONEFLY` | int, creature | 1: that way is flight |
+| `OW_SPEEDADD_MODE` | int, creature | set by a script: 1 land, 2 flight for a SpeedAddOne template; 0 picks the faster |
+| `OW_TEMPLATE_FLYMAX` | int, creature | kept by the templates: cap on FlySpeedMul |
+| `OW_TEMPLATE_GRABBONUS` | int, creature | kept by the templates: GrabBonus |
+| `OW_TCOND_CHECK` | int, creature | kept by fork_template_cond: added to ability checks |
+| `OW_TEMPLATE_NOOLDNAT` | int, creature | kept by the templates: NoOldNatural |
+| `OW_NO_SWIM` | int, creature | 1: no swim speed of its own or its race |
+| `OW_TEMPLATE_DRSWAP` | int, creature | kept by the templates: reductions good overcomes are overcome by evil |
+| `OW_TEMPLATE_NOPSIPOOL` | int, creature | kept by the templates: no power points of its own |
+| `OW_TEMPLATE_SKILLPOOL` | string, creature | kept by the templates: SkillPool ranks |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

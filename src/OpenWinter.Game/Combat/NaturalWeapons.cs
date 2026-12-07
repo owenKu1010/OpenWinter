@@ -221,6 +221,7 @@ public static class NaturalWeapons
             if (race < 0 && feat < 0 && cls < 0) continue;
             if (!tabletop && t.GetInt(r, "Classic", 0) == 0) continue;
             if (race >= 0 && race != Rules.ForkRaceOverlay.TraitRace(c)) continue;   // a race laid over takes its own away
+            if (race >= 0 && Rules.ForkTemplates.NoOldNatural(c)) continue;          // request 780: a template leaves none of them
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
             if (cls >= 0 && t.ColumnIndex("MaxLevel") >= 0 && !t.IsEmpty(r, "MaxLevel") && CreatureRules.EffectiveClassLevel(c, cls) > t.GetInt(r, "MaxLevel", int.MaxValue)) continue;   // request 560: MinLevel to MaxLevel is a range

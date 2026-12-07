@@ -422,7 +422,7 @@ public static partial class ForkReduction
     {
         var rules = new CreatureCombatRules(w);
         var a = rules.Context(attacker, target, weapon, offHand, w.System<CombatSystem>().Dice);
-        var blow = Blow(w, 0, Traits(w, rules, a, rules.Stats(weapon)), 0);
+        var blow = ForkTemplates.SwapReduction(target, Blow(w, 0, Traits(w, rules, a, rules.Stats(weapon)), 0));
         if (ItemPropertyRules.ItemDamageReduction(w, target, blow) > 0) return false;
         return !EffectQueries.Active(target, EffectConstants.Of(w).DamageReduction, attacker).Any(e => blow.StoppedBy(e));
     }
