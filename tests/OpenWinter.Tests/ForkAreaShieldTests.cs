@@ -85,4 +85,35 @@ public class ForkAreaShieldTests
         Assert.InRange(back.ExpiresAt - w2.RuleTime, 590, 600);
         Assert.NotNull(back.PlacedBy);
     }
+
+    /// <summary>Request 715: a shield put on an unattended object goes where the object goes (Draconomicon: a willing creature or an object).</summary>
+    [DataFact]
+    public void AShieldOnAnObjectFollowsIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var pc = f.Join("Keeper").Item1.Creature!;
+        var area = pc.Area!;
+        var k = EffectConstants.Of(w);
+        var chest = new OpenWinter.Game.Areas.AreaLoader(w).CreatePlaceable(area, w.Resources.ReadGff("plc_chest1", ResType.Utp)!, pc.Position, 0);
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        Assert.True(w.Inventory.Drop(sword, new Location(area.Id, pc.Position, 0)));
+        foreach (GameObject host in new GameObject[] { chest, sword })
+        {
+            var e = new Effect { Type = k.AreaOfEffect, SubType = k.Magical, Creator = pc.Id };
+            e.Ints[0] = 0;
+            ForkAreaShields.Shield(e, 20);
+            w.System<EffectSystem>().Apply(e, k.Temporary, host, 600);
+            var shield = area.Objects.OfType<AreaOfEffect>().Single(a => a.AttachedTo == host.Id);
+            host.Position += new Vector3(2, 0, 0);
+            for (int i = 0; i < GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate);
+            Assert.False(shield.IsDestroyed);
+            Assert.Equal(host.Position, shield.Position);
+        }
+        // somebody takes the object along into a pack: there is nothing in the area to be centred on any more
+        var onSword = area.Objects.OfType<AreaOfEffect>().Single(a => a.AttachedTo == sword.Id);
+        Assert.NotNull(w.Inventory.MoveTo(sword, pc));
+        for (int i = 0; i < GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate);
+        Assert.True(onSword.IsDestroyed);
+    }
 }
