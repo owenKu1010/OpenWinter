@@ -74,7 +74,7 @@ public static class PrcKnownControls
             foreach (var (real, (spell, feat)) in byReal)
             {
                 string script = Script(real);
-                if (script == "inv_blastessence" && real != LordSpell)
+                if ((script == "inv_blastessence" || OwnEssence(w, cls, real)) && real != LordSpell)
                 {
                     essences.Add(new { spell, real, feat, slot = real == one ? 1 : real == two ? 2 : 0 });
                     shown.Add(spell);
@@ -110,6 +110,14 @@ public static class PrcKnownControls
                 if (feats.Contains(f) && !Switches.Any(x => x.Feat == f) && f != BlastFeat && !(f >= 23530 && f <= 23540 && system == PrcKnownSystem.Invocation))
                     Castings(spells, featRows, f, abilities, shown);
         return switches.Count == 0 && blast == null && dragon == null && abilities.Count == 0 ? null : new { switches, blast, dragon, abilities };
+    }
+
+    /// <summary>Request 677 I: an essence of ours that PRC8 does not have (fork_invocation Kind 1, no PrcSpell).</summary>
+    static bool OwnEssence(World w, int cls, int spell)
+    {
+        if (PrcKnownLearning.NativeRows(w, cls).All(r => r.Spell != spell)) return false;
+        var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
+        return Enumerable.Range(0, t.RowCount).Any(r => t.GetInt(r, "Spell", -1) == spell && t.GetInt(r, "Kind", 0) == (int)ForkInvocations.Kind.Essence);
     }
 
     /// <summary>The eldritch blast or one of its shapes thrown by the native handler (ForkInvocationsCast): what a metamagic feat chosen for the blast may throw.</summary>

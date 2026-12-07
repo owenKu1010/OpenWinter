@@ -44,7 +44,7 @@ public static class ForkInvocationsCast
         if (realSpell <= 0) return "";
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.Get(r, "Label");
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.Get(r, "Label");
         return "";
     }
 
@@ -164,7 +164,7 @@ public static class ForkInvocationsCast
         if (realSpell <= 0 || realSpell == BlastSpell) return 0;
         var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "PrcSpell", -1) == realSpell) return t.GetInt(r, "SpellLevel", 0);
+            if (ForkInvocations.SpellOfRow(t, r) == realSpell) return t.GetInt(r, "SpellLevel", 0);
         return 0;
     }
 

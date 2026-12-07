@@ -49,6 +49,24 @@ public static class PrcKnownLearning
     /// <summary>The class learns through this (it is one of them and the module has its PRC8 file).</summary>
     public static bool Handles(World w, int cls) => SystemOf(cls) != null && w.Resources.TwoDA(ChoiceFile(w, cls)).RowCount > 0;
 
+    /// <summary>
+    /// Request 677 I: the invocations PRC8 has no file row for (fork_invocation rows with PrcSpell ****: Class, Grade, Spell), learnt
+    /// while the native invocations are on. They need no PRC8 feat: the class's known spells hold them. A row with Pending 1 waits.
+    /// </summary>
+    public static List<(int Spell, int Level)> NativeRows(World w, int cls)
+    {
+        var list = new List<(int, int)>();
+        if (SystemOf(cls) != PrcKnownSystem.Invocation || !ForkInvocations.On(w)) return list;
+        var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Class", -1) != cls || t.GetInt(r, "PrcSpell", -1) > 0 || t.ColumnIndex("Pending") >= 0 && t.GetInt(r, "Pending", 0) != 0) continue;
+            int spell = t.GetInt(r, "Spell", -1), grade = t.GetInt(r, "Grade", -1);
+            if (spell > 0 && grade is >= 1 and <= 5) list.Add((spell, grade));
+        }
+        return list;
+    }
+
     static string Suffix(World w, int cls)
     {
         var feats = w.Resources.TwoDA("classes").Get(cls, "FeatsTable").ToLowerInvariant();
@@ -222,8 +240,9 @@ public static class PrcKnownLearning
             if (system == PrcKnownSystem.Utterance && group is < 1 or > 3) continue;
             rows.Add((row, spell, at, group, feat));
         }
+        foreach (var (spell, at) in NativeRows(w, cls)) rows.Add((-1, spell, at, 0, 0));
         // Known: in the class's own known spells (learnt here), or by PRC8's feat (learnt in PRC8's window, older saves).
-        bool Has(int feat, int spell) => native.Contains(spell) || feats.Contains(feat);
+        bool Has(int feat, int spell) => native.Contains(spell) || feat > 0 && feats.Contains(feat);
         var choices = new List<PrcKnownChoice>();
         switch (system)
         {
@@ -362,7 +381,9 @@ public static class PrcKnownLearning
     public static bool Learn(World w, Creature c, int cls, IReadOnlyList<int> chosen)
     {
         if (chosen.Count == 0) return true;
-        if (Offer(w, c, c, cls) is not { } offer || Fit(offer, chosen) is not { } fit || PrcPsionicLearning.Skin(w, c) is not { } skin) return false;
+        if (Offer(w, c, c, cls) is not { } offer || Fit(offer, chosen) is not { } fit) return false;
+        var skin = PrcPsionicLearning.Skin(w, c);
+        if (skin == null && fit.Any(p => p.Choice.Row >= 0)) return false;   // only PRC8's rows need its skin
         var file = w.Resources.TwoDA(ChoiceFile(w, cls));
         foreach (var (choice, list) in fit)
         {
@@ -382,9 +403,9 @@ public static class PrcKnownLearning
             if (c.Classes.FirstOrDefault(x => x.Class == cls) is { } own && !own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Contains(choice.Spell))
                 own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Add(choice.Spell);
             // PRC8's feat on the skin: how the choice was used before the engine cast these itself (接口需求 362, ForkAtWill).
-            if (AtWill(w, cls)) continue;
+            if (AtWill(w, cls) || choice.Row < 0) continue;
             foreach (var column in offer.System == PrcKnownSystem.Mystery ? new[] { "IPFeatID" } : ["IPFeatID", "IPFeatID2"])
-                if (file.GetInt(choice.Row, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
+                if (file.GetInt(choice.Row, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin!, ip);
         }
         return true;
     }
@@ -408,6 +429,7 @@ public static class PrcKnownLearning
             if (at < 1 || at > offer.MaxLevel || spell <= 0 || file.GetInt(row, "IPFeatID", -1) <= 0 || mine.Contains(spell)) continue;
             all.Add((spell, at));
         }
+        all.AddRange(NativeRows(w, offer.Class).Where(r => r.Level <= offer.MaxLevel && !mine.Contains(r.Spell)));
         var choices = new Dictionary<int, List<int>>();
         foreach (int grade in known.Select(k => k.Level).Distinct())
             if (all.Where(a => a.Level <= grade).Select(a => a.Spell).Distinct().ToList() is { Count: > 0 } options) choices[grade] = options;
@@ -429,8 +451,10 @@ public static class PrcKnownLearning
             if (spell == forget && oldRow < 0) oldRow = row;
             if (spell == learn && newRow < 0) newRow = row;
         }
-        if (oldRow < 0 || newRow < 0) return -1;
-        int grade = file.GetInt(oldRow, "Level", 0), newGrade = file.GetInt(newRow, "Level", 0);
+        var ours = NativeRows(w, cls);
+        int oldOurs = ours.FirstOrDefault(r => r.Spell == forget).Level, newOurs = ours.FirstOrDefault(r => r.Spell == learn).Level;
+        if (oldRow < 0 && oldOurs == 0 || newRow < 0 && newOurs == 0) return -1;
+        int grade = oldRow < 0 ? oldOurs : file.GetInt(oldRow, "Level", 0), newGrade = newRow < 0 ? newOurs : file.GetInt(newRow, "Level", 0);
         if (newGrade < 1 || newGrade > grade) return -1;
         foreach (var l in cc.KnownSpells) l.Remove(forget);
         if (!cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Contains(learn)) cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Add(learn);
@@ -448,9 +472,9 @@ public static class PrcKnownLearning
         {
             var effects = w.System<EffectSystem>();
             foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
-                if (file.GetInt(oldRow, column, -1) is > 0 and var ip)
+                if (oldRow >= 0 && file.GetInt(oldRow, column, -1) is > 0 and var ip)
                     foreach (var p in skin.Properties.Where(p => p.Type == NwRules.IpBonusFeat && p.SubType == ip).ToList()) effects.RemoveItemProperty(skin, p);
-            if (!AtWill(w, cls))
+            if (!AtWill(w, cls) && newRow >= 0)
                 foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
                     if (file.GetInt(newRow, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
         }
@@ -496,6 +520,8 @@ public static class PrcKnownLearning
             if (at is < 1 or > 9 || spell <= 0 || !seen.Add(spell) || !(native.Contains(spell) || feat > 0 && feats.Contains(feat))) continue;
             list.Add((at, spell, feat));
         }
+        foreach (var (spell, at) in NativeRows(w, cls))
+            if (native.Contains(spell) && seen.Add(spell)) list.Add((at, spell, 0));
         return list;
     }
 
