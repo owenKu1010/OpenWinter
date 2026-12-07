@@ -111,4 +111,31 @@ public class ForkMaterialEffectsTests
         Assert.True(ForkMaterial.NonMagic(w, hide));
         Assert.Equal(ForkDragonParts.Unavailable, ForkDragonParts.Harvest(w, c, c));   // no fork_dragonpart table
     }
+
+    [DataFact]
+    public void AMonsterDragonsAgeComesFromItsVariableOrItsHitDice()                  // request 645
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var c = new Creature();
+        c.Classes.Add(new OpenWinter.Game.Objects.CreatureClass { Class = 0, Level = 22 });
+        w.Register(c);
+        Assert.Equal(0, ForkDragonParts.MonsterAge(w, c));
+        c.Locals.Strings[ForkDragonParts.KindLocal] = "Red";
+        Assert.Equal(5, ForkDragonParts.MonsterAge(w, c));          // red wyrmling 7 HD, adult 22
+        c.Locals.Ints[ForkDragonParts.AgeLocal] = 9;
+        Assert.Equal(9, ForkDragonParts.MonsterAge(w, c));
+    }
+
+    [DataFact]
+    public void TheStageRowsOfTheLycanthropeClassAreRead()                            // request 644
+    {
+        var c = new Creature();
+        Assert.Null(ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWerewolfNat1";
+        Assert.Equal(("Wolf", true, 1), ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWerebearNat1;ClWerebearNat2";
+        Assert.Equal(("Bear", true, 2), ClassPanels.LycanKind(c));
+        c.Locals.Strings[ForkTemplates.ListLocal] = "ClWereratAcq1;LycanAcqRat";
+        Assert.Equal(("Rat", false, 3), ClassPanels.LycanKind(c));
+    }
 }
