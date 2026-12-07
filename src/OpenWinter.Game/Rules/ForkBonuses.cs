@@ -166,7 +166,7 @@ public static class ForkBonuses
     /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
-    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow", TerrainCondition = "Terrain";
+    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow", TerrainCondition = "Terrain", TwoLightCondition = "TwoLight";
     static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
@@ -349,6 +349,14 @@ public static class ForkBonuses
         return true;
     }
 
+    /// <summary>A weapon in each hand, both light for the wielder (PHB p.113: smaller than the wielder), a double weapon not counting.</summary>
+    static bool FightsWithTwoLight(World w, Creature c)
+    {
+        if (w.System<Combat.CombatSystem>().Rules is not Combat.CreatureCombatRules rules) return false;
+        var (main, off, _) = rules.Weapons(c);
+        return main != null && off != null && main != off && rules.Stats(main).Size < c.WieldSize && rules.Stats(off).Size < c.WieldSize;
+    }
+
     static bool AttackedMeRecently(World w, Creature me, Creature foe)
     {
         var combat = w.System<Combat.CombatSystem>();
@@ -371,6 +379,7 @@ public static class ForkBonuses
         foreach (var part in parts)
         {
             if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
+            if (part.Equals(TwoLightCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(TwoLightCondition); continue; }
             var p = part.Split(':');
             if (p.Length == 3 && p[0].Equals("Until", StringComparison.OrdinalIgnoreCase) && p[1].Equals("NextTurn", StringComparison.OrdinalIgnoreCase))
             {
@@ -417,6 +426,7 @@ public static class ForkBonuses
             {
                 "Focus" => PsionicFocus.Has(c),
                 "Rage" => ForkRage.Raging(c),
+                TwoLightCondition => FightsWithTwoLight(w, c),   // request 606 (blade shield)
                 // request 607 (berserker strength): below so many hit points for each level of that class
                 HpBelowCondition => Number(1) >= 0 && Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) is > 0 and var levels && c.CurrentHitPoints < Number(2) * levels,
                 "Turn" => p.Length == 4 && uint.TryParse(p[1], out uint giverId) && int.TryParse(p[2], out int round) && long.TryParse(p[3], out long until)

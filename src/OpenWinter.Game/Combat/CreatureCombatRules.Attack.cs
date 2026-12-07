@@ -180,7 +180,7 @@ public sealed partial class CreatureCombatRules
         if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         if (pairedThrow) off = main;
         if (off == null) return 0;
-        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
+        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkArmorSpikes.Is(_w, off) || ForkShieldBash.Light(_w, off.BaseItem)
             : ForkWeaponRange.LightShooter(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
