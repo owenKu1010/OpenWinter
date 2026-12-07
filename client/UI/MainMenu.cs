@@ -85,9 +85,27 @@ public partial class MainMenu : Control
         };
         if (title.Texture == null)
         {
-            var text = new Label { Text = UiLanguage.T(ForkTitle), AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" };
+            var text = new Label { Text = UiLanguage.T(ForkTitle), AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge", GrowHorizontal = GrowDirection.Both };
+            _titleText = text;
             text.AddThemeFontSizeOverride("font_size", Palette.Scaled(44));
+            if (UiSkin.Active != UiSkin.Original)
+            {
+                // 手册、石刻：中文大标题用宋体（Noto Serif SC），纸色字＋一道暗影，压在 3D 场景上也读得清
+                text.AddThemeFontOverride("font", Fonts.DisplayBold);
+                text.AddThemeFontSizeOverride("font_size", Palette.Scaled(48));
+                text.AddThemeColorOverride("font_color", Palette.Text);
+                text.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
+                text.AddThemeConstantOverride("shadow_offset_y", 2);
+                text.AddThemeConstantOverride("shadow_outline_size", 6);
+            }
             title.AddChild(text);
+        }
+        // 卷首：手册、石刻皮肤在标题和菜单后面垫一块面板（深靛布／石板），原版照旧没有
+        _plate = UiSkin.Active == UiSkin.Original ? null : new Panel { MouseFilter = MouseFilterEnum.Ignore, AnchorLeft = 0.5f, AnchorRight = 0.5f };
+        if (_plate != null)
+        {
+            _plate.AddThemeStyleboxOverride("panel", PlateStyle());
+            AddChild(_plate);
         }
         AddChild(title);
         float _logoAspect = 1991f / 2489f;
@@ -116,6 +134,7 @@ public partial class MainMenu : Control
             // 水平居中，垂直在 30% 处（偏上）
             title.OffsetLeft = -w / 2; title.OffsetRight = w / 2;
             title.OffsetTop = -h / 2; title.OffsetBottom = h / 2;
+            FitPlate(title);
             FitNews();
         }
         Resized += Fit;
@@ -160,7 +179,7 @@ public partial class MainMenu : Control
         frameStyle.ContentMarginLeft = frameStyle.ContentMarginRight = 26;
         frameStyle.ContentMarginTop = frameStyle.ContentMarginBottom = 26;
         frameStyle.ModulateColor = new Color(0.80f, 0.68f, 0.42f);
-        _host.AddThemeStyleboxOverride("panel", frameStyle);
+        _host.AddThemeStyleboxOverride("panel", UiSkin.Active.FrameArt ? frameStyle : Styles.Window(26));
         AddChild(_host);
 
         // 面板右上角的关闭按钮（Esc 等效）
@@ -176,8 +195,8 @@ public partial class MainMenu : Control
         _closeButton.AddThemeColorOverride("icon_pressed_color", Palette.AccentBright);
         _closeButton.AddThemeColorOverride("icon_hover_pressed_color", Palette.AccentBright);
         _closeButton.AddThemeStyleboxOverride("hover", Styles.Box(new Color(1f, 0.92f, 0.75f, 0.12f), 15, null, 0, 7, 7));
-        _closeButton.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.22f), 15, null, 0, 7, 7));
-        _closeButton.AddThemeStyleboxOverride("hover_pressed", Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.22f), 15, null, 0, 7, 7));
+        _closeButton.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.Accent with { A = 0.22f }, 15, null, 0, 7, 7));
+        _closeButton.AddThemeStyleboxOverride("hover_pressed", Styles.Box(Palette.Accent with { A = 0.22f }, 15, null, 0, 7, 7));
         AddChild(_closeButton);
         CenterHost();
 
@@ -188,6 +207,10 @@ public partial class MainMenu : Control
         hints.Alignment = BoxContainer.AlignmentMode.Center;
         hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _menuColumn.AddChild(hints);
+        if (_plate != null) { _rulesBadge = RulesBadge(); AddChild(_rulesBadge); }
+        else _menuColumn.AddChild(RulesBadge());
+        _menuColumn.VisibilityChanged += () => { if (_plate != null) _plate.Visible = _menuColumn.Visible; if (_rulesBadge != null) _rulesBadge.Visible = _menuColumn.Visible; };
+        _menuColumn.Resized += () => FitPlate(title);
 
         _sceneCaption = Ui.Text(VersionLine, Ui.TextStyle.Caption, Palette.TextMuted);
         // Bottom-left corner, not under the menu: with a logo and a Continue entry the column reaches the screen's edge.
@@ -225,11 +248,93 @@ public partial class MainMenu : Control
         FrontEnd.ReleaseNotesPrompt.ShowOnce(this, force: userArgs.Contains("--show-release-notes"));
     }
 
+    Panel? _plate;
+
+    /// <summary>The title plate behind the title and the menu (handbook: deep blue cloth with a red rule; stone: a slab).</summary>
+    static StyleBox PlateStyle()
+    {
+        if (UiSkin.Active == UiSkin.Stone)
+        {
+            var stone = StoneFrame.Box(0);
+            stone.ModulateColor = new Color(1, 1, 1, 0.9f);
+            return stone;
+        }
+        var box = Styles.Box(Palette.Bg1 with { A = 0.86f }, 2, Palette.Secondary, 1, 0, 0, shadow: 26, shadowAlpha: 0.55f);
+        box.BorderColor = Palette.Accent;
+        box.BorderWidthTop = box.BorderWidthBottom = 3;
+        box.BorderWidthLeft = box.BorderWidthRight = 1;
+        return box;
+    }
+
+    Label? _titleText;
+    Control? _rulesBadge;
+
+    /// <summary>
+    /// Spans the plate from just above the title text to below the menu, centred and wide enough for the title.
+    /// The rules badge sits under the title, inside the plate (the menu's bottom can run off short screens).
+    /// </summary>
+    void FitPlate(Control title)
+    {
+        if (_plate == null || _menuColumn == null) return;
+        float vw = GetViewportRect().Size.X;
+        float w = vw >= 1500 ? 720 : 600;
+        if (_titleText != null)
+        {
+            // A smaller title below 1500 wide, so the plate leaves the changelog its room.
+            _titleText.AddThemeFontSizeOverride("font_size", Palette.Scaled(vw >= 1500 ? 48 : 40));
+            w = Math.Max(w, _titleText.GetCombinedMinimumSize().X + 80);
+        }
+        w = Math.Min(w, vw - 48);
+        _plate.OffsetLeft = -w / 2; _plate.OffsetRight = w / 2;
+        var t = title.GetRect();
+        float textH = _titleText?.GetCombinedMinimumSize().Y ?? t.Size.Y;
+        float top = t.GetCenter().Y - textH / 2 - 28;
+        var m = _menuColumn.GetRect();
+        _plate.Position = _plate.Position with { Y = top };
+        _plate.Size = _plate.Size with { Y = Math.Max(120, m.End.Y + 18 - top) };
+        if (_rulesBadge != null)
+        {
+            var size = _rulesBadge.GetCombinedMinimumSize();
+            _rulesBadge.Size = new Vector2(w, size.Y);
+            _rulesBadge.Position = new Vector2((vw - w) / 2, t.GetCenter().Y + textH / 2 + 6);
+            _rulesBadge.Visible = _plate.Visible;
+        }
+        FitNews();
+    }
+
+    /// <summary>
+    /// The rules a new game starts with (the character selection screen changes them): a red d20 and the rules' name.
+    /// The d20 is the handbook skin's one strong mark; the other skins show it in their accent.
+    /// </summary>
+    Control RulesBadge()
+    {
+        var row = Ui.HBox(6);
+        row.Alignment = BoxContainer.AlignmentMode.Center;
+        row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.MouseFilter = MouseFilterEnum.Pass;
+        string accent = Palette.Hex(Palette.Accent);
+        var d20 = new TextureRect
+        {
+            Texture = GameTheme.Svg($"<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><path d='M8 1l6.5 3.75v6.5L8 15l-6.5-3.75v-6.5z' fill='{accent}'/><path d='M8 1L4 9h8zM4 9l4 6 4-6M1.5 4.75L4 9M14.5 4.75L12 9' stroke='#00000066' stroke-width='0.8' fill='none'/></svg>", 16),
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore,
+        };
+        row.AddChild(d20);
+        bool classic = Settings.Current.Gameplay.ClassicRules;
+        var label = Ui.Text(UiLanguage.F("New games: {0}", UiLanguage.T(classic ? "Classic rules" : "Tabletop rules (D&D 3.5)")), Ui.TextStyle.Caption, Palette.TextSecondary);
+        row.AddChild(label);
+        row.TooltipText = UiLanguage.T("The rules a new single-player game starts with. Change them on the character selection screen.");
+        Settings.Changed += Refresh;
+        row.TreeExiting += () => Settings.Changed -= Refresh;
+        void Refresh(GameSettings s) => label.Text = UiLanguage.F("New games: {0}", UiLanguage.T(s.Gameplay.ClassicRules ? "Classic rules" : "Tabletop rules (D&D 3.5)"));
+        return row;
+    }
+
     /// <summary>The changelog scroll takes the room left of the menu, and hides when there is too little or a screen is open.</summary>
     void FitNews()
     {
         if (_news == null) return;
-        float room = GetViewportRect().Size.X / 2 - 300 - 24 - 16;
+        float half = _plate != null ? Math.Max(300, -_plate.OffsetLeft) : 300;
+        float room = GetViewportRect().Size.X / 2 - half - 24 - 16;
         _news.OffsetRight = _news.OffsetLeft + Math.Min(400, room);
         _news.Visible = room >= 220 && _screen == null;
     }

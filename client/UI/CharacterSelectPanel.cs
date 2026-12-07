@@ -87,9 +87,10 @@ public partial class CharacterSelectPanel : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        Theme = GameTheme.Theme;
+        Theme = GameTheme.HudTheme;   // a full screen over black: the HUD surface, not a paper page
         AddChild(new ColorRect { Color = new Color("07080b"), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
         AddChild(new Atmosphere { Smoke = 1, LeftShade = 0.5f, Vignette = 0.8f, Embers = 0.8f });
 
@@ -101,7 +102,7 @@ public partial class CharacterSelectPanel : Control
         _kicker.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 3 });
         _kicker.ClipText = true;
         left.AddChild(_kicker);
-        left.AddChild(Ui.Text("Choose your hero", Ui.TextStyle.Display, new Color("f4dca6"), 44));
+        left.AddChild(Ui.Text("Choose your hero", Ui.TextStyle.Display, UiSkin.Active == UiSkin.Original ? new Color("f4dca6") : Palette.Text, 44));
         _count = Ui.Text("", Ui.TextStyle.Secondary, Palette.TextSecondary, 14);
         left.AddChild(_count);
         left.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
@@ -408,6 +409,7 @@ public partial class CharacterSelectPanel : Control
 
     void BuildCards()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         FrontEndUi.Clear(_list);
         _cards.Clear();
         var (normal, hover, _) = FrontEndUi.CardStyles(10);
@@ -665,6 +667,7 @@ public partial class CharacterSelectPanel : Control
 
     static Control StatTile(string name, int value)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var p = new PanelContainer { CustomMinimumSize = new Vector2(64, 0) };
         p.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 8, 6));
         var col = Ui.VBox(0);
