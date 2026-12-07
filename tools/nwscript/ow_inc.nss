@@ -3257,6 +3257,15 @@ int OW_AstralEnd(object oLeader, string sResult = "dismissed");
 int OW_AstralProgress(object oLeader);
 int OW_AstralMemberCount(object oLeader);
 object OW_AstralMember(object oLeader, int nIndex);
+// Request 642 (tabletop rules). A polymorph into the creature blueprint sResRef: its Strength, Dexterity, Constitution, natural
+// armour, looks, size, type, sound set and creature weapons; an EffectPolymorph like any other (gear is put away). nMaxHD 0 = any;
+// fSeconds 0 = until removed. 0 done, 1 classic rules, 2 no such creature, 3 too many hit dice, 4 not allowed.
+int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0);
+// A silver sword's blow on an astral traveller's silver cord, the damage rolled by the caller after its sunder attack: -1 no cord,
+// 0 the hardness (10) took it, 1 damaged, 2 thrown back into its body (Fortitude 13), 3 severed (20 hit points): dead.
+int OW_SilverCordHit(object oAttacker, object oTraveler, int nDamage);
+// An effect that takes away its bearer's own noises: footsteps and voice.
+effect OW_EffectMuteSounds();
 
 // ---------------------------------------------------------------------------------------------------------------
 // shadow walk (接口 597 item 13; PHB Shadow Walk and its psionic version; tabletop rules)
@@ -8119,4 +8128,30 @@ int OW_HealAbilityDamage(object oCreature, int nAbility, int nPoints)
     NWNXCall("NWNX_OpenWinter", "HealAbilityDamage");
     if (NWNXPopInt() != OW_YES) return 0;
     return NWNXPopInt();
+}
+
+int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sResRef);
+    NWNXPushInt(nMaxHD);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "PolymorphAs");
+    return NWNXPopInt();
+}
+
+int OW_SilverCordHit(object oAttacker, object oTraveler, int nDamage)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTraveler);
+    NWNXPushInt(nDamage);
+    NWNXCall("NWNX_OpenWinter", "SilverCordHit");
+    return NWNXPopInt();
+}
+
+effect OW_EffectMuteSounds()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectMuteSounds");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
 }

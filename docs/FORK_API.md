@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 504 | 需求 642（只 PnP）。`OW_PolymorphAs(生物, 蓝图, 最多生命骰, 秒)`：照生物蓝图的力敏体、天生护甲、外观体型、种类、音色、天生武器变形（一般的变形效果；构装／元素／异界／不死只有同种类能变，虚体不行；变形时回复等于角色等级的生命）。`OW_SilverCordHit(攻击者, 旅者, 伤害)`：银线硬度 10、生命 20，受损要过强韧 DC 13 否则回到身体，砍断即死；之后跑模组字串 `OW_ON_CORD_CUT` 的脚本，旅者字串 `OW_CORD_RESULT`＝returned／severed，累积伤害在整数 `OW_CORD_DAMAGE`。`OW_EffectMuteSounds()`：身上有它的生物没有脚步声与叫声。（掷骰后才决定的加值已有 `OW_EffectBonusOnce`；星界旅团的熟悉度加值用 `OW_AstralBegin` 的 nModifier。） |
 | 503 | 需求 641（只 PnP）：玩家检视生物时（右键检视与 ActionExamine），执行被检视者局部字串 `OW_EXAMINE_SCRIPT` 与模组同名字串里的脚本（分号隔），OBJECT_SELF＝检视者，检视者局部物件 `OW_EXAMINEE`＝被检视者；脚本写在检视者局部字串 `OW_EXAMINE_NOTE` 的文字加在检视卡描述前面，只有这个检视者看到。 |
 | 502 | 需求 638：行动模式 102「甲刺副手攻击」（只 PnP，穿带刺护甲时才列出），开关设生物整数 `OW_ARMOR_SPIKES`（需求 632）；客户端走现成的 `action-mode` 请求。 |
 | 501 | 需求 643（只 PnP）。①喷吐瞬发：`spells.2da` 新栏 `ForkBreath`（1＝喷吐攻击）；施法者局部整数 `ZH_QUICKEN_BREATH` 非 0 且 `MaximizeBreath` 为 0 时，这类法术（专长发动或施法）只花迅捷动作。②新表 `fork_natural_energy.2da`（Local、Kind、Dice、Type、TypeLocal、While）：局部整数 `Local` 非 0 时，`Kind`（`fork_natural` 的 Kind，如 bite；natural＝任何天生武器）的命中多 `Dice` 能量伤害，类型 `Type`，或 `TypeLocal` 那个局部整数里的 DAMAGE_TYPE_*；`While`（`rage` 或法术行号，分号隔）都不在身上时局部整数清掉；重击不翻倍。暴怒吸取一行：`ZH_FURIOUS_INHALE bite 2d6 Fire ZH_FURIOUS_TYPE rage`。 |
@@ -1024,6 +1025,9 @@
 | `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。poly 形态结束时生物当场变回（不等变形的 0.5 秒），所以 OW_ON_FORM_AFTER 与 race_skin 里的 SetCreatureBodyPart（头、尾）作用在本来的外观上；引擎不存也不还原身体部件、翅膀、尾巴，形态只还原它改过的外观类型、体型、种族、头像、音效组。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
 | `OpenWinter.FormsAvailable` | 生物 | 字符串：此刻能变的 `fork_form` 形态标签，`;` 隔开（模板 Forms 列表，加上每个形态的 Variant、Req 两栏；经典规则或没有就是空串）。需求 612，包装 `OW_FormsAvailable` |
 | `OpenWinter.AstralBegin` | 领队、旗标、修正 | 整数：开始星界旅程（需求 597 第 13 项，见版本表 475）；1 开始、−2 已在旅程、−3 经典规则、−4 参数不对。包装 `OW_AstralBegin` |
+| `OpenWinter.PolymorphAs` | 生物、蓝图、最多生命骰、秒 | 整数：照蓝图变形（需求 642，见版本表 504）；0 变了、1 经典、2 没这生物、3 生命骰超过、4 不准。包装 `OW_PolymorphAs`。 |
+| `OpenWinter.SilverCordHit` | 攻击者、旅者、伤害 | 整数：打星界旅者的银线；−1 没有线、0 硬度挡掉、1 受损、2 回到身体、3 断。包装 `OW_SilverCordHit`。 |
+| `OpenWinter.EffectMuteSounds` | 无 | 效果与成功旗标：带着它的生物没有脚步声与叫声。包装 `OW_EffectMuteSounds`。 |
 | `OpenWinter.AstralEnd` | 领队、结果文字 | 整数：结束领队的旅程并跑 `OW_ON_ASTRAL_END`；1 结束、0 没有旅程。包装 `OW_AstralEnd` |
 | `OpenWinter.AstralProgress` | 领队 | 整数：12 天内通过的检定次数，没有旅程 −1。包装 `OW_AstralProgress` |
 | `OpenWinter.AstralMemberCount` | 领队 | 整数：旅程中的人数（含领队），没有旅程 0。包装 `OW_AstralMemberCount` |
@@ -2806,6 +2810,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EXAMINE_SCRIPT` | 字串（生物或模块）：玩家检视这个生物（模块：任何生物）时跑的脚本，; 分开（编号 641，只 PnP） |
 | `OW_EXAMINEE` | 物件（检视者）：上述脚本执行期间＝被检视的生物 |
 | `OW_EXAMINE_NOTE` | 字串（检视者）：上述脚本写的话，加在检视卡描述前面，用完即清 |
+| `OW_CORD_DAMAGE` | 生物整数：银线累积受到的伤害（编号 642） |
+| `OW_CORD_RESULT` | 生物字串：银线结果 returned／severed |
+| `OW_ON_CORD_CUT` | 模组字串：银线结果出来时跑的脚本 |
 | `OW_ON_FEAT_SCRIPT` | 字串（生物或模块）：尝试使用主动专长时跑的脚本，; 分开（编号 326，见「使用专长的事件」） |
 | `OW_ON_FEAT_ONCE` | 生物整数：1＝生物的 OW_ON_FEAT_SCRIPT 跑一次就清掉（编号 326） |
 | `OW_FEAT_USED` | 生物整数：OW_ON_FEAT_SCRIPT 跑时，正在用的专长号（编号 326） |
@@ -2977,6 +2984,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMP_OFF` | 暂时存在的物品：引擎记脱下次数（离身计时用） |
 | `OW_UNDEAD_TRAITS` | 不死特性效果第四个字符串的开头（接竖线、部分的数字；接口 222） |
 | `OW_RulesOnly` | `feat.2da` 的栏（接口 232）：空＝两套规则都能选，`PNP`＝只有 PnP 规则能选，`CLASSIC`＝只有经典规则能选（看模组变量 OW_RULES_CLASSIC）。建角、升级的专长选单不列另一套规则的，硬送会报先决条件不符；已经有的专长不移除 |
+| `OW_MUTE_SOUNDS` | 消声效果第四个字符串（需求 642） |
+| `OW_POLY_AS` | 照蓝图变形的变形效果第四个字符串开头（接竖线、蓝图；需求 642） |
 | `OW_ONCE_FX` | 持续期间用一次的加值效果第四个字符串的开头（接竖线、`save`、竖线、加值，或 `confirm`；接口 219） |
 | `OW_PSI_TEMP` | 暂时灵能点效果第四个字符串的开头（接竖线、规则 p 或 c、剩余点数、给时的 PRC 点数池、标签） |
 | `OW_FORCED_SURGE` | 生物：强制狂野冲动的等级（接口 240；有值时每次显现都算狂野冲动） |

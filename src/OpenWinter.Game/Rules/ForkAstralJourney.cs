@@ -101,6 +101,14 @@ public sealed class ForkAstralJourney : IWorldSystem
         return true;
     }
 
+    /// <summary>One traveller leaves its journey (request 642: its silver cord); the leader leaving ends the journey.</summary>
+    public void Drop(Creature traveler, string result)
+    {
+        if (_journeys.ContainsKey(traveler.Id)) { End(traveler, result); return; }
+        foreach (var j in _journeys.Values) j.Members.Remove(traveler);
+        Forget(traveler, SpeedLocal); Forget(traveler, CordLocal);
+    }
+
     void Finish(Journey j, string result, int miles)
     {
         foreach (var c in j.Members) { Forget(c, SpeedLocal); Forget(c, CordLocal); }

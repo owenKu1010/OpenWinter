@@ -295,6 +295,8 @@ public enum ObjectFlags : uint
     EtherealView = 4194304,
     /// <summary>Creature on the shadow layer of its area (接口 330): its own player sees the world dim.</summary>
     ShadowView = 8388608,
+    /// <summary>Creature whose own noises are taken away (request 642): no footsteps, no voice.</summary>
+    Muted = 16777216,
 }
 
 public sealed class SpawnMessage

@@ -77,6 +77,14 @@ public sealed partial class EffectSystem
 
     void StartPolymorph(EffectConstants k, Effect e, Creature c)
     {
+        // Request 642: a form read from a creature blueprint, in place of a polymorph.2da row.
+        if (e.Strings.Length > 3 && e.Strings[3] is { } mark && mark.StartsWith(ForkPolymorphAs.Mark, StringComparison.Ordinal))
+        {
+            if (ForkPolymorphAs.Row(_world, mark[ForkPolymorphAs.Mark.Length..]) is not { } made) return;
+            StartPolymorphNow(k, e, c, made, 0);
+            c.PolymorphForm!.Row = -1;   // no polymorph.2da row to read abilities from
+            return;
+        }
         var table = _world.Resources.TwoDA("polymorph");
         int row = e.Ints[0];
         if (row < 0 || row >= table.RowCount) return;
