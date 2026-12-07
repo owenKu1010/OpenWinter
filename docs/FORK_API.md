@@ -39,6 +39,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 537 | 需求 766 第 3 项（只 PnP）：长时间工作 `OW_StartWork`／`OW_WorkLeft`：可被打断、安全时可跳时间，做完或被打断都回呼脚本 |
 | 536 | 需求 767 第 4–6 项（只 PnP）：后天兽化症的治疗（`OW_LycanCure`／`OW_LycanHoursSince`；移除疾病、医疗术、移除诅咒、破除结界直接生效）；兽化诅咒只经啮咬、体型差超过一级不传；`fork_disease` 的 `Dc` 可写 `10+HD/2+Cha`、`Incu` 可写 `1d3d` |
 | 535 | 需求 763（只 PnP）：所有模组的传说地点入口：请求 `legend-travel`／`legend-return`／`legend-travel-state`，引擎自带场景与固定试炼（`fork_legendloc` 选填 `Scene`、`Trial`）。见《传说地点通用入口》。 |
 | 534 | 需求 731 第 11 项（只 PnP）：污化（惊骇英雄）：肉体腐败与精神堕落两轨、门槛、24 小时后出症状、净化法术；`OW_GainTaint`／`OW_ReduceTaint`／`OW_TaintPoints`／`OW_TaintStage`；专长表 `ForkReqCorruption`／`ForkReqDepravity`。见《污化》。 |
@@ -909,6 +910,8 @@
 | `OpenWinter.BelieveHazard` | 生物、位置、半径米、秒 | 它信以为真的危险。ow_inc 的 `OW_BelieveHazard`（需求 735） |
 | `OpenWinter.SceneFire` | 物件、动作（-1 问、0 灭、1 点）、燃料秒 | 回剩余秒、是否在烧。ow_inc 的 `OW_LightFire`／`OW_PutOutFire`／`OW_IsFireBurning`（需求 735） |
 | `OpenWinter.Taint` | 生物、轨道、动作（0 问、1 得、2 减）、点数、豁免 DC 或减法 | 回点数、阶段、变化量。ow_inc 的 `OW_GainTaint` 一组（需求 731） |
+| `OpenWinter.Work` | 生物、标记、秒数、脚本、目标、旗标 | 开始长时间工作（需求 766）。ow_inc 的 `OW_StartWork`（见“长时间工作”） |
+| `OpenWinter.WorkLeft` | 生物、是否跳过 | 还剩几秒，-1 没在工作。ow_inc 的 `OW_WorkLeft` |
 | `OpenWinter.LycanCure` | 病人、医者、方式（0 问、1 颠茄、2 治疗、3 满月、4 直接解除） | 兽化症治疗（需求 767）。ow_inc 的 `OW_LycanCure`、`OW_LycanHoursSince`（见“后天兽化症的治疗”） |
 | `OpenWinter.EffectMinimizeNext` | 尺（选填，0＝只带效果者） | 下一个打到自己的可变数值取最小的效果，再取 1。ow_inc 的 `OW_EffectMinimizeNext`（见“下一个可变效果取最小”） |
 | `OpenWinter.CreateTempItem` | 目标、蓝图、期限（秒）、数量、离身秒数 | 在目标身上做出暂时存在的物品，再取物品（或无效物件）；之后 1。ow_inc 的 `OW_CreateTempItem`（见“暂时存在的物品”） |
@@ -3387,6 +3390,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGEND_SCENE_` `OW_LEGEND_ENTRY` `OW_LEGEND_CHAMPION` | 引擎场景区域的标签前缀；入口路点标签；决斗对手的标签（需求 763） |
 | `OW_LEGEND_TRAVEL` | 模块整数 -1：不许从手册前往传说地点（需求 763） |
 | `OW_ON_FIRE_OUT` | 事件：场景火熄灭（事件资料 CAUSE＝water／fuel／script，需求 735） |
+| `OW_WORK_RESULT`、`OW_WORK_TAG`、`OW_WORK_TARGET`、`OW_WORK_SPENT` | 生物：长时间工作回呼时可读：1 做完 0 被打断、标记、目标、做了几秒（需求 766） |
 | `OW_LYCAN_INFECTED` | 生物字串：被咬时的模组日历毫秒，试过颠茄后接 `|1`（需求 767） |
 | `OW_NO_ARCANE_UNTIL` | 生物：游戏日历第几小时之后才能再恢复奥术（梦魇术，需求 734） |
 | `OW_OWNED_BY` | 物品：穿戴过它或带过它又离手的生物（联系物里的“所有物”，需求 734） |
@@ -4925,3 +4929,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 治疗（取下还在等待生效的与已套上的模版）：①咬后 1 小时内服颠茄（脚本 `OW_LycanCure(病人, OW_LYCAN_BELLADONNA, 医者)`）：只有一次机会，强韧 DC 20，医者的医疗技能比病人强韧高时取医疗；颠茄本身有毒（强韧 DC 13，失败力量伤害 1d6）。②咬后三天内，12 级以上牧师以牧师法术施展移除疾病或医疗术（引擎自动）。③满月日施展移除诅咒或破除结界（引擎自动），意志 DC 20。
 - 传染：`SpreadHit`＝bite 时，咬槽的天生武器才算；爪槽（咬槽另有武器时）与引擎给的 72 号天生武器（模版的双爪）不算。传的是 `LycanAcq…` 时，双方体型差超过一级不传。
 - 返回值：1 治好、0 豁免失败、-1 没有后天兽化症、-2 时机不对、-3 颠茄已试过。
+
+## 长时间工作（需求 766 第 3 项）
+
+只 PnP。`OW_StartWork(生物, 标记, 秒, 脚本, 目标, 旗标)` 在行动队列里放一段工作。别的指令、移动超过 1.5 米、受到伤害、开战、目标消失都会打断；做完或打断都在工作者身上跑脚本。旗标 1＝可跳时间（安全可休息、单人时；模组／生物 `OW_LONGCAST_AUTO` 时自动跳），2＝安全就立刻跳。进行中的工作不存档。

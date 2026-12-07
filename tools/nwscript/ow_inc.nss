@@ -7338,6 +7338,32 @@ int OW_LycanCure(object oPatient, int nWay, object oHealer = OBJECT_INVALID)
 // Game hours since the bite that gave it; -1 unknown, -2 it has no afflicted lycanthropy.
 int OW_LycanHoursSince(object oPatient) { return OW_LycanCure(oPatient, 0); }
 
+// Request 766 item 3: long work (tabletop rules). oWorker spends fSeconds (the rule seconds fork_casttime counts in) at it; any
+// other order, a move, damage, a fight or oTarget going away breaks it off. Either way sScript runs on oWorker and reads its
+// locals OW_WORK_RESULT (1 done, 0 broken off), OW_WORK_TAG, OW_WORK_TARGET and OW_WORK_SPENT (float seconds). nFlags:
+// OW_WORK_MAY_HURRY lets the time be passed where resting is safe; OW_WORK_HURRY_NOW passes it at once there. 1 begun.
+const int OW_WORK_MAY_HURRY = 1;
+const int OW_WORK_HURRY_NOW = 2;
+int OW_StartWork(object oWorker, string sTag, float fSeconds, string sScript, object oTarget = OBJECT_INVALID, int nFlags = 0)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushString(sTag);
+    NWNXPushFloat(fSeconds);
+    NWNXPushString(sScript);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nFlags);
+    NWNXCall("NWNX_OpenWinter", "Work");
+    return NWNXPopInt();
+}
+// Seconds of work still to do, -1 none under way; bHurry passes them at once if the work allows and it is safe.
+int OW_WorkLeft(object oWorker, int bHurry = FALSE)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushInt(bHurry);
+    NWNXCall("NWNX_OpenWinter", "WorkLeft");
+    return NWNXPopInt();
+}
+
 // Request 735 item 1 (an illusion it believes). A creature no player drives takes the circle of fRadius metres at lWhere for
 // dangerous ground for fSeconds: it paths round it and won't step in. fRadius 0 forgets all. Tabletop rules.
 // For someone it mistakes for a friend use SetIsTemporaryFriend; for a false sound have it walk there.
