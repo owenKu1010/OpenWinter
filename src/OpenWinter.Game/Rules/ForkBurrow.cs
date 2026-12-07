@@ -87,7 +87,7 @@ public static class ForkBurrow
     public static bool Pinpoints(World w, Creature observer, Creature under)
     {
         if (!ForkClassRules.Pnp(w) || observer == under || observer.IsDead || ForkUnaware.Of(observer, under) || observer.Area == null || observer.Area != under.Area) return false;
-        int tremor = CreatureRules.IsFlying(observer) ? 0 : observer.Locals.Ints.GetValueOrDefault(TremorLocal);
+        int tremor = CreatureRules.IsFlying(observer) ? 0 : ForkSenses.Named(observer, TremorLocal);
         int feet = Math.Max(tremor, CreatureRules.BlindsightFeet(w, observer));
         return feet > 0 && Vector3.Distance(observer.Position, under.Position) <= feet * (double)CreatureRules.FeetToMeters;
     }
@@ -95,7 +95,7 @@ public static class ForkBurrow
     /// <summary>How far (m) a grounded observer feels the ground it stands on tremble (<see cref="TremorLocal"/>, request 469; tabletop rules); 0 flying or without it.</summary>
     public static float TremorMetres(World w, Creature observer)
     {
-        int feet = observer.Locals.Ints.GetValueOrDefault(TremorLocal);
+        int feet = ForkSenses.Named(observer, TremorLocal);
         if (feet <= 0 || !ForkClassRules.Pnp(w) || CreatureRules.IsFlying(observer)) return 0;
         return feet * CreatureRules.FeetToMeters;
     }
