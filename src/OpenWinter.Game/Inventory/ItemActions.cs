@@ -274,7 +274,13 @@ public sealed class TransferItemAction : ItemAction
             {
                 // Running up to the other object (1 m from a creature; 1 m from a placeable's use point, as
                 // ActionMoveToObject's default range: approach_use TK_H); the item is taken however that ends.
-                _walk ??= new MoveAction { TargetObject = other.Id, Range = other is Creature ? 0f : 1f, MinRange = other is Creature ? 1f : null, Run = true, Timeout = 30f };
+                // A creature's own size counts: a big creature (a stone golem's CREPERSPACE is 1.8 m) cannot close
+                // to 1 m of a player — 0.3 m plus both spaces is its use clearance. Stopping short of that made
+                // the walk replan against the player's personal space on every tick until its action timed out
+                // (the Creator Ruins seal golem takes its ring at the 2 m a player stops to talk, then vanishes
+                // 2 s later: the key was lost with it).
+                float close = other is Creature ? MathF.Max(1f, MoveAction.Clearance(world, c, other)) : 0f;
+                _walk ??= new MoveAction { TargetObject = other.Id, Range = other is Creature ? 0f : 1f, MinRange = other is Creature ? close : null, Run = true, Timeout = 30f };
                 if (_walk.Step(world, owner, dt) == ActionStatus.InProgress) return ActionStatus.InProgress;
                 _walk = null;
             }

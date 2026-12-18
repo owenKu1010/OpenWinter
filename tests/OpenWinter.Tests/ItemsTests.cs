@@ -203,6 +203,24 @@ public class ItemsTests
     }
 
     [DataFact]
+    public void BigCreatureTakesAnItemFromAPlayerAtTalkingDistance()
+    {
+        // Creator Ruins seal golem (CREPERSPACE 1.8 m) takes the signet ring when the player stops 2 m away to talk:
+        // its personal space keeps it 2.6 m from the player, so a fixed 1 m approach never finishes, and the script
+        // then destroys the golem 2 s later (with the seal key in its pack).
+        var f = Make();
+        var golem = new Creature { Tag = "golem", Name = new OpenWinter.Aurora.Formats.LocString("Golem") };
+        golem.Overrides = new CreatureOverrides { PersonalSpace = 0.5f, CreaturePersonalSpace = 1.8f };
+        f.World.AddToArea(golem, f.Area, f.Pc.Position + new Vector3(0, 2.0f, 0), 0);
+        golem.Society.Seen.Add(f.Pc.Id);
+        var ring = f.Inv.CreateOn("nw_it_mring001", f.Pc, 1, "RING")!;
+        golem.Actions.Add(new TransferItemAction { ItemId = ring.Id, Other = f.Pc.Id, Take = true });
+        f.Tick(5);
+        Assert.Same(golem, f.Inv.Owner(ring));
+        Assert.Empty(golem.Actions);
+    }
+
+    [DataFact]
     public void StoreAcceptsNewStockButAbsorbsMatchingInfiniteWares()
     {
         var f = Make();
