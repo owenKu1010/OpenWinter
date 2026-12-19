@@ -39,6 +39,7 @@
 | Wings and tails move with their own animations | 翅膀的蒙皮网格没有换算骨头编号，绑到角色身上同编号的骨头，待机时一片翻立、做动作时撕裂；现在跟着角色播放同名动画（没有同名的播 `pause1`），马（尾巴栏位）因此也会跑步 |
 | Seats: stand up where you sat down from | 起身原本固定往北 0.6 公尺（上游依原版量测），长凳北侧是桌子或墙时会卡住；现在回到坐下前的位置，没有纪录（读档后）才照旧 |
 | Skins and tints leave particles alone | 石肤、树肤、石化等换贴图（与发光上色）的效果原本连生物身上的粒子系统一起换材质，土元素的火焰与烟变成巨大的石头色／黑色平板；现在只作用在模型表面 |
+| Spells: invisibility by the ruleset | 隐形术与高级隐形术改为引擎内实现（`Rules/ForkInvisibility.cs`），不再跑 PRC8 的 `NW_S0_Invisib` / `NW_S0_ImprInvis`，`PRC_BIOWARE_INVISIBILITY` 开关不再显示（Replaced）。经典规则＝无冬原版：隐形术是普通隐形（攻击或敌对施法即破，无隐蔽）；高级隐形术也是普通隐形（攻击即破）＋独立的 50% 隐蔽与隐身光效（攻击后仍在）；两者每级 1 回合。PnP 规则＝书（子规则「隐形术」默认开，关掉则回到无冬原版）：隐形术附带 50% 隐蔽（与隐形链接，一起解除）；高级隐形术攻击不显形（`INVISIBILITY_TYPE_IMPROVED`）、50% 隐蔽，每级 1 轮。延效法术加倍；`NW_S0_ImprInvis` 的别名（608）与 `NW_S0_Invisib` 的别名（346、483、607）同样处理 |
 | Skill ranks: Shift+click | 建角与升级分配技能点时，按住 Shift 点加号直接升到上限（或点数用完），点减号直接退回这一级开始时的数值；新旧两套画面都有 |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
@@ -48,6 +49,8 @@
 - **只写自己的代码**：不要把从原版 `nwmain.exe` 反汇编 / 反编译得到的任何内容（地址、偏移、内部名称、代码）放进这个仓库。
   上游的开发方式是净室（clean-room），保持这一点，我们的修改才有机会合回上游，也避免法律风险。
 - 每个修改都要有测试（`tests/OpenWinter.Tests`），且不能让原版英文数据的读写结果改变。
+- **经典规则贴近无冬原版，PnP 规则跟随原版书**：同一个法术、专长或规则，玩家选经典规则时按无冬原版的行为，选 PnP 规则时按原版书（含勘误 / FAQ）的行为；用 `ForkClassRules.Pnp(w)` 分支，不要把选择权交给 PRC 开关。
+- **PRC 相关内容尽量原生化**：遇到靠 PRC 脚本实现的规则，优先移植进引擎用 C# 重写并按规则改良（参考 `Rules/ForkMagicFang.cs`、`Rules/ForkInvisibility.cs`），对应 PRC 开关标成 `PrcSwitchUse.Replaced`（不再显示、PRC 脚本不再决定），不要再新增依赖 PRC 开关的行为。
 - 上游更新时：`git fetch upstream`，把 `zh` 分支 rebase 到新的版本标签上，跑完整测试再发布。
 
 ## 编译与打包
