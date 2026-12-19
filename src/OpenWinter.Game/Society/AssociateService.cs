@@ -146,6 +146,7 @@ public static class AssociateService
 
     // ASSOCIATE_COMMAND_* (nwscript.nss).
     public const int CommandStandGround = -2, CommandAttackNearest = -3, CommandHealMaster = -4, CommandFollowMaster = -5,
+        CommandMasterFailedLockPick = -6,
         CommandGuardMaster = -7, CommandUnsummonFamiliar = -8, CommandUnsummonCompanion = -9, CommandUnsummonSummoned = -10,
         CommandReleaseDomination = -12, CommandLeaveParty = -17, CommandPickLock = -18, CommandInventory = -19,
         CommandDisarmTrap = -20, CommandToggleCasting = -21, CommandToggleStealth = -22, CommandToggleSearch = -23;
@@ -268,6 +269,29 @@ public static class AssociateService
         if (!Remove(world, master, associate)) return;
         if (master.IsPC)
             world.Output?.SendMessage(master, world.Resources.TlkString(61909).Replace("<CUSTOM0>", associate.Name.Resolve(world.Resources.Talk)));
+    }
+
+    /// <summary>
+    /// An automatic associate shout (one of the ASSOCIATE_COMMAND_* values the engine sends on its own, e.g.
+    /// <see cref="CommandMasterFailedLockPick"/>): every listening associate gets its OnConversation with
+    /// GetListenPatternNumber() = the command and GetLastSpeaker() = its master. Unlike <see cref="IssueCommand"/>
+    /// this is not an order from the player, so GetLastAssociateCommand is left alone. Measured on the original by
+    /// parity suite assoc_lockpick: a master's failed open-lock (ActionOpenDoor / ActionInteractObject on a locked
+    /// object, ActionUseSkill(SKILL_OPEN_LOCK) failing) shouts -6 to its henchmen; opening an unlocked door or a
+    /// successful pick does not.
+    /// </summary>
+    public static void Shout(World world, Creature master, int command)
+    {
+        foreach (var associate in AllAssociates(world, master))
+        {
+            if (associate.IsDestroyed || !associate.Society.AssociatePatterns) continue;
+            var a = associate;
+            var ctx = new EventContext()
+                .Set("Speaker", master.Id)
+                .Set("ListenPatternNumber", command)
+                .Set("EventScriptType", SocietyService.EventScriptCreatureOnDialogue);
+            world.After(0, () => { if (!a.IsDestroyed) world.RunEvent(a, "ScriptDialogue", ctx); });
+        }
     }
 
     /// <summary>

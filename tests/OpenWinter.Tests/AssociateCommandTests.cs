@@ -176,6 +176,70 @@ public class AssociateCommandTests
         Assert.NotEqual(s.Pc.Id, h.Master);
     }
 
+    /// <summary>
+    /// A master's failed attempt to open a locked object reaches its listening associates as the automatic
+    /// ASSOCIATE_COMMAND_MASTERFAILEDLOCKPICK shout (-6): the stock henchman then comes to pick the lock
+    /// (x0_inc_henai bkAttemptToOpenLock, measured by parity suite assoc_lockpick). Not an order from the
+    /// player, so GetLastAssociateCommand stays as it was.
+    /// </summary>
+    [DataFact]
+    public void FailedOpenLockShoutsMasterFailedLockPickToListeningAssociates()
+    {
+        var s = Make();
+        var h = Henchman(s);
+        Assert.True(h.Society.AssociatePatterns);
+        h.Scripts["ScriptDialogue"] = "society_heard";
+        var chest = new OpenWinter.Game.Objects.Placeable { Tag = "chest", Useable = true, HasInventory = true, Locked = true, KeyRequired = 0, OpenLockDC = 50 };
+        s.World.AddToArea(chest, s.Area, new Vector3(11, 10, 0), 0);
+
+        // Clicking the locked chest (DoorService.Use) without its key: "Locked" and the shout.
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Use(s.World, chest, s.Pc));
+        s.Step(0.2f);
+        Assert.Equal(AssociateService.CommandMasterFailedLockPick, h.Locals.Ints["pattern"]);
+        Assert.Equal(s.Pc.Id, Convert.ToUInt32(h.Locals.Objects["speaker"])); // GetLastSpeaker() = the master
+        Assert.Equal(1, h.Locals.Ints["heard"]);
+        Assert.Equal(0, h.Locals.Ints["command"]); // GetLastAssociateCommand untouched by an automatic shout
+        Assert.True(chest.Locked);
+
+        // A failed Open Lock skill check shouts too (Open Lock 1, DC 50, take 20: 21 < 50).
+        h.Locals.Ints.Remove("heard");
+        h.Locals.Ints.Remove("pattern");
+        s.Pc.Skills[OpenWinter.Game.Skills.SkillIds.OpenLock] = 1;
+        Assert.False(s.World.System<OpenWinter.Game.Skills.SkillSystem>().OpenLock(s.Pc, chest, null));
+        s.Step(0.2f);
+        Assert.Equal(AssociateService.CommandMasterFailedLockPick, h.Locals.Ints["pattern"]);
+        Assert.Equal(1, h.Locals.Ints["heard"]);
+
+        // No shout for a lock that opens: an unlocked chest.
+        h.Locals.Ints.Remove("heard");
+        h.Locals.Ints.Remove("pattern");
+        chest.Locked = false;
+        Assert.True(OpenWinter.Game.WorldObjects.DoorService.Use(s.World, chest, s.Pc));
+        s.Step(0.2f);
+        Assert.False(h.Locals.Ints.ContainsKey("heard"));
+
+        // An associate that never called SetAssociateListenPatterns does not hear it.
+        var quiet = new Creature { Tag = "quiet", Faction = FactionTable.PlayerFaction, CurrentHitPoints = 20, MaxHitPoints = 20 };
+        s.World.AddToArea(quiet, s.Area, new Vector3(12, 10, 0), 0);
+        quiet.Scripts["ScriptDialogue"] = "society_heard";
+        AssociateService.Add(s.World, s.Pc, quiet, AssociateService.Henchman);
+        Assert.False(quiet.Society.AssociatePatterns);
+        chest.Locked = true;
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Use(s.World, chest, s.Pc));
+        s.Step(0.2f);
+        Assert.Equal(AssociateService.CommandMasterFailedLockPick, h.Locals.Ints["pattern"]);
+        Assert.False(quiet.Locals.Ints.ContainsKey("heard"));
+
+        // The stock henchman (nw_ch_ac4 / x0_inc_henai bkAttemptToOpenLock) answers the shout by queuing Open Lock on it.
+        h.Scripts["ScriptDialogue"] = "nw_ch_ac4";
+        h.Skills[OpenWinter.Game.Skills.SkillIds.OpenLock] = 10;
+        chest.OpenLockDC = 5;
+        chest.Locked = true;
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Use(s.World, chest, s.Pc));
+        s.Step(0.3f);
+        Assert.Contains(h.Actions, a => a is OpenWinter.Game.Skills.UseSkillAction { Skill: OpenWinter.Game.Skills.SkillIds.OpenLock } u && u.Target == chest.Id);
+    }
+
     [DataFact]
     public void OrdersAreOnlyForOwnAssociatesAndTheirType()
     {

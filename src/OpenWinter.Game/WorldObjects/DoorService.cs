@@ -2,6 +2,7 @@ using System.Numerics;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Society;
 
 namespace OpenWinter.Game.WorldObjects;
 
@@ -251,6 +252,11 @@ public static class DoorService
     static void FailToOpen(World world, GameObject target, GameObject? by)
     {
         var l = (ILockable)target;
+        // A locked object the master could not open: its associates hear ASSOCIATE_COMMAND_MASTERFAILEDLOCKPICK
+        // and a henchman with NW_ASC_RETRY_OPEN_LOCKS comes to pick/bash it (x0_inc_henai
+        // bkAttemptToOpenLock; measured by parity suite assoc_lockpick).
+        if (l.IsLocked && by is Creature failed && !failed.IsDead)
+            AssociateService.Shout(world, failed, AssociateService.CommandMasterFailedLockPick);
         if (target is Door)
         {
             ObjectSound(world, target, "Locked");
@@ -309,6 +315,8 @@ public static class DoorService
         if (!OpenLockCheck(world, c, target, l.UnlockDC))
         {
             Feedback(world, c, "You failed to pick the lock.");
+            // The master's failed Open Lock attempt is shouted to its associates (parity suite assoc_lockpick row c).
+            AssociateService.Shout(world, c, AssociateService.CommandMasterFailedLockPick);
             return false;
         }
         SetUnlocked(world, target, c);
