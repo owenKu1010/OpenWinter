@@ -1,6 +1,7 @@
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Conversations;
 using OpenWinter.Game.Objects;
 using OpenWinter.Net;
@@ -127,6 +128,12 @@ public class ConversationTests
         pc.Player = new PlayerSession { Connection = serverEnd };
         world.Register(npc);
         world.Register(pc);
+        // The queue (where ActionResumeConversation now goes) steps for objects in an area.
+        var area = new Area { ResRef = "dlg_area", Tag = "dlg_area" };
+        world.Register(area);
+        world.Areas.Add(area);
+        world.AddToArea(npc, area, new System.Numerics.Vector3(0, 0, 0), 0);
+        world.AddToArea(pc, area, new System.Numerics.Vector3(1, 0, 0), 0);
 
         var convo = world.System<ConversationService>();
         Assert.True(convo.Start(npc, pc, ""));
@@ -135,6 +142,62 @@ public class ConversationTests
         for (int i = 0; i < 30; i++) world.Step(1f / 30);
         Assert.False(convo.SessionOf(pc)!.Paused);
         Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault("delayed_speaker"));
+    }
+
+    [DataFact]
+    public void AnswersOfAPausedLineWaitForTheQueuedActionsBeforeTheResume()
+    {
+        // Stock Chapter 2 scripts (m2q1a03alhlr_p22: ActionPauseConversation(); ActionTakeItem(ring); ActionResumeConversation())
+        // rely on the line's answers being worked out after the queued actions and the resume: the next answer
+        // asks whether the NPC now holds all three rings. Offering it while the line's script is still running
+        // (before the ring is moved) loses that answer and stalls the werewolf quest.
+        var dlg = new GffStruct()
+            .SetResRef("EndConversation", "").SetResRef("EndConverAbort", "")
+            .SetList("EntryList", new List<GffStruct> {
+                Node("Hello.", "", (0, "")), Node("Take.", "convo_pause_order", (1, "")), Node("After.") })
+            .SetList("ReplyList", new List<GffStruct> {
+                Node("PC:Next", "", (1, "")), Node("PC:Done", "", (2, "convo_pause_cond")) })
+            .SetList("StartingList", new List<GffStruct> { new GffStruct().SetDWord("Index", 0).SetResRef("Active", "") });
+        var dir = Directory.CreateTempSubdirectory("openwinter-dlg");
+        File.WriteAllBytes(Path.Combine(dir.FullName, "test_pause_order.dlg"), Gff.Write(dlg, "DLG "));
+        var scripts = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Directory.Exists(Path.Combine(scripts.FullName, "tests", "scripts"))) scripts = scripts.Parent!;
+        var rm = new ResMan(TestData.Paths);
+        rm.Add(new DirectorySource(dir.FullName));
+        rm.Add(new DirectorySource(Path.Combine(scripts.FullName, "tests", "scripts")));
+        rm.AddBaseGame();
+        var world = new World(rm);
+        world.EnableScripts();
+        world.Register(world.Module);
+        var area = new Area { ResRef = "dlg_area", Tag = "dlg_area" };
+        world.Register(area);
+        world.Areas.Add(area);
+        var npc = new Creature { Tag = "npc", Name = new LocString("Daelan"), Conversation = "test_pause_order" };
+        var pc = new Creature { Tag = "pc" };
+        var (_, serverEnd) = LoopbackConnection.CreatePair();
+        pc.Player = new PlayerSession { Connection = serverEnd };
+        world.Register(npc);
+        world.Register(pc);
+        world.AddToArea(npc, area, new System.Numerics.Vector3(0, 0, 0), 0);
+        world.AddToArea(pc, area, new System.Numerics.Vector3(1, 0, 0), 0);
+
+        var log = new List<string>();
+        world.Scripts!.Log = log.Add;
+        var convo = world.System<ConversationService>();
+        var views = new List<DialogView>();
+        convo.Show += (_, v) => views.Add(v);
+        Assert.True(convo.Start(npc, pc, ""));
+        Assert.Equal("Hello.", views[^1].Text);
+        convo.Choose(pc, 0);
+        Assert.True(convo.SessionOf(pc) is { Paused: true }, "the paused line's answers are not offered yet; log=" + string.Join(" / ", log));
+        Assert.Single(views);   // only the earlier line is on screen
+        for (int i = 0; i < 10; i++) world.Step(1f / 30);
+        Assert.False(convo.SessionOf(pc)!.Paused);
+        Assert.Equal(2, views.Count);
+        Assert.Equal("Take.", views[^1].Text);
+        Assert.Equal(new[] { "PC:Done" }, views[^1].Replies.Select(r => r.Text));
+        convo.Choose(pc, 0);
+        Assert.Equal("After.", views[^1].Text);
     }
 
     sealed class AnimationLog : IWorldOutput
