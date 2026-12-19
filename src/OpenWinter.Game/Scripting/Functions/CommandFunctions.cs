@@ -99,7 +99,10 @@ static class CommandFunctions
     [NwFunc("ClearAllActions")]
     static object? Clear(Call c)
     {
-        if (c.Self is { } o) ActionQueues.Clear(c.World, o);
+        // SetCommandable(FALSE) 之后 ClearAllActions 是空操作：原版 parity suite cmd_actions
+        // （clr2/clr3：锁着时清队列，队列里的 ActionDoCommand 照跑；cmd2：随从拆除陷阱时心跳重入
+        // 呼 ClearAllActions，正在读秒的 ActionUseSkill 和后面恢复可指挥的 ActionDoCommand 都不能被清掉）。
+        if (c.Self is { } o && o is not Creature { Commandable: false }) ActionQueues.Clear(c.World, o);
         // bClearCombatState: out of combat at once (nwscript.nss; not measurable in a player-less parity area).
         if (c.I(0) != 0 && c.Self is Creature { InCombat: true } cr)
         {
