@@ -49,6 +49,14 @@ public sealed partial class SkillSystem
         finally { _tools = (GameObject.InvalidId, 0, false); }
     }
 
+    /// <summary>
+    /// How long ActionUseSkill(SKILL_OPEN_LOCK) holds the lockpick before the pick resolves: the ruleset
+    /// SKILL_OPEN_LOCK_DURATION (4.5 s). Measured on the original by parity suite lockpick_time: ACTION_OPENLOCK
+    /// holds for 4.66 s from the action starting and the lock only changes then (a failed or impossible pick lasts
+    /// the same; an untrained creature gives up at once).
+    /// </summary>
+    public float OpenLockDuration() => RuleF("SKILL_OPEN_LOCK_DURATION", 4.5f);
+
     /// <summary>The bonus an item property of <paramref name="propertyType"/> grants (its cost table value), or 0.</summary>
     public int ToolBonus(Item item, int propertyType)
     {

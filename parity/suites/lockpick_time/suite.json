@@ -1,0 +1,27 @@
+{
+  "seconds": 12,
+  "tile": 4,
+  "size": 10,
+  "templates": {
+    "p_chest": {
+      "from": "plc_chest1",
+      "type": "utp",
+      "set": {
+        "Tag": "P_CHEST",
+        "OnDeath": "",
+        "OnUsed": "",
+        "OnOpen": "",
+        "OnClosed": "",
+        "OnLock": "",
+        "OnUnlock": "",
+        "OnFailToOpen": ""
+      }
+    }
+  },
+  "instances": [
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 10, "facing": 0, "set": {"Tag": "T_S", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 2}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 14, "facing": 0, "set": {"Tag": "T_F", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 50}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 18, "facing": 0, "set": {"Tag": "T_H", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 100}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 22, "facing": 0, "set": {"Tag": "T_U", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 5}}
+  ]
+}

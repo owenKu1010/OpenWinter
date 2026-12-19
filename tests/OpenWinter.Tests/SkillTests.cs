@@ -700,6 +700,50 @@ public class SkillTests
         Assert.DoesNotContain(f.Output.Notes, n => n.Kind == "skill-check");
     }
 
+    /// <summary>
+    /// ActionUseSkill(SKILL_OPEN_LOCK) holds ACTION_OPENLOCK for the get-low and resolves at the end (parity suite
+    /// lockpick_time: 4.66 s on the original, the lock changing only then; failed picks last the same, an untrained
+    /// creature gives up at once).
+    /// </summary>
+    [DataFact]
+    public void OpenLockKneelsThenResolvesAtTheEnd()
+    {
+        var f = FlatArea();
+        var chest = new Placeable { Tag = "chest", Useable = true, HasInventory = true, Locked = true, KeyRequired = 0, OpenLockDC = 25 };
+        f.World.AddToArea(chest, f.Area, new Vector3(20, 20, 0), 0);
+        var thief = f.Spawn("thief", 21, 20, pc: true); // already within reach
+        thief.Abilities[1] = 14; // DEX +2
+        thief.Skills[SkillIds.OpenLock] = 5; // rank 7, taking 20 = 27 against DC 25
+        thief.Actions.Add(new UseSkillAction { Skill = SkillIds.OpenLock, Target = chest.Id, Range = 2f });
+        f.Tick(4.2f);
+        Assert.Equal(SkillIds.ActionOpenLock, thief.Actions[0].ActionType); // still picking
+        Assert.True(chest.Locked);
+        Assert.DoesNotContain(f.Output.Notes, n => n.Kind == "skill-check");
+        f.Tick(0.6f);
+        Assert.Empty(thief.Actions);
+        Assert.False(chest.Locked);
+        Assert.Contains(f.Output.Notes, n => n.Kind == "skill-check");
+
+        // A failed pick holds the action just as long and leaves the lock.
+        chest.Locked = true;
+        chest.OpenLockDC = 50;
+        thief.Actions.Add(new UseSkillAction { Skill = SkillIds.OpenLock, Target = chest.Id, Range = 2f });
+        f.Tick(1f);
+        Assert.Equal(SkillIds.ActionOpenLock, thief.Actions[0].ActionType);
+        Assert.True(chest.Locked);
+        f.Tick(4f);
+        Assert.Empty(thief.Actions);
+        Assert.True(chest.Locked);
+
+        // Untrained: nothing starts.
+        var brute = f.Spawn("brute", 19, 20, pc: true);
+        brute.Actions.Add(new UseSkillAction { Skill = SkillIds.OpenLock, Target = chest.Id, Range = 2f });
+        f.Tick(0.5f);
+        Assert.Empty(brute.Actions);
+        Assert.True(chest.Locked);
+        AssertNoScriptErrors(f);
+    }
+
     // ------------------------------------------------------------------ traps
 
     [DataFact]
