@@ -27,7 +27,6 @@ public partial class TriggerView : ObjectView
     {
         var view = new TriggerView();
         view.Init(spawn);
-        view.Rotation = Vector3.Zero;
         if (spawn.Extra.Length > 0)
         {
             using var doc = JsonDocument.Parse(spawn.Extra);
@@ -42,6 +41,13 @@ public partial class TriggerView : ObjectView
         view.BuildFill(walkTriangles);
         return view;
     }
+
+    /// <summary>
+    /// A trigger has no model facing: its polygon is already in area space, so the view must not turn. ObjectView._Process
+    /// turns every view towards FacingToModel(TargetFacing) each frame, which rotated the fill 90° about the trigger's
+    /// position while picking (<see cref="Contains"/>) kept using the unturned polygon.
+    /// </summary>
+    protected override float FacingToModel(float facing) => 0f;
 
     public void SetHovered(bool hovered)
     {
