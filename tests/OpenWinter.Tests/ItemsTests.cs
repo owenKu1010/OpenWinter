@@ -469,6 +469,30 @@ public class ItemsTests
     }
 
     [DataFact]
+    public void RestGivesBackAnItemsUsesPerDayAndLeavesChargesAlone()
+    {
+        var f = Make();
+        var inv = f.Inv;
+        var ring = inv.CreateOn("nw_it_mring021", f.Pc, 1, "")!;
+        var daily = new ItemProperty { Type = 15, SubType = 329, CostTable = 3, CostTableValue = 10, DurationType = 2 }; // 3 uses/day
+        ring.Properties.Add(daily);
+        var wand = inv.CreateOn("nw_wswls001", f.Pc, 1, "")!;
+        wand.Properties.Add(new ItemProperty { Type = 15, SubType = 335, CostTable = 3, CostTableValue = 2, DurationType = 2 }); // 5 charges/use
+        wand.Charges = 7;
+        for (int i = 0; i < 3; i++) Assert.True(inv.UseItemProperty(f.Pc, ring, daily, f.Chest.Id, Location.Invalid, true));
+        Assert.Equal(0, daily.UsesPerDay);
+        Assert.False(inv.UseItemProperty(f.Pc, ring, daily, f.Chest.Id, Location.Invalid, true)); // no uses left
+        Assert.True(inv.UseItemProperty(f.Pc, wand, wand.Properties[0], f.Chest.Id, Location.Invalid, true));
+        Assert.Equal(2, wand.Charges);
+
+        CreatureRules.Rest(f.World, f.Pc);
+
+        Assert.Equal(3, daily.UsesPerDay);
+        Assert.True(inv.UseItemProperty(f.Pc, ring, daily, f.Chest.Id, Location.Invalid, true));
+        Assert.Equal(2, wand.Charges); // charges are not restored by a rest
+    }
+
+    [DataFact]
     public void LoadsModuleStoreAndPlaceableInventories()
     {
         var world = new World(TestData.Module);

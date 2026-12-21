@@ -91,6 +91,10 @@ the dying and death rules.
   Prelude's factions the original refuses the NPC's rest near the enemy, as OpenWinter does.
 - **Recovery** (`rest_recovery`): ForceRest and ActionRest both give back hit points, the memorised spell that was
   cast (5 -> 6) and every turn undead use; NPC ActionRest finishes at once. A dead creature isn't brought back.
+- **Item uses per day** (`rest_item_uses`, `rest_item_uses_day`): a rest gives every item the creature carries its
+  uses per day back (a ring with a 3/day cast spell goes 0 -> 3); charges are left alone. Time alone does not:
+  a new calendar day and a new dawn both leave the uses at 0. `CreatureRules.Rest` calls
+  `InventorySystem.RestoreUsesPerDay`.
 - **Duration and presentation**: `restduration.2da` by hit dice (10.5 s at level 1). The original shows no screen
   fade of its own; a module script may fade (`FadeToBlack`).
 - **Wandering monsters** are scripted (`x2_inc_restsys`), off unless the module switch is set.

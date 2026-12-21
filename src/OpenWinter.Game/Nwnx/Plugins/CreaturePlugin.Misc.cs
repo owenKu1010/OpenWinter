@@ -91,14 +91,7 @@ static partial class CreaturePlugin
     static void RestoreItems(NwnxCall n)
     {
         if (n.PopObject<Creature>() is not { } c) return;
-        var inv = n.World.Inventory;
-        foreach (var item in inv.Items(c).Concat(c.Equipment.Values).Distinct())
-        {
-            bool changed = false;
-            foreach (var p in item.Properties)
-                if (Inventory.InventorySystem.MaxUsesPerDay(p) is int max and > 0 && p.UsesPerDay != max) { p.UsesPerDay = max; changed = true; }
-            if (changed) n.World.MarkChanged(item);
-        }
+        n.World.Inventory.RestoreUsesPerDay(c);
     }
 
     // ---- Associates ----------------------------------------------------------

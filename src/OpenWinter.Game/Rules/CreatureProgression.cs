@@ -315,6 +315,7 @@ public static partial class CreatureRules
         }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        w.Inventory.RestoreUsesPerDay(c);                    // 每日次数的物品属性（祝福之鞘等）休息回满
         Progression.ForkChoice.Rested(w, c);                 // request 670: choices made anew after a rest
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
         ForkRestTime.Mark(w, c);

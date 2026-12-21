@@ -11,6 +11,26 @@ public sealed partial class InventorySystem
 
     public static int MaxUsesPerDay(int costTable, int costValue) => costTable == 3 && costValue is >= 8 and <= 12 ? costValue - 7 : -1;
 
+    /// <summary>
+    /// Every item the creature carries (equipment and bags) gets its uses per day back; charges stay as
+    /// they are. A rest does this in the original game (parity suite rest_item_uses).
+    /// </summary>
+    public bool RestoreUsesPerDay(Creature c)
+    {
+        bool any = false;
+        foreach (var item in Items(c).Concat(c.Equipment.Values).Distinct())
+        {
+            bool changed = false;
+            foreach (var p in item.Properties)
+                if (MaxUsesPerDay(p) is int max and > 0 && p.UsesPerDay != max) { p.UsesPerDay = max; changed = true; }
+            if (!changed) continue;
+            Changed(item);
+            _world.MarkChanged(item);
+            any = true;
+        }
+        return any;
+    }
+
     /// <summary>Charges a cast-spell property spends per use (iprp_chargecost rows 2..6 = 5..1 charges), 0 otherwise.</summary>
     internal static int ChargesPerUse(ItemProperty p) => p.CostTable == 3 && p.CostTableValue is >= 2 and <= 6 ? 7 - p.CostTableValue : 0;
 
