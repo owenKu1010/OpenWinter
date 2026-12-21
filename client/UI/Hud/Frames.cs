@@ -217,8 +217,26 @@ public partial class PartyFrames : VBoxContainer
                 Spell: g.Key,
                 Icon: g.First().Icon,
                 Remaining: g.Any(b => b.Remaining < 0) ? -1 : g.Max(b => b.Remaining))).ToList();
-            string sig = string.Join(",", merged.Select(m => m.Spell + ":" + m.Icon));
-            if (_buffSig.GetValueOrDefault(id) == sig) continue;
+            string sig = string.Join(",", merged.Select(m => m.Spell + ":" + m.Icon + (m.Remaining < 0 ? ":perm" : "")));
+            if (_buffSig.GetValueOrDefault(id) == sig)
+            {
+                // 图标集没变：只把服务端给的剩余秒数更新进已有倒计时（本地平滑用它），不重建控件。
+                // 以前这里直接 continue 却仍重置 _buffStamp，Left 停在第一次读到的秒数，倒计时被每秒拉回。
+                if (_buffTime.TryGetValue(id, out var timers0))
+                {
+                    int i = 0;
+                    foreach (var m in merged.Take(8))
+                    {
+                        if (m.Remaining < 0) continue;
+                        if (i >= timers0.Count) break;
+                        var (label, _) = timers0[i];
+                        if (IsInstanceValid(label)) label.Text = Seconds(m.Remaining);
+                        timers0[i] = (label, m.Remaining);
+                        i++;
+                    }
+                }
+                continue;
+            }
             _buffSig[id] = sig;
 
             foreach (var c in row.Icons.GetChildren()) { row.Icons.RemoveChild(c); c.QueueFree(); }
