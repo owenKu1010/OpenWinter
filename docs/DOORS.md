@@ -85,6 +85,15 @@ are 1.5 seconds apart and closing callbacks 0.5 seconds apart however fast the p
 script ClearAllActions still cancel the queue. Actions assigned to the door itself are immediate. This is action
 cadence, not a global animation-duration lock.
 
+## Lockpicking duration
+
+`ActionUseSkill(SKILL_OPEN_LOCK)` on a locked door or container holds `ACTION_OPENLOCK` for the get-low and only
+resolves the pick at the end: 4.66 seconds from the action starting on the original (`parity/suites/lockpick_time`:
+the lock changes at that moment only; a failed or out-of-reach pick lasts the same and leaves the lock; a creature
+without Open Lock gives up at once). `UseSkillAction.Arrive` counts down `SkillSystem.OpenLockDuration()` (ruleset
+`SKILL_OPEN_LOCK_DURATION`, 4.5 s), then runs the check; cancelling the action cancels the pick, and the thieves'
+tools are used up only by an attempt that resolves.
+
 ## Camera-side fading and room discovery
 
 **Room discovery.** Opening a door into an interior room reveals that room's tiles and scenery; closing it again

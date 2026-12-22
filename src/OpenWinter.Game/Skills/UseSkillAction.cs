@@ -10,7 +10,8 @@ namespace OpenWinter.Game.Skills;
 /// The trap skills (Disable Trap's four uses and Set Trap) kneel at the trap for 4.5 s (ruleset SKILL_*_TRAP_DURATION)
 /// and resolve at the end (trap_disarm NEAR: 4.68 s from a creature already in reach). Set Trap can aim at a spot on the
 /// ground (<see cref="Spot"/>). An untrained creature gives up at once; a trap already there, or one that can't be
-/// disarmed, ends the attempt on arrival.
+/// disarmed, ends the attempt on arrival. Open Lock holds ACTION_OPENLOCK for the get-low and resolves at the end too
+/// (ruleset SKILL_OPEN_LOCK_DURATION, 4.5 s; parity suite lockpick_time: 4.66 s on the original).
 /// </para>
 /// </summary>
 public sealed partial class UseSkillAction : ApproachAction
@@ -185,6 +186,27 @@ public sealed partial class UseSkillAction : ApproachAction
             TrapAfter(done);
             Nwnx.NwnxTimingBar.Ended(world, c, cancelled: false);
             return done ? ActionStatus.Done : ActionStatus.Failed;
+        }
+        if (Skill == SkillIds.OpenLock && skills.CanUse(c, SkillIds.OpenLock))
+        {
+            // Lockpicking holds ACTION_OPENLOCK for the get-low, then resolves: the original kept the action for
+            // 4.66 s and only changed the lock then (parity suite lockpick_time; failed and impossible picks last
+            // the same). An untrained creature has no Open Lock and falls through to the instant attempt below.
+            if (double.IsNaN(_resolveAt))
+            {
+                Face(world, c, target.Position);
+                float duration = skills.OpenLockDuration();
+                // No LeadIn here: a lockpick already in reach ends 4.66 s after the action starts on the original.
+                _resolveAt = world.ActionGameTime + duration;
+                world.Output?.PlayAnimation(c, 12, 1, duration); // ANIMATION_LOOPING_GET_LOW
+                return ActionStatus.InProgress;
+            }
+            if (world.ActionGameTime < _resolveAt - 1e-4) return ActionStatus.InProgress;
+            var oev = SkillEvent(world, c, target, item);
+            if (oev?.Before() == true) { oev.Add("ACTION_RESULT", false).After(); return ActionStatus.Failed; }
+            bool picked = skills.OpenLock(c, target, item);
+            oev?.Add("ACTION_RESULT", picked).After();
+            return picked ? ActionStatus.Done : ActionStatus.Failed;
         }
         var ev = SkillEvent(world, c, target, item);
         if (ev?.Before() == true) { ev.Add("ACTION_RESULT", false).After(); return ActionStatus.Failed; }
