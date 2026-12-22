@@ -147,4 +147,24 @@ public class ScriptActionDispatchTests
         Assert.Empty(actor.Actions); Assert.False(actor.DetectMode);
         Assert.Equal(1, patient.CurrentHitPoints);
     }
+
+    /// <summary>
+    /// ClearAllActions 对 SetCommandable(FALSE) 锁住的生物是空操作（原版 parity suite cmd_actions clr2/clr3）；
+    /// 可指挥的生物照常清队列（clr1）。随从拆除陷阱时心跳重入清队列会清掉正在读秒的动作与恢复可指挥的 DoCommand，
+    /// 这里是同一个门槛。
+    /// </summary>
+    [DataFact]
+    public void ClearAllActionsLeavesTheQueueOfAnUncommandableCreatureAlone()
+    {
+        foreach (bool locked in new[] { false, true })
+        {
+            var (world, actor, _) = Setup();
+            var wait = new WaitAction { Remaining = 2 };
+            actor.Actions.Add(wait);
+            actor.Commandable = !locked;
+            Call(world, actor, "ClearAllActions");
+            Assert.Equal(locked, actor.Actions.Contains(wait));
+            Assert.Equal(locked, actor.Actions.Count == 1);
+        }
+    }
 }
