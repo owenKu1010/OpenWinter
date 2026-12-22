@@ -489,10 +489,26 @@ public static class DoorService
     }
 
     /// <summary>
+    /// Takes a removed door's closed slab and open leaves out of its area's walkmesh. A door destroyed by a script
+    /// (Dashboard DestroyObject) leaves the area, and SyncWalkmesh never sees it again: its walkmesh has to go now or
+    /// the doorway stays blocked for good (and a save keeps the block).
+    /// </summary>
+    public static void ForgetWalkmesh(Area area, Door d)
+    {
+        if (d.WalkmeshOwner == 0) return;
+        var wm = area.Walkmesh;
+        bool removed = wm.RemoveOwner(d.WalkmeshOwner);
+        // Negative owners only exist for a door that has leaves in the walkmesh; RemoveOwner(0) is refused.
+        removed |= wm.RemoveOwner(d.LeafOwner(1));
+        removed |= wm.RemoveOwner(d.LeafOwner(2));
+        if (removed) area.ResetPathfinders();
+    }
+
+    /// <summary>
     /// An open door's leaf blocks the way like any wall (measured: creatures walk round it, e.g. to close the door
     /// from the side it swung to); the doorway itself is clear.
     /// </summary>
-    static void SyncWalkmesh(Walkmesh wm, Door d)
+    public static void SyncWalkmesh(Walkmesh wm, Door d)
     {
         if (d.WalkmeshOwner == 0) return;
         // A broken door has no walkmesh at all, open or closed again (door_bashed: LDS/LDN/KDS/KDN stray, CXX cross).

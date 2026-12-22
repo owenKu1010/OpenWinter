@@ -226,7 +226,9 @@ public static class WorldSnapshot
         if (reused.TryGetValue(area, out var fresh))
         {
             bool sameTiles = fresh.Tiles.Length == area.Tiles.Length && fresh.Tiles.AsSpan().SequenceEqual(area.Tiles);
-            bool sameOwners = area.ObjectsOf<Door>().Where(d => d.WalkmeshOwner != 0).All(d => fresh.Owners.Contains(d.WalkmeshOwner));
+            // Both ways: a door the module has and the save does not (destroyed during play) left its walkmesh in the
+            // module's own walkmesh, so that has to be built again without it.
+            bool sameOwners = fresh.Owners.SetEquals(area.ObjectsOf<Door>().Where(d => d.WalkmeshOwner != 0).Select(d => d.WalkmeshOwner));
             rebuild = !sameTiles || !sameOwners;
         }
         if (rebuild)

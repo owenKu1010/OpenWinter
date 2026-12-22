@@ -299,6 +299,10 @@ public sealed partial class World
         if (o is Door) area.DoorCache = null;
         ObjectAdded?.Invoke(o);
         ObjectChanged?.Invoke(o);
+        // A door or placeable that came from somewhere else takes its walkmesh along (one made in no area, or moved
+        // from another area); a placeable the area was loaded with already has its footprint.
+        if (o is Door placedDoor) WorldObjects.WalkmeshBuilder.Refresh(this, placedDoor);
+        else if (o is Placeable && old != null) WorldObjects.WalkmeshBuilder.Refresh(this, o, old);
         // Queued like the original's events: it runs after the current script.
         if (old != area && o is Creature && enterEvent)
         {
@@ -353,6 +357,9 @@ public sealed partial class World
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
         o.Area = null;
+        // A door or placeable taken out of an area (limbo, moved elsewhere, removed) takes its walkmesh with it:
+        // the module area's walkmesh would otherwise keep the doorway blocked / the footprint in the way.
+        if (o is Door or Placeable) WorldObjects.WalkmeshBuilder.Refresh(this, o, area);
         if (o is Creature leaver && exitEvent)
         {
             Rules.ForkTraces.Moved(this, leaver, area, entered: false);
@@ -402,6 +409,7 @@ public sealed partial class World
             }
             o.Position = pos;
             o.FacingDegrees = loc.FacingDegrees;
+            if (o is Door || o is Placeable) WorldObjects.WalkmeshBuilder.Refresh(this, o);
             ObjectChanged?.Invoke(o);
         }
         else AddToArea(o, area, pos, loc.FacingDegrees * MathF.PI / 180f);
@@ -479,8 +487,7 @@ public sealed partial class World
         var removedFrom = o.Area;
         RemoveFromArea(o, exitEvent: false);
         o.IsDestroyed = true;
-        // A placeable's footprint goes with it.
-        if (o is Placeable && removedFrom is { Destroying: false }) WorldObjects.WalkmeshBuilder.Refresh(this, o, removedFrom);
+        // A placeable's footprint goes with it (a door's does too: RemoveFromArea took it out just now).
         if (o is AreaOfEffect aoe) System<Rules.EffectSystem>().AreaObjectDestroyed(aoe, removedFrom);
         if (_byTag.TryGetValue(o.Tag, out var list)) list.Remove(o);
         ObjectRemoved?.Invoke(o);
