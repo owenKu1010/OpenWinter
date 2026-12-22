@@ -107,10 +107,27 @@ static class ConversationFunctions
         return null;
     }
 
+    /// <summary>
+    /// ActionResumeConversation: an action on the caller's queue, so it runs after whatever the script queued
+    /// before it (ActionTakeItem in stock dialog scripts: pause, take the item, resume — the answers that follow
+    /// see the item moved). Measured with parity/visual/scenes/convopause (the original waits for the queued
+    /// actions before it evaluates the pause line's answers).
+    /// </summary>
+    sealed class ResumeConversationAction : GameAction
+    {
+        public required uint Pc;
+        public override ActionStatus Step(World world, GameObject owner, float dt)
+        {
+            if (world.Get(Pc) is Creature pc) world.System<ConversationService>().Pause(pc, false);
+            return ActionStatus.Done;
+        }
+    }
+
     [NwFunc("ActionResumeConversation")]
     static object? Resume(Call c)
     {
-        if (Speaker(c) is { } pc) Convo(c).Pause(pc, false);
+        if (Speaker(c) is { } pc && c.Self is { Commandable: true } self)
+            self.Actions.Add(new ResumeConversationAction { Pc = pc.Id });
         return null;
     }
 

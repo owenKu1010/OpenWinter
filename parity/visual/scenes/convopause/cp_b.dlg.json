@@ -1,0 +1,11 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "B: hello.", "replies": [0] },
+    { "text": "B: after the reply script.", "script": "cp_log_b1", "replies": [1] }
+  ],
+  "replies": [
+    { "text": "pause then continue", "script": "cp_pause_b", "entries": [1] },
+    { "text": "bye" }
+  ]
+}

@@ -16,6 +16,13 @@ public sealed class ConversationSession
     /// <summary>Reply indexes offered for the current entry, in display order.</summary>
     public readonly List<int> Offered = new();
     public bool Paused;
+    /// <summary>ActionPauseConversation in a line's (or reply's) script: what follows waits for
+    /// ActionResumeConversation, so the queued actions run first and the next conditions see their result
+    /// (e.g. a ring the line takes from the player before asking whether the NPC holds them all). Measured with
+    /// parity/visual/scenes/convopause: the original evaluates the line's answers, and reaches the next line
+    /// after a pausing reply, only after the queued ActionDoCommand ran and the resume followed.</summary>
+    public int PausedEntry = -1, PausedReply = -1;
+    public Action? PausedOpen;
     public bool Private;
     /// <summary>A reply's action script is running (OpenStore there leaves the conversation open).</summary>
     public bool InReply;
@@ -381,6 +388,7 @@ public sealed class ConversationService : IWorldSystem
         s.InReply = false;
         UpdateJournal(s, reply);
         if (!_byPc.ContainsKey(pc.Id)) return; // the action script ended the conversation
+        if (s.Paused) { s.PausedReply = replyId; return; }
         int next = FirstPassing(s, reply.Links, 1);
         if (next < 0) End(pc, aborted: false);
         else ShowEntry(s, next);
@@ -439,7 +447,25 @@ public sealed class ConversationService : IWorldSystem
 
     public void Pause(Creature pc, bool paused)
     {
-        if (_byPc.TryGetValue(pc.Id, out var s)) s.Paused = paused;
+        if (!_byPc.TryGetValue(pc.Id, out var s)) return;
+        s.Paused = paused;
+        if (paused) return;
+        if (s.PausedEntry >= 0 && s.Entry == s.PausedEntry)
+        {
+            int entry = s.PausedEntry;
+            var open = s.PausedOpen;
+            s.PausedEntry = -1;
+            s.PausedOpen = null;
+            Offer(s, entry, open);
+        }
+        else if (s.PausedReply >= 0)
+        {
+            int reply = s.PausedReply;
+            s.PausedReply = -1;
+            int next = FirstPassing(s, s.Dialog.Replies[reply].Links, 1);
+            if (next < 0) End(pc, aborted: false);
+            else ShowEntry(s, next);
+        }
     }
 
     EventContext Context(ConversationSession s, Dictionary<string, string>? parameters = null)
@@ -512,6 +538,16 @@ public sealed class ConversationService : IWorldSystem
         UpdateJournal(s, entry);
         if (!_byPc.ContainsKey(s.Pc.Id)) return;
         LineAnimation(s, speaker, entry.Animation);
+        if (s.Paused) { s.PausedEntry = index; s.PausedOpen = open; return; }
+        Offer(s, index, open);
+    }
+
+    /// <summary>The line at <paramref name="index"/> is shown with its answers: their conditions run now.</summary>
+    void Offer(ConversationSession s, int index, Action? open = null)
+    {
+        var entry = s.Dialog.Entries[index];
+        var speaker = s.Owner;
+        if (entry.Speaker.Length > 0 && _world.ByTag(entry.Speaker).FirstOrDefault(o => o.Area == s.Owner.Area) is { } tagged) speaker = tagged;
 
         s.Offered.Clear();
         var replies = new List<(int, string)>();

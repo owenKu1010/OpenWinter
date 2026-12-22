@@ -201,12 +201,26 @@ static partial class Visual
     /// { "starts": [0], "entries": [{ "text", "animation", "loop", "sound", "speaker", "script", "replies": [0] }],
     ///   "replies": [{ "text", "animation", "script", "entries": [1] }], "preventZoomIn": true, "endScript", "abortScript" }.
     /// Any node can take "quest" and "questEntry" (the journal update the node makes).
-    /// Links have no conditions.
+    /// A link is an index or { "index": 1, "active": "cond_script", "child": true } (a StartingConditional, and the
+    /// link's "is child" flag, which the reply window uses to skip it).
     /// </summary>
     internal static GffStruct Dialog(JsonElement json)
     {
-        static List<GffStruct> Links(JsonElement node, string name) =>
-            node.TryGetProperty(name, out var l) ? l.EnumerateArray().Select((i, k) => new GffStruct((uint)k).SetDWord("Index", (uint)i.GetInt32()).SetResRef("Active", "").SetByte("IsChild", 0)).ToList() : [];
+        static List<GffStruct> Links(JsonElement node, string name)
+        {
+            var links = new List<GffStruct>();
+            if (!node.TryGetProperty(name, out var l)) return links;
+            foreach (var i in l.EnumerateArray())
+            {
+                var k = links.Count;
+                links.Add(i.ValueKind == JsonValueKind.Number
+                    ? new GffStruct((uint)k).SetDWord("Index", (uint)i.GetInt32()).SetResRef("Active", "").SetByte("IsChild", 0)
+                    : new GffStruct((uint)k).SetDWord("Index", (uint)i.GetProperty("index").GetInt32())
+                        .SetResRef("Active", i.TryGetProperty("active", out var active) ? active.GetString() ?? "" : "")
+                        .SetByte("IsChild", i.TryGetProperty("child", out var child) && child.GetBoolean() ? 1 : 0));
+            }
+            return links;
+        }
         static GffStruct Node(JsonElement n, bool entry, int index)
         {
             string Str(string k) => n.TryGetProperty(k, out var v) ? v.GetString() ?? "" : "";

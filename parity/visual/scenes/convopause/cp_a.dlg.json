@@ -1,0 +1,15 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "A: hello.", "replies": [0] },
+    { "text": "A: paused line.", "script": "cp_pause_a", "replies": [{ "index": 1, "active": "cp_cond_a" }, 2] },
+    { "text": "A: gated path taken.", "script": "cp_log_a2", "replies": [3] },
+    { "text": "A: fallback path taken.", "script": "cp_log_a3", "replies": [3] }
+  ],
+  "replies": [
+    { "text": "go", "entries": [1] },
+    { "text": "gated", "entries": [2] },
+    { "text": "fallback", "entries": [3] },
+    { "text": "bye" }
+  ]
+}
