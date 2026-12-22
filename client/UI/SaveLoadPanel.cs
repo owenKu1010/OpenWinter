@@ -249,6 +249,15 @@ public partial class SaveLoadPanel : UiTheme.Window
         var root = GetTree().Root;
         var hidden = root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Where(l => l.Visible).ToList();
         var topLevel = root.GetChildren().OfType<Control>().Where(c => c.Visible).ToList();
+        // The open game windows hide with the layers, but a Control whose CanvasLayer switches off
+        // keeps its own visible flag while the engine drops it from the visible tree: when the
+        // layer comes back the window stays Visible=true and never draws again (play: teammate
+        // inventory, own inventory, game menu — after that neither inventory opens). Close them
+        // for real (false -> true) across the dark frames so they come back properly.
+        var covered = new List<UiTheme.Window>();
+        foreach (var l in hidden)
+            foreach (var n in l.FindChildren("*", "Control", true, false).OfType<UiTheme.Window>())
+                if (n.Visible) { n.Visible = false; covered.Add(n); }
         foreach (var l in hidden) l.Visible = false;
         foreach (var c in topLevel) c.Visible = false;
         try
@@ -261,6 +270,7 @@ public partial class SaveLoadPanel : UiTheme.Window
         {
             foreach (var l in hidden) if (IsInstanceValid(l)) l.Visible = true;
             foreach (var c in topLevel) if (IsInstanceValid(c)) c.Visible = true;
+            foreach (var w in covered) if (IsInstanceValid(w)) w.Visible = true;
         }
     }
 

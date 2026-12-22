@@ -146,6 +146,10 @@ public partial class ContainerPanel : UiTheme.Window
                     _wearName = d.TryGetProperty("name", out var wn) && wn.ValueKind == JsonValueKind.String ? wn.GetString() ?? "" : "";
                 }
                 Fill();
+                // A window whose CanvasLayer was hidden and shown again (the menu's clean screenshot) can
+                // keep Visible=true while the engine holds it out of the visible tree; a real false -> true
+                // makes it show in that case as well as for a fresh open.
+                if (Visible && !IsVisibleInTree()) Visible = false;
                 Visible = true;
                 Inventory.PutHandler = item => Session.Request("container-put", new { item = item.Id });
                 if (Inventory.Visible) Session.Request("inventory");
