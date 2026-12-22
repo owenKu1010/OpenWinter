@@ -130,24 +130,27 @@ public sealed class CorpseSystem : IWorldSystem
         return bag;
     }
 
+    /// <summary>Appearance row of placeables.2da a bashed-open container's remains use (LootBag1).</summary>
+    public const int LootBagAppearance = 13;
+    /// <summary>Name strref "Remains" of a bashed-open container's bag.</summary>
+    public const int RemainsName = 40108;
+
     /// <summary>
     /// What a container held stays behind in a bag when the container is destroyed (a chest bashed open). The
-    /// placeable's BodyBag row of bodybag.2da picks the bag; an item's Dropable flag is a creature's matter and
-    /// isn't asked here.
+    /// original leaves a LootBag1 (appearance 13, placeables.2da) called "Remains" (TLK 40108) whatever the
+    /// container was (nwserver, parity suite placeable_destroy); a placeable's BodyBag byte is not consulted and
+    /// an item's Dropable flag is a creature's matter and isn't asked here.
     /// </summary>
     public Placeable? LeaveRemains(Placeable container)
     {
         var inv = _world.Inventory;
         var held = inv.Items(container).ToList();
         if (held.Count == 0 || container.Area is not { } area || container.Tag == BodyBagTag) return null;
-        var table = _world.Resources.TwoDA("bodybag");
-        int row = (int)container.Template.GetInt("BodyBag");
-        if (row < 0 || row >= table.RowCount) row = 0;
         var bag = new Placeable
         {
             Tag = BodyBagTag,
-            Name = new LocString { StrRef = table.GetInt(row, "Name", 40108) },
-            Appearance = table.GetInt(row, "Appearance", 6),
+            Name = new LocString { StrRef = RemainsName },
+            Appearance = LootBagAppearance,
             Useable = true,
             HasInventory = true,
         };

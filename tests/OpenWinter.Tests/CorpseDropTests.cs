@@ -275,5 +275,11 @@ public sealed class CorpseDropTests
         var bag = Assert.Single(g.BagsNear(new Vector3(10, 40, 0)));
         Assert.Equal(new[] { "nw_it_mpotion002", "nw_wswls001" }, g.World.Inventory.Items(bag).Select(i => i.ResRef).Order());
         Assert.Empty(g.BagsNear(new Vector3(30, 40, 0)));
+        // The original leaves a LootBag1 called "Remains" whatever the container was (nwserver, placeable_destroy).
+        Assert.Equal(CorpseSystem.LootBagAppearance, bag.Appearance);
+        Assert.Equal(13, bag.Appearance);
+        Assert.Equal(CorpseSystem.RemainsName, bag.Name.StrRef);
+        Assert.Equal(40108, bag.Name.StrRef);
+        Assert.Equal(13, bag.Template.GetInt("Appearance"));
     }
 }

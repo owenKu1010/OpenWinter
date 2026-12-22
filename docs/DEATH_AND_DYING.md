@@ -149,6 +149,16 @@ droppable, as the official campaigns mark their quest keys, heads and letters):
 - Blacklake's diseased thugs (`nw_disthug`, `nw_disthug001`, placed in map_m1q3i/k/l/o and in its `NW_Disthug`
   encounter) carry clothes and a club with no Dropable: killed, they leave no bag.
 
+## What a bashed-open container leaves
+
+Measured on nwserver (`placeable_destroy`): a placeable destroyed by damage (a chest, armoire, barrel, chest2,
+empty or holding items) leaves one placeable behind, tag `BodyBag`, name `Remains` (TLK 40108), appearance 13
+(`placeables.2da` LootBag1) and holding exactly what the container held — whatever the container was. The
+placeable's own `BodyBag` byte (0 on every stock blueprint) is not consulted and `bodybag.2da` row 0 has no
+appearance. Only a container with something in it leaves the bag; an empty destroyed container leaves nothing.
+The containing placeable itself stays until about two seconds after the killing blow on the original (4.5–5 s
+after the hit in the suite), while OpenWinter removes it in the same tick.
+
 ## Highlighting corpses
 
 Measured on nwmain (scene `corpsehilite`) in Pavel's room with its dead, unselectable goblins, plus goblins killed in
