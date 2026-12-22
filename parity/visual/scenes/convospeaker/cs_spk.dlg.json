@@ -1,0 +1,8 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "Line from the shared tag.", "speaker": "2Q6K_MORAG", "script": "spk_e0", "replies": [0] },
+    { "text": "Line with no speaker tag.", "script": "spk_e0" }
+  ],
+  "replies": [{ "text": "", "entries": [1] }]
+}

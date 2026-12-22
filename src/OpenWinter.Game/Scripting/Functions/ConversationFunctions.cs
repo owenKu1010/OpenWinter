@@ -16,7 +16,7 @@ static class ConversationFunctions
     /// OnConversation. Once there, a partner in combat or dead refuses (<see cref="ConversationService.Refuses"/>;
     /// convobusy2 far_npc_attacking: the refusal came when the player arrived).
     /// </summary>
-    sealed class StartConversationAction : GameAction
+    internal sealed class StartConversationAction : GameAction
     {
         public required uint Target;
         public required string ResRef;
@@ -54,11 +54,19 @@ static class ConversationFunctions
                 else convo.Start(target, pc, ResRef, Private);
             }
             else if (target is Creature { HasPlayer: true } tpc) convo.Start(owner, tpc, ResRef, Private);
-            // Between two creatures the original only asks the partner: its OnConversation runs with the talker as the
-            // last speaker, whatever dialog was named (parity suite convo_busy). The conversation the partner's script
-            // may then begin between two creatures is not implemented (docs/CONVERSATION_ENDINGS.md).
-            else if (owner is Creature && target is Creature npc && npc != owner)
+            // Between two creatures the original only asks the partner: its OnConversation runs with the talker as
+            // the last speaker, whatever dialog was named (parity suite convo_busy). A creature asking *itself*
+            // (ActionStartConversation(OBJECT_SELF): stock cutscene scripts such as 2q6k_morag_d) is the same
+            // request with itself as the last speaker and no PCSpeaker (parity suite convoself, visual scene
+            // convoself); its OnConversation then calls BeginConversation with itself, which opens a conversation
+            // no player takes part in (ConversationService.StartSelf).
+            else if (owner is Creature && target is Creature npc)
                 world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", owner.Id).Set("ListenPatternNumber", -1));
+            // A placeable or door asking for its own conversation (stock sign OnUsed scripts 2q4_gen_sign and
+            // 2Q6G_Sign_Used call ActionStartConversation(OBJECT_SELF)): no OnConversation or OnDialog, the object's
+            // own Conversation runs with nobody taking part — no dialog window, the player who used it is not in it
+            // (visual scene convosign with a real player using a useable placeable).
+            else if (target == owner && owner is Door or Placeable) convo.StartSelf(owner, ResRef);
             return ActionStatus.Done;
         }
 
@@ -80,10 +88,17 @@ static class ConversationFunctions
     {
         var self = c.Self;
         var other = c.Obj(1) ?? c.World.Get(c.Event.Obj("DialogInitiator")) ?? c.World.Get(c.Event.Obj("Speaker")) ?? c.World.Get(c.Event.Obj("PCSpeaker"));
-        if (self == null || other is not Creature { HasPlayer: true } pc) return 0;
+        if (self == null) return 0;
         string resref = c.S(0);
         if (resref.Length == 0) resref = c.Event.Str("DialogResRef");
-        return Convo(c).Start(self, pc, resref) ? 1 : 0;
+        if (other is Creature { HasPlayer: true } pc) return Convo(c).Start(self, pc, resref) ? 1 : 0;
+        // No player on either side: the original still runs the dialog (parity suite convoself). The partner named
+        // (or the last speaker, e.g. the creature itself when ActionStartConversation(OBJECT_SELF) started this
+        // OnConversation) owns it, the caller is the other party; nobody sees a dialog window, the lines are spoken
+        // to the players around their speaker and the conversation moves on by itself. See ConversationService.StartSelf.
+        if (self is Creature talker && other is Creature partner)
+            return Convo(c).StartSelf(talker, partner, resref) ? 1 : 0;
+        return 0;
     }
 
     // void SpeakOneLinerConversation(string sDialogResRef="", object oTokenTarget=OBJECT_TYPE_INVALID)
@@ -120,5 +135,6 @@ static class ConversationFunctions
     /// resume it from a delayed command.
     /// </summary>
     internal static Creature? Speaker(Call c) =>
-        c.World.Get(c.Event.Obj("PCSpeaker")) as Creature ?? (c.Self is { } self && Convo(c).SessionWith(self) is { NoSpeaker: false } s ? s.Pc : null);
+        c.World.Get(c.Event.Obj("PCSpeaker")) as Creature ??
+        (c.Self is { } self && Convo(c).SessionWith(self) is { NoSpeaker: false, NoPlayer: false } s ? s.Pc : null);
 }

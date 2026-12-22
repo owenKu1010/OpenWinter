@@ -1,0 +1,4 @@
+{
+  "template": "plc_chair",
+  "fields": { "Tag": "SPK_SIGN", "Conversation": "spk_dlg", "OnUsed": "spk_used", "Useable": 1 }
+}

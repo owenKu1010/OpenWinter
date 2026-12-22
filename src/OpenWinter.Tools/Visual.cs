@@ -74,6 +74,15 @@ static partial class Visual
                     else store.SetInt(field.Name, field.Value.GetInt32());
             scripts.Add(new ErfEntry(Path.GetFileName(f)[..^".utm.json".Length], ResType.Utm, Gff.Write(store, "UTM ")));
         }
+        // Runtime placeable copies: "<resref>.utp.json" = { "template": "plc_chair", "fields": { "Conversation": "x", "OnUsed": "y", "Useable": 1 } }.
+        foreach (var f in Directory.GetFiles(dir, "*.utp.json"))
+        {
+            var spec = JsonDocument.Parse(File.ReadAllText(f)).RootElement;
+            var resources = ResMan.ForClient(new GamePaths(cfg.GameRoot, cfg.UserRoot, cfg.Language), [], "");
+            var placeable = Gff.Read(resources.Read(spec.GetProperty("template").GetString()!, ResType.Utp)!);
+            if (spec.TryGetProperty("fields", out var fields)) Parity.Apply(placeable, fields);
+            scripts.Add(new ErfEntry(Path.GetFileName(f)[..^".utp.json".Length], ResType.Utp, Gff.Write(placeable, "UTP ")));
+        }
         // Authored models/textures/tables normally go into a hak. An explicit moduleResources
         // control embeds them instead, exercising the single-player presentation distribution path.
         // Shaders and materials too (scene "shaders": a module's own GLSL through an MTR).

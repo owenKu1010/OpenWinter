@@ -1,0 +1,12 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "Sign line one.", "script": "spk_e0", "replies": [0] },
+    { "text": "Sign line two.", "script": "spk_e0", "replies": [1] },
+    { "text": "Sign line three.", "script": "spk_e0" }
+  ],
+  "replies": [
+    { "text": "Read more.", "script": "spk_e0", "entries": [1] },
+    { "text": "Done.", "script": "spk_e0", "entries": [2] }
+  ]
+}

@@ -76,7 +76,11 @@ public sealed class InteractAction : GameAction
                     WorldObjects.ForkFurniture.Use(world, p, pc);   // rest, craft, light by locals (request 395)
                     WorldObjects.ForkSeats.Use(world, p, pc);   // a seat set by OW_SIT (request 394)
                     world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", pc.Id));
-                    if (dlg.Length > 0 && !convo.IsInConversation(pc)) convo.Start(p, pc, dlg);
+                    // OnUsed that queued a conversation of its own on this object (stock sign scripts: OnUsed calls
+                    // ActionStartConversation(OBJECT_SELF), which runs on the placeable's queue next tick) replaces
+                    // the engine's default talk with the user; it must not open on top of it (visual scene convosign).
+                    if (dlg.Length > 0 && !convo.IsInConversation(pc) && !p.Actions.Any(a => a is Scripting.Functions.ConversationFunctions.StartConversationAction))
+                        convo.Start(p, pc, dlg);
                 }
                 break;
             case Door d:

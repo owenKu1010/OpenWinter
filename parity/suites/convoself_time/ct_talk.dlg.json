@@ -1,0 +1,91 @@
+{
+ "starts": [
+  0
+ ],
+ "entries": [
+  {
+   "text": "xxxx",
+   "script": "ct_e",
+   "replies": [
+    0
+   ]
+  },
+  {
+   "text": "xxxxxxxxxx",
+   "script": "ct_e",
+   "replies": [
+    1
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxx",
+   "script": "ct_e",
+   "replies": [
+    2
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "script": "ct_e",
+   "replies": [
+    3
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "script": "ct_e",
+   "replies": [
+    4
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "script": "ct_e",
+   "replies": [
+    5
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "script": "ct_e"
+  }
+ ],
+ "replies": [
+  {
+   "text": "",
+   "entries": [
+    1
+   ]
+  },
+  {
+   "text": "",
+   "entries": [
+    2
+   ]
+  },
+  {
+   "text": "",
+   "entries": [
+    3
+   ]
+  },
+  {
+   "text": "",
+   "entries": [
+    4
+   ]
+  },
+  {
+   "text": "",
+   "entries": [
+    5
+   ]
+  },
+  {
+   "text": "",
+   "entries": [
+    6
+   ]
+  }
+ ]
+}

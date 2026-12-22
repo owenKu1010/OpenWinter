@@ -33,6 +33,45 @@ this:
 - While the end or abort script runs, IsInConversation still returns TRUE for both the player and the talker (every
   end and abort reading of `convoend` and `convobusy`).
 
+## Conversations with no player in them
+
+Measured with the parity suite `convoself` (two creatures and a placeable on `nwserver`, no players) and the
+visual scenes `convoself`, `convospeaker` and `convosign` (a player on `nwmain`); timing from the parity suite
+`convoself_time` and `convosign`. Implemented in `ConversationFunctions.StartConversationAction` / `Begin`,
+`ConversationService.StartSelf` / `AdvanceSelf` and `InteractAction` (a placeable's own talk replaces the default
+one).
+
+- `ActionStartConversation(OBJECT_SELF)` on a creature runs **its own OnConversation**, with itself as the last
+  speaker (`GetLastSpeaker() == OBJECT_SELF`), `GetListenPatternNumber() = -1` and no PC speaker
+  (`GetPCSpeaker()` invalid), whatever dialog the action named. The stock `nw_c2_default4` (and `2q6_morag_4`)
+  then call `BeginConversation()` with no partner.
+- `BeginConversation` with no player on either side still runs the dialog (it returns 1): the partner named — or
+  the last speaker, the creature itself in the OnConversation above — owns the dialog (its scripts run with that
+  creature as `OBJECT_SELF`, the default dialog is its `Conversation`) and the caller is the other party.
+  `GetPCSpeaker()` is invalid in the dialog's scripts; `IsInConversation` is true for both creature parties and
+  false for players. Between two creatures the caller's OnConversation runs with the asker as last speaker, and
+  its `BeginConversation()` runs the entries on the asker (`OBJECT_SELF =` asker, `dlg.<asker>` in the suite).
+- **No dialog window opens for any player.** Each line is spoken to the players around its speaker like speech
+  (floating bubble and the chat line `SpeakerName: text`); the player's `IsInConversation` stays false.
+- The conversation **moves on by itself** after each line's time: it takes the line's first answer — also one
+  that has text, which the original then speaks around the owner ("Chair: Read more." between two lines of a
+  sign, visual scene `convosign`) — and a line with **no answers** ends it at once (the end script runs). The
+  line's time is its voice file's length, or without one about **0.1 s per character** (4, 10, 20, 30, 40, 60
+  and 90 characters held about 0.4, 1, 2.5, 3.3, 4.5, 6 and 9 s); an answer's own text is held for its time
+  before the line it leads to, and an answer that leads nowhere ends the conversation as it is taken.
+- The Host Tower top cutscene (`2q6k_morag_d` → `2q6_morag_4` → `2q6d_morag`) is written entirely this way: two
+  self-conversations whose blank answers play 2q6d_morag (state 5 → 7 → 10 → 15).
+- A line's `Speaker` tag names a **creature** in the owner's area (the owner itself when its tag matches, else the
+  first creature with that tag); an object of another kind that shares the tag does not take the line. Visual
+  scene `convospeaker`: map_m2qk02 has the waypoint `2Q6K_MORAG` beside Morag and the original's chat shows the
+  creature's name, not "Waypoint".
+- A **placeable or door** calling `ActionStartConversation(OBJECT_SELF)` in its OnUsed (stock `2q4_gen_sign` /
+  `2Q6G_Sign_Used`; the sign's conversation `2q4_generic`) opens the same kind of conversation with **no player in
+  it**: the object owns its dialog (scripts run with it as `OBJECT_SELF`), `GetPCSpeaker()` and `GetLastSpeaker()`
+  are invalid, `IsInConversation` is true for the object and false for the player, no OnDialog runs, no window
+  opens, and the player who used it does not answer (visual scene `convosign`, a useable placeable used with
+  `ActionInteractObject`). The engine's default talk with the user therefore does not open as well.
+
 ## Cutscene mode
 
 Measured with the visual scene `cutsceneconvo`: a conversation started by the talker (ActionStartConversation, or
@@ -79,8 +118,8 @@ whether a dialog was named or not.
 - Between two creatures, ActionStartConversation only runs the partner's OnConversation (GetLastSpeaker is the asker,
   GetPCSpeaker invalid), whatever dialog was named. If that script calls BeginConversation, the original plays a
   conversation between the two creatures on its own (lines spoken in turn, the first answer taken, IsInConversation
-  TRUE for both, the dialog's scripts run on the creature BeginConversation names as the other party). OpenWinter
-  doesn't have conversations between creatures yet: BeginConversation there returns FALSE.
+  TRUE for both, the dialog's scripts run on the creature BeginConversation names as the other party); OpenWinter
+  runs it with blank answers advancing by themselves ("Conversations with no player in them" above).
 
 ## Stores opened from a conversation
 
@@ -117,9 +156,11 @@ For the classic window's look (portraits, colours, the right-click menu and the 
 ## Not measured
 
 - The text of the end choice on a line with no answers.
-- Conversations between two creatures beyond the request above (`convo_busy` saw them play on their own), and
-  `BeginConversation` from a placeable and private conversations. The ending rules come from an NPC talking to the
-  player.
+- Conversations between two creatures beyond the request above (`convo_busy` saw them play on their own; how a
+  no-player conversation moves on was measured with `convoself` and `convosign` — one answer or none per line;
+  several passing answers on one line and both sides talking to each other were not), a player's placeable
+  OnDialog that calls BeginConversation, and private conversations. A placeable's own talk was driven with
+  ActionInteractObject, not a real mouse click. The ending rules come from an NPC talking to the player.
 - The busy rule from the real mouse: the clicks were driven by the player's scripted ActionStartConversation, the same
   dialog action a click queues. A dead player asked by a creature. Whether a potion or other item use ends an open
   conversation (OpenWinter only stops it for spells cast).

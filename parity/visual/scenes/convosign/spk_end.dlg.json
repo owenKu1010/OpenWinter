@@ -1,0 +1,9 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "Last chance.", "script": "spk_e0", "replies": [0] }
+  ],
+  "replies": [
+    { "text": "", "script": "spk_e0", "entries": [] }
+  ]
+}

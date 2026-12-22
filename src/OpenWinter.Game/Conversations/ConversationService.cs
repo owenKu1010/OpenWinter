@@ -5,10 +5,13 @@ using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Conversations;
 
-/// <summary>One player's active conversation.</summary>
+/// <summary>One player's active conversation (or, with <see cref="NoPlayer"/>, a conversation no player takes part in).</summary>
 public sealed class ConversationSession
 {
-    public required Creature Pc;
+    /// <summary>The player of the conversation; null when nobody takes part (a placeable's or door's own talk).</summary>
+    public Creature? Pc;
+    /// <summary>The key in the service's sessions: the player, else the talker creature, else the owner.</summary>
+    public uint Key => Pc?.Id ?? Owner.Id;
     public required GameObject Owner;
     public required Dialog Dialog;
     public required string ResRef;
@@ -30,6 +33,21 @@ public sealed class ConversationSession
     /// <summary>The node whose scripts are running, for NWNX_Dialog: its type (0 start, 1 entry, 2 reply), id and
     /// position in its parent's list of links.</summary>
     public (int Type, int Id, int Index) Node = (-1, -1, 0);
+    /// <summary>
+    /// A conversation no player takes part in (parity suite convoself, visual scenes convoself and convosign): what
+    /// ActionStartConversation(OBJECT_SELF) opens once a creature's own OnConversation calls BeginConversation with
+    /// no player partner, a conversation between two creatures, or a placeable's or door's own conversation asked
+    /// for by its OnUsed. <see cref="Pc"/> is the talker (the one whose script began it; null from a placeable) and
+    /// <see cref="Owner"/> the dialog's owner. Lines are spoken to the players around their speaker (speech bubble
+    /// and chat line, no dialog window), and the conversation moves on by itself after each line's time.
+    /// </summary>
+    public bool NoPlayer;
+    /// <summary>Seconds until a no-player conversation moves on (takes the shown line's first answer, or shows
+    /// <see cref="AutoEntry"/> after an answer's own line); 0 = none pending.</summary>
+    public float AutoAdvance;
+    /// <summary>For a no-player conversation: the entry to show once the answer's line time is over; -1 = the
+    /// pending timer belongs to the shown entry's answer.</summary>
+    public int AutoEntry = -1;
 }
 
 /// <summary>What a player sees for one conversation step.</summary>
@@ -119,7 +137,7 @@ public sealed class ConversationService : IWorldSystem
     /// <summary>NWNX_Dialog_End: aborts the conversation <paramref name="o"/> takes part in (its abort script runs).</summary>
     public void Abort(GameObject o)
     {
-        if (SessionWith(o) is { } s) End(s.Pc, aborted: true);
+        if (SessionWith(o) is { } s) EndSession(s, aborted: true);
     }
 
     /// <summary>Raised when a player's dialogue window should change (the server sends it).</summary>
@@ -146,13 +164,24 @@ public sealed class ConversationService : IWorldSystem
 
     public void Step(float dt)
     {
+        // A conversation with no player in it moves on by itself once the line has had its time (parity suite
+        // convoself, convoself_time; visual scenes convoself and convosign: the original advances at about a tenth
+        // of a second per character, or after the line's voice file, taking the first answer even when it has text).
+        foreach (var s in _byPc.Values.ToList())
+        {
+            if (!s.NoPlayer || s.Paused || s.AutoAdvance <= 0f) continue;
+            s.AutoAdvance -= dt;
+            if (s.AutoAdvance > 0f) continue;
+            s.AutoAdvance = 0f;
+            AdvanceSelf(s);
+        }
         // Stop conversations when the player and talker get too far apart or the talker disappears.
         foreach (var s in _byPc.Values.ToList())
         {
-            if (s.Owner.IsDestroyed) End(s.Pc, aborted: true, runScript: false);
-            else if (s.Pc.IsDestroyed || s.Owner.Area != s.Pc.Area ||
-                (s.Owner != s.Pc && System.Numerics.Vector3.Distance(s.Owner.Position, s.Pc.Position) >= MaxDistance))
-                Stop(s.Pc);
+            if (s.Owner.IsDestroyed) EndSession(s, aborted: true, runScript: false);
+            else if (s.Pc is { } pc && (pc.IsDestroyed || s.Owner.Area != pc.Area ||
+                (s.Owner != pc && System.Numerics.Vector3.Distance(s.Owner.Position, pc.Position) >= MaxDistance)))
+                Stop(pc);
         }
         // A participant that moved or was turned by something else since it turned to its partner shows that instead.
         // Being shoved aside while idle (PersonalSpace) isn't moving: the original keeps it facing its partner.
@@ -169,9 +198,9 @@ public sealed class ConversationService : IWorldSystem
         // With several partners (a merchant) the first keeps it, so the facing doesn't flip every tick.
         HashSet<uint>? followed = null;
         foreach (var s in _byPc.Values)
-            if (s.Owner is Creature { IsDead: false } && s.Owner != s.Pc && _turned.ContainsKey(s.Owner.Id)
+            if (s.Owner is Creature { IsDead: false } && s.Pc is { } partner && s.Owner != partner && _turned.ContainsKey(s.Owner.Id)
                 && (followed ??= new()).Add(s.Owner.Id))
-                Turn(s.Owner, s.Pc);
+                Turn(s.Owner, partner);
     }
 
     /// <summary>The facing (radians) players should see for an object turned toward its conversation partner, if any.</summary>
@@ -239,7 +268,8 @@ public sealed class ConversationService : IWorldSystem
     public void Fights(Creature c)
     {
         if (_byPc.Count == 0) return;
-        foreach (var s in _byPc.Values.Where(s => s.Pc == c || s.Owner == c).ToList()) Stop(s.Pc);
+        foreach (var s in _byPc.Values.Where(s => s.Pc == c || s.Owner == c).ToList())
+            EndSession(s, aborted: !AtLastLine(s));
     }
 
     public bool IsInConversation(GameObject o) =>
@@ -336,8 +366,8 @@ public sealed class ConversationService : IWorldSystem
         if (entry.Script.Length > 0) _world.Scripts?.Run(entry.Script, s.Owner.Id, NodeContext(new EventContext(), s, 2));
         s.NoSpeaker = s.InEntryAction = false;
         // Measured (journalpc): a first line without answers, spoken over the talker, doesn't update the journal.
-        if (_byPc.GetValueOrDefault(s.Pc.Id) != s) return;
-        _byPc.Remove(s.Pc.Id);
+        if (_byPc.GetValueOrDefault(s.Key) != s) return;
+        _byPc.Remove(s.Key);
         _world.Speak(s.Owner, Tokens(NodeText(s, 1, start, entry), s.Pc, s.Owner, markup: false), 0);
         if (s.Dialog.EndScript.Length > 0) _world.Scripts?.Run(s.Dialog.EndScript, s.Owner.Id, Context(s));
     }
@@ -365,24 +395,129 @@ public sealed class ConversationService : IWorldSystem
         _ => owner.Script("Conversation"),
     };
 
+    /// <summary>
+    /// Begins a conversation with no player in it (measured on the original: parity suite convoself, visual scenes
+    /// convoself and convosign). Two shapes:
+    /// <list type="bullet">
+    /// <item><paramref name="talker"/> called BeginConversation with a non-player partner: the partner — itself
+    /// when its own OnConversation was started by ActionStartConversation(OBJECT_SELF) (the stock
+    /// <c>2q6k_morag_d</c> cutscene), or the creature that asked it — owns the dialog (its scripts run with that
+    /// creature as OBJECT_SELF, the default dialog is its Conversation) and the talker is the other party.</item>
+    /// <item>a placeable or door whose OnUsed ran ActionStartConversation(OBJECT_SELF) (<see cref="StartSelf(GameObject,string)"/>):
+    /// the object owns its Conversation; the player who used it is not part of the conversation.</item>
+    /// </list>
+    /// Either way GetPCSpeaker is invalid, no dialog window opens, each line and each taken answer is spoken to the
+    /// players around its speaker (bubble + chat), and the conversation moves on by itself after each line's time.
+    /// </summary>
+    public bool StartSelf(Creature talker, Creature partner, string resref = "")
+    {
+        if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(partner);
+        if (string.IsNullOrEmpty(resref)) return false;
+        var dialog = Load(resref);
+        if (dialog == null) return false;
+        if (_byPc.ContainsKey(talker.Id)) Stop(talker);
+        var s = new ConversationSession { Pc = talker, Owner = partner, Dialog = dialog, ResRef = resref, NoPlayer = true };
+        _byPc[talker.Id] = s;
+        int start = FirstPassing(s, dialog.Starts, 0);
+        if (start < 0) { _byPc.Remove(talker.Id); return false; }
+        ShowEntry(s, start);
+        return true;
+    }
+
+    /// <summary>
+    /// A placeable's or door's own conversation, asked for by its OnUsed script
+    /// (<c>ActionStartConversation(OBJECT_SELF)</c>: stock <c>2q4_gen_sign</c> and <c>2Q6G_Sign_Used</c>): the
+    /// object owns its Conversation — entry and condition scripts run with the object as OBJECT_SELF, GetPCSpeaker
+    /// and GetLastSpeaker are invalid — and the player who used it does not take part (visual scene convosign).
+    /// </summary>
+    public bool StartSelf(GameObject owner, string resref = "")
+    {
+        if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(owner);
+        if (string.IsNullOrEmpty(resref)) return false;
+        var dialog = Load(resref);
+        if (dialog == null) return false;
+        // A new conversation over one this object already takes part in (a player's, opened by the click that
+        // queued this action): stopped the usual way — finished at a last line, aborted elsewhere.
+        foreach (var old in _byPc.Values.Where(x => x.Owner == owner || x.Key == owner.Id).ToList())
+            EndSession(old, aborted: !AtLastLine(old));
+        var s = new ConversationSession { Owner = owner, Dialog = dialog, ResRef = resref, NoPlayer = true };
+        _byPc[owner.Id] = s;
+        int start = FirstPassing(s, dialog.Starts, 0);
+        if (start < 0) { _byPc.Remove(owner.Id); return false; }
+        ShowEntry(s, start);
+        return true;
+    }
+
+    /// <summary>
+    /// A no-player conversation's timer ran out: after an answer's line, show its <see cref="ConversationSession.AutoEntry"/>;
+    /// otherwise take the shown line's first answer — even one that has text (visual scene convosign: the original
+    /// speaks "Read more." as the speaker's line and goes on) — or finish when the line offers no answer.
+    /// </summary>
+    void AdvanceSelf(ConversationSession s)
+    {
+        if (_byPc.GetValueOrDefault(s.Key) != s) return;
+        if (s.AutoEntry >= 0)
+        {
+            int next = s.AutoEntry;
+            s.AutoEntry = -1;
+            ShowEntry(s, next);
+            return;
+        }
+        if (s.Entry < 0 || s.Entry >= s.Dialog.Entries.Count) return;
+        if (s.Offered.Count == 0) { EndSession(s, aborted: false); return; }
+        ChooseSelf(s, 0);
+    }
+
+    /// <summary>
+    /// How long a line stays before a no-player conversation moves on: the entry's voice file when it has one,
+    /// else the original's reading pace (parity suite convoself_time: 4, 10, 20, 30, 40, 60 and 90 characters
+    /// held about 0.4, 1, 2.5, 3.3, 4.5, 6 and 9 seconds — a tenth of a second per character).
+    /// </summary>
+    float SelfLineSeconds(DialogNode entry, string text)
+    {
+        float voice = entry.Sound.Length > 0 ? WorldObjects.SoundService.WavDuration(_world.Resources, entry.Sound) : 0f;
+        if (voice > 0f) return voice;
+        return Math.Max(0.5f, text.Length * 0.1f);
+    }
+
     /// <summary>The player picked reply <paramref name="choice"/> (an index into the offered list).</summary>
     public void Choose(Creature pc, int choice)
     {
         if (!_byPc.TryGetValue(pc.Id, out var s) || s.Paused) return;
-        if (s.Offered.Count == 0 || choice < 0 || choice >= s.Offered.Count) { End(pc, aborted: false); return; }
+        ChooseSelf(s, choice);
+    }
+
+    void ChooseSelf(ConversationSession s, int choice)
+    {
+        if (s.Offered.Count == 0 || choice < 0 || choice >= s.Offered.Count) { EndSession(s, aborted: false); return; }
         int replyId = s.Offered[choice];
         var reply = s.Dialog.Replies[replyId];
-        LineAnimation(s, pc, reply.Animation);
+        LineAnimation(s, s.Pc ?? s.Owner, reply.Animation);
         var said = Tokens(NodeText(s, 2, replyId, reply), s.Pc, s.Owner, markup: false);
-        if (said.Length > 0) Line?.Invoke(pc, pc, said);
+        if (s.NoPlayer)
+        {
+            // Nobody says the answer's text: with no player in the conversation the original speaks it around the
+            // owner (visual scene convosign: "Chair: Read more." between the lines of a sign).
+            if (said.Length > 0) _world.Speak(s.Owner, said, 0);
+        }
+        else if (said.Length > 0) Line?.Invoke(s.Pc!, s.Pc!, said);
         s.InReply = true;
         s.Node = (2, replyId, s.Entry >= 0 ? LinkPosition(s.Dialog.Entries[s.Entry].Links, replyId) : 0);
         RunAction(s, reply);
         s.InReply = false;
         UpdateJournal(s, reply);
-        if (!_byPc.ContainsKey(pc.Id)) return; // the action script ended the conversation
+        if (_byPc.GetValueOrDefault(s.Key) != s) return; // the action script ended the conversation
+        if (s.Paused) return;
         int next = FirstPassing(s, reply.Links, 1);
-        if (next < 0) End(pc, aborted: false);
+        if (s.NoPlayer)
+        {
+            // The answer is held for its own time before the entry it leads to (convosign: "Read more." ~1 s).
+            if (next < 0) { EndSession(s, aborted: false); return; }
+            s.AutoEntry = next;
+            s.AutoAdvance = SelfLineSeconds(reply, said);
+            return;
+        }
+        if (next < 0) End(s.Pc!, aborted: false);
         else ShowEntry(s, next);
     }
 
@@ -393,7 +528,7 @@ public sealed class ConversationService : IWorldSystem
     /// <summary>Stopped from outside (distance, area, a new conversation): finished at a last line, else aborted.</summary>
     public void Stop(Creature pc)
     {
-        if (_byPc.TryGetValue(pc.Id, out var s)) End(pc, aborted: !AtLastLine(s));
+        if (_byPc.TryGetValue(pc.Id, out var s)) EndSession(s, aborted: !AtLastLine(s));
     }
 
     /// <summary>
@@ -417,13 +552,22 @@ public sealed class ConversationService : IWorldSystem
 
     public void End(Creature pc, bool aborted, bool runScript = true)
     {
-        if (!_byPc.Remove(pc.Id, out var s)) return;
+        if (_byPc.TryGetValue(pc.Id, out var s)) EndSession(s, aborted, runScript);
+    }
+
+    void EndSession(ConversationSession s, bool aborted, bool runScript = true)
+    {
+        if (_byPc.GetValueOrDefault(s.Key) != s) return;
+        _byPc.Remove(s.Key);
         foreach (var id in s.Looping)
             if (_world.Get(id) is { IsDestroyed: false } o) _world.Output?.PlayAnimation(o, 0, 1, 0);
         s.Looping.Clear();
-        Commit(pc);
+        if (s.Pc is { } pc)
+        {
+            Commit(pc);
+            _world.MarkChanged(pc);
+        }
         if (!IsInConversation(s.Owner)) Commit(s.Owner);
-        _world.MarkChanged(pc);
         _world.MarkChanged(s.Owner);
         var script = aborted ? s.Dialog.AbortScript : s.Dialog.EndScript;
         if (runScript && script.Length > 0)
@@ -434,7 +578,9 @@ public sealed class ConversationService : IWorldSystem
             try { _world.Scripts?.Run(script, s.Owner.Id, Context(s)); }
             finally { _ending.Remove(s); }
         }
-        Show?.Invoke(pc, new DialogView(s.Owner.Id, s.Owner.Id, "", "", Array.Empty<(int, string)>(), true, ""));
+        // A conversation with no player in it has no window to close for anyone.
+        if (!s.NoPlayer && s.Pc is { } viewer)
+            Show?.Invoke(viewer, new DialogView(s.Owner.Id, s.Owner.Id, "", "", Array.Empty<(int, string)>(), true, ""));
     }
 
     public void Pause(Creature pc, bool paused)
@@ -444,7 +590,12 @@ public sealed class ConversationService : IWorldSystem
 
     EventContext Context(ConversationSession s, Dictionary<string, string>? parameters = null)
     {
-        var ctx = new EventContext().Set("PCSpeaker", s.Pc.Id).Set("Speaker", s.Pc.Id);
+        // A conversation with no player in it has no PC speaker (GetPCSpeaker is invalid on the original, convoself
+        // and convosign); its scripts read the dialog's owner as the last speaker when the owner is a creature — a
+        // placeable's or door's own conversation has no last speaker at all (convosign: last empty).
+        var ctx = !s.NoPlayer ? new EventContext().Set("PCSpeaker", s.Pc!.Id).Set("Speaker", s.Pc!.Id)
+            : s.Owner is Creature ? new EventContext().Set("Speaker", s.Owner.Id)
+            : new EventContext();
         if (parameters != null) foreach (var kv in parameters) ctx.Set("param:" + kv.Key, kv.Value);
         return ctx;
     }
@@ -489,28 +640,43 @@ public sealed class ConversationService : IWorldSystem
     void UpdateJournal(ConversationSession s, DialogNode n)
     {
         // A companion a player drives talks for her: the journal is her own character's.
-        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && Players.FamiliarPossession.Own(s.Pc) is { IsPC: true } own)
+        if (n.Quest.Length > 0 && n.QuestEntry >= 0 && s.Pc is { } jpc && Players.FamiliarPossession.Own(jpc) is { IsPC: true } own)
             _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, own, true, false, false);
+    }
+
+    /// <summary>
+    /// The speaker of a line: the owner, or the creature in the owner's area whose tag the entry's Speaker names.
+    /// Only a creature can take a line: a waypoint or trigger can share its tag (the Host Tower's waypoint
+    /// 2Q6K_MORAG sits beside Morag, loaded before her), and taking that waypoint showed the cutscene lines as
+    /// "Waypoint" in the chat. Measured on the original (visual scene convospeaker): with a waypoint and a
+    /// creature sharing a tag, the entry's Speaker tag names the creature. The owner itself wins its own tag.
+    /// </summary>
+    GameObject LineSpeaker(ConversationSession s, DialogNode entry)
+    {
+        if (entry.Speaker.Length == 0) return s.Owner;
+        if (s.Owner is Creature && string.Equals(s.Owner.Tag, entry.Speaker, StringComparison.OrdinalIgnoreCase)) return s.Owner;
+        foreach (var o in _world.ByTag(entry.Speaker))
+            if (o is Creature && o.Area == s.Owner.Area) return o;
+        return s.Owner;
     }
 
     /// <param name="open">Set for a first line not yet known to have an answer: run when one passes; with none the
     /// line is a one-liner.</param>
     void ShowEntry(ConversationSession s, int index, Action? open = null)
     {
-        if (index < 0 || index >= s.Dialog.Entries.Count) { End(s.Pc, aborted: false); return; }
+        if (index < 0 || index >= s.Dialog.Entries.Count) { EndSession(s, aborted: false); return; }
         // The links that led here: the starting list, or the chosen reply's.
         int parentType = s.Entry < 0 ? 0 : 1;
         var parentLinks = s.Entry >= 0 && s.Node is { Type: 2, Id: >= 0 } chosen && chosen.Id < s.Dialog.Replies.Count ? s.Dialog.Replies[chosen.Id].Links : s.Dialog.Starts;
         s.Entry = index;
         var entry = s.Dialog.Entries[index];
-        var speaker = s.Owner;
-        if (entry.Speaker.Length > 0 && _world.ByTag(entry.Speaker).FirstOrDefault(o => o.Area == s.Owner.Area) is { } tagged) speaker = tagged;
+        var speaker = LineSpeaker(s, entry);
         s.InEntryAction = true;
         s.Node = (parentType, index, LinkPosition(parentLinks, index));
         RunAction(s, entry);
         s.InEntryAction = false;
         UpdateJournal(s, entry);
-        if (!_byPc.ContainsKey(s.Pc.Id)) return;
+        if (_byPc.GetValueOrDefault(s.Key) != s) return;
         LineAnimation(s, speaker, entry.Animation);
 
         s.Offered.Clear();
@@ -522,6 +688,18 @@ public sealed class ConversationService : IWorldSystem
             s.Offered.Add(l.Index);
             var text = NodeText(s, 2, l.Index, s.Dialog.Replies[l.Index]);
             replies.Add((s.Offered.Count - 1, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
+        }
+        if (s.NoPlayer)
+        {
+            // No window: the line is spoken to the players around its speaker (bubble and chat line), then the
+            // conversation moves on by itself after the line's time: its first answer is taken, or, when the line
+            // has no answer, it ends at once (visual scene convosign: the last line "Sign line three." ends the
+            // dialog, while "Sign line one." is followed by its answer's text "Read more.").
+            var spoken = Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false);
+            if (spoken.Length > 0) _world.Speak(speaker, spoken, 0);
+            if (s.Offered.Count == 0) { EndSession(s, aborted: false); return; }
+            s.AutoAdvance = SelfLineSeconds(entry, spoken);
+            return;
         }
         if (open != null)
         {
@@ -538,17 +716,17 @@ public sealed class ConversationService : IWorldSystem
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
         // A line in a language nobody of the party understands comes out foreign (fork languages).
-        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner));
-        var said = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false));
-        if (said.Length > 0) Line?.Invoke(s.Pc, speaker, said);
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc!, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner));
+        var said = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc!, Tokens(NodeText(s, 1, index, entry), s.Pc, s.Owner, markup: false));
+        if (said.Length > 0) Line?.Invoke(s.Pc!, speaker, said);
         // A store opened by the line's own action: closed by the last-line rule, no answer chosen (rep_tail_end).
         if (s.CloseWhenShown)
         {
             s.CloseWhenShown = false;
-            End(s.Pc, aborted: !AtLastLine(s));
+            EndSession(s, aborted: !AtLastLine(s));
             return;
         }
-        Show?.Invoke(s.Pc, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
+        Show?.Invoke(s.Pc!, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
     }
 
     /// <summary>
@@ -559,19 +737,18 @@ public sealed class ConversationService : IWorldSystem
     {
         if (_byPc.GetValueOrDefault(pc.Id) is not { } s || s.Entry < 0 || s.Entry >= s.Dialog.Entries.Count) return false;
         var entry = s.Dialog.Entries[s.Entry];
-        var speaker = s.Owner;
-        if (entry.Speaker.Length > 0 && _world.ByTag(entry.Speaker).FirstOrDefault(o => o.Area == s.Owner.Area) is { } tagged) speaker = tagged;
+        var speaker = LineSpeaker(s, entry);
         var replies = new List<(int, string)>();
         for (int i = 0; i < s.Offered.Count; i++)
         {
             int index = s.Offered[i];
             if (index < 0 || index >= s.Dialog.Replies.Count) continue;
             var text = NodeText(s, 2, index, s.Dialog.Replies[index]);
-            replies.Add((i, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
+            replies.Add((i, text.Length == 0 ? "[Continue]" : Tokens(text, pc, s.Owner)));
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
-        var line = Progression.ForkSpeech.DialogLine(_world, speaker, s.Pc, Tokens(NodeText(s, 1, s.Entry, entry), s.Pc, s.Owner));
-        Show?.Invoke(s.Pc, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
+        var line = Progression.ForkSpeech.DialogLine(_world, speaker, pc, Tokens(NodeText(s, 1, s.Entry, entry), pc, s.Owner));
+        Show?.Invoke(pc, new DialogView(s.Owner.Id, speaker.Id, speaker.Name.Resolve(_world.Resources.Talk), line, replies, false, Voice(entry)));
         return true;
     }
 
@@ -581,10 +758,11 @@ public sealed class ConversationService : IWorldSystem
     /// <summary>
     /// Replaces the original's text tokens (<see cref="OpenWinter.Content.TextTokens"/>) for <paramref name="pc"/>, with
     /// CUSTOMnnn from SetCustomToken. <paramref name="markup"/> false drops the action/check/highlight markup, for text
-    /// with no conversation styling such as the journal.
+    /// with no conversation styling such as the journal. With no player in the conversation (<paramref name="pc"/> null)
+    /// the text is left as it is: the original reads no player's tokens there (not measured beyond that).
     /// </summary>
-    public string Tokens(string text, Creature pc, GameObject owner, bool markup = true) =>
-        text.IndexOf('<') < 0 ? text : OpenWinter.Content.TextTokens.Replace(text, new PcTokens(this, pc), markup);
+    public string Tokens(string text, Creature? pc, GameObject owner, bool markup = true) =>
+        text.IndexOf('<') < 0 || pc == null ? text : OpenWinter.Content.TextTokens.Replace(text, new PcTokens(this, pc), markup);
 
     /// <summary>What the tokens read about a player.</summary>
     sealed class PcTokens(ConversationService service, Creature pc) : OpenWinter.Content.ITokenSubject

@@ -1,0 +1,13 @@
+{
+  "starts": [0],
+  "entries": [
+    { "text": "First line.", "script": "cs_e0", "replies": [0] },
+    { "text": "Second line.", "script": "cs_e0", "replies": [1] },
+    { "text": "Third line.", "script": "cs_e0", "replies": [2] },
+    { "text": "Fourth line.", "script": "cs_e0" } ] ,
+  "replies": [
+    { "text": "", "entries": [1] },
+    { "text": "", "entries": [2] },
+    { "text": "", "entries": [3] }
+  ]
+}

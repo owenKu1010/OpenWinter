@@ -1,0 +1,5 @@
+{
+  "template": "nw_bandit001",
+  "fields": { "Conversation": "cs_spk", "Tag": "2Q6K_MORAG" },
+  "scripts": { "ScriptDialogue": "cs_conv" }
+}

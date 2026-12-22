@@ -1,0 +1,16 @@
+{
+  "seconds": 18,
+  "tile": 4,
+  "size": 8,
+  "factions": "Prelude",
+  "templates": {
+    "cs_sign": { "from": "plc_chair", "type": "utp", "set": { "Conversation": "cs_talk", "OnUsed": "cs_signuse", "OnDialog": "cs_signdlg" } }
+  },
+  "instances": [
+    { "type": "utc", "from": "cs_npc", "x": 10, "y": 10, "facing": 0, "set": { "Tag": "SELFN" } },
+    { "type": "utc", "from": "cs_npc", "x": 14, "y": 10, "facing": 0, "set": { "Tag": "SELFNAMED" } },
+    { "type": "utc", "from": "cs_npc", "x": 18, "y": 10, "facing": 0, "set": { "Tag": "TARGET" } },
+    { "type": "utc", "from": "cs_talker", "x": 18, "y": 13, "facing": 0, "set": { "Tag": "TALKER" } },
+    { "type": "utp", "from": "cs_sign", "x": 10, "y": 14, "facing": 0, "set": { "Tag": "SIGN" } }
+  ]
+}

@@ -1,0 +1,1 @@
+{"seconds": 30, "tile": 4, "size": 8, "factions": "Prelude", "instances": [{"type": "utc", "from": "ct_npc", "x": 10, "y": 10, "facing": 0, "set": {"Tag": "TIMER"}}]}

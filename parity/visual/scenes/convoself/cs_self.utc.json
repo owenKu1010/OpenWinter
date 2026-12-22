@@ -1,0 +1,5 @@
+{
+  "template": "nw_bandit001",
+  "fields": { "Conversation": "cs_talk" },
+  "scripts": { "ScriptDialogue": "cs_self_conv" }
+}

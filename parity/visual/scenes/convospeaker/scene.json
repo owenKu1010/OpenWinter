@@ -1,0 +1,5 @@
+{
+  "source": { "module": "Chapter2E", "area": "map_m2qk02" },
+  "pc": [43.7, 21.2, 0], "facing": 0,
+  "seconds": 30, "gui": true, "chatLog": true
+}

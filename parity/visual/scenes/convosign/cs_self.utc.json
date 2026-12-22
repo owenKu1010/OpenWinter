@@ -1,0 +1,5 @@
+{
+  "template": "nw_bandit001",
+  "fields": { "Conversation": "spk_dlg" },
+  "scripts": { "ScriptDialogue": "spk_conv" }
+}
