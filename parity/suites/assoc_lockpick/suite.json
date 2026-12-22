@@ -1,0 +1,40 @@
+{
+  "seconds": 14,
+  "tile": 4,
+  "size": 10,
+  "templates": {
+    "p_chest": {
+      "from": "plc_chest1",
+      "type": "utp",
+      "set": {
+        "Tag": "P_CHEST",
+        "OnDeath": "",
+        "OnUsed": "",
+        "OnOpen": "",
+        "OnClosed": "",
+        "OnLock": "",
+        "OnUnlock": "",
+        "OnFailToOpen": ""
+      }
+    },
+    "p_door": {
+      "from": "nw_door_metal",
+      "type": "utd",
+      "set": {
+        "Tag": "P_DOOR",
+        "OnOpen": "",
+        "OnClosed": "",
+        "OnFailToOpen": "",
+        "OnLock": "",
+        "OnUnlock": ""
+      }
+    }
+  },
+  "instances": [
+    {"type": "utd", "from": "p_door", "x": 10, "y": 6, "facing": 90, "set": {"Tag": "A_DOOR", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 50}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 10, "facing": 0, "set": {"Tag": "B_CHEST", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 50}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 14, "facing": 0, "set": {"Tag": "C_CHEST", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 50}},
+    {"type": "utp", "from": "p_chest", "x": 10, "y": 18, "facing": 0, "set": {"Tag": "D_CHEST", "Locked": 1, "Lockable": 1, "KeyRequired": 0, "OpenLockDC": 2}},
+    {"type": "utd", "from": "p_door", "x": 10, "y": 22, "facing": 90, "set": {"Tag": "E_DOOR"}}
+  ]
+}

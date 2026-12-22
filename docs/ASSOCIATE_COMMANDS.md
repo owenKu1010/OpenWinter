@@ -59,6 +59,18 @@ Master), queues `ActionForceFollowObject`, runs `DetermineCombatRound` / `Henchm
 search and casting, opens the inventory, and fires the henchman. Unsummon and release numbers are not handled there,
 which is why the engine does that work itself.
 
+### Automatic shouts (no order from the player)
+
+Besides the player's orders the engine shouts `<ASSOCIATE_COMMAND_*>` values to associates on its own through
+`AssociateService.Shout`: every associate of the creature that called `SetAssociateListenPatterns` gets its
+OnConversation with GetListenPatternNumber() = the command and GetLastSpeaker() = the master; GetLastAssociateCommand
+is left alone. Measured by `parity/suites/assoc_lockpick`: when the master fails to open something locked (clicking it,
+`ActionOpenDoor` / `ActionInteractObject`, or a failed `ActionUseSkill(SKILL_OPEN_LOCK)`), the original shouts
+`ASSOCIATE_COMMAND_MASTERFAILEDLOCKPICK` (-6) and the stock henchman with `NW_ASC_RETRY_OPEN_LOCKS` (0x200, the
+"open locks" option) comes to pick it with `bkAttemptToOpenLock(GetLockedObject(master))`; picking the lock or opening
+an unlocked door shouts nothing. `DoorService.FailToOpen` and `DoorService.Unlock` send the shout, and every listening
+associate hears it as in the original (an animal companion without Open Lock may therefore go and bash the lock).
+
 ## Hostile acts on one's own associate (measured)
 
 In the original's party-PvP area (single player's default):
