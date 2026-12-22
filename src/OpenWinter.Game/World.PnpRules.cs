@@ -88,6 +88,12 @@ public enum PnpRule
     /// in part, with stand-ins, may be developed and cast. On unless left out. 72: 71 is PlayerQuickRebirth.
     /// </summary>
     EpicCompromise = 72,
+    /// <summary>
+    /// Invisibility and Improved Invisibility by the book (<see cref="Rules.ForkInvisibility"/>): invisibility gives 50%
+    /// concealment, improved invisibility lasts one round a level and does not end when the creature attacks. On unless
+    /// left out; left out (or under the classic rules) they are the original NWN spells. 73: the tenth number in OW_PNP_OFF3.
+    /// </summary>
+    Invisibility = 73,
 }
 
 public sealed partial class World
