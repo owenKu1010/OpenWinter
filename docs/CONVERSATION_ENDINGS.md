@@ -32,6 +32,16 @@ this:
   being cleared (`convobusy2`).
 - While the end or abort script runs, IsInConversation still returns TRUE for both the player and the talker (every
   end and abort reading of `convoend` and `convobusy`).
+- **Fork departure (a click on the talker):** a player asking the creature it is already talking to runs that
+  creature's OnConversation again — stock `nw_c2_default4` clears and calls `BeginConversation` — and the new
+  conversation replaces the open one: at a line that leads on the abort script runs, at the last line the end
+  script; the original does this for the dialog action a click queues (`ActionStartConversation`; driven that way
+  with the scripted probe, not yet with the real mouse on the original). OpenWinter keeps the open conversation
+  when the player clicks the talker instead: `InteractAction` skips the creature branch when
+  `ConversationService.SessionOf(pc)?.Owner == npc`. The module that prompted it is Orc Lair `m3q4ga`: freeing the
+  half-orc lets his heartbeat walk him over and open the dialog, and an accidental click on him while he walks or
+  talks restarted it and sent him away (`nw_c2_wogarexit` sets `NW_G_M3Q04TALKWOGAR=99` and Escapes the area, and
+  the first line replayed). A script's own `ActionStartConversation` toward the talker still restarts, as above.
 
 ## Cutscene mode
 
@@ -121,6 +131,7 @@ For the classic window's look (portraits, colours, the right-click menu and the 
   `BeginConversation` from a placeable and private conversations. The ending rules come from an NPC talking to the
   player.
 - The busy rule from the real mouse: the clicks were driven by the player's scripted ActionStartConversation, the same
-  dialog action a click queues. A dead player asked by a creature. Whether a potion or other item use ends an open
-  conversation (OpenWinter only stops it for spells cast).
+  dialog action a click queues. The same holds for re-asking the talker one is already talking to (the original
+  restarts it there; OpenWinter's click path keeps it, a deliberate departure). A dead player asked by a creature.
+  Whether a potion or other item use ends an open conversation (OpenWinter only stops it for spells cast).
 - What other players nearby see of a non-private conversation.

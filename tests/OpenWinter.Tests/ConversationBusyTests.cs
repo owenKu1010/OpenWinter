@@ -172,6 +172,35 @@ public sealed class ConversationBusyTests
     }
 
     [DataFact]
+    public void ClickingTheCreatureAlreadyTalkingToThePlayerKeepsThatConversation()
+    {
+        // Orc Lair (m3q4ga): the freed half-orc walks over and his heartbeat's ActionStartConversation opens the
+        // dialog; clicking him while it is open ran the stock nw_c2_default4 again (ClearAllActions +
+        // BeginConversation), starting a new conversation over the old one: the abort script ran (their exit
+        // script sets NW_G_M3Q04TALKWOGAR=99 and leaves the area) and the first line was shown twice.
+        var f = new Fixture();
+        f.Ask(f.Pc, f.Npc);
+        var open = f.Convo.SessionOf(f.Pc);
+        Assert.NotNull(open);
+        Assert.Equal(1, f.Npc.Locals.Ints["onconv"]);
+
+        // Clicking the talker again: no OnConversation, no abort/end script, the same conversation stays open.
+        Assert.Equal(ActionStatus.Done, new InteractAction { Target = f.Npc.Id, Talk = true, Type = 7 }.Step(f.World, f.Pc, 0.1f));
+        Assert.Equal(1, f.Npc.Locals.Ints.GetValueOrDefault("onconv"));
+        Assert.Equal(0, f.Module("aborted"));
+        Assert.Equal(0, f.Module("ended"));
+        Assert.Same(open, f.Convo.SessionOf(f.Pc));
+        Assert.True(f.Convo.IsInConversation(f.Pc));
+        Assert.Empty(f.Out.Sent);
+
+        // The conversation still works afterwards: the answer leads to the second line.
+        f.Convo.Choose(f.Pc, 0);
+        Assert.Same(open, f.Convo.SessionOf(f.Pc));
+        Assert.Equal(1, open!.Entry);
+        Assert.Equal(0, f.Module("aborted"));
+    }
+
+    [DataFact]
     public void AFirstLinesAnswerConditionsRunOnce()
     {
         var f = new Fixture();
