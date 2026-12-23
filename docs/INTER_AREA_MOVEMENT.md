@@ -48,6 +48,12 @@ in another area route through transitions; `GetCurrentAction` reads `ACTION_MOVE
 - **OnClick**: a door's or trigger's OnClick script runs for an NPC (with `GetClickingObject` = the NPC, whose
   `GetCurrentAction` reads `ACTION_INVALID` inside it) instead of the transition, again every 0.67 s while the script
   doesn't move it.
+- **A player clicks a generic (non-transition) trigger with an OnClick script** (the Source Stone's entry trigger in
+  Chapter 4): the character walks to the nearest point of the trigger's polygon outline, stops there, and only then
+  runs its OnClick script (visual scene `triggerclick2`: clicking one 6 m away stopped at x 23.00 against a polygon
+  starting at 23, and the script saw the click there). The trigger has no hover fill and Tab doesn't light it
+  (`triggerclick`); a generic trigger without a script is just walked to (its middle), and walking across a
+  trigger's polygon doesn't run its OnClick.
 - **Area events**: the old area's OnExit, then the new area's OnEnter; inside OnEnter, and for a moment after
   arriving, `GetCurrentAction` reads `ACTION_INVALID` (65535).
 - **Landing**:

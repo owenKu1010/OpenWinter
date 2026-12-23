@@ -185,6 +185,26 @@ public sealed partial class Trigger : GameObject
         return best;
     }
 
+    /// <summary>The point on the polygon's outline nearest to <paramref name="p"/> (area space, Z from p). The point a
+    /// player clicking the trigger walks to before its OnClick runs (visual scene triggerclick2).</summary>
+    public Vector3 NearestOutlinePoint(Vector3 p)
+    {
+        var q = new Vector2(p.X, p.Y);
+        Vector2 best = q;
+        float bestD = float.MaxValue;
+        for (int i = 0, j = Geometry.Count - 1; i < Geometry.Count; j = i++)
+        {
+            var a = new Vector2(Geometry[j].X, Geometry[j].Y);
+            var b = new Vector2(Geometry[i].X, Geometry[i].Y);
+            var ab = b - a;
+            float t = ab.LengthSquared() > 1e-8f ? Math.Clamp(Vector2.Dot(q - a, ab) / ab.LengthSquared(), 0, 1) : 0;
+            var c = a + ab * t;
+            float dd = Vector2.Distance(q, c);
+            if (dd < bestD) { bestD = dd; best = c; }
+        }
+        return new Vector3(best.X, best.Y, p.Z);
+    }
+
     public bool Contains(Vector3 p)
     {
         // Bounding box first: most triggers are nowhere near the creature.

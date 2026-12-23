@@ -34,6 +34,11 @@ public sealed class TransitionTriggerTests
         unlinked.LinkedTo = "TT_MISSING";
         unlinked.LinkedToFlags = 2;
         var generic = Add(Trigger.TypeGeneric, new V3(-5, 0, 0));
+        // A generic trigger with an OnClick script is clickable (the Source Stone's M4C04WordTrigger): sent, Selectable,
+        // no Transition flag, so no fill under the pointer (visual scene triggerclick).
+        var clickable = Add(Trigger.TypeGeneric, new V3(0, 5, 0));
+        clickable.Cursor = 3;
+        clickable.Scripts["OnClick"] = "tt_click";
         f.Server.Tick(1f / 30);
         var spawns = ModuleTransitionTests.Fixture.Drain(client).Where(p => (MessageType)p[0] == MessageType.Spawn)
             .Select(p => SpawnMessage.Read(new MessageReader(p))).ToList();
@@ -43,6 +48,10 @@ public sealed class TransitionTriggerTests
         Assert.Equal(ObjectFlags.Selectable | ObjectFlags.Transition, spawn.Flags);
         // One that leads nowhere can't be hovered or clicked.
         Assert.Equal((ObjectFlags)0, Assert.Single(spawns, s => s.ObjectId == unlinked.Id).Flags);
+        var click = Assert.Single(spawns, s => s.ObjectId == clickable.Id);
+        Assert.Equal(ObjectKind.Trigger, click.Kind);
+        Assert.Equal(ObjectFlags.Selectable, click.Flags);
+        Assert.Equal(3, JsonDocument.Parse(click.Extra).RootElement.GetProperty("cursor").GetInt32());
         var points = JsonDocument.Parse(spawn.Extra).RootElement.GetProperty("points").EnumerateArray()
             .Select(p => p.EnumerateArray().Select(n => n.GetSingle()).ToArray()).ToList();
         Assert.Equal(new V3(2, 1, 0.5f), new V3(points[2][0], points[2][1], points[2][2]), (a, b) => V3.Distance(a, b) < 1e-4f);

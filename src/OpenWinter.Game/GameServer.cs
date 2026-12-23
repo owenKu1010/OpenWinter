@@ -800,6 +800,19 @@ public sealed partial class GameServer : IWorldOutput
         if (target is Trigger || target is Door && !talk)
         {
             // Doors open, close or lead elsewhere; the transition rules decide.
+            if (target is Trigger trigger && trigger.TriggerType != Trigger.TypeTransition)
+            {
+                // A generic trigger: with an OnClick script, walk to its outline edge and run the script there
+                // (visual scene triggerclick2); without one the original just walks to its middle.
+                if (trigger.Script("OnClick").Length > 0)
+                {
+                    var click = new WorldObjects.TriggerClickAction { Target = trigger.Id };
+                    pc.Actions.Add(click);
+                    _commandReticles.Track(pc, click, trigger.Position);
+                }
+                else pc.Actions.Add(new MoveAction { TargetObject = trigger.Id, Run = true });
+                return;
+            }
             var approach = new MoveAction { TargetObject = target.Id, Run = true, Range = 1.8f };
             pc.Actions.Add(approach);
             _commandReticles.Track(pc, approach, target.Position);
@@ -1197,7 +1210,12 @@ public sealed partial class GameServer : IWorldOutput
     /// <summary>What clients are told about: area transition triggers among triggers (the pointer lights them up and
     /// a click takes them).</summary>
     static bool IsVisibleKind(GameObject o) => o is Creature or Placeable or Door or Item or Sound
-        or Trigger { TriggerType: Trigger.TypeTransition };
+        || o is Trigger tr && (tr.TriggerType == Trigger.TypeTransition || IsClickableTrigger(tr));
+
+    /// <summary>A generic trigger with an OnClick script: no fill under the pointer (the original neither highlights
+    /// it nor lights it with Tab), but a left click on its ground polygon runs the script (visual scene
+    /// triggerclick, where a click on one ran its OnClick while hovering and Tab showed nothing).</summary>
+    static bool IsClickableTrigger(Trigger tr) => tr.TriggerType == Trigger.TypeGeneric && tr.Script("OnClick").Length > 0;
 
     /// <summary>
     /// What a player's client isn't told about: hidden DM avatars (except to DMs and their owner), and creatures in
@@ -1444,12 +1462,15 @@ public sealed partial class GameServer : IWorldOutput
             case Trigger tr:
                 msg.Kind = ObjectKind.Trigger;
                 // Only a transition that leads somewhere lights up, takes the transition cursor and can be clicked
-                // (visual scene triggerhover: one linked to a missing tag does nothing in the original).
-                msg.Flags = WorldObjects.TransitionService.ResolveTarget(World, tr) != null ? ObjectFlags.Selectable | ObjectFlags.Transition : 0;
-                // The polygon, relative to the trigger's position.
+                // (visual scene triggerhover: one linked to a missing tag does nothing in the original). A generic
+                // trigger with an OnClick script is clickable on its polygon but draws no fill (visual scene triggerclick).
+                msg.Flags = (WorldObjects.TransitionService.ResolveTarget(World, tr) != null ? ObjectFlags.Selectable | ObjectFlags.Transition : 0)
+                    | (IsClickableTrigger(tr) ? ObjectFlags.Selectable : 0);
+                // The polygon, relative to the trigger's position, and its pointer (cursors.2da row).
                 msg.Extra = System.Text.Json.JsonSerializer.Serialize(new
                 {
                     points = tr.Geometry.Select(v => new[] { v.X - o.Position.X, v.Y - o.Position.Y, v.Z - o.Position.Z }),
+                    cursor = tr.Cursor,
                 });
                 break;
             case Sound snd:

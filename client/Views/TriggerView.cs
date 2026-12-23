@@ -38,6 +38,8 @@ public partial class TriggerView : ObjectView
                 view._flat = p.Select(v => new System.Numerics.Vector2(v[0], v[1])).ToArray();
                 view._heights = p.Select(v => v.Length > 2 ? v[2] : 0).ToArray();
             }
+            if (doc.RootElement.TryGetProperty("cursor", out var cursor) && cursor.TryGetInt32(out int c))
+                view.CursorRow = c;
         }
         view.BuildFill(walkTriangles);
         return view;
@@ -46,8 +48,11 @@ public partial class TriggerView : ObjectView
     public void SetHovered(bool hovered)
     {
         _hovered = hovered;
-        if (_fill != null) _fill.Visible = hovered;
+        if (_fill != null) _fill.Visible = hovered && (Flags & ObjectFlags.Transition) != 0;
     }
+
+    /// <summary>The trigger's pointer row in cursors.2da (the GIT Cursor field; 0 none).</summary>
+    public int CursorRow { get; private set; }
 
     public bool Hovered => _hovered;
 

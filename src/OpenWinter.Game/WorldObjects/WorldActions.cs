@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.WorldObjects;
 
@@ -187,6 +188,40 @@ public sealed class InteractAction : ApproachAction
         Pause(world, owner, target, this);
         return ActionStatus.Done;
     }
+}
+
+/// <summary>
+/// A player clicks a generic trigger with an OnClick script (the Source Stone's entry trigger): walks to the
+/// trigger's outline and only then runs its OnClick script. Measured on nwmain (visual scene triggerclick2):
+/// clicking one 6 m away walked the player to its edge (x 23.00 against the polygon's edge at 23) and the script
+/// saw the click there, with the player stopped at the edge.
+/// </summary>
+public sealed class TriggerClickAction : GameAction
+{
+    public uint Target = GameObject.InvalidId;
+    public override int ActionType => 15; // ACTION_USEOBJECT
+    MoveAction? _move;
+    bool _arrived;
+
+    public override ActionStatus Step(World world, GameObject owner, float dt)
+    {
+        if (owner is not Creature c || world.Get(Target) is not Trigger t) return ActionStatus.Failed;
+        if (t.Area != c.Area) return ActionStatus.Failed;
+        if (!_arrived)
+        {
+            var edge = t.NearestOutlinePoint(c.Position);
+            _move ??= new MoveAction { Target = edge, Run = true, Range = 0.05f, AllowBackward = true };
+            var status = _move.Step(world, owner, dt);
+            if (status == ActionStatus.InProgress) return status;
+            // Blocked or timed out: the original stands at the edge it reached and doesn't click.
+            if (Vector2.Distance(new(c.Position.X, c.Position.Y), new(edge.X, edge.Y)) > 1.2f) return ActionStatus.Failed;
+            _arrived = true;
+        }
+        world.RunEvent(t, "OnClick", new EventContext().Set("Clicking", c.Id));
+        return ActionStatus.Done;
+    }
+
+    public override void Cancel(World world, GameObject owner) => _move?.Cancel(world, owner);
 }
 
 /// <summary>Walks to a door or trigger and takes its area transition.</summary>

@@ -285,7 +285,9 @@ public sealed class TransitionService : IWorldSystem
                 c.Actions.Add(new TransitionAction { Target = t.Id, Range = 1f });
                 break;
             case Trigger t:
-                _world.RunEvent(t, "OnClick", new EventContext().Set("Clicking", c.Id));
+                // Walk to the trigger's polygon edge and run its OnClick there (visual scene triggerclick2, where the
+                // click ran the script at the edge, not at the click).
+                if (t.Script("OnClick").Length > 0) c.Actions.Add(new TriggerClickAction { Target = t.Id });
                 break;
         }
     }
