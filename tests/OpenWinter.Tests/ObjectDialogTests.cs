@@ -124,6 +124,29 @@ public sealed class ObjectDialogTests
         Assert.Equal(1, plc.Locals.Ints["count"]);
     }
 
+    [DataFact]
+    public void UsingAPlaceableWithAConversationRunsOnUsedAndNeverItsDialog()
+    {
+        var f = new Fixture();
+        // Stock lever shape: OnUsed opens a door and says nothing, while the template still names a
+        // Conversation (a strength-check dialog whose check is commented out). Using it must not speak it.
+        var plc = (Placeable)f.Target("PLC"); plc.Useable = true;
+        f.Script("lever", "void main(){SetLocalInt(OBJECT_SELF,\"used\",1);}");
+        plc.Scripts["OnUsed"] = "lever";
+        new InteractAction { Target = plc.Id }.Step(f.World, f.Pc, 0.1f);
+        Assert.Equal(1, plc.Locals.Ints["used"]);
+        Assert.Equal(0, plc.Locals.Ints.GetValueOrDefault("count"));   // no OnDialog hook either
+        Assert.False(f.Conversations.IsInConversation(f.Pc));
+        Assert.Null(f.Conversations.SessionOf(f.Pc));
+
+        // Without any OnUsed script the use still leaves the Conversation closed (measured on nwmain).
+        plc.Scripts["OnUsed"] = "";
+        new InteractAction { Target = plc.Id }.Step(f.World, f.Pc, 0.1f);
+        f.World.Step(0.2f);
+        Assert.False(f.Conversations.IsInConversation(f.Pc));
+        Assert.Null(f.Conversations.SessionOf(f.Pc));
+    }
+
     /// <summary>
     /// The engine keeps who last used a placeable on the placeable: its conversation's scripts read GetLastUsedBy()
     /// long after the use (Swordflight's chapter start: "begin the module" jumps GetLastUsedBy()).

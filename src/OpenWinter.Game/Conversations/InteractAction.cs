@@ -6,8 +6,8 @@ namespace OpenWinter.Game.Conversations;
 /// <summary>
 /// What clicking an object does once the player has walked up to it:
 /// creatures get their OnConversation event (whose default script calls
-/// BeginConversation), placeables with a dialogue start it, other placeables
-/// get OnUsed.
+/// BeginConversation); a talk request on a door or placeable runs its OnDialog
+/// hook; another placeable gets OnUsed, never its Conversation.
 /// </summary>
 public sealed class InteractAction : GameAction
 {
@@ -66,9 +66,7 @@ public sealed class InteractAction : GameAction
                 break;
             case Placeable p:
                 p.LastUsedBy = pc.Id;
-                var dlg = p.Template.GetString("Conversation");
-                if (dlg.Length > 0 && Talk) convo.Start(p, pc, dlg);
-                else if (p.Useable && !Rules.ForkOutOfTime.IsOut(p))
+                if (p.Useable && !Rules.ForkOutOfTime.IsOut(p))
                 {
                     // A portal or planar merchant set by locals alone (request 266): as DoorService.Use does for a
                     // scripted ActionUseObject, which doesn't come through here.
@@ -76,7 +74,9 @@ public sealed class InteractAction : GameAction
                     WorldObjects.ForkFurniture.Use(world, p, pc);   // rest, craft, light by locals (request 395)
                     WorldObjects.ForkSeats.Use(world, p, pc);   // a seat set by OW_SIT (request 394)
                     world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", pc.Id));
-                    if (dlg.Length > 0 && !convo.IsInConversation(pc)) convo.Start(p, pc, dlg);
+                    // The placeable's Conversation field is not started by a use: the original (nwmain, real
+                    // mouse click) starts a placeable's dialog only when a script asks for it. Stock levers keep
+                    // a Conversation left over from a disabled strength check, and open their door without a word.
                 }
                 break;
             case Door d:
