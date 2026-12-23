@@ -1,0 +1,62 @@
+{
+  "seconds": 36,
+  "tile": 4,
+  "size": 4,
+  "templates": {
+    "dm_fighter": {
+      "from": "nw_bandit001",
+      "type": "utc",
+      "set": {
+        "ScriptSpawn": "",
+        "ScriptHeartbeat": "",
+        "ScriptUserDefine": "",
+        "ScriptDeath": "",
+        "ScriptOnNotice": "",
+        "ScriptAttacked": "",
+        "ScriptDamaged": "",
+        "ScriptDialogue": "",
+        "ScriptDisturbed": "",
+        "ScriptEndRound": "",
+        "ScriptOnBlocked": "",
+        "ScriptRested": "",
+        "ScriptSpellAt": "",
+        "Tag": "DM_FIGHTER"
+      }
+    },
+    "dm_archer": {
+      "from": "nw_bandit002",
+      "type": "utc",
+      "set": {
+        "ScriptSpawn": "",
+        "ScriptHeartbeat": "",
+        "ScriptUserDefine": "",
+        "ScriptDeath": "",
+        "ScriptOnNotice": "",
+        "ScriptAttacked": "",
+        "ScriptDamaged": "",
+        "ScriptDialogue": "",
+        "ScriptDisturbed": "",
+        "ScriptEndRound": "",
+        "ScriptOnBlocked": "",
+        "ScriptRested": "",
+        "ScriptSpellAt": "",
+        "Tag": "DM_ARCHER"
+      }
+    },
+    "dm_door": {
+      "from": "nw_door_normal",
+      "type": "utd",
+      "set": {
+        "OnHeartbeat": "",
+        "OnOpen": "",
+        "OnClosed": "",
+        "Tag": "DM_DOOR"
+      }
+    }
+  },
+  "instances": [
+    { "type": "utd", "from": "dm_door", "x": 10, "y": 10, "facing": 0, "set": { "Tag": "D_CLOSED" } },
+    { "type": "utd", "from": "dm_door", "x": 30, "y": 10, "facing": 0, "set": { "Tag": "D_LATE" } },
+    { "type": "utd", "from": "dm_door", "x": 34, "y": 10, "facing": 0, "set": { "Tag": "D_ARCH" } }
+  ]
+}

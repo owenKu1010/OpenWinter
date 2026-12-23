@@ -218,6 +218,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public MoveAction? Approach;
         /// <summary>The round a player was last told its reach weapon can't strike so close.</summary>
         public double ReachToldRound = -2;
+        /// <summary>The time a tabletop shooter was last told a wall or a shut door hides its target (request 574).</summary>
+        public double LineToldAt = -100;
         /// <summary>The shooter that has to be loaded again before its next shot (fork_weaponuse Reload), and the round a full-round loading took.</summary>
         public uint Unloaded = GameObject.InvalidId;
         public double ReloadRound = -2;
@@ -307,7 +309,9 @@ public sealed partial class CombatSystem : IWorldSystem
         s.DefenceStart = -1;
         // The first round starts when the attacker is in reach (Step), not at the order: on nwserver the round clock
         // of an attacker that walks up starts at its arrival (ai_queries "act").
-        EnterCombat(attacker, target);
+        // A target behind a wall or a shut door does not (re)enter combat on every tick: the order's own hostility
+        // runs out while the way is blocked (nwserver door_melee A/D: GetIsInCombat back to 0 within a round).
+        if (!BlockedLine(attacker, target)) EnterCombat(attacker, target);
     }
 
     /// <summary>Puts a creature in combat (a player sees her initiative roll) if it isn't already.</summary>
@@ -707,6 +711,30 @@ public sealed partial class CombatSystem : IWorldSystem
             // While it has an attack order the idle six seconds are held (DefenderRound).
             s.DefenceStart = now;
             if (now < s.SpellRoundEnd) continue;
+            // A wall or a shut door between the attacker and its target: no round starts or continues, no closing in
+            // (nwserver door_melee: an attacker ordered at a target behind a closed door makes no swing, reports no
+            // GetAttackTarget and is not in combat; the pair fighting in the open stop swinging the tick the door
+            // shuts and swing on when it opens again). The attack order stays in the queue. A tabletop shooter whose
+            // line is blocked hears why (request 574), except one whose shot ignores the wall (request 781).
+            if (BlockedLine(c, target))
+            {
+                // Request 574: a tabletop shooter whose line is blocked is told so (once a round).
+                if (ForkClassRules.Pnp(_world) && RangedShot(c) && target is Creature && now - s.LineToldAt >= RoundSeconds)
+                {
+                    ForkManeuvers.Tell(_world, c, "There is no line of sight to the target.");
+                    s.LineToldAt = now;
+                }
+                if (s.Approach != null) { s.Approach.Cancel(_world, c); s.Approach = null; }
+                s.RoundStart = -1;
+                // The order never landed a blow: hostility runs out as it does for a target that is gone
+                // (nwserver door_melee A: GetIsInCombat 0 about 8 s after the order).
+                if (c.InCombat && now - s.LastHostile >= HostilitySeconds && now >= s.ScriptHostilityUntil)
+                {
+                    if (_engaged.Contains(c.Id)) s.LastHostile = now;
+                    else LeaveCombat(c);
+                }
+                continue;
+            }
             if (!driven && s.RoundStart >= 0 && now - s.RoundStart >= s.RoundLength)
             {
                 DropScriptedModes(c);
@@ -934,10 +962,46 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         var s = State(c);
         if (_world.Get(s.Target) is not { } t) return GameObject.InvalidId;
+        if (BlockedLine(c, t)) return GameObject.InvalidId;
         if (CreatureRules.MovementSpeedFactor(_world, c) > 0) return s.Target;
         var main = Creature?.Weapons(c).Main;
         bool ranged = main != null && (Creature?.Stats(main).Ranged ?? false);
         return Distance2(c, t) <= (ranged ? RangedReachOf(c, main) : MeleeReach(c, t)) ? s.Target : GameObject.InvalidId;
+    }
+
+    /// <summary>
+    /// Whether the straight line between an attacker and its target is physically clear: a wall or a shut door
+    /// blocks it. Measured on nwserver (parity suite door_melee): an attacker ordered at a creature behind a shut
+    /// door makes no swing and reports no GetAttackTarget until the door opens; an invisible target is still
+    /// attacked, since invisibility is not a physical obstruction.
+    /// </summary>
+    public static bool ClearLineTo(World world, Creature c, GameObject target) =>
+        c.Area != null && c.Area == target.Area && Society.LineOfSight.Between(world, c, target);
+
+    /// <summary>
+    /// Whether a wall or a shut door stops this attacker's attacks at the target: the physical line is blocked, and the
+    /// shot is not one that ignores walls (request 243/781: a tabletop living arrow flies through them).
+    /// </summary>
+    static bool BlockedLine(World world, CombatSystem combat, Creature c, GameObject target) =>
+        !ClearLineTo(world, c, target) && !(ForkClassRules.Pnp(world) && combat.RangedShotIgnoresWalls(c));
+
+    /// <summary>
+    /// Whether a wall or a shut door stops this attacker's attacks at the target: the physical line is blocked, and the
+    /// shot (if any) is not one that ignores walls (request 243/781: a tabletop living arrow flies through them).
+    /// </summary>
+    bool BlockedLine(Creature c, GameObject target) => BlockedLine(_world, this, c, target);
+
+    /// <summary>
+    /// Whether the creature's current weapon is a ranged one firing a living arrow (request 243/781): its shot needs no
+    /// line of sight, so a wall or a shut door does not stop it.
+    /// </summary>
+    bool RangedShotIgnoresWalls(Creature c) => RangedShot(c) && LivingArrowAt(c, Creature?.Weapons(c).Main, Creature?.AmmoFor(c, Creature!.Weapons(c).Main!));
+
+    /// <summary>Whether the creature's current main weapon is a ranged one (bow, crossbow, sling, thrown).</summary>
+    bool RangedShot(Creature c)
+    {
+        var main = Creature?.Weapons(c).Main;
+        return main != null && Creature!.Stats(main).Ranged;
     }
 
     void RunEndRound(Creature c) => _world.RunEvent(c, "ScriptEndRound", new EventContext());
@@ -974,6 +1038,9 @@ public sealed partial class CombatSystem : IWorldSystem
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
         if (OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(target, c) || ForkCannotTarget.Barred(target, c)) return;
+        // A wall or a shut door between them mid-round: the swing is skipped (nwserver door_melee B: the pair
+        // stopped swinging the tick the door shut and swung on when it opened again).
+        if (BlockedLine(c, target)) return;
         var s = State(c);
         var weapon = planned.Weapon;
         if (weapon != null && !NaturalWeapons.Is(weapon) && (weapon.IsDestroyed || !c.Equipment.Values.Contains(weapon)) && Creature is { } r)
