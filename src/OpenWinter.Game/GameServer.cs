@@ -1302,12 +1302,22 @@ public sealed partial class GameServer : IWorldOutput
             s.Send(new NotifyMessage { Kind = "mouse-cursor", Subject = o.Id, Json = System.Text.Json.JsonSerializer.Serialize(new { cursor = o.MouseCursor }) }.Write());
         if (o is Creature { HiliteColor: >= 0 } lit)
             s.Send(new NotifyMessage { Kind = "hilite-color", Subject = o.Id, Json = System.Text.Json.JsonSerializer.Serialize(new { color = lit.HiliteColor }) }.Write());
-        if (o.Effects.Count > 0)
-            foreach (var (kind, data) in World.System<Rules.EffectSystem>().LastingVisuals(o))
-            {
-                if (skipVisualId != 0 && System.Text.Json.JsonSerializer.SerializeToElement(data).GetProperty("id").GetInt64() == skipVisualId) continue;
-                s.Send(new NotifyMessage { Kind = kind, Subject = o.Id, Json = System.Text.Json.JsonSerializer.Serialize(data) }.Write());
-            }
+        SendLastingVisuals(s, o, skipVisualId);
+    }
+
+    /// <summary>
+    /// Starts for this player the lasting visual effects and beams already on the object (auras, glows, beams, a
+    /// script's cutscene invisibility). A creature that is still loading has no area yet, so the notify that applied
+    /// one to it was dropped: her entry sends them again once she is placed.
+    /// </summary>
+    void SendLastingVisuals(PlayerSession s, GameObject o, long skipVisualId = 0)
+    {
+        if (o.Effects.Count == 0) return;
+        foreach (var (kind, data) in World.System<Rules.EffectSystem>().LastingVisuals(o))
+        {
+            if (skipVisualId != 0 && System.Text.Json.JsonSerializer.SerializeToElement(data).GetProperty("id").GetInt64() == skipVisualId) continue;
+            s.Send(new NotifyMessage { Kind = kind, Subject = o.Id, Json = System.Text.Json.JsonSerializer.Serialize(data) }.Write());
+        }
     }
 
     /// <summary>The facing players see: a conversation partner's turn toward the other shows before scripts see it.</summary>

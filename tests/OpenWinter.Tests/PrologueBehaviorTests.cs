@@ -70,6 +70,34 @@ public class PrologueBehaviorTests
     }
 
     [DataFact]
+    public void LastingVisualsAppliedWhileThePlayerLoadsReachHerWhenSheIsPlaced()
+    {
+        // The prologue's cutscene starts in the same tick the player is teleported downstairs: q1a_cut1start
+        // applies VFX_DUR_CUTSCENE_INVISIBILITY to the PC while the client is still loading the area. Notify drops
+        // effects on an object without an area, and the private preview spawn goes out before the effect lands, so
+        // the player saw her own character during the whole cutscene.
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, client) = f.Join("Invisible");
+        var world = f.Server.World; var pc = session.Creature!; var area = pc.Area!;
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(world);
+        session.AreaReadyHandshake = true;
+        f.Server.EnterArea(session, area, pc.Position, pc.Facing);
+        uint token = Token(client);
+        Assert.True(session.IsAreaLoading); Assert.Null(pc.Area);
+        world.System<EffectSystem>().Apply(new Effect { Type = k.VisualEffect, Creator = session.Creature!.Id, Ints = { [0] = 355 } },
+            k.Permanent, pc, 0);
+        Assert.DoesNotContain(Drain(client), p => (MessageType)p[0] == MessageType.Notify
+            && NotifyMessage.Read(new MessageReader(p)) is var n && n.Kind == "vfx" && n.Subject == pc.Id);
+        Ready(client, token); f.Server.Tick(.01f);
+        Assert.False(session.IsAreaLoading); Assert.Same(area, pc.Area);
+        var note = Assert.Single(Drain(client), p => (MessageType)p[0] == MessageType.Notify
+            && NotifyMessage.Read(new MessageReader(p)) is var n && n.Kind == "vfx" && n.Subject == pc.Id);
+        using var data = JsonDocument.Parse(NotifyMessage.Read(new MessageReader(note)).Json);
+        Assert.Equal(355, data.RootElement.GetProperty("vfx").GetInt32());
+        Assert.Equal(-1f, data.RootElement.GetProperty("duration").GetSingle());
+    }
+
+    [DataFact]
     public void AlreadyPlacedCreatureStaysInTheWorldAndCanStillPossess()
     {
         using var f = new ModuleTransitionTests.Fixture();

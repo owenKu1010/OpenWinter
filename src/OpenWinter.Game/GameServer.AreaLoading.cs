@@ -49,6 +49,10 @@ public sealed partial class GameServer
             pc.Society.NextPerception = -1;
         }
         World.System<WorldObjects.MapExploration>().Sync(pc);
+        // 延迟进入的玩家在「等客户端 ready」期间没有区域（pc.Area == null），EffectSystem.Notify 会把他身上的
+        // 长效视觉通知（开场播片给主角的 VFX_DUR_CUTSCENE_INVISIBILITY 之类）直接丢掉；预览 spawn 又落在效果之前，
+        // 所以在这里把已经在运行的 vfx/beam 再发一次。
+        SendLastingVisuals(s, pc);
         foreach (var other in _sessions)
             if (other != s && other.Area == entry.Area) SendSpawn(other, pc);
         AnnounceArea(s, entry.Area);
