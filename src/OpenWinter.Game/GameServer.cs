@@ -1158,6 +1158,16 @@ public sealed partial class GameServer : IWorldOutput
         World.System<Players.GameTimeFeed>().Resend(s, now: false);
         World.System<Players.SpeechFeed>().Resend(s, now: false);   // the chat bar's languages (request 405)
         World.System<Players.EyeRayFeed>().Resend(s, now: false);   // the row of eyes (request 406)
+        // A creature already in its area (a loaded save, the end of a possession) never went through AddToArea, so
+        // the hooks that run there did not fire: send the script-made area state (music a heartbeat changed,
+        // weather, fog...), give her the area's default UI discovery mask and her party place now. Without the state
+        // a load plays the GIT's music over the one the scripts set.
+        if (alreadyPlaced)
+        {
+            World.System<WorldObjects.AreaStateSync>().Send(s.Creature!, area);
+            World.System<WorldObjects.UiDiscoveryDefaults>().ApplyTo(s.Creature!);
+            World.System<Society.PartyService>().Entered(s.Creature!);
+        }
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);

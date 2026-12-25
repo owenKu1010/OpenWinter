@@ -1088,6 +1088,26 @@ public sealed partial class EffectSystem : IWorldSystem
 
     // ---------------------------------------------------------------- areas of effect
 
+    /// <summary>The <c>aoe-created</c> payload for an area of effect as it stands now.</summary>
+    object CreatedNotice(AreaOfEffect aoe) => new
+    {
+        id = aoe.Id, aoe = aoe.AoeId, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
+        pos = Vec(aoe.Position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
+    };
+
+    /// <summary>
+    /// Sends one player the areas of effect in her area that she knows of (a hidden one only once she has found it).
+    /// The client drops them when it loads an area, so one made before she got there, or before a save was loaded, is
+    /// shown again by this.
+    /// </summary>
+    public void SendAreaEffects(Area area, Creature pc)
+    {
+        if (pc.IsDestroyed || pc.Area != area || _world.Output is not { } output) return;
+        foreach (var aoe in _aoes.ToList())
+            if (aoe.Area == area && !aoe.IsDestroyed && ForkHiddenAreas.Known(_world, aoe, pc))
+                output.Notify("aoe-created", area, CreatedNotice(aoe), pc);
+    }
+
     /// <summary>Creates the AoE object for an EffectAreaOfEffect (vfx_persistent.2da row in Ints[0]; script overrides in Strings: enter, heartbeat, exit).</summary>
     public AreaOfEffect? CreateAreaOfEffect(Effect e, Area area, Vector3 position, float facing, GameObject? attachedTo, double expiresAt)
     {
@@ -1136,11 +1156,7 @@ public sealed partial class EffectSystem : IWorldSystem
         }
         aoe.NextHeartbeat = _world.RuleTime + World.HeartbeatInterval;
         _aoes.Add(aoe);
-        aoe.CreatedData = new
-        {
-            id = aoe.Id, aoe = row, shape = aoe.Shape.ToString(), radius = aoe.Radius, width = aoe.Width, length = aoe.Length,
-            pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
-        };
+        aoe.CreatedData = CreatedNotice(aoe);
         ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
         ForkVisibleChange.AreaMade(_world, aoe);                // request 564 item 12: the maker changed the surroundings, for those who watch
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).

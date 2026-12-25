@@ -88,6 +88,13 @@ namespace OpenWinter.Game.Objects
         public int UiDiscoveryMask = -1;
         /// <summary>MOUSECURSOR_* override (-1 = default).</summary>
         public int MouseCursor = -1;
+        /// <summary>
+        /// DayToNight / NightToDay: how the area is lit for this player (0 night, 1 day), -1 = the area's own clock, and
+        /// the area it was set in. Sent again when she is placed in that area (a loaded save), since a client load
+        /// resets it.
+        /// </summary>
+        public int ForcedDaylight = -1;
+        public uint ForcedDaylightArea = GameObject.InvalidId;
         public int TextBubbleMode;
         public string TextBubbleText = "";
         /// <summary>Local cassowary references (Get/SetLocalCassowary).</summary>

@@ -44,7 +44,7 @@ public sealed class PartyService : IWorldSystem
     public PartyService(World world)
     {
         _world = world;
-        world.ObjectAdded += o => { if (o is Creature { IsPC: true } c) Added(c); };
+        world.ObjectAdded += o => { if (o is Creature { IsPC: true } c) Entered(c); };
         world.ObjectRemoved += o => { if (o is Creature c) Removed(c); };
     }
 
@@ -181,9 +181,11 @@ public sealed class PartyService : IWorldSystem
 
     /// <summary>
     /// A PC entered the world: a party of her own, or, with One Party Only, the party everyone else is in (the
-    /// original's server default, server.one-party-only; how a player is put into it is not measured).
+    /// original's server default, server.one-party-only; how a player is put into it is not measured). Runs from
+    /// <c>World.ObjectAdded</c> and from <see cref="GameServer.EnterArea"/> for a player already placed in her area
+    /// (a loaded game, the end of a possession), which raises no ObjectAdded.
     /// </summary>
-    void Added(Creature c)
+    public void Entered(Creature c)
     {
         int own = Ensure(c);
         if (_world.OneParty && !c.IsDMAvatar && c.Player?.FamiliarMaster == null

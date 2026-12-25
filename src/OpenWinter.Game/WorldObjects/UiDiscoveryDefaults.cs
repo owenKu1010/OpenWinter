@@ -23,11 +23,21 @@ public sealed class UiDiscoveryDefaults : IWorldSystem
     public UiDiscoveryDefaults(World world)
     {
         _world = world;
-        world.ObjectAdded += o => { if (_masks.Count > 0 && o.Area is { } a && Mask(a, o) is { } m) Apply(o, m); };
+        world.ObjectAdded += ApplyTo;
         world.ObjectRemoved += o => { if (o is Area { IsDestroyed: true } a) foreach (var k in _masks.Keys.Where(k => k.Area == a.Id).ToList()) _masks.Remove(k); };
     }
 
     public void Step(float dt) { }
+
+    /// <summary>
+    /// Gives <paramref name="o"/> the default mask of the area it is in, if one is set. Runs when an object enters an
+    /// area, and is called by <see cref="GameServer.EnterArea"/> for a player already placed in it (a loaded game, the
+    /// end of a possession), which raises no <c>World.ObjectAdded</c>.
+    /// </summary>
+    public void ApplyTo(GameObject o)
+    {
+        if (_masks.Count > 0 && o.Area is { } a && Mask(a, o) is { } m) Apply(o, m);
+    }
 
     /// <summary>The object type bit a mask applies to, or 0 for objects that take none (unusable placeables, waypoints...).</summary>
     static int TypeOf(GameObject o) => o switch

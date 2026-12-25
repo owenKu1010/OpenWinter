@@ -46,7 +46,12 @@ public sealed class AreaStateSync : IWorldSystem
             });
     }
 
-    void Send(Creature pc, Area area)
+    /// <summary>
+    /// Sends the area's script-made state to one player (music, weather, fog, sky, wind, light, grass, explored
+    /// tiles, object visual overrides). Sent when a player is placed in the area (<c>World.ObjectAdded</c>) and
+    /// by <see cref="GameServer.EnterArea"/> for a player who was already placed in it (a loaded game).
+    /// </summary>
+    public void Send(Creature pc, Area area)
     {
         if (pc.IsDestroyed || pc.Area != area || _world.Output is not { } output) return;
         if (area.Environment is { } env)
@@ -69,6 +74,9 @@ public sealed class AreaStateSync : IWorldSystem
         Rules.ForkWater.SendTo(_world, pc, area);    // raised and lowered water (request 421)
         AreaZones.SendTo(_world, pc, area);          // zones inside the area (request 430)
         AreaBounds.SendTo(_world, pc, area);         // the area's round edge (request 430 option)
+        _world.System<Rules.EffectSystem>().SendAreaEffects(area, pc);   // lasting areas of effect the client's load cleared
+        if (pc.ForcedDaylight >= 0 && pc.ForcedDaylightArea == area.Id)  // DayToNight / NightToDay, which her client resets on arrival
+            output.Notify("day-night", pc, new { night = pc.ForcedDaylight == 0, transition = 0f }, pc);
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)

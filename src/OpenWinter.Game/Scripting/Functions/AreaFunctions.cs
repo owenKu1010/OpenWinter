@@ -342,7 +342,12 @@ static class AreaFunctions
     [NwFunc("NightToDay")] static object? NightToDay(Call c) => DayNight(c, false);
     static object? DayNight(Call c, bool night)
     {
-        if (c.Obj<Creature>(0) is { HasPlayer: true } pc) c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
+        if (c.Obj<Creature>(0) is { HasPlayer: true } pc)
+        {
+            pc.ForcedDaylight = night ? 0 : 1;
+            pc.ForcedDaylightArea = pc.Area?.Id ?? GameObject.InvalidId;
+            c.World.Output?.Notify("day-night", pc, new { night, transition = c.F(1) }, pc);
+        }
         return null;
     }
 
