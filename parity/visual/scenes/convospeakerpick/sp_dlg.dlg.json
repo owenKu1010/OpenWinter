@@ -1,0 +1,47 @@
+{
+ "starts": [
+  0
+ ],
+ "entries": [
+  {
+   "text": "Hi, ask me.",
+   "replies": [
+    0,
+    1
+   ]
+  },
+  {
+   "text": "Entry: speaker tag.",
+   "speaker": "sp_t",
+   "script": "sp_ps",
+   "replies": [
+    1
+   ]
+  },
+  {
+   "text": "Entry: owner.",
+   "script": "sp_po",
+   "replies": [
+    1
+   ]
+  },
+  {
+   "text": "Bye."
+  }
+ ],
+ "replies": [
+  {
+   "text": "Ask (speaker, owner).",
+   "entries": [
+    1,
+    2
+   ]
+  },
+  {
+   "text": "Bye.",
+   "entries": [
+    3
+   ]
+  }
+ ]
+}

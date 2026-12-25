@@ -114,6 +114,18 @@ target.
 
 For the classic window's look (portraits, colours, the right-click menu and the split), see [CLASSIC_UI.md](CLASSIC_UI.md).
 
+## A line whose Speaker tag is not at hand
+
+An entry's `Speaker` field names a creature other than the owner (companion interjections, the XP1
+Riisi dialog's reply naming Xanos, Dorna and the owner in turn). Measured on nwmain (visual scene
+`convospeakerpick`): the entry is shown only while that creature is alive, in the owner's area and
+within 12.15 m of the **player** (12.2 m already skips it; the distance is to the player, not to the
+owner — a speaker 10.5 m from the owner and 9 m from the player still speaks). Otherwise the entry
+is skipped and the next one in the same list is taken; when no entry of a chosen answer is left the
+answer ends the conversation, and when every start entry is out the conversation does not start.
+`ConversationService.SpeakerRange = 12.19f`, `SpeakerPresent` / `AtHand` / `LineSpeaker`
+(`tests/OpenWinter.Tests/ConversationSpeakerTests.cs`).
+
 ## Not measured
 
 - The text of the end choice on a line with no answers.

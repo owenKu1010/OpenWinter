@@ -459,12 +459,46 @@ public sealed class ConversationService : IWorldSystem
 
     static int LinkPosition(List<DialogLink> links, int index) => Math.Max(0, links.FindIndex(l => l.Index == index));
 
+    /// <summary>How far the creature a line's Speaker tag names may be from the player for its line to be
+    /// shown (measured on nwmain, 25 Dec 2026: 12.15 m speaks, 12.2 m does not).</summary>
+    public const float SpeakerRange = 12.19f;
+
     /// <param name="type">The kind of node the links lead to: 0 a starting entry, 1 an entry, 2 a reply.</param>
     int FirstPassing(ConversationSession s, List<DialogLink> links, int type)
     {
         for (int i = 0; i < links.Count; i++)
-            if (Passes(s, links[i], type, i)) return links[i].Index;
+            if (Passes(s, links[i], type, i) && SpeakerPresent(s, links[i].Index, type)) return links[i].Index;
         return -1;
+    }
+
+    /// <summary>
+    /// An entry whose Speaker tag names a creature that is not at hand is skipped and the next entry in the same
+    /// list is taken (measured on nwmain, 25 Dec 2026, visual scene convospeakerpick): the tagged creature must
+    /// be alive, in the conversation owner's area and within <see cref="SpeakerRange"/> of the player. One that
+    /// does not exist, is dead, is in another area or stands farther off leaves its line out — the riisi dialog's
+    /// "I have a question" reply names the three henchmen in turn, and showed Xanos's line with him in another
+    /// area. The distance is to the player, not to the owner (a speaker 10.5 m from the owner and 9 m from the
+    /// player still speaks). When every start line is out the conversation does not start; when every entry of a
+    /// chosen answer is out the answer ends the conversation.
+    /// </summary>
+    GameObject LineSpeaker(ConversationSession s, DialogNode entry) =>
+        entry.Speaker.Length > 0 && AtHand(s, entry.Speaker) is { } tagged ? tagged : s.Owner;
+
+    /// <summary>The object a Speaker tag names that is at hand: in the owner's area, not a dead creature and
+    /// within <see cref="SpeakerRange"/> of the player. Tags may name placeables and doors too, not only creatures.</summary>
+    GameObject? AtHand(ConversationSession s, string tag)
+    {
+        foreach (var o in _world.ByTag(tag))
+            if (o.Area != null && o.Area == s.Owner.Area && o is not Creature { IsDead: true }
+                && System.Numerics.Vector3.Distance(o.Position, s.Pc.Position) < SpeakerRange) return o;
+        return null;
+    }
+
+    bool SpeakerPresent(ConversationSession s, int index, int type)
+    {
+        if (type == 2 || index < 0 || index >= s.Dialog.Entries.Count) return true;
+        var tag = s.Dialog.Entries[index].Speaker;
+        return tag.Length == 0 || AtHand(s, tag) != null;
     }
 
     bool Passes(ConversationSession s, DialogLink l, int type, int position)
@@ -503,8 +537,7 @@ public sealed class ConversationService : IWorldSystem
         var parentLinks = s.Entry >= 0 && s.Node is { Type: 2, Id: >= 0 } chosen && chosen.Id < s.Dialog.Replies.Count ? s.Dialog.Replies[chosen.Id].Links : s.Dialog.Starts;
         s.Entry = index;
         var entry = s.Dialog.Entries[index];
-        var speaker = s.Owner;
-        if (entry.Speaker.Length > 0 && _world.ByTag(entry.Speaker).FirstOrDefault(o => o.Area == s.Owner.Area) is { } tagged) speaker = tagged;
+        var speaker = LineSpeaker(s, entry);
         s.InEntryAction = true;
         s.Node = (parentType, index, LinkPosition(parentLinks, index));
         RunAction(s, entry);
@@ -559,8 +592,7 @@ public sealed class ConversationService : IWorldSystem
     {
         if (_byPc.GetValueOrDefault(pc.Id) is not { } s || s.Entry < 0 || s.Entry >= s.Dialog.Entries.Count) return false;
         var entry = s.Dialog.Entries[s.Entry];
-        var speaker = s.Owner;
-        if (entry.Speaker.Length > 0 && _world.ByTag(entry.Speaker).FirstOrDefault(o => o.Area == s.Owner.Area) is { } tagged) speaker = tagged;
+        var speaker = LineSpeaker(s, entry);
         var replies = new List<(int, string)>();
         for (int i = 0; i < s.Offered.Count; i++)
         {
