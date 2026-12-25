@@ -85,7 +85,11 @@ picks from it (`WeaponStances.CreatureSwing`, `CombatSystem.Animation`):
 - Crossbow walking and running: the actors were stuck with a marker from the idle phase; `xbowr` is assumed.
 - Slings: no walking arm clip was seen; none is applied.
 - Shield blocks (`shieldl`) and parries (`*parryl/r`) were never seen in ordinary defence (no Parry mode); the
-  client keeps `damages` / `dodges` / `dodgelr`. Parry mode was not tested.
+  client keeps `damages` / `dodges` / `dodgelr`. Parry mode was not tested. The reaction clips themselves were
+  measured in scene `cutpose`: a standing defender attacked by a forced-hit attacker plays `damages` /
+  `dodges` / `dodgelr` (markers in `plain_195`/`plain_200`), but a creature held in a long `PlayAnimation`
+  pose (`ANIMATION_LOOPING_DEAD_BACK` for 9999 s) keeps that pose and the client skips the reaction
+  (`CreatureAnimator.ActionHoldsFor`).
 - `closeh` / `closel` / `reach` swings were not seen at the dummies' 1.3 m; when the original uses them is unknown.
 - The ready stance alternates between the `readyr` and `readyl` clips in the original (a left slash ends in the
   `l` pose); the client holds `readyr`.

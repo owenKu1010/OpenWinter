@@ -105,6 +105,15 @@ public partial class CastTimingProbe : Node3D
             StepRebuilt(.05);
             for (int i = 0; i < 4; i++) StepRebuilt(.25);
             Check(!rebuilt.IsActionPlaying && rebuilt.CaptureAction() == null, "restored loop whose deadline passed before it started still ends");
+            // A pose a script holds for a long time (a cutscene's death animation for 9999 s) differs from an ordinary
+            // action: a hit reaction must know it would replace something that never comes back.
+            animator.PlayAction("worship", 2);
+            Check(!animator.ActionHoldsFor(2.0), "an ordinary action does not hold past its own length");
+            Check(animator.ActionHoldsFor(1.0), "an action holds for less than its remaining time");
+            animator.PlayAction("worship", 9999);
+            Check(animator.ActionHoldsFor(2.0), "a held pose outlasts a hit reaction");
+            animator.SetDead(true);
+            Check(!animator.ActionHoldsFor(2.0), "death replaces a held pose");
             GD.Print($"[cast-timing] PASS {_checks} checks");
             GetTree().Quit();
         }

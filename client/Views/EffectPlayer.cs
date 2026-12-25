@@ -437,9 +437,15 @@ public partial class EffectPlayer : Node
         }
         if (t is CreatureView tc)
         {
-            // Reactions play a beat later, when the blow lands.
+            // Reactions play a beat later, when the blow lands. A creature the server holds in a pose a script gave it
+            // (a cutscene's death animation played for thousands of seconds, a sleeping or sitting creature) keeps
+            // that pose: a reaction is a whole-body action and would replace it for good, as nothing sends it again.
             var reaction = hit ? "damages" : (Random.Shared.Next(2) == 0 ? "dodges" : "dodgelr");
-            GetTree().CreateTimer(0.35).Timeout += () => { if (IsInstanceValid(tc)) tc.PlayAnimation(new PlayAnimationMessage { ObjectId = target, Animation = reaction }); };
+            GetTree().CreateTimer(0.35).Timeout += () =>
+            {
+                if (IsInstanceValid(tc) && tc.Animator?.ActionHoldsFor(2.0) != true)
+                    tc.PlayAnimation(new PlayAnimationMessage { ObjectId = target, Animation = reaction });
+            };
         }
         // Damage numbers and hit words are drawn by the HUD (UI/Hud/CombatText).
     }

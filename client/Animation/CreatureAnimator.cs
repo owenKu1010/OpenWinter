@@ -421,6 +421,12 @@ public partial class CreatureAnimator : AnimationTree
 
     public bool IsActionPlaying => (bool)Get("parameters/action/active");
 
+    /// <summary>
+    /// Whether the running action is still due after <paramref name="seconds"/>: a pose a script holds (a cutscene's
+    /// death animation played for 9999 s) that a hit reaction must not replace.
+    /// </summary>
+    public bool ActionHoldsFor(double seconds) => _actionEnd > _clock + seconds;
+
     /// <summary>Identifies the current action so delayed timing changes cannot affect a later clip.</summary>
     public ulong ActionVersion { get; private set; }
 
