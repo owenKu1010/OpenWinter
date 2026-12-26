@@ -86,6 +86,16 @@ public class ForkRemoteViewTests
     }
 
     [DataFact]
+    public void ASensorStandsFacingTheWayTheBodyLooksAtAnyHeading()
+    {
+        var (w, area, pc) = Make();
+        var view = ForkRemoteView.Of(w);
+        pc.Facing = MathF.PI / 2;                                                  // radians: north
+        var sensor = view.Start(pc, null, new Location(area.Id, new(60, 20, 0), 90), 0)!;
+        Assert.Equal(90f, sensor.FacingDegrees, 1);
+    }
+
+    [DataFact]
     public void ASensorTakesTheViewAndManifestsTheRemotePowersOutOfTheBodysPoints()
     {
         var (w, area, pc) = Make();

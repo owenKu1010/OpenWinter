@@ -57,7 +57,7 @@ public static class ForkCohortNative
         var bytes = CampaignDatabase.Read(w, ForkCohortRecruit.Database, $"Cohort_{id}_obj", "", CampaignDatabase.TypeObject,
             v => v.Blob(), null);
         if (bytes == null) return null;
-        var where = new Location(at.Area.Id, at.Position, pc.Facing);
+        var where = new Location(at.Area.Id, at.Position, pc.FacingDegrees);
         if (ObjectSerializer.FromBytes(w, bytes, where, null) is not Creature c) return null;
         c.Tag = ForkCohortTalk.CohortTag;
         while (c.TotalLevel > Math.Max(1, level) && CreatureRules.RemoveLastLevel(w, c)) { }

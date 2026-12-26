@@ -186,7 +186,7 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         if (!_dry.TryGetValue(c.Id, out var back) || CombatVision.Helpless(c) || c.MoveDirection == System.Numerics.Vector3.Zero && !c.Actions.Any()) return;
         ActionQueues.Clear(world, c);
         c.MoveDirection = System.Numerics.Vector3.Zero;
-        world.Jump(c, new Location(c.Area!.Id, back, c.Facing), teleport: true);
+        world.Jump(c, new Location(c.Area!.Id, back, c.FacingDegrees), teleport: true);
         if (c.IsPC) world.Output?.SendMessage(c, "你无法渡过流水。");
     }
 

@@ -2073,4 +2073,22 @@ public class ForkManeuversTests
         s.Classic();
         Assert.Equal(0, ItemPropertyRules.ItemDamageImmunity(s.W, foe, 256));
     }
+
+    [DataFact]
+    public void ATailSweepWithTheDragonFacingNorthSweepsSouthNotWest()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", SpecialRows);
+        s.Pc.Feats.Add(9401);
+        s.Pc.Size = 6;
+        s.Pc.Facing = MathF.PI / 2;                                                        // radians: north, the tail is south
+        var south = s.Foe(0f, -6f);
+        Sized(s, south, 2);
+        var west = s.Foe(-6f, 0f);
+        Sized(s, west, 2);
+        s.Combat.Dice = Then(1);
+        Assert.Equal(1, s.Combat.SpecialAttack(s.Pc, "Sweep"));
+        Assert.True(south.CurrentHitPoints < 500);
+        Assert.Equal(500, west.CurrentHitPoints);
+    }
 }

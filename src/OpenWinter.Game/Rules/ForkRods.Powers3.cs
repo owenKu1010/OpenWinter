@@ -67,8 +67,8 @@ public static partial class ForkRods
             w.Output?.SendMessage(c, "The rod stays a rod."); return false;
         }
         w.Destroy(check);
-        var pos = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * 2f;
-        if (!w.Inventory.Drop(rod, new Location(area.Id, pos, c.Facing), c)) return false;
+        var pos = c.Position + new Vector3(MathF.Cos(c.Facing), MathF.Sin(c.Facing), 0) * 2f;
+        if (!w.Inventory.Drop(rod, new Location(area.Id, pos, c.FacingDegrees), c)) return false;
         rod.Locals.Ints[HolderLocal] = (int)c.Id;
         rod.Locals.Ints[SnakeAtLocal] = (int)w.Time + 6;
         foreach (var k in new[] { HolderLocal, SnakeAtLocal }) rod.Locals.Touch(k);
@@ -152,8 +152,8 @@ public static partial class ForkRods
     public static bool Fix(World w, Creature c, Item rod, float height = 1f)
     {
         if (c.Area is not { } area) return false;
-        var at = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * 0.5f + new Vector3(0, 0, height);
-        if (!w.Inventory.Drop(rod, new Location(area.Id, at, c.Facing), c)) return false;
+        var at = c.Position + new Vector3(MathF.Cos(c.Facing), MathF.Sin(c.Facing), 0) * 0.5f + new Vector3(0, 0, height);
+        if (!w.Inventory.Drop(rod, new Location(area.Id, at, c.FacingDegrees), c)) return false;
         rod.Position = at;
         rod.Locals.Ints[FixedLocal] = 1;
         rod.Locals.Touch(FixedLocal);
@@ -195,7 +195,7 @@ public static partial class ForkRods
         if (rod.Locals.Ints.TryGetValue(PushedLocal, out int last) && (int)w.Time < last + 6 && (int)w.Time >= last) { w.Output?.SendMessage(c, "The rod has been pushed this round: it moves no more."); return 0; }   // at most ten feet a round
         int roll = w.System<CombatSystem>().Dice.Roll(20) + CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr);
         if (roll < ImmovableDc) { w.Output?.SendMessage(c, $"The rod doesn't move ({roll} against {ImmovableDc})."); return 0; }
-        var way = new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0);
+        var way = new Vector3(MathF.Cos(c.Facing), MathF.Sin(c.Facing), 0);
         rod.Position += way * Push;
         rod.Locals.Ints[PushedLocal] = (int)w.Time;
         rod.Locals.Touch(PushedLocal);
@@ -258,7 +258,7 @@ public static partial class ForkRods
         int i = 0;
         foreach (var o in going)
         {
-            o.Locals.Strings[SafeFromLocal] = string.Join(",", new[] { (double)here.Id, o.Position.X, o.Position.Y, o.Position.Z, o.Facing }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            o.Locals.Strings[SafeFromLocal] = string.Join(",", new[] { (double)here.Id, o.Position.X, o.Position.Y, o.Position.Z, o.FacingDegrees }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             o.Locals.Touch(SafeFromLocal);
             o.Locals.Ints[SafeAgeLocal] = ForkAgeRules.Of(w).Info(o).Years;           // no ageing in there: the years are given back on the way out
             o.Locals.Touch(SafeAgeLocal);
@@ -266,7 +266,7 @@ public static partial class ForkRods
             var spot = centre + new Vector3((float)Math.Cos(a), (float)Math.Sin(a), 0) * (0.6f * MathF.Sqrt(i++));
             ActionQueues.Clear(w, o);
             Movement.Stop(o);
-            w.Jump(o, new Location(paradise.Id, spot, o.Facing));
+            w.Jump(o, new Location(paradise.Id, spot, o.FacingDegrees));
         }
         w.Output?.SendMessage(c, $"The rod opens a paradise for {going.Count}: {days} days.");
         ForkRodSecurity.Mark(paradise, (int)w.Clock.DayNumber);

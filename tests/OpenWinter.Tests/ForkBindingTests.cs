@@ -282,4 +282,29 @@ public class ForkBindingTests
         Assert.Equal(200, east.CurrentHitPoints);
         Assert.Contains(w.System<EffectSystem>().LastingVisuals(north), v => v.Kind == "beam");   // the line shows as a beam from the binder
     }
+
+    [DataFact]
+    public void ASpellPowerCastOnTheBinderTakesItsLocationTheWayItLooks()
+    {
+        var (f, w, pc) = Setup((Binder, 1)); using var _ = f;
+        Cha(w, pc, 10);
+        var source = new MemorySource("fork 675 spell power");
+        source.Set(ResKey.Of("fork_vestige_ab", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
+            "2DA V2.0\r\n\r\n   Vestige Label Name Kind Items Shape Dice Damage Save OnSave Feet Action Cooldown Status Rounds Spell MinLevel Sign FeatRank Desc Note\r\n"
+            + "0 Amon TestSpell Test_Spell ACT **** SPELL **** **** **** **** **** Free **** **** **** Slow **** 1 **** **** ****\r\n"
+            + "1 Amon TestLine Test_Line ACT **** LINE 2d6 Fire **** **** 10 Free **** **** **** **** **** 1 **** **** ****\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        string impact = w.Resources.TwoDA("spells").Get(ConstructMaking.SpellNamed(w, "Slow"), "ImpactScript");
+        Assert.True(impact.Length > 0);
+        var script = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(
+            "void main(){ object m = GetModule(); SetLocalFloat(m, \"facing\", GetFacingFromLocation(GetSpellTargetLocation())); }", "ow_spell_loc",
+            w.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(script != null, error);
+        w.Scripts.Register(impact, new OpenWinter.Game.Scripting.NcsProgram("ow_spell_loc", script!));
+        Bind(w, pc, 0, 20);
+        pc.Facing = MathF.PI / 2;                                                    // radians: north
+        Assert.Equal(ForkBinding.ActError.None, ForkBinding.UseAct(w, pc, "TestSpell", null));
+        Assert.Equal(90f, w.Module.Locals.Floats.GetValueOrDefault("facing"));
+    }
 }

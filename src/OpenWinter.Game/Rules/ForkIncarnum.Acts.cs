@@ -180,7 +180,7 @@ public static partial class ForkIncarnum
         {
             int spell = w.Resources.TwoDA("spells").Find("Label", t.Get(row, "Spell"));
             var on = shape == "SPELLAT" ? (GameObject)aimed! : c;
-            ForkCastAs.Cast(w, c, spell, on, new Location(c.Area?.Id ?? 0, on.Position, c.Facing), Math.Max(1, MeldshaperLevel(w, c, s.Class)), dc: dc);
+            ForkCastAs.Cast(w, c, spell, on, new Location(c.Area?.Id ?? 0, on.Position, c.FacingDegrees), Math.Max(1, MeldshaperLevel(w, c, s.Class)), dc: dc);
             Done();
             return ActError.None;
         }
@@ -197,7 +197,7 @@ public static partial class ForkIncarnum
         else
         {
             var spot = new Vector2(c.Position.X, c.Position.Y);
-            double angle = c.Facing * Math.PI / 180;
+            double angle = c.Facing;
             var way = target != null && target != c ? new Vector2(target.Position.X, target.Position.Y) - spot : Vector2.Zero;
             var dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
             foreach (var o in c.Area!.Objects.ToArray())

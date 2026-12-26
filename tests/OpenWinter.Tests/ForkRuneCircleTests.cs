@@ -79,6 +79,18 @@ public class ForkRuneCircleTests
     }
 
     [Fact]
+    public void ACircleStandsFacingTheWayItsLocationSays()
+    {
+        var (w, a) = Stage();
+        var dwarf = new Creature { Tag = "RDw", Race = 0 };
+        var races = w.Resources.TwoDA("racialtypes");
+        for (int r = 0; r < races.RowCount; r++) if (races.Get(r, "Label").Equals("Dwarf", StringComparison.OrdinalIgnoreCase)) dwarf.Race = (ushort)r;
+        w.AddToArea(dwarf, a, new Vector3(5, 5, 0), 0);
+        var circle = ForkRuneCircle.Create(w, new Location(a.Id, new Vector3(10, 10, 0), 90), "dwarfhold", dwarf)!;
+        Assert.Equal(90f, circle.FacingDegrees, 1);
+    }
+
+    [Fact]
     public void OnlyTheKindOfCreatureTheCircleNeedsMayCutIt()
     {
         var (w, a) = Stage();

@@ -89,4 +89,21 @@ public class ForkRequest672MoreTests
         c.Locals.Ints[ForkTemplateVampire.InWaterLocal] = 1;
         Assert.True(ForkTemplateVampire.InRunningWater(c));
     }
+
+    [DataFact]
+    public void AVampireThatShiesOutOfRunningWaterComesBackFacingTheWayItDid()
+    {
+        var (f, w, pc, c) = Setup(); using var __ = f;
+        ForkTemplates.ApplyStage(w, c, "vamp");
+        var system = w.System<ForkTemplateVampire>();
+        c.Facing = MathF.PI / 2;                                           // radians: north
+        var dry = c.Position;
+        system.Shy(c);                                                     // dry ground: it remembers where it stood
+        c.Position = dry + new System.Numerics.Vector3(2, 0, 0);
+        c.MoveDirection = new System.Numerics.Vector3(1, 0, 0);
+        c.Locals.Ints[ForkTemplateVampire.InWaterLocal] = 1;
+        system.Shy(c);
+        Assert.True(System.Numerics.Vector3.Distance(c.Position, dry) < 0.5f);
+        Assert.Equal(90f, c.FacingDegrees, 1);
+    }
 }

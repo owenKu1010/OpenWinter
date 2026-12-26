@@ -231,6 +231,14 @@ public class ForkMiscApi393Tests
     }
 
     [DataFact]
+    public void AGlyphStandsFacingTheWayItsLocationSays()
+    {
+        using var s = new Scene();
+        var glyph = ForkAbolethGlyph.Create(s.W, new Location(s.Pc.Area!.Id, s.Pc.Position + new System.Numerics.Vector3(6, 0, 0), 90), s.Pc, 107, 9)!;
+        Assert.Equal(90f, glyph.FacingDegrees, 1);
+    }
+
+    [DataFact]
     public void ArmourSpikesTakeTheirOwnEnchantment()
     {
         using var s = new Scene();

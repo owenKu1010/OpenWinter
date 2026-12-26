@@ -203,12 +203,14 @@ public class ForkRodTests
 
     // ---- request 397, second batch ----
 
-    static Creature Near(World w, Creature pc, float x, int rep = 0)
+    static Creature Near(World w, Creature pc, float x, int rep = 0) => At(w, pc, x, 0, rep);
+
+    static Creature At(World w, Creature pc, float dx, float dy, int rep = 0)
     {
         var c = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(c);
         c.MaxHitPoints = c.CurrentHitPoints = 60;
         CreatureRules.EnsureInit(w, c);
-        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(x, 0, 0), 0, exact: true);
+        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(dx, dy, 0), 0, exact: true);
         w.Factions.SetPersonal(c, pc, rep); w.Factions.SetPersonal(pc, c, rep);
         return c;
     }
@@ -603,14 +605,17 @@ public class ForkRodTests
         var rod = MakeRod(w, pc, "Security");
         var home = pc.Area!;
         var from = pc.Position;
+        pc.Facing = MathF.PI / 2;                                                     // radians: north
         Assert.True(ForkRods.Use(w, pc, rod));
         Assert.NotEqual(home, pc.Area);
         var paradise = pc.Area!;
+        Assert.Equal(90f, pc.FacingDegrees, 1);                                       // taken in facing the way it looked
         Assert.Equal((int)rod.Id, paradise.Locals.Ints[ForkRods.SafeRodLocal]);
         Assert.Equal((int)w.Clock.DayNumber + 200, paradise.Locals.Ints[ForkRods.SafeUntilLocal]);   // alone: 200 days
         Assert.True(ForkRods.Use(w, pc, rod));                                       // used again inside: everyone goes back
         Assert.Equal(home, pc.Area);
         Assert.True(System.Numerics.Vector3.Distance(from, pc.Position) < 0.5f);
+        Assert.Equal(90f, pc.FacingDegrees, 1);                                       // and faces the way it did before
         Assert.False(ForkRods.Use(w, pc, rod));                                      // once a week
         Assert.Equal((int)w.Clock.DayNumber + 7, rod.Locals.Ints[ForkRods.WeekLocal]);
         rod.Locals.Ints[ForkRods.WeekLocal] = (int)w.Clock.DayNumber;               // seven days on
@@ -969,5 +974,79 @@ public class ForkRodTests
 
         // the summons (a rhino, an elephant or a rat) are the module's creatures: with none, nothing answers
         Assert.True(ForkRods.Wonder(w, pc, rod, null, 35));
+    }
+
+    [DataFact]
+    public void ARodLandsAheadAndFacesTheWayTheHolderLooksAtAnyHeading()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        pc.Facing = MathF.PI / 2;                                          // radians: north
+        var from = pc.Position;
+
+        var alertRod = MakeRod(w, pc, "Alertness");
+        Assert.True(ForkRods.Plant(w, pc, alertRod, ForkRods.PlantWarning));
+        Assert.Equal(from.X, alertRod.Position.X, 2);
+        Assert.Equal(from.Y + ForkRods.AnimateReach, alertRod.Position.Y, 2);
+        Assert.Equal(90f, alertRod.FacingDegrees, 1);
+
+        WithSnake(w, "nw_goblina");
+        var python = MakeRod(w, pc, "Python");
+        pc.GoodEvil = 90;
+        Assert.True(ForkRods.Python(w, pc, python));
+        Assert.Equal(from.X, python.Position.X, 2);
+        Assert.Equal(from.Y + 2f, python.Position.Y, 2);
+        Assert.Equal(90f, python.FacingDegrees, 1);
+    }
+
+    [DataFact]
+    public void AnImmovableRodIsSetDownAheadAndPushedTheWayTheHolderLooksAtAnyHeading()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Immovable");
+        pc.Facing = MathF.PI / 2;                                          // radians: north
+        var from = pc.Position;
+        Assert.True(ForkRods.Fix(w, pc, rod, 0f));
+        Assert.Equal(from.X, rod.Position.X, 2);
+        Assert.Equal(from.Y + 0.5f, rod.Position.Y, 2);
+        Assert.Equal(90f, rod.FacingDegrees, 1);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);
+        pc.Abilities[NwRules.AbilityStr] = 40;                             // 20 + 15 = 35 against DC 30
+        Assert.Equal(1, ForkRods.PushFixed(w, pc, rod.Id));
+        Assert.Equal(from.X, rod.Position.X, 2);
+        Assert.Equal(from.Y + 0.5f + ForkRods.Push, rod.Position.Y, 2);
+    }
+
+    [DataFact]
+    public void AThunderclapWithNoTargetOpensTheWayTheHolderLooksAtAnyHeading()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "ThunderLightning");
+        pc.Facing = MathF.PI / 2;                                          // radians: north
+        var north = At(w, pc, 0, 4);
+        var east = At(w, pc, 4, 0);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        Assert.True(ForkRods.Thunder(w, pc, rod, 2, null));
+        Assert.True(north.CurrentHitPoints < 60);
+        Assert.Equal(60, east.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void TheWonderRodsBlindPatternAndGemsGoTheWayTheHolderLooksAtAnyHeading()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        pc.Facing = MathF.PI / 2;                                          // radians: north
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        var north = At(w, pc, 0, 8);
+        var east = At(w, pc, 8, 0);
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 93));                // the 40 x 30 foot pattern, 6 rounds
+        var blind = EffectConstants.Of(w)["EFFECT_TYPE_BLINDNESS"];
+        Assert.Contains(north.Effects, e => e.Type == blind);
+        Assert.DoesNotContain(east.Effects, e => e.Type == blind);
+
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 89));                // 5d4 gems fly 30 feet the way she looks
+        var coins = w.AllObjects.OfType<Item>().Where(i => i.BaseItem == OpenWinter.Game.Inventory.ItemRules.BaseItemGold && i.Area != null).OrderByDescending(i => i.Id).First();
+        Assert.Equal(pc.Position.X, coins.Position.X, 1);
+        Assert.Equal(pc.Position.Y + 9.15f, coins.Position.Y, 1);
     }
 }

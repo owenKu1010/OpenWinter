@@ -91,7 +91,7 @@ public sealed class ForkRuneCircle : IWorldSystem
         p.Locals.Ints[RadiusLocal] = feet;
         if (maker != null) p.Locals.Ints[MakerLocal] = unchecked((int)maker.Id);
         w.Register(p);
-        w.AddToArea(p, area, at.Position, at.FacingDegrees, exact: true, enterEvent: false);
+        w.AddToArea(p, area, at.Position, GameObject.BearingFor(at.FacingDegrees * MathF.PI / 180f), exact: true, enterEvent: false);
         return p;
     }
 

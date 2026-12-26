@@ -86,4 +86,22 @@ public class ForkDetectConeTests
         Assert.Equal(20, lava.Tick(s.Pc));                                // immersed: 20d6
         Assert.Equal(10, s.Pc.Locals.Ints[ForkLava.AfterDiceLocal]);
     }
+
+    [DataFact]
+    public void ABegunConeLooksTheWayTheCasterFacesAtAnyHeading()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var cone = s.W.System<ForkDetectCone>();
+        s.Pc.Facing = MathF.PI / 2;                            // radians: north
+        var north = s.Spawn(0, 4);
+        var east = s.Spawn(4, 0);
+        Assert.True(cone.Begin(s.Pc, "Life", 1, 3, 18f, 90f));
+        var found = cone.Subjects(s.Pc, cone.Of(s.Pc)!).ToList();
+        Assert.Contains(north, found);
+        Assert.DoesNotContain(east, found);                   // a cone begun with radians would look east
+        Assert.True(cone.Turn(s.Pc, 0f));                     // degrees: east
+        found = cone.Subjects(s.Pc, cone.Of(s.Pc)!).ToList();
+        Assert.Contains(east, found);
+        Assert.DoesNotContain(north, found);
+    }
 }

@@ -151,9 +151,11 @@ public class ForkCohortTalkTests
         w.AddToArea(master, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
         master.Classes.Add(new CreatureClass { Class = 4, Level = 6 });
         master.Experience = ForkCohortNative.Xp(6);
+        master.Facing = MathF.PI / 2;                                     // radians: north
         var cohort = ForkCohortNative.Stored(w, master, stored.Id, 1);
         Assert.NotNull(cohort);
         Assert.Equal(ForkCohortTalk.CohortTag, cohort!.Tag);
+        Assert.Equal(90f, cohort.FacingDegrees, 1);                       // it comes back facing the way the master looks
         Assert.Equal(master.Id, cohort.Master);
         Assert.Contains(1 << 1, cohort.Equipment.Keys);   // armour
         Assert.Contains(1 << 4, cohort.Equipment.Keys);   // weapon

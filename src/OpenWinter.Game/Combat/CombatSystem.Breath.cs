@@ -163,7 +163,7 @@ public sealed partial class CombatSystem
         Vector2? impact = null;
         if (hurl) impact = HurlImpact(c, toward!, t, row, len, hd);
         if (hurl && c.Locals.Ints.ContainsKey(ammoKey)) { c.Locals.Ints[ammoKey]--; c.Locals.Touch(ammoKey); }
-        double angle = c.Facing * Math.PI / 180;
+        double angle = c.Facing;
         var way = toward != null && toward != c ? new Vector2(toward.Position.X, toward.Position.Y) - spot : Vector2.Zero;
         var dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
 

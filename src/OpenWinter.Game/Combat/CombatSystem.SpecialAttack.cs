@@ -100,7 +100,7 @@ public sealed partial class CombatSystem
         var dir = Vector2.Zero;
         if (!body)
         {
-            double angle = c.Facing * Math.PI / 180;
+            double angle = c.Facing;
             var way = toward != null && toward != c ? new Vector2(toward.Position.X, toward.Position.Y) - spot : Vector2.Zero;
             dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2(-(float)Math.Cos(angle), -(float)Math.Sin(angle));
             spot += dir * space;

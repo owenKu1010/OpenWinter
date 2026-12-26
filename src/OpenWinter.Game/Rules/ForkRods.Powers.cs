@@ -190,7 +190,7 @@ public static partial class ForkRods
     static Vector2 Toward(Creature c, GameObject? target)
     {
         var way = target != null && target != c ? new Vector2(target.Position.X - c.Position.X, target.Position.Y - c.Position.Y) : Vector2.Zero;
-        double a = c.Facing * Math.PI / 180;
+        double a = c.Facing;
         return way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(a), (float)Math.Sin(a));
     }
 
