@@ -756,11 +756,16 @@ public partial class RadialMenu : Control
         // starts the drag of a held wedge itself.
         if (PointerOwned && StartOwnedDrag(input)) { GetViewport().SetInputAsHandled(); return; }
         // (Read before handling it: choosing a wedge closes the menu.)
-        bool releaseToOpener = _openingRelease && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
+        // The opening right click reached the opener through the GUI, so the viewport holds it as gui.mouse_focus with
+        // the button down. Swallowing the release leaves mouse_focus stuck on the opener (Godot's cleanup for an event
+        // accepted in _input clears the button mask but not mouse_focus) and every later motion is routed there — e.g.
+        // after closing an item ring with Escape the tooltips keep showing the item the ring was opened on. Let the
+        // release reach the GUI so the viewport clears it; the opener ignores a right release (slots/rows act on press).
+        bool releaseToOpener = _openingRelease && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
         // The control that opened the menu can retain GUI mouse focus. Handle the
         // held release here for every target, including inventory and portraits.
         HandlePointer(input);
-        // The opener (the chat bar, a party portrait) lets go of the GUI's mouse focus only when it sees the release;
+        // The opener (the chat bar, a party portrait, an inventory slot or row) lets go of the GUI's mouse focus only when it sees the release;
         // otherwise it keeps the pointer: the ring shows no hover, or the next click goes to it.
         if (releaseToOpener) return;
         GetViewport().SetInputAsHandled();

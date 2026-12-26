@@ -975,6 +975,8 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-classic-chat", out var classicChatDir)) _ = UI.Classic.ClassicChatCapture.Run(classicChatDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-dialogs", out var classicDialogsDir)) _ = UI.Classic.ClassicDialogsCapture.Run(classicDialogsDir, _session, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-inventory", out var classicInvDir)) _ = CaptureClassicInventory(classicInvDir); // UI/Classic/Inventory
+        else if (_args.TryGetValue("capture-radial-tooltip", out var radialTooltipDir))
+            _ = UI.RadialTooltipCapture.Run(radialTooltipDir, _session, _interaction, Inventory, Inventory.Radial!, Shot, Wait, code => GetTree().Quit(code));
     }
 
     /// <summary>
