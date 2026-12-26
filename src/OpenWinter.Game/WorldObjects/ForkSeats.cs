@@ -7,7 +7,8 @@ namespace OpenWinter.Game.WorldObjects;
 /// Seats set by a placeable's own local variables (request 394), on top of ActionSit / <see cref="DoorService.Sit"/>:
 /// OW_SIT (non-zero: using the placeable walks the user there and sits it down; using it again stands it up),
 /// OW_SIT_X / _Y / _Z (where it sits, metres in the placeable's own frame), OW_SIT_FACE (degrees added to the
-/// placeable's facing, default 180) and OW_SIT_ANIM (chair, ground or lie). Any of these locals makes
+/// placeable's facing; when not set, the sitter faces the PWK "_use" dummy, falling back to +180°) and OW_SIT_ANIM
+/// (chair, ground or lie). Any of these locals makes
 /// ActionSit use them too; a placeable with none of them sits as it always did. The event OW_ON_SIT runs on the
 /// placeable when someone sits down (STATE 1) or gets up (STATE 2).
 /// </summary>
@@ -56,8 +57,40 @@ public static class ForkSeats
         return chair.Position + Vector3.Transform(offset, Matrix4x4.CreateRotationZ(chair.Facing));
     }
 
-    /// <summary>The sitter's facing in degrees: the placeable's, turned by OW_SIT_FACE (180 when not set: back to it).</summary>
-    public static float FaceOf(Placeable chair) => chair.FacingDegrees + Number(chair, FaceLocal, 180f);
+    /// <summary>
+    /// The sitter's facing in degrees: the placeable's, turned by OW_SIT_FACE when set; otherwise the direction from
+    /// the placeable's origin to its PWK "_use" dummy closest to the origin (ties take the last in file order),
+    /// matching nwserver (regular chairs put use01 at -Y, Chair2/PLC_X0_CH2 at +Y). Falls back to +180° when the
+    /// model has no PWK or no off-origin "_use" dummy.
+    /// </summary>
+    public static float FaceOf(Placeable chair, World? world = null)
+    {
+        if (chair.Locals.Floats.ContainsKey(FaceLocal) || chair.Locals.Ints.ContainsKey(FaceLocal))
+            return chair.FacingDegrees + Number(chair, FaceLocal, 180f);
+        if (world != null && UseFaceDegrees(world, chair) is { } useFace) return useFace;
+        return chair.FacingDegrees + 180f;
+
+        static float? UseFaceDegrees(World world, Placeable chair)
+        {
+            string model = world.Resources.TwoDA("placeables").Get(chair.Appearance, "ModelName");
+            var walkmesh = world.Models.GetWalkmesh(model, Aurora.Resources.ResType.Pwk);
+            if (walkmesh == null) return null;
+            var globals = walkmesh.RestGlobals();
+            Vector3? best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < walkmesh.Parts.Count; i++)
+            {
+                var part = walkmesh.Parts[i];
+                if (part.Mesh != null || !part.Name.Contains("_use", StringComparison.OrdinalIgnoreCase)) continue;
+                var local = globals[i].Translation;
+                float distSq = local.X * local.X + local.Y * local.Y;
+                if (distSq <= bestDistSq) { best = local; bestDistSq = distSq; }
+            }
+            if (best is not { } chosen || chosen.X * chosen.X + chosen.Y * chosen.Y < 1e-6f) return null;
+            float deg = (chair.Facing + MathF.Atan2(chosen.Y, chosen.X)) * 180f / MathF.PI % 360f;
+            return deg < 0 ? deg + 360f : deg;
+        }
+    }
 
     /// <summary>
     /// How far from the seat a creature stands up when the spot it sat down from is not known (a loaded game) or
