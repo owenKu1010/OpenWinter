@@ -120,6 +120,10 @@ detection bookkeeping, disarming, making traps), `Skills/SkillSystem.Traps.cs` (
   and work on untrapped objects too.
 - The original reads no TrapActive or TrapRecoverable field from an area or blueprint: a toolset trap starts active
   and recoverable.
+- GetTrapKeyTag / SetTrapKeyTag and GetLockKeyTag / SetLockKeyTag all read and write the object's KeyName field (the
+  toolset's "Key tag"). Stock scripts keep an event number there on a trigger: x0_evt_trigger reads the henchman
+  interjection number (XP1's 山顶村 Interjection triggers hold "8" and "9"), x2_inc_banter and the x0_o2_use_* portals
+  read their own keys. (Not measured on nwserver; OpenWinter's old TrapData.KeyTag was never loaded and always "".)
 - `CreateTrapAtLocation`:
   - fails (OBJECT_INVALID) below size 1.0 and for a type `traps.2da` lacks;
   - names the trigger after the trap (`traps.2da` TrapName, "Spike Trap, Minor");

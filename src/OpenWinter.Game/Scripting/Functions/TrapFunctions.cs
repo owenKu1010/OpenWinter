@@ -32,8 +32,11 @@ static class TrapFunctions
     [NwFunc("GetTrapCreator")]
     static object? Creator(Call c) =>
         Trap(c, 0) is { } t && c.World.Get(t.Trap.Creator) != null ? t.Trap.Creator : GameObject.InvalidId;
-    [NwFunc("GetTrapKeyTag")] static object? KeyTag(Call c) => Trap(c, 0)?.Trap.KeyTag ?? "";
-    [NwFunc("SetTrapKeyTag")] static object? SetKeyTag(Call c) { if (Trap(c, 0) is { } t) t.Trap.KeyTag = c.S(1); return null; }
+    // The toolset's "Key tag" is the object's KeyName field (the same string GetLockKeyTag reads on a door,
+    // placeable or trigger): stock scripts put an event number in a trigger's Key tag and read it back with
+    // GetTrapKeyTag (x0_evt_trigger: the henchman interjection number; x2_inc_banter; the x0_o2_use_* portals).
+    [NwFunc("GetTrapKeyTag")] static object? KeyTag(Call c) => Trap(c, 0)?.KeyTag ?? "";
+    [NwFunc("SetTrapKeyTag")] static object? SetKeyTag(Call c) { if (Trap(c, 0) is { } t) t.KeyTag = c.S(1); return null; }
     [NwFunc("GetTrapDisarmDC")] static object? DisarmDC(Call c) => Trap(c, 0)?.TrapDisarmDCValue ?? 0;
     [NwFunc("SetTrapDisarmDC")] static object? SetDisarmDC(Call c) { if (Trap(c, 0) is { } t) t.TrapDisarmDCValue = Math.Clamp(c.I(1), 0, 250); return null; }
     [NwFunc("GetTrapDetectDC")] static object? DetectDC(Call c) => Trap(c, 0)?.TrapDetectDCValue ?? 0;
