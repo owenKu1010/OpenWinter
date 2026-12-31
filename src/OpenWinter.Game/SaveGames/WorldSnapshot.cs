@@ -150,7 +150,7 @@ public static class WorldSnapshot
                      && freshAreas.Remove(resref, out var fresh))
             {
                 o = fresh;
-                reused[fresh] = ((Net.TileInfo[])fresh.Tiles.Clone(), fresh.ObjectsOf<Door>().Select(d => d.WalkmeshOwner).Where(x => x != 0).ToHashSet());
+                reused[fresh] = ((Net.TileInfo[])fresh.Tiles.Clone(), ObjectOwners(fresh));
             }
             else o = (GameObject)(Activator.CreateInstance(type, nonPublic: true) ?? throw new InvalidDataException($"cannot create {type.Name}"));
             o.Id = e["id"]!.GetValue<uint>();
@@ -226,7 +226,9 @@ public static class WorldSnapshot
         if (reused.TryGetValue(area, out var fresh))
         {
             bool sameTiles = fresh.Tiles.Length == area.Tiles.Length && fresh.Tiles.AsSpan().SequenceEqual(area.Tiles);
-            bool sameOwners = area.ObjectsOf<Door>().Where(d => d.WalkmeshOwner != 0).All(d => fresh.Owners.Contains(d.WalkmeshOwner));
+            // Both ways: an object the module has and the save does not (a door or a placeable destroyed during play)
+            // left its walkmesh in the module's own walkmesh, so that has to be built again without it.
+            bool sameOwners = fresh.Owners.SetEquals(ObjectOwners(area));
             rebuild = !sameTiles || !sameOwners;
         }
         if (rebuild)
@@ -236,6 +238,15 @@ public static class WorldSnapshot
         }
         else if (area.Locals.Strings.ContainsKey(Rules.ForkWater.PatchLocal) && Rules.ForkWater.Apply(area) > 0) area.ResetPathfinder();   // request 421: the module's own walkmesh
         DoorService.SyncWalkmesh(area);
+    }
+
+    /// <summary>The walkmesh owners a module area's own objects put in its walkmesh: doors, and placeables that block.</summary>
+    static HashSet<int> ObjectOwners(Area area)
+    {
+        var owners = area.ObjectsOf<Door>().Select(d => d.WalkmeshOwner).Where(x => x != 0).ToHashSet();
+        foreach (var p in area.ObjectsOf<Placeable>())
+            if (WalkmeshBuilder.Blocks(p)) owners.Add((int)p.Id);
+        return owners;
     }
 
     static void RestorePersistence(World world, JsonObject? extra, Dictionary<string, GameObject> objects, Restored result)
