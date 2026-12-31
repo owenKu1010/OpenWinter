@@ -171,6 +171,10 @@ public sealed partial class SkillSystem
             if (kit != null) UseUp(kit);
             return true;
         }
+        // The original fires EventSpellCastAt(SPELL_HEALINGKIT) at the patient as the kit is used, before deciding
+        // whether the Heal check has anything to treat: stock henchman scripts answer it (x0_ch_hen_spell raises
+        // and respawns a dying henchman, whose hit points KeepDead already filled).
+        if (kit != null) Scripting.Functions.CommandFunctions.SpellCastAt(_world, target, healer.Id, EffectConstants.Of(_world)["SPELL_HEALINGKIT"], harmful: false);
         if (PnpRules) Rules.ForkAbolethGlyph.TreatDrowning(_world, healer, target);   // 653
         // A bleeding wound (Invisible Blade) is one more affliction here under the tabletop rules: a Heal check of 15 stops it.
         var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease

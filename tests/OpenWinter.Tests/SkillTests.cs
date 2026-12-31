@@ -1134,6 +1134,59 @@ public class SkillTests
         AssertNoScriptErrors(f);
     }
 
+    [DataFact]
+    public void HealersKitSignalsSpellCastAtOnThePatientEvenAtFullHitPoints()
+    {
+        // A dying henchman is held at full hit points by the stock KeepDead, so the kit's SpellCastAt(SPELL_HEALINGKIT)
+        // must reach the patient before the "nothing to treat" check (x0_ch_hen_spell answers it to raise them).
+        var f = FlatArea();
+        var medic = f.Spawn("medic", 10, 10, pc: true);
+        medic.Skills[SkillIds.Heal] = 5;
+        var patient = f.Spawn("patient", 11, 10);
+        patient.Scripts["ScriptSpellAt"] = "spells_at";
+        var kit = f.Give(medic, "nw_it_medkit001");
+        Assert.Equal(20, patient.CurrentHitPoints);
+        Assert.Equal(20, patient.MaxHitPoints);
+
+        f.UseSkill(medic, SkillIds.Heal, patient, item: kit);
+        f.Tick(0.3f);
+        Assert.Equal(1, f.M.Ints["sat_count"]);
+        Assert.Equal(506, f.M.Ints["sat_spell"]); // SPELL_HEALINGKIT
+        Assert.Equal(medic.Id, f.M.Objects["sat_caster"]);
+        Assert.Equal(0, f.M.Ints["sat_harmful"]);
+        AssertNoScriptErrors(f);
+    }
+
+    [DataFact]
+    public void ADyingHenchmanIsRaisedByAHealersKitThroughTheStockSpellScript()
+    {
+        var f = FlatArea();
+        var medic = f.Spawn("medic", 10, 10, pc: true);
+        medic.Skills[SkillIds.Heal] = 5;
+        var hench = f.World.Creatures.FromBlueprint("nw_hen_gal_01")!;
+        f.World.AddToArea(hench, f.Area, new Vector3(11, 10, 0), 0);
+        AssociateService.Add(f.World, medic, hench, AssociateService.Henchman);
+        hench.Scripts["ScriptSpellAt"] = "x0_ch_hen_spell";
+        // The stuck state a dying henchman has after PartialRes/KeepDead: full hit points, DYING | BUSY, plot, uncommandable.
+        const int Dying = 0x00010000, Busy = 0x40000000;
+        hench.Locals.Ints["NW_ASSOCIATE_MASTER"] = Dying | Busy;
+        hench.Plot = true;
+        hench.Commandable = false;
+        hench.CurrentHitPoints = hench.MaxHitPoints;
+
+        var kit = f.Give(medic, "nw_it_medkit001");
+        f.UseSkill(medic, SkillIds.Heal, hench, item: kit);
+        f.Tick(2.0f);
+
+        int state = hench.Locals.Ints.GetValueOrDefault("NW_ASSOCIATE_MASTER");
+        Assert.Equal(0, state & Dying);
+        Assert.Equal(0, state & Busy);
+        Assert.True(hench.Commandable);
+        Assert.False(hench.Plot);
+        Assert.Equal(0, hench.Locals.Ints.GetValueOrDefault("X0_L_WAS_HEALED"));
+        AssertNoScriptErrors(f);
+    }
+
     // ------------------------------------------------------------------ stealth
 
     [DataFact]
