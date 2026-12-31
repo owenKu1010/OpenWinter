@@ -169,6 +169,28 @@ public sealed class Pathfinder
         var (sx, sy) = s.Value;
         var (gx, gy) = g.Value;
         int startIdx = sy * _w + sx, goalIdx = gy * _w + gx;
+        var found = Search(start, goal, maxNodes, sx, sy, gx, gy, startIdx, goalIdx);
+        // Creatures' circles sealed the only way through (a doorway: two personal spaces either side fill it): plan
+        // again with them cut down, as the original walks into such a crowd and lets OnBlocked handle it, rather
+        // than losing the whole route (a cook boxed in at a tavern door by the kobolds and the crowd).
+        for (float scale = 0.75f; found == null && _obstacles.Count > 1 && scale >= 0.25f; scale -= 0.25f)
+        {
+            for (int i = 0; i < _obstacles.Count; i++) _obstacles[i] = (_obstacles[i].Centre, _obstacles[i].Radius * scale);
+            found = Search(start, goal, maxNodes, sx, sy, gx, gy, startIdx, goalIdx);
+        }
+        // Still sealed (a ring of creatures round the start): plan on the bare walkmesh and let the walk bump into
+        // them and OnBlocked deal with it, rather than reporting no route at all.
+        if (found == null && _obstacles.Count > 0)
+        {
+            _obstacles.Clear();
+            found = Search(start, goal, maxNodes, sx, sy, gx, gy, startIdx, goalIdx);
+        }
+        return found;
+    }
+
+    /// <summary>The grid search under <see cref="FindPath"/> with the obstacles gathered there.</summary>
+    List<Vector3>? Search(Vector3 start, Vector3 goal, int maxNodes, int sx, int sy, int gx, int gy, int startIdx, int goalIdx)
+    {
         // Search state lives in reusable arrays stamped per search (no per-search allocation).
         int cells = _height.Length;
         if (_g.Length != cells) { _g = new float[cells]; _came = new int[cells]; _seen = new int[cells]; _closed = new int[cells]; _blocked = new int[cells]; _search = 0; }

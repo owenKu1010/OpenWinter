@@ -1,0 +1,28 @@
+{
+  "seconds": 40,
+  "tile": 4,
+  "templates": {
+    "p_gob": {
+      "from": "nw_goblina",
+      "type": "utc",
+      "set": {
+        "ScriptSpawn": "",
+        "ScriptHeartbeat": "",
+        "ScriptUserDefine": "",
+        "ScriptDeath": "",
+        "ScriptOnNotice": "",
+        "ScriptAttacked": "",
+        "ScriptDamaged": "",
+        "ScriptDialogue": "",
+        "ScriptDisturbed": "",
+        "ScriptEndRound": "",
+        "ScriptRested": "",
+        "ScriptSpellAt": "",
+        "ScriptOnBlocked": "cook_blocked_ob",
+        "Tag": "P_GOB",
+        "FactionID": 2
+      }
+    }
+  },
+  "size": 14
+}

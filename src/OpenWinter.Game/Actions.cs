@@ -318,7 +318,28 @@ public sealed class MoveAction : GameAction
             c.MoveBlockedBy = GameObject.InvalidId;
             _path = null;
         }
-        if (c.MoveBlockedBy != GameObject.InvalidId) return Blocked(world, c);
+        if (c.MoveBlockedBy != GameObject.InvalidId)
+        {
+            // An object move that walks into a busy creature does not lose the order: OnBlocked runs as usual, then
+            // it stands still and plans again in a moment, walking on once the way is free (parity cook_blocked
+            // lanes C/D: the original bumps, keeps the move, and reaches the goal). A bare-point move fails here as
+            // the original's does (coll_move late/far, cook_blocked lane G).
+            if (!Away && !c.HasPlayer && TargetObject != GameObject.InvalidId && _elapsed < Timeout && world.Get<Creature>(c.MoveBlockedBy) is not null)
+            {
+                uint blockedBy = c.MoveBlockedBy;
+                c.MoveBlockedBy = GameObject.InvalidId;
+                Movement.Stop(c);
+                c.LastBlockedAt = world.ActionGameTime;
+                c.LastBlockingDoor = blockedBy;
+                world.RunEvent(c, "ScriptOnBlocked", new EventContext().Set("BlockingDoor", blockedBy));
+                c.MoveReplan = true;
+                _retryAt = _elapsed + RetryPlanDelay;
+                _path = null;
+                _stuck = 0;
+                return ActionStatus.InProgress;
+            }
+            return Blocked(world, c);
+        }
         // A move inside another action (closing in to attack) waits a moment after a block before trying again,
         // as the original's attackers do (they bump about once a second while crowding round a target).
         if (!_started && RetryWait && world.ActionGameTime - c.LastBlockedAt < RetryDelay && !(c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)))
@@ -433,6 +454,9 @@ public sealed class MoveAction : GameAction
         _ground = Rules.CreatureRules.GroundFor(world, c);
         // Follow a path; replan when the goal moved, a player stepped into the way or we got stuck.
         if (c.MoveReplan) { c.MoveReplan = false; _path = null; }
+        // A plan that found no way through busy creatures boxed in the start: wait a moment and plan again
+        // (the original keeps the move order waiting, parity suite cook_blocked lane D).
+        if (_path == null && _elapsed < _retryAt) { _stuck = 0; return ActionStatus.InProgress; }
         if (_path == null || Flat(_pathGoal - goal) > 1.5f)
         {
             var obstacles = Away ? null : Game.PersonalSpace.Obstacles(world, c, target);
@@ -453,9 +477,22 @@ public sealed class MoveAction : GameAction
                 .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c),
                     world.Pnp(PnpRule.DifficultTerrain) && !Rules.ForkTerrain.Unhampered(world, c) ? (x, y) => Rules.ForkTerrain.Difficulty(world, c, new Vector3(x, y, c.Position.Z)) : null);
             _noPath = _path == null;
-            // No way round the creature it walked into: the move ends there after all.
             uint blocker = _replanFor;
             _replanFor = GameObject.InvalidId;
+            // No route past the creatures around the start, or round the one it walked into (the cook boxed in by
+            // the tavern crowd, before the kobolds leave; parity suite cook_blocked lanes C/D vs G): for an object move
+            // the original does not charge the crowd and lose the order — it stands in its move action and plans again
+            // a moment later, walking out once the way is open. An ActionMoveToLocation to a bare point gives up
+            // instead (coll_move late/far, lane G). The move still gives up at Timeout as before.
+            if (_noPath && !Away && !c.HasPlayer && TargetObject != GameObject.InvalidId && _elapsed < Timeout
+                && (obstacles is { Count: > 0 } || blocker != GameObject.InvalidId))
+            {
+                Movement.Stop(c);
+                _path = null;
+                _stuck = 0;
+                _retryAt = _elapsed + RetryPlanDelay;
+                return ActionStatus.InProgress;
+            }
             if (_noPath && blocker != GameObject.InvalidId) { c.MoveBlockedBy = blocker; return Blocked(world, c); }
             _path ??= new List<Vector3> { Reachable(_ground, c, goal) };
             _pathGoal = goal;
@@ -499,6 +536,9 @@ public sealed class MoveAction : GameAction
     }
 
     const float RetryDelay = 0.5f;
+    /// <summary>How long a move waits before planning again when no route was found round the creatures around it (parity: cook_blocked lane D: the original alternates ACTION_MOVETOPOINT with ACTION_WAIT at ~0.5 s).</summary>
+    public const float RetryPlanDelay = 0.5f;
+    float _retryAt;
 
     /// <summary>
     /// With no path: as far toward the goal as a straight walk gets (the whole way off the walkmesh's end, where the
