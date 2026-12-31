@@ -1,0 +1,4 @@
+{
+  "tileset": "tde01", "tile": 4, "size": 6, "pc": [20, 16, 0], "facing": 90, "seconds": 70,
+  "extraAreas": [ { "resref": "hpr_halls", "tag": "HPR_HALLS", "tileset": "tde01", "tile": 4, "size": 3 } ]
+}

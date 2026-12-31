@@ -154,6 +154,8 @@ public static class Movement
         // An incorporeal creature passes through walls but may not stop inside one (request 165).
         if (!moved && Combat.ForkIncorporeal.Settle(world, c)) world.MarkChanged(c);
         if (!moved && c.Mode != MovementMode.Stand) c.IdleStance = !c.InCombat;
+        // Walking ends a held looping pose, as the client's animator ends it when a creature starts moving.
+        if (moved && c.Held != null) c.Held = null;
         if (moved) c.LastWalkAt = world.Time;
         if (moved) Nwnx.NwnxMovement.Moved(world, c);
         if (moved) Rules.ForkRun.Moved(world, c, dt, walking);

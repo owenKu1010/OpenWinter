@@ -73,10 +73,26 @@ public abstract partial class GameObject
     public Dictionary<(string Material, string Param), WorldObjects.MaterialUniform>? MaterialUniforms;
 }
 
+/// <summary>
+/// A looping animation a script asked a creature to hold for a while (PlayAnimation with a duration: a cutscene's
+/// death pose for 9999 s, sitting in a chair, a conversation's talk loop). The client plays it once and holds no state
+/// for it, so the server keeps it to show the pose again on a view a player gets when coming back to the area or
+/// loading a saved game.
+/// </summary>
+public sealed class HeldAnimation
+{
+    public string Clip = "";
+    public float Speed = 1;
+    /// <summary>World.Time when the pose ends.</summary>
+    public double EndsAt;
+}
+
 public sealed partial class Creature
 {
     /// <summary>The last door that blocked this creature's movement (GetBlockingDoor).</summary>
     public uint LastBlockingDoor = InvalidId;
+    /// <summary>The looping pose a script last asked it to hold (a cutscene's death pose, a conversation's talk loop), or null. Kept on the server so a view a player gets when coming back to the area is shown that pose again: the client plays PlayAnimation once and holds no state for it.</summary>
+    public HeldAnimation? Held;
     /// <summary>The placeable this creature is sitting on (ActionSit), or invalid.</summary>
     public uint SittingOn = InvalidId;
     /// <summary>Where it stood when it sat down (not saved): standing up goes back there.</summary>

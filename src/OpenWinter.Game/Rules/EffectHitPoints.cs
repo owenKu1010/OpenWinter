@@ -557,6 +557,7 @@ public static class HitPoints
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
             c.Actions.Clear();
+            c.Held = null;   // the death pose is the client's own (ObjectFlags.Dead), not a held script pose
             // A dead player is nobody's attack target: what killed her doesn't follow her to the respawn point.
             if (c.IsPC) world.System<CombatSystem>().StopAttacksOn(c);
             // Death strips effects except unyielding ones (state-changing effects go regardless).

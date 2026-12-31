@@ -1308,6 +1308,23 @@ public sealed partial class GameServer : IWorldOutput
                 if (skipVisualId != 0 && System.Text.Json.JsonSerializer.SerializeToElement(data).GetProperty("id").GetInt64() == skipVisualId) continue;
                 s.Send(new NotifyMessage { Kind = kind, Subject = o.Id, Json = System.Text.Json.JsonSerializer.Serialize(data) }.Write());
             }
+        SendHeldPose(s, o);
+    }
+
+    /// <summary>
+    /// Tells a player who has just received <paramref name="o"/>'s spawn the pose a script is still holding it in (a
+    /// cutscene's death animation, sitting in a seat, a talk loop): the animation was sent once, when it started, so a
+    /// view built now (the player left the area and came back, or loaded a game) would stand the creature up again.
+    /// </summary>
+    void SendHeldPose(PlayerSession s, GameObject o)
+    {
+        if (o is not Creature { Held: { } pose } c || pose.Clip.Length == 0) return;
+        float left = (float)(pose.EndsAt - World.Time);
+        if (left <= 0) { c.Held = null; return; }
+        // A dead or knocked-down creature already lies in its own pose (the client's SetDead / conditions); a script's
+        // held pose is for a living, upright one.
+        if (c.IsDead || (ConditionFlags(c) & (ObjectFlags.Asleep | ObjectFlags.KnockedDown | ObjectFlags.Held | ObjectFlags.Petrified)) != 0) return;
+        s.Send(new PlayAnimationMessage { ObjectId = o.Id, Animation = pose.Clip, Speed = pose.Speed, Duration = left }.Write());
     }
 
     /// <summary>The facing players see: a conversation partner's turn toward the other shows before scripts see it.</summary>
@@ -1719,13 +1736,16 @@ public sealed partial class GameServer : IWorldOutput
     static byte[] Heard(PlayerSession s, byte[] message, (Creature Master, Creature Speaker, byte[] Noise)? split) =>
         split is { } x && !s.IsDM && !(s.PlayerCreature is { } p && Rules.ForkFamiliarBond.Understands(p, x.Speaker, x.Master)) ? x.Noise : message;
 
+    /// <summary>A whole-body pose held longer than this is kept and shown again to a player who comes back to the area.</summary>
+    const float HeldPoseSeconds = 2f;
+
     public void PlayAnimation(GameObject o, int animation, float speed, float duration)
     {
         var (name, gesture) = Animations.Name(animation);
         if (name.Length == 0) return;
         // A fire-and-forget animation (ANIMATION_FIREFORGET_*) plays once whatever time it's given.
         if (animation is >= 100 and < 200) duration = 0;
-        Broadcast(o.Area, new PlayAnimationMessage { ObjectId = o.Id, Animation = name, Speed = speed, Duration = duration, Gesture = gesture }.Write());
+        PlayPose(o, name, speed, duration, gesture);
     }
 
     /// <summary>
@@ -1734,7 +1754,20 @@ public sealed partial class GameServer : IWorldOutput
     /// clip would then play instead of the cast.
     /// </summary>
     public void PlayAnimationClip(GameObject o, string clip, float speed = 1, float duration = 0) =>
-        Broadcast(o.Area, new PlayAnimationMessage { ObjectId = o.Id, Animation = clip, Speed = speed > 0 ? speed : 1, Duration = duration }.Write());
+        PlayPose(o, clip, speed > 0 ? speed : 1, duration, gesture: false);
+
+    /// <summary>
+    /// Sends one whole-body animation and keeps the last looping pose a script holds (Drogan laid out for a cutscene,
+    /// a creature sitting down, a talk loop): the client plays it once and keeps no state, so a view built for a
+    /// player who comes back to the area (or loads a game) has to be told the pose again (<see cref="SendSpawn"/>).
+    /// A gesture is the upper body only and leaves a held pose playing.
+    /// </summary>
+    void PlayPose(GameObject o, string clip, float speed, float duration, bool gesture)
+    {
+        Broadcast(o.Area, new PlayAnimationMessage { ObjectId = o.Id, Animation = clip, Speed = speed, Duration = duration, Gesture = gesture }.Write());
+        if (o is not Creature c || gesture) return;
+        c.Held = duration > HeldPoseSeconds ? new HeldAnimation { Clip = clip, Speed = speed, EndsAt = World.Time + duration } : null;
+    }
 
     public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
     {
