@@ -302,6 +302,17 @@ public static class WalkmeshBuilder
     /// </summary>
     public static void Refresh(World world, GameObject? o, Area? was = null)
     {
+        if (o is Door d)
+        {
+            // A door's closed slab and open leaves follow it: out of every area it left, into the one it stands in.
+            foreach (var area in new[] { was, d.Area }.OfType<Area>().Distinct())
+            {
+                if (area.IsDestroyed) continue;
+                if (area == d.Area && !d.IsDestroyed && !d.Destroying) RefreshDoor(world, d);
+                else DoorService.ForgetWalkmesh(area, d);
+            }
+            return;
+        }
         if (o is not Placeable p) return;
         foreach (var area in new[] { was, p.Area }.OfType<Area>().Distinct())
         {
@@ -324,6 +335,27 @@ public static class WalkmeshBuilder
     static string DoorModel(World world, Door d) => world.Loader?.DoorModel(d) ?? (d.Appearance > 0
         ? world.Resources.TwoDA("doortypes").Get(d.Appearance, "Model")
         : world.Resources.TwoDA("genericdoors").Get(d.GenericType, "ModelName"));
+
+    /// <summary>
+    /// One door was placed, moved or turned while the game runs: its closed slab and open leaves leave their old
+    /// place in the area's walkmesh and go back where it stands now, with the enabled states the door has.
+    /// </summary>
+    public static void RefreshDoor(World world, Door d)
+    {
+        if (d.Area is not Area area || area.IsDestroyed || d.WalkmeshOwner == 0) return;
+        var wm = area.Walkmesh;
+        bool changed = wm.RemoveOwner(d.WalkmeshOwner);
+        changed |= wm.RemoveOwner(d.LeafOwner(1));
+        changed |= wm.RemoveOwner(d.LeafOwner(2));
+        if (world.Models.GetWalkmesh(DoorModel(world, d), ResType.Dwk) is { } dwk)
+        {
+            AreaLoader.AddDoorWalkmesh(wm, d, dwk, Placement(d.Position, d.Facing),
+                (w, m, xf, only, owner, filter) => Add(w, world.Resources.TwoDA("surfacemat"), m, xf, only, owner, filter));
+            changed = true;
+        }
+        DoorService.SyncWalkmesh(wm, d);
+        if (changed) area.ResetPathfinders();
+    }
 
     static Matrix4x4 Placement(Vector3 position, float bearing) => Matrix4x4.CreateRotationZ(bearing) * Matrix4x4.CreateTranslation(position);
 
