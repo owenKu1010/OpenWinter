@@ -68,6 +68,13 @@ public partial class Main : Node3D
             return;
         }
 
+        if (_args.TryGetValue("verify-door-fade", out var doorFadeDir))
+        {
+            async void Verify() => GetTree().Quit(await Views.DoorFadeProbe.Run(this, doorFadeDir));
+            Verify();
+            return;
+        }
+
         if (_args.TryGetValue("verify-doors", out var doorProbeDir))
         {
             async void Verify() => GetTree().Quit(await Views.DoorPresentationProbe.Run(this, doorProbeDir));

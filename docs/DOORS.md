@@ -125,6 +125,16 @@ excluded from keyholing.
 - Client probe: `tools/godot.sh --headless -- --verify-doors <out dir>` checks closed/open rays, both swing sides,
   hover visibility, cursors, radial action selection, late-spawned observers, transition suppression, tile
   visibility, boundary doors and all base door sound rows.
+- GPU fade regression: `tools/godot.sh -- --verify-door-fade <out dir>` renders the real appearance 71 door
+  in closed/opened2 poses and an authored cutout control. It checks visible faded pixels, texture holes,
+  opacity restoration, repeated switches, shared-material isolation, highlights, overrides and skin removal.
+  Use a graphics-capable Godot client, not the headless dummy renderer; configure `config/local.json` with
+  a local game installation. In a DevKit sandbox, use `godot-isolated.sh` instead of `tools/godot.sh`.
+  Success writes `result.json` with `passed: true` and exits 0; a failed assertion records the error and exits 1.
+  The current 50 assertions comprise 24 pixel checks, 6 state/alpha checks, 19 material-binding/property checks
+  and one model-name prerequisite. This is a manually invoked client integration test, not an
+  `OpenWinter.Tests` unit test; ordinary `dotnet test` and the current CI do not execute it.
+  [Rendered before/after comparison](images/door-camera-fade.jpg).
 - Visual scenes (`python tools/visual/visual.py run <scene>`): `doorways` (radial Close, transition click, opening
   click, leaf click), `doorlook` (closed, open and transition-hover looks), `dooraudio` (the four action cues;
   `tools/visual/check_door_audio.py` compares the waveforms), `doorfeedback` (the locked-door feedback table),

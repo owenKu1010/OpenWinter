@@ -12,6 +12,8 @@ public partial class StaticObjectView
     readonly Dictionary<int, MeshInstance3D> _doorTransitions = new();
     Transform3D[] _doorRest = [];
     bool _doorHovered;
+    readonly List<(MeshInstance3D Mesh, int Surface, Material? Previous, StandardMaterial3D Blend)> _doorFadeSlots = new();
+    readonly Dictionary<StandardMaterial3D, StandardMaterial3D> _doorFadeCopies = new();
     public bool CameraFaded { get; private set; }
     const float DoorPlaneBand = .15f;
 
@@ -28,10 +30,68 @@ public partial class StaticObjectView
         if (faded == CameraFaded) return;
         CameraFaded = faded;
         // dooralpha: native red-on-black control measures 64/255 (25%, rounded).
-        SetCameraAlpha(faded ? .25f : 1f);
+        Rendering.Hilite.ChangeMaterials(this, () =>
+        {
+            SetDoorFadeMaterials(faded);
+            SetCameraAlpha(faded ? .25f : 1f);
+        });
         if (faded) SetDoorHovered(false);
     }
 
+    // Instance alpha is multiplied before Godot's alpha-scissor test: .25 would discard every
+    // texel below the usual .5 cutoff. Blend the original texture only while camera-faded,
+    // retaining its holes, and never change a cached material or the shared mesh itself.
+    void SetDoorFadeMaterials(bool faded)
+    {
+        if (!faded)
+        {
+            foreach (var (mesh, surface, previous, blend) in _doorFadeSlots)
+            {
+                if (!GodotObject.IsInstanceValid(mesh)) continue;
+                if (surface < 0)
+                {
+                    if (mesh.MaterialOverride == blend) mesh.MaterialOverride = previous;
+                }
+                else if (surface < mesh.Mesh?.GetSurfaceCount() && mesh.GetSurfaceOverrideMaterial(surface) == blend)
+                    mesh.SetSurfaceOverrideMaterial(surface, previous);
+            }
+            _doorFadeSlots.Clear();
+            return;
+        }
+        void Replace(MeshInstance3D mesh, int surface, Material? material)
+        {
+            if (material is not StandardMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.AlphaScissor } cutout) return;
+            if (!_doorFadeCopies.TryGetValue(cutout, out var blend))
+            {
+                blend = (StandardMaterial3D)cutout.Duplicate();
+                blend.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                _doorFadeCopies.Add(cutout, blend);
+            }
+            var previous = surface < 0 ? mesh.MaterialOverride : mesh.GetSurfaceOverrideMaterial(surface);
+            _doorFadeSlots.Add((mesh, surface, previous, blend));
+            if (surface < 0) mesh.MaterialOverride = blend;
+            else mesh.SetSurfaceOverrideMaterial(surface, blend);
+        }
+        void Walk(Node node)
+        {
+            foreach (var child in node.GetChildren())
+            {
+                if (child.Name.ToString().StartsWith("fx_", StringComparison.Ordinal)) continue;
+                if (child is MeshInstance3D mesh && mesh.Mesh != null
+                    && mesh.Layers != Rendering.Hilite.MaskLayer && mesh.Layers != Rendering.Hilite.DepthLayer
+                    && mesh.GetParent() is not Rendering.Emitters.AuroraEmitter)
+                {
+                    if (mesh.MaterialOverride is { } material) Replace(mesh, -1, material);
+                    // A skin may temporarily cover these surfaces. Prepare them too, so removing
+                    // the skin while CameraFaded stays true cannot expose unblended cutouts.
+                    for (int s = 0; s < mesh.Mesh.GetSurfaceCount(); s++)
+                        Replace(mesh, s, mesh.GetSurfaceOverrideMaterial(s) ?? mesh.Mesh.SurfaceGetMaterial(s));
+                }
+                Walk(child);
+            }
+        }
+        Walk(this);
+    }
     public void SetDoorHovered(bool hovered) { _doorHovered = hovered; UpdateDoorTransition(); }
 
     // A broken (dead) door stands open and still leads on (docs/INTER_AREA_MOVEMENT.md, "Killed doors").

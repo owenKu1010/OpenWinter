@@ -70,6 +70,14 @@ public static class Hilite
         }
     }
 
+    /// <summary>Change base materials without saving highlight copies as originals. Preserve
+    /// pointer and duration-effect ownership, then rebuild their passes on the new materials.</summary>
+    public static void ChangeMaterials(Node3D root, Action change)
+    {
+        RemoveLook(root);
+        try { change(); }
+        finally { Refresh(root); }
+    }
     /// <summary>Puts the highlight on every mesh under <paramref name="root"/> (cheap to repeat every frame).</summary>
     public static void Apply(Node3D root, Color colour, bool flatLight = false)
     {
