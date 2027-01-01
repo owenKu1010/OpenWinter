@@ -14,7 +14,6 @@ public sealed class TrapData
     /// <summary>"Flagged" traps are visible to everyone (GetTrapFlagged).</summary>
     public bool Flagged;
     public uint Creator = GameObject.InvalidId;
-    public string KeyTag = "";
     public int Faction = 1; // STANDARD_FACTION_HOSTILE
     /// <summary>Creatures that have detected the trap.</summary>
     public readonly HashSet<uint> DetectedBy = new();
@@ -29,6 +28,13 @@ public interface ITrappable
     int TrapBaseType { get; set; }
     int TrapDetectDCValue { get; set; }
     int TrapDisarmDCValue { get; set; }
+    /// <summary>
+    /// The toolset's "Key tag" (GFF KeyName): on a door or placeable the lock's key tag (Get/SetLockKeyTag), on a
+    /// trigger the event number or identifier scripts read with Get/SetTrapKeyTag (x0_evt_trigger reads the
+    /// interjection number from it). All three object types keep it in their own KeyName field, so both pairs of
+    /// script functions see the same string.
+    /// </summary>
+    string KeyTag { get; set; }
     TrapData Trap { get; }
 }
 
@@ -106,6 +112,7 @@ public sealed partial class Door : ITrappable, ILockable
     int ILockable.LockDC { get => CloseLockDC; set => CloseLockDC = value; }
     LockData ILockable.Lock => Lock;
 
+    string ITrappable.KeyTag { get => KeyName; set => KeyName = value; }
     /// <summary>The door leads somewhere when clicked (toolset link or SetTransitionTarget).</summary>
     public bool IsTransition => TransitionTargetId != InvalidId || !TransitionResolved && LinkedTo.Length > 0;
 }
@@ -119,6 +126,7 @@ public sealed partial class Placeable : ITrappable, ILockable
     public bool Illuminated = true;
     /// <summary>Creature sitting on this placeable, or invalid.</summary>
     public uint Sitter = InvalidId;
+    string ITrappable.KeyTag { get => KeyName; set => KeyName = value; }
 
     bool ITrappable.IsTrapped { get => TrapFlag != 0; set => TrapFlag = value ? 1 : 0; }
     int ITrappable.TrapBaseType { get => TrapType; set => TrapType = value; }
@@ -149,6 +157,7 @@ public sealed partial class Trigger : ITrappable
 
     /// <summary>TriggerType values (Type field in the GIT).</summary>
     public const int TypeGeneric = 0, TypeTransition = 1, TypeTrap = 2;
+    string ITrappable.KeyTag { get => KeyName; set => KeyName = value; }
 }
 
 public sealed partial class Waypoint

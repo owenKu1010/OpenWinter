@@ -65,6 +65,18 @@ void Phase1()
     SetTrapDisarmDC(a, 251); PLogI("set.disarmdc251", GetTrapDisarmDC(a));
     SetTrapDisarmDC(a, 19); PLogI("set.disarmdc19", GetTrapDisarmDC(a));
     SetTrapKeyTag(a, "TRAPKEY"); PLog("set.keytag", GetTrapKeyTag(a));
+    // A toolset "Key tag" (GFF KeyName) on a trigger, door or placeable is what GetTrapKeyTag reads, and
+    // GetLockKeyTag reads the same string; both setters write it.
+    PLog("key.git.trap", GetTrapKeyTag(GetObjectByTag("GIT_TRAP")));
+    PLog("key.git.trap.lock", GetLockKeyTag(GetObjectByTag("GIT_TRAP")));
+    PLog("key.git.door", GetTrapKeyTag(GetObjectByTag("GIT_DOOR")));
+    PLog("key.git.door.lock", GetLockKeyTag(GetObjectByTag("GIT_DOOR")));
+    PLog("key.git.chest", GetTrapKeyTag(GetObjectByTag("GIT_CHEST")));
+    PLog("key.git.chest.lock", GetLockKeyTag(GetObjectByTag("GIT_CHEST")));
+    SetLockKeyTag(GetObjectByTag("GIT_TRAP"), "BYLOCK"); PLog("key.git.trap.afterlock", GetTrapKeyTag(GetObjectByTag("GIT_TRAP")));
+    SetTrapKeyTag(GetObjectByTag("GIT_DOOR"), "BYTRAP"); PLog("key.git.door.aftertrap.lock", GetLockKeyTag(GetObjectByTag("GIT_DOOR")));
+    PLog("set.keytag.plain", GetTrapKeyTag(OBJECT_INVALID));
+    PLog("set.keytag.creature", GetTrapKeyTag(GetObjectByTag("COMMONER")));
     SetTrapOneShot(a, FALSE); PLogI("set.oneshot0", GetTrapOneShot(a));
     SetTrapRecoverable(a, FALSE); PLogI("set.recoverable0", GetTrapRecoverable(a));
     SetTrapDisarmable(a, FALSE); PLogI("set.disarmable0", GetTrapDisarmable(a));
