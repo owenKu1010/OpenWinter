@@ -38,7 +38,6 @@ public static class RuleKinds
         ["PRC_BIOWARE_NEUTRALIZE_POISON"] = ("Capped Neutralize Poison", "On: PRC8's cap applies to Neutralize Poison. Off: no cap, as in the original game."),
         ["PRC_BIOWARE_REMOVE_DISEASE"] = ("Capped Remove Disease", "On: PRC8's cap applies to Remove Disease. Off: no cap, as in the original game."),
         ["PRC_TIMESTOP_BIOWARE_DURATION"] = ("Tabletop Time Stop duration", "On: Time Stop lasts 1d4+1 rounds (the greater version 2d4+2). Off: the NWN time, 9 seconds (18)."),
-        ["PRC_BIOWARE_INVISIBILITY"] = ("PRC8 Invisibility", "On: Invisibility and Improved Invisibility use PRC8's versions, which follow the book more closely. Off: the NWN versions."),
         ["PRC_SLEEP_NO_HD_CAP"] = ("Hit Die limit on Sleep", "On: Sleep and Deep Slumber only affect targets within the book's Hit Die limit. Off: no limit."),
         ["PRC_BIOWARE_PLANT_DOMAIN_POWER"] = ("PRC8 Plant domain power", "On: PRC8's version of the Plant domain power. Off: the NWN version (turn vermin)."),
         ["PRC_BIOWARE_ANIMAL_DOMAIN_POWER"] = ("PRC8 Animal domain power", "On: PRC8's version of the Animal domain power. Off: the NWN version (better summons)."),
