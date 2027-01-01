@@ -1220,6 +1220,76 @@ public class CombatRulesTests
     }
 
     [DataFact]
+    public void CoupDeGraceStopsAboveFourHitDice()
+    {
+        foreach (var type in new[] { NwRules.EffectParalyze, NwRules.EffectSleep })
+            foreach (int level in new[] { 1, 3, 4, 5, 10 })
+            {
+                var f = Make();
+                var a = Make(f, Fighter, 1, new Vector3(10, 10, 0));
+                Equip(f, a, Dagger, EquipSlot.RightHand);
+                var t = Make(f, Fighter, level, new Vector3(11, 10, 0), faction: FactionTable.Hostile);
+                t.Effects.Add(Effect(type));
+                f.Dice(15, 3);
+                var o = f.Combat.Resolve(Ctx(f, a, t));
+                Assert.Equal(level <= 4, o.CoupDeGrace);
+                Assert.Equal(level <= 4, t.IsDead);
+                Assert.Equal(level <= 4 ? -11 : 97, t.CurrentHitPoints);
+            }
+    }
+
+
+    [DataFact]
+    public void CoupDeGraceUsesTheRulesetHitDiceLimit()
+    {
+        foreach (int? limit in new int?[] { null, 0, 2, 6 })
+            foreach (var type in new[] { NwRules.EffectParalyze, NwRules.EffectSleep })
+                foreach (int level in new[] { 1, 2, 3, 4, 5, 6, 7 })
+                {
+                    var f = Make();
+                    var source = new OpenWinter.Game.Persistence.MemorySource("coup de grace limit");
+                    string row = limit is { } n ? $"0 COUP_DE_GRACE_LEVEL_LIMIT {n}\n" : "";
+                    source.Set(ResKey.Of("ruleset", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n Label Value\n" + row));
+                    f.W.Resources.AddFirst(source);
+                    var a = Make(f, Fighter, 1, new Vector3(10, 10, 0));
+                    Equip(f, a, Dagger, EquipSlot.RightHand);
+                    var t = Make(f, Fighter, level, new Vector3(11, 10, 0), faction: FactionTable.Hostile);
+                    t.Effects.Add(Effect(type));
+                    f.Dice(15, 3);
+                    var o = f.Combat.Resolve(Ctx(f, a, t));
+                    bool eligible = level <= (limit ?? 4);
+                    Assert.Equal(eligible, o.CoupDeGrace);
+                    Assert.Equal(eligible, t.IsDead);
+                    Assert.Equal(eligible ? -11 : 97, t.CurrentHitPoints);
+                }
+    }
+
+
+    [DataFact]
+    public void ParalyzedOrSleepingPlayersTakeNormalAttacksInsteadOfACoupDeGrace()
+    {
+        foreach (var type in new[] { NwRules.EffectParalyze, NwRules.EffectSleep })
+        {
+            var f = Make();
+            f.W.GameDifficulty = Difficulty.Normal;
+            var a = Make(f, Fighter, 1, new Vector3(10, 10, 0));
+            Equip(f, a, Dagger, EquipSlot.RightHand);
+            var pc = Target(f, new Vector3(11, 10, 0));
+            MakePlayer(pc);
+            pc.Effects.Add(Effect(type));
+            int hp = pc.CurrentHitPoints;
+
+            f.Dice(15, 3);
+            var o = f.Combat.Resolve(Ctx(f, a, pc));
+            Assert.False(o.CoupDeGrace);
+            Assert.True(o.Hit);
+            Assert.Equal(15, o.Roll);
+            Assert.Equal(hp - 3, pc.CurrentHitPoints);
+            Assert.False(pc.IsDead);
+        }
+    }
+
+    [DataFact]
     public void StunnedOrPetrifiedTargetsAreAttackedNormally()
     {
         var f = Make();

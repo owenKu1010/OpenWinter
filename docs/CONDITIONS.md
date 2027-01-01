@@ -24,7 +24,7 @@ Plot and immortal creatures refuse most conditions in the original, so rule suit
 | Can't move | A creature that is held, asleep, stunned, petrified, entangled, cutscene-paralysed or immobilised drops a move at once, and doesn't take it up again when the condition ends. | `MoveAction.Step` |
 | Attacks | None from helpless, dazed, frightened, turned or knocked-down creatures. A dazed creature drops an attack order. | `CombatSystem.CanAttack`, `AttackAction` |
 | Waking | Damage wakes a sleeper. Nothing else breaks on damage (1 point of magic damage, taken while charmed, confused, stunned and so on). | `HitPoints.Damage` |
-| Coup de grace | Any attack, melee or ranged, by a player or an NPC, on a creature that is asleep (`EffectSleep`) or held (`EffectParalyze`) kills it outright: no roll, hit points -11, no OnDamaged (OnPhysicalAttacked runs). Immunity to critical hits or to death doesn't help. Stunned, petrified, cutscene-paralysed, knocked-down, entangled and dazed creatures are attacked normally. The log reads `Coup De Grace : Aluvian Darkstar attacks Bandit : *automatic hit* : (20 + 0 = 20)`, and "*Coup De Grace!*" floats over the attacking player (not in the chat). | `CombatSystem.CoupDeGrace` |
+| Coup de grace | Attacks against sleeping (`EffectSleep`) or held (`EffectParalyze`) player characters use normal attack and damage rolls. Against an eligible sleeping or held NPC, a melee or ranged attack kills it outright: no roll, hit points -11, no OnDamaged (OnPhysicalAttacked runs). Immunity to critical hits or to death doesn't help. Stunned, petrified, cutscene-paralysed, knocked-down, entangled and dazed creatures are attacked normally. The log reads `Coup De Grace : Aluvian Darkstar attacks Bandit : *automatic hit* : (20 + 0 = 20)`, and "*Coup De Grace!*" floats over the attacking player (not in the chat). | `CombatSystem.IsCoupDeGraceTarget`, `CombatSystem.CoupDeGrace` |
 | Etherealness | Hidden from foes only. The player sees an ethereal merchant. | `PerceptionSystem` |
 | State scripts | Charm, confusion, fear, turning, stun, paralysis and sleep run their statescripts.2da script on every heartbeat, player or not, whatever the creature's event scripts (see "Control taken away"). | `StateScripts`, `World.Beat` |
 | Attacking a faction mate | An NPC's ActionAttack on a member of its own faction that it regards as a friend is dropped at once (suite `attack_mate`: two members of the standard Hostile faction, reputation 100; members of a faction at 50 to each other, and a personal friend in another faction, are attacked). | `AttackAction` |
@@ -38,6 +38,17 @@ Plot and immortal creatures refuse most conditions in the original, so rule suit
 | Poison scripts | poison.2da Script_1 runs on the victim when the first save fails, Script_2 when the second does (Sassone Leaf: 2d12 acid; Carrion Crawler: paralysis made by the victim itself, though the script links it with an unset effect; Blue Whinnis: sleep; Pit Fiend Ichor: death). A secondary that is only a script reads 2 in the poison's second integer. EffectAbilityDecrease with a negative amount (Shadow Essence) doesn't land. | `EffectSystem.Afflictions` |
 | Death | The measured strip list: unyielding invisibility, sanctuary, etherealness, cutscene immobilisation and domination go; blindness, darkness and improved invisibility stay; the effect whose application killed stays (`death_keeps`). | `EffectSystem` |
 
+### Coup de grace hit-dice limit
+
+Sleeping or held NPCs are eligible only at or below `ruleset.2da`'s
+`COUP_DE_GRACE_LEVEL_LIMIT` (default 4 HD, inclusive). Higher-HD NPCs use normal attack
+and damage rolls; players remain ineligible regardless of HD. Module overrides of the
+limit are respected, and a missing entry falls back to 4.
+
+The `cdghd` visual scene compares 4 HD and 5 HD NPCs under both paralysis and sleep:
+the original kills the 4 HD targets at -11 HP, while the 5 HD targets survive normal
+damage (and the sleeping one wakes). The ranged-distance limit is not enforced yet.
+
 ## Native and scripted
 
 What the engine does by itself and what the stock scripts add: the creature's event scripts (`nw_c2_default*` with
@@ -50,7 +61,7 @@ all come from the state scripts, which OpenWinter runs unchanged; the native par
 
 | Condition | Native (engine) | Stock scripts |
 |---|---|---|
-| Sleep, stun, paralysis, petrification, cutscene paralysis | Queue emptied, uncommandable at once, can't move or attack; sleep and hold give coup de grace. | `bkEvaluationSanityCheck` gives up the combat round for paralysis, stun and sleep; `DetermineCombatRound` returns at once when petrified. |
+| Sleep, stun, paralysis, petrification, cutscene paralysis | Queue emptied, uncommandable at once, can't move or attack; sleep and hold allow a coup de grace against NPCs only. | `bkEvaluationSanityCheck` gives up the combat round for paralysis, stun and sleep; `DetermineCombatRound` returns at once when petrified. |
 | Daze | Queue emptied, attack orders dropped, stays commandable, walks. | The round is given up. |
 | Fear, turning | Uncommandable once the applying script is over; NW_G0_fear runs on each heartbeat. | `NW_G0_fear`: ClearAllActions, then ActionMoveAwayFromObject (run, the default 40 m) from the nearest enemy within 5 m, if any. Event scripts: fear gives up the round; turning is not checked (the AI's orders are refused: uncommandable). |
 | Confusion | Uncommandable at once; NW_G0_confuse runs on each heartbeat. | `NW_G0_confuse`: d10, 1 ActionRandomWalk, 2-6 nothing, 7-10 ActionAttack on the nearest creature (dropped by the engine when that is a friendly faction mate). Event scripts: `DetermineCombatRound` runs, its orders are refused, and it clears an ACTION_RANDOMWALK it finds. |
@@ -158,9 +169,9 @@ Presentation is compared with the original's frames in the scenes `conditions`, 
 
 | Condition | Rules | Presentation | Ending |
 |---|---|---|---|
-| Sleep | Plot/immortal refuse; queue emptied; moves dropped; damage wakes; coup de grace | Falls, lies face down, gets up; Zs follow the head | Damage or expiry |
+| Sleep | Plot/immortal refuse; queue emptied; moves dropped; damage wakes; coup de grace against NPCs only | Falls, lies face down, gets up; Zs follow the head | Damage or expiry |
 | Stun | Plot/immortal refuse; queue emptied | Stars | Expiry |
-| Paralysis (hold) | Plot/immortal refuse; queue emptied; coup de grace | Frozen | Expiry |
+| Paralysis (hold) | Plot/immortal refuse; queue emptied; coup de grace against NPCs only | Frozen | Expiry |
 | Daze | Plot/immortal refuse; queue emptied; attack orders dropped | Two icons; no body change, as in the original | Expiry |
 | Confusion | Plot/immortal refuse; locked; queue emptied; NW_G0_confuse on each heartbeat | Icon | Rates match within tolerance (`cond_confuse`) |
 | Fear | Locked after the applying script; queue emptied; plot/immortal refuse; NW_G0_fear flees from an enemy within 5 m | Icon; the player runs | Stops at the next heartbeat; a flight under way runs on |

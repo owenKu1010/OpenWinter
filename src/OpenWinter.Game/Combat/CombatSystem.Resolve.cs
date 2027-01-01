@@ -390,14 +390,16 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// A coup de grace, as measured on nwserver (parity suite condition_actions, helpless.*): any attack, melee or
-    /// ranged, on a creature that is asleep (EffectSleep) or held (EffectParalyze) kills it outright with no roll,
+    /// Players are attacked normally even when asleep or held, as are NPCs above ruleset.2da
+    /// COUP_DE_GRACE_LEVEL_LIMIT (default 4 HD). Against an eligible NPC (condition_actions, helpless.*), a melee or ranged
+    /// attack while asleep (EffectSleep) or held (EffectParalyze) kills outright,
     /// leaving it at -11 hit points. Critical-hit and death immunity don't help, no damage is dealt (OnDamaged doesn't
     /// run) but OnPhysicalAttacked does. Stunned, petrified, cutscene-paralysed, knocked down, entangled and dazed
     /// creatures are attacked normally.
     /// </summary>
-    public static bool IsCoupDeGraceTarget(GameObject t) =>
-        t is Creature { IsDead: false } && t.Effects.Any(e => e.Type is NwRules.EffectSleep or NwRules.EffectParalyze);
+    public bool IsCoupDeGraceTarget(GameObject t) =>
+        t is Creature { IsDead: false, IsPC: false } c && c.TotalLevel <= RI("COUP_DE_GRACE_LEVEL_LIMIT", 4)
+        && t.Effects.Any(e => e.Type is NwRules.EffectSleep or NwRules.EffectParalyze);
 
     AttackOutcome CoupDeGrace(AttackOutcome o, CombatState aState, CombatState tState)
     {
