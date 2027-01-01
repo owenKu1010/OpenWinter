@@ -352,6 +352,51 @@ public class ForkPlaceableVisualSeatTests : IDisposable
         Assert.Contains($"OW_ON_SIT:2:{me}:{at};", log);
     }
 
+    [DataFact]
+    public void SittingFollowsThePlaceablesPwkUsePointAndRespectsOwSitFace()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        w.Register(w.Module);
+        var area = new Area { ResRef = "sitface", Width = 2, Height = 2 };
+        w.Register(area);
+        w.Areas.Add(area);
+
+        void AssertSitFacing(int appearance, float chairFacingDeg, float expectedDeg, Action<Placeable>? setup = null)
+        {
+            var seat = new Placeable { Appearance = appearance, Useable = true, Template = new GffStruct() };
+            w.Register(seat);
+            w.AddToArea(seat, area, new Vector3(10, 10, 0), 0);
+            seat.FacingDegrees = chairFacingDeg;
+            setup?.Invoke(seat);
+
+            var sitter = w.Creatures.FromTemplate(new GffStruct());
+            w.Register(sitter);
+            w.AddToArea(sitter, area, new Vector3(10, 9, 0), 0);
+
+            Assert.True(DoorService.Sit(w, sitter, seat));
+            float diff = MathF.Abs(((sitter.FacingDegrees - expectedDeg + 180f) % 360f + 360f) % 360f - 180f);
+            Assert.True(diff < 1f, $"appearance={appearance} chair={chairFacingDeg} expected={expectedDeg} got={sitter.FacingDegrees}");
+        }
+
+        // Regular chair (use01 at -Y): opposite the chair's facing.
+        AssertSitFacing(179, 0f, 180f);
+        // Chair2 (PLC_X0_CH2, use01 at +Y, e.g. Hilltop council hall): same as the chair's facing.
+        AssertSitFacing(314, 0f, 0f);
+        AssertSitFacing(314, 67.5f, 67.5f);
+        AssertSitFacing(314, 281.3f, 281.3f);
+        // ThroneWood (slightly off-axis use01): matches nwserver measurement (183°).
+        AssertSitFacing(313, 0f, 183f);
+        // Multi-use models: closest to origin; exact ties pick the last in file order (matching nwserver).
+        AssertSitFacing(287, 0f, 178f); // BenchLarge: use02 closer (-0.022, -0.639), nwserver measured 178°
+        AssertSitFacing(372, 0f, 0f);   // DwarfTable: tie 1.5 m, use02 is +Y
+        AssertSitFacing(398, 0f, 180f); // TableSea: tie 1.0 m, use02 is -Y
+        // OW_SIT_FACE overrides the PWK use point direction.
+        AssertSitFacing(314, 90f, 180f, p => p.Locals.Floats[ForkSeats.FaceLocal] = 90f);
+    }
+
+
     static string ObjectToHex(GameObject o) => o.Id.ToString("x");
 
     // ---- 4: furniture at home ----

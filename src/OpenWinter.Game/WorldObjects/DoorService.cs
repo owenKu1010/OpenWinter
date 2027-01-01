@@ -438,8 +438,8 @@ public static class DoorService
         c.SittingOn = chair.Id;
         c.MoveDirection = Vector3.Zero;
         c.Position = ForkSeats.SeatPoint(chair);
-        // The sitter faces out of the seat: opposite the chair's facing (OW_SIT_FACE turns it otherwise).
-        c.FacingDegrees = ForkSeats.FaceOf(chair);
+        // The sitter faces the seat's PWK "_use" point (OW_SIT_FACE turns it otherwise).
+        c.FacingDegrees = ForkSeats.FaceOf(chair, world);
         world.MarkChanged(c);
         // ANIMATION_LOOPING_SIT_CHAIR; OW_SIT_ANIM ground and lie play SIT_CROSS and DEAD_BACK
         world.Output?.PlayAnimation(c, ForkSeats.AnimationOf(ForkSeats.KindOf(chair)), 1, 1e6f);
