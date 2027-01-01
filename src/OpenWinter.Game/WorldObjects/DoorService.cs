@@ -338,7 +338,7 @@ public static class DoorService
         return true;
     }
 
-    /// <summary>Uses a placeable (ActionInteractObject / clicking it): containers open, others fire OnUsed.</summary>
+    /// <summary>Uses a placeable: ordinary containers open; dialogue containers and other placeables fire OnUsed.</summary>
     public static bool Use(World world, Placeable p, Creature by)
     {
         if (p.IsDestroyed || !p.Useable) return false;
@@ -359,8 +359,11 @@ public static class DoorService
         var use = by.HasPlayer ? Nwnx.NwnxEvent.Begin(world, "NWNX_ON_OBJECT_USE", by)?.Add("OBJECT", p) : null;
         use?.Before();
         using var used = new Nwnx.NwnxEvent.AfterScope(use);
-        // A container opens for a player; anyone else just uses it.
-        if (p.HasInventory && by.HasPlayer)
+        // Authored dialogue containers (SoU's machine urns) are used through their dialogue,
+        // not their raw inventory: their reply scripts maintain the ingredient counters.
+        string dialog = by.HasPlayer && p.HasInventory ? p.Template.GetString("Conversation") : "";
+        // Ordinary containers open for a player; anyone else just uses them.
+        if (p.HasInventory && by.HasPlayer && dialog.Length == 0)
         {
             // NWNX_ON_PLACEABLE_OPEN, OBJECT_SELF the placeable: a skip keeps it shut (BEFORE_SKIPPED in the _AFTER half).
             var open = Nwnx.NwnxEvent.Begin(world, "NWNX_ON_PLACEABLE_OPEN", p)?.Add("OBJECT", by);
@@ -376,7 +379,9 @@ public static class DoorService
         Rules.ForkPlanePortals.Use(world, p, by);   // a portal or planar merchant set by locals (G8)
         ForkFurniture.Use(world, p, by);             // rest, craft, light by locals (request 395)
         ForkSeats.Use(world, p, by);                 // a seat set by OW_SIT (request 394)
+        p.LastUsedBy = by.Id;
         world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", by.Id));
+        if (dialog.Length > 0) world.System<Conversations.ConversationService>().StartAfterUse(p, by, dialog);
         return true;
     }
 

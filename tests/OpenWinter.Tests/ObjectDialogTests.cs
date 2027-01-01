@@ -124,6 +124,56 @@ public sealed class ObjectDialogTests
         Assert.Equal(1, plc.Locals.Ints["count"]);
     }
 
+    [DataFact]
+    public void UsingADialogContainerRunsItsUseScriptWithoutOpeningLoot()
+    {
+        foreach (bool clicked in new[] { false, true })
+        {
+            var f = new Fixture();
+            var urn = (Placeable)f.Target("PLC"); urn.Useable = true; urn.HasInventory = true;
+            f.Script("urn_use", """void main(){SetLocalInt(OBJECT_SELF,"used",GetLocalInt(OBJECT_SELF,"used")+1);BeginConversation("",GetLastUsedBy());}""");
+            urn.Scripts["OnUsed"] = "urn_use";
+            var action = new InteractAction { Target = urn.Id, Clicked = clicked };
+            Assert.Equal(ActionStatus.Done, action.Step(f.World, f.Pc, 0.1f));
+            Assert.Equal(1, urn.Locals.Ints["used"]);
+            Assert.Equal(f.Pc.Id, urn.LastUsedBy);
+            Assert.Equal(urn, f.Conversations.SessionOf(f.Pc)!.Owner);
+            Assert.Equal("dialog", f.Conversations.SessionOf(f.Pc)!.ResRef);
+            Assert.False(urn.IsOpen);
+            Assert.Null(f.World.System<OpenWinter.Game.Requests.ContainerService>().OpenFor(f.Pc));
+            Assert.Equal(0, urn.Locals.Ints.GetValueOrDefault("count")); // Use is not the EE OnDialog hook.
+        }
+    }
+
+    [DataFact]
+    public void ScriptedUseOfADialogContainerFallsBackToItsAuthoredConversation()
+    {
+        var f = new Fixture();
+        var urn = (Placeable)f.Target("PLC"); urn.Useable = true; urn.HasInventory = true;
+        Assert.True(OpenWinter.Game.WorldObjects.DoorService.Use(f.World, urn, f.Pc));
+        Assert.Equal("dialog", f.Conversations.SessionOf(f.Pc)!.ResRef);
+        Assert.Equal(f.Pc.Id, urn.LastUsedBy);
+        Assert.False(urn.IsOpen);
+        Assert.Null(f.World.System<OpenWinter.Game.Requests.ContainerService>().OpenFor(f.Pc));
+    }
+
+    [DataFact]
+    public void OrdinaryContainersStillOpenAndLockedDialogContainersStayLocked()
+    {
+        var f = new Fixture();
+        var chest = (Placeable)f.Target("PLC"); chest.Useable = true; chest.HasInventory = true;
+        chest.Template.SetResRef("Conversation", "");
+        Assert.True(OpenWinter.Game.WorldObjects.DoorService.Use(f.World, chest, f.Pc));
+        Assert.Equal(chest, f.World.System<OpenWinter.Game.Requests.ContainerService>().OpenFor(f.Pc));
+        Assert.False(f.Conversations.IsInConversation(f.Pc));
+        f.World.System<OpenWinter.Game.Requests.ContainerService>().Close(f.Pc);
+        chest.Template.SetResRef("Conversation", "dialog");
+        chest.Locked = true;
+        Assert.False(OpenWinter.Game.WorldObjects.DoorService.Use(f.World, chest, f.Pc));
+        Assert.False(f.Conversations.IsInConversation(f.Pc));
+        Assert.Null(f.World.System<OpenWinter.Game.Requests.ContainerService>().OpenFor(f.Pc));
+    }
+
     /// <summary>
     /// The engine keeps who last used a placeable on the placeable: its conversation's scripts read GetLastUsedBy()
     /// long after the use (Swordflight's chapter start: "begin the module" jumps GetLastUsedBy()).

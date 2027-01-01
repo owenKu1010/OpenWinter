@@ -65,6 +65,12 @@ static class ConversationFunctions
         public override void Cancel(World world, GameObject owner) => _approach?.Cancel(world, owner);
     }
 
+    // OnUsed may queue the dialogue rather than begin it immediately. Do not start a
+    // fallback in parallel with that request: entry actions can consume quest items.
+    internal static bool HasPendingConversation(GameObject owner, Creature pc) =>
+        owner.Actions.OfType<StartConversationAction>().Any(a => a.Target == pc.Id) ||
+        pc.Actions.OfType<StartConversationAction>().Any(a => a.Target == owner.Id);
+
     // void ActionStartConversation(object oObjectToConverseWith, string sDialogResRef="", int bPrivateConversation=FALSE, int bPlayHello=TRUE)
     [NwFunc("ActionStartConversation")]
     static object? ActionStart(Call c)

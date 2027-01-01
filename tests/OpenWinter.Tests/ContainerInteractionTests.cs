@@ -1,9 +1,11 @@
 using System.Numerics;
 using System.Text.Json;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Scripting.Compiler;
@@ -128,9 +130,10 @@ public sealed class ContainerInteractionTests
         public readonly Creature Pc;
         public readonly Placeable Chest;
 
-        public Game()
+        public Game(MemorySource? memory = null)
         {
             var resources = new ResMan(TestData.Paths);
+            if (memory != null) resources.Add(memory);
             resources.AddBaseGame();
             World = new World(resources);
             World.Register(World.Module);
@@ -205,6 +208,65 @@ public sealed class ContainerInteractionTests
         g.Click();
         g.AwaitOpen();
         Assert.Single(g.Notes(), n => n.Kind == "object-use");
+    }
+
+    [DataTheory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void ClickingADialogPlaceableOpensItsConversationAndRepliesUpdateThePlaceable(bool hasInventory, bool playerQueuesTalk)
+    {
+        var memory = new MemorySource("dialog container click test");
+        var dialog = new GffStruct()
+            .SetList("StartingList", [new GffStruct().SetDWord("Index", 0)])
+            .SetList("EntryList", [new GffStruct().SetLocString("Text", new LocString("Place an ingredient in the urn."))
+                .SetResRef("Script", "urn_entry")
+                .SetList("RepliesList", [new GffStruct().SetDWord("Index", 0)])])
+            .SetList("ReplyList", [new GffStruct().SetLocString("Text", new LocString("Put one in."))
+                .SetResRef("Script", "urn_reply")]);
+        memory.Set(ResKey.Of("urn_dialog", ResType.Dlg), Gff.Write(dialog, "DLG "));
+        var g = new Game(memory);
+        g.Chest.HasInventory = hasInventory;
+        g.World.EnableScripts();
+        void Script(string name, string source)
+        {
+            var bytes = NssCompiler.Compile(source, name, g.World.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(bytes != null, error);
+            g.World.Scripts.Register(name, new NcsProgram(name, bytes!));
+        }
+        // Like x1_startconv2, OnUsed queues a conversation with the last user.
+        // Some modules instead assign the conversation action to that player.
+        string talk = playerQueuesTalk
+            ? "AssignCommand(GetLastUsedBy(),ActionStartConversation(OBJECT_SELF));"
+            : "ActionStartConversation(GetLastUsedBy());";
+        Script("urn_use", """void main(){SetLocalInt(OBJECT_SELF,"used",GetLocalInt(OBJECT_SELF,"used")+1);""" + talk + "}");
+        Script("urn_entry", """void main(){SetLocalInt(OBJECT_SELF,"entries",GetLocalInt(OBJECT_SELF,"entries")+1);}""");
+        Script("urn_reply", """void main(){SetLocalInt(OBJECT_SELF,"SLAADI_COUNT",GetLocalInt(OBJECT_SELF,"SLAADI_COUNT")+1);SetLocalObject(OBJECT_SELF,"speaker",GetPCSpeaker());}""");
+        g.Chest.Template.SetResRef("Conversation", "urn_dialog");
+        g.Chest.Scripts["OnUsed"] = "urn_use";
+        var conversations = g.World.System<OpenWinter.Game.Conversations.ConversationService>();
+
+        g.Click();
+        Assert.False(conversations.IsInConversation(g.Pc)); // first approach the urn
+        for (int i = 0; i < 180 && !conversations.IsInConversation(g.Pc); i++) g.Tick();
+        g.Tick(20); // also process any conversation queued by OnUsed
+        var session = Assert.IsType<OpenWinter.Game.Conversations.ConversationSession>(conversations.SessionOf(g.Pc));
+        Assert.Equal(g.Chest, session.Owner);
+        Assert.Equal("urn_dialog", session.ResRef);
+        Assert.Equal(g.Pc.Id, g.Chest.LastUsedBy);
+        Assert.Equal(1, g.Chest.Locals.Ints["used"]);
+        Assert.Equal(1, g.Chest.Locals.Ints["entries"]); // do not start twice
+        Assert.False(g.Chest.IsOpen);
+        Assert.Null(g.World.System<ContainerService>().OpenFor(g.Pc));
+        Assert.Empty(g.Pc.Actions);
+        Assert.DoesNotContain(g.Notes(), n => n.Kind is "object-use" or "container-open");
+
+        g.Client.Send(new DialogReplyMessage { Choice = 0 }.Write());
+        g.Tick();
+        Assert.Equal(1, g.Chest.Locals.Ints["SLAADI_COUNT"]);
+        Assert.Equal(g.Pc.Id, g.Chest.Locals.Objects["speaker"]);
+        Assert.False(conversations.IsInConversation(g.Pc));
     }
 
     [DataFact]

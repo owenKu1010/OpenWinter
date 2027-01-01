@@ -270,6 +270,15 @@ public sealed class ConversationService : IWorldSystem
         return true;
     }
 
+    // Use scripts can begin a dialogue immediately or queue ActionStartConversation.
+    // Fall back to the authored dialogue only when neither path has taken over.
+    internal void StartAfterUse(GameObject owner, Creature pc, string resref)
+    {
+        if (resref.Length > 0 && !owner.IsDestroyed && !IsInConversation(pc) &&
+            !Scripting.Functions.ConversationFunctions.HasPendingConversation(owner, pc))
+            Start(owner, pc, resref);
+    }
+
     /// <summary>
     /// Starts a conversation between an owner (NPC, placeable, the PC itself) and a player character. Without an
     /// explicit <paramref name="isPrivate"/> it is private when the owner was made to start private ones

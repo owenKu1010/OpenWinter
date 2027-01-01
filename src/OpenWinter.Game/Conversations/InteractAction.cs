@@ -49,9 +49,10 @@ public sealed class InteractAction : GameAction
                     world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", pc.Id).Set("PCSpeaker", pc.Id).Set("ListenPatternNumber", -1));
                 else convo.Start(npc, pc, npc.Conversation);
                 break;
-            // Containers and locked placeables: unlock, traps, then open (and show the loot window).
+            // Containers and locked placeables: unlock, then dialogue or loot (with the usual traps).
             case Placeable p when p.HasInventory || p.Locked:
-                if (WorldObjects.DoorService.Use(world, p, pc) && p.HasInventory && Clicked)
+                if (WorldObjects.DoorService.Use(world, p, pc) && p.HasInventory && Clicked &&
+                    world.System<Requests.ContainerService>().OpenFor(pc) == p)
                 {
                     var direction = p.Position - pc.Position;
                     if (direction.X * direction.X + direction.Y * direction.Y > 1e-6f)
@@ -76,7 +77,7 @@ public sealed class InteractAction : GameAction
                     WorldObjects.ForkFurniture.Use(world, p, pc);   // rest, craft, light by locals (request 395)
                     WorldObjects.ForkSeats.Use(world, p, pc);   // a seat set by OW_SIT (request 394)
                     world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", pc.Id));
-                    if (dlg.Length > 0 && !convo.IsInConversation(pc)) convo.Start(p, pc, dlg);
+                    convo.StartAfterUse(p, pc, dlg);
                 }
                 break;
             case Door d:
