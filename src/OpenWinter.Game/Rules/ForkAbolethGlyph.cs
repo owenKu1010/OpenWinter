@@ -109,7 +109,7 @@ public sealed class ForkAbolethGlyph : IWorldSystem
         trap.Trap.Recoverable = false;
         if (trap0 >= 0) trap.Trap.Faction = trap0;
         w.Register(p);
-        w.AddToArea(p, area, at.Position, at.FacingDegrees, exact: true, enterEvent: false);
+        w.AddToArea(p, area, at.Position, GameObject.BearingFor(at.FacingDegrees * MathF.PI / 180f), exact: true, enterEvent: false);
         return p;
     }
 

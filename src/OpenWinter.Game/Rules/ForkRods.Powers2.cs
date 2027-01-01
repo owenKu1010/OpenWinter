@@ -158,14 +158,14 @@ public static partial class ForkRods
     public static bool Plant(World w, Creature c, Item rod, int mode)
     {
         if (c.Area is not { } area || !Once(w, c, rod, mode == PlantWarning ? "plant" : "animate")) return false;
-        var spot = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * AnimateReach;
-        var at = new Location(area.Id, spot, c.Facing);
+        var spot = c.Position + new Vector3(MathF.Cos(c.Facing), MathF.Sin(c.Facing), 0) * AnimateReach;
+        var at = new Location(area.Id, spot, c.FacingDegrees);
         if (!w.Inventory.Drop(rod, at, c)) return false;
         if (mode == PlantAnimate)
         {
             int spell = Math.Max(SpellNamed(w, "Animate_Objects"), SpellNamed(w, "AnimateObjects"));
             if (spell < 0) { w.Output?.SendMessage(c, "The rod stirs nothing."); return true; }
-            w.System<SpellSystem>().RunImpact(c, new SpellCastInfo { SpellId = spell, CasterLevel = 11, Target = GameObject.InvalidId, TargetLocation = new Location(area.Id, rod.Position, c.Facing), SpellLevel = SpellTable.Innate(w, spell), CastItem = rod.Id });
+            w.System<SpellSystem>().RunImpact(c, new SpellCastInfo { SpellId = spell, CasterLevel = 11, Target = GameObject.InvalidId, TargetLocation = new Location(area.Id, rod.Position, c.FacingDegrees), SpellLevel = SpellTable.Innate(w, spell), CastItem = rod.Id });
             return true;
         }
         rod.Locals.Ints[ForkRodAlert.UntilLocal] = (int)w.Time + ForkRodAlert.Minutes * 60;

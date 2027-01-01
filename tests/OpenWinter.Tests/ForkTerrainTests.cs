@@ -243,4 +243,25 @@ public class ForkTerrainTests
         Classic(w);
         Assert.Equal(0, ForkTerrain.Difficulty(w, cave, new Vector3(9, 9, 0)));
     }
+
+    [DataFact]
+    public void TheSlopeAheadIsReadTheWayTheCreatureFacesAtAnyHeading()
+    {
+        var w = Make();
+        var a = new Area();
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 0, 0), new(40, 40, 0), 4, true);
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 40, 0), new(0, 40, 0), 4, true);
+        w.Register(a);
+        w.Areas.Add(a);
+        var c = new Creature { MaxHitPoints = 10, CurrentHitPoints = 10 };
+        w.AddToArea(c, a, new Vector3(20, 10, 0), MathF.PI / 2, exact: true, enterEvent: false);   // radians: north
+        Assert.NotEqual(0, ForkTerrain.RaiseGround(a, new Vector2(20, 11.5f), 1f, 0.6f));         // a rise 1.5 m ahead of it
+        c.Facing = MathF.PI / 2;
+        Assert.Equal(0.4f, ForkTerrain.Slope(w, c), 2);
+        Assert.True(ForkTerrain.Slope(w, c) >= ForkTerrain.SlopeLimit);
+        c.Facing = 0;                                                                    // east: the rise is beside it, not ahead
+        Assert.Equal(0f, ForkTerrain.Slope(w, c), 2);
+        Classic(w);
+        Assert.Equal(0f, ForkTerrain.Slope(w, c), 2);
+    }
 }

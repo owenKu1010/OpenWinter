@@ -114,7 +114,7 @@ public static class ForkFollowers
         int dc = 10 + c.TotalLevel / 2 + CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon);
         int roll = 0; for (int i = 0; i < dice; i++) roll += Dice(6);
         int hurt = 0;
-        foreach (var id in ObjectFunctions.ShapeList(w, c, 4, 9f, new Location(area.Id, at, c.Facing), 1, c.Position))
+        foreach (var id in ObjectFunctions.ShapeList(w, c, 4, 9f, new Location(area.Id, at, c.FacingDegrees), 1, c.Position))
         {
             if (w.Get(id) is not Creature target || target == c || !w.Factions.IsEnemy(c, target)) continue;
             int amount = w.System<CombatSystem>().SavingThrow(target, 2, dc, 0, c) == 0 ? roll : roll / 2;

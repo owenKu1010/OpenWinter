@@ -237,11 +237,11 @@ public static partial class ForkRods
 
     static (Vector3 At, float Facing) Aim(Creature user, GameObject? target, string where)
     {
-        if (where == "self") return (user.Position, user.Facing);
-        if (target != null && where.StartsWith("target")) return (target.Position, user.Facing);
+        if (where == "self") return (user.Position, user.FacingDegrees);
+        if (target != null && where.StartsWith("target")) return (target.Position, user.FacingDegrees);
         float metres = where.StartsWith("ahead:") && float.TryParse(where[6..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float m) ? m : 9f;
-        var dir = target != null && target != user ? Vector3.Normalize(target.Position - user.Position with { Z = target.Position.Z }) : new Vector3(MathF.Cos(user.Facing * MathF.PI / 180), MathF.Sin(user.Facing * MathF.PI / 180), 0);
-        return (user.Position + dir * (target != null ? Math.Min(metres, Vector3.Distance(target.Position, user.Position)) : metres), user.Facing);
+        var dir = target != null && target != user ? Vector3.Normalize(target.Position - user.Position with { Z = target.Position.Z }) : new Vector3(MathF.Cos(user.Facing), MathF.Sin(user.Facing), 0);
+        return (user.Position + dir * (target != null ? Math.Min(metres, Vector3.Distance(target.Position, user.Position)) : metres), user.FacingDegrees);
     }
 
     public const float PatternHalfWidth = 4.57f;
@@ -391,7 +391,7 @@ public static partial class ForkRods
                 int rounds = args.Length > 1 ? int.Parse(args[1]) : 2;
                 bool pattern = reach > 10;                            // the rainbow pattern: 40 x 30 feet in front, 1d6 rounds (Fortitude); the butterflies: 25 feet all round, 2 rounds (Reflex), the user too
                 var dir = Aim(user, target, "ahead:1").At - user.Position;
-                var way = dir.LengthSquared() > 0.01f ? new Vector2(dir.X, dir.Y) : new Vector2(MathF.Cos(user.Facing * MathF.PI / 180), MathF.Sin(user.Facing * MathF.PI / 180));
+                var way = dir.LengthSquared() > 0.01f ? new Vector2(dir.X, dir.Y) : new Vector2(MathF.Cos(user.Facing), MathF.Sin(user.Facing));
                 way = Vector2.Normalize(way);
                 foreach (var c in area.Objects.OfType<Creature>().Where(c => !c.IsDead && !c.IsDestroyed).ToList())
                 {
@@ -421,7 +421,7 @@ public static partial class ForkRods
             {
                 float reach = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
                 var dir = Aim(user, target, "ahead:1").At - user.Position;
-                var way = dir.LengthSquared() > 0.01f ? Vector2.Normalize(new Vector2(dir.X, dir.Y)) : new Vector2(MathF.Cos(user.Facing * MathF.PI / 180), MathF.Sin(user.Facing * MathF.PI / 180));
+                var way = dir.LengthSquared() > 0.01f ? Vector2.Normalize(new Vector2(dir.X, dir.Y)) : new Vector2(MathF.Cos(user.Facing), MathF.Sin(user.Facing));
                 var hit = area.Objects.OfType<Creature>().Where(c => c != user && !c.IsDead && !c.IsDestroyed && Vector2.Dot(new Vector2(c.Position.X - user.Position.X, c.Position.Y - user.Position.Y), way) is > 0 and var along && along <= reach
                     && Math.Abs(way.X * (c.Position.Y - user.Position.Y) - way.Y * (c.Position.X - user.Position.X)) <= 1.5f).ToList();
                 GemsFall(w, user, area, user.Position + new Vector3(way.X, way.Y, 0) * reach, combat.Dice.Roll(31) + 9);   // ten to forty gems, a gold piece each

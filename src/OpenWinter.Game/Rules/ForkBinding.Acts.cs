@@ -146,7 +146,7 @@ public static partial class ForkBinding
         if (shape is "SPELL" or "SPELLAT")
         {
             var on = shape == "SPELLAT" ? (GameObject)aimed! : c;
-            ForkCastAs.Cast(w, c, spell, on, new Location(c.Area?.Id ?? 0, on.Position, c.Facing), ebl, dc: dc);
+            ForkCastAs.Cast(w, c, spell, on, new Location(c.Area?.Id ?? 0, on.Position, c.FacingDegrees), ebl, dc: dc);
             return ActError.None;
         }
         if (shape == "NEXT")

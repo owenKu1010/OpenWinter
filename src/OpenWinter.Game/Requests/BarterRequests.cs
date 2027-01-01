@@ -191,7 +191,7 @@ public sealed class BarterService : IWorldSystem
             foreach (var id in from.Items)
                 // An item the receiver's NWNX_ON_ITEM_ACQUIRE refused stays with its owner.
                 if (_world.Get<Item>(id) is { } item && inv.MoveTo(item, to.Player, actor: from.Player, source: from.Player) == null && !inv.Refused(item))
-                    inv.Drop(item, new Location(to.Player.Area!.Id, to.Player.Position, to.Player.Facing));
+                    inv.Drop(item, new Location(to.Player.Area!.Id, to.Player.Position, to.Player.FacingDegrees));
             if (from.Gold > 0)
             {
                 inv.AddGold(from.Player, -from.Gold);

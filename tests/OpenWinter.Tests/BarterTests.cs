@@ -210,6 +210,31 @@ public sealed class BarterTests
     }
 
     [DataFact]
+    public void AnItemThatWillNotFitIsDroppedFacingTheWayTheReceiverLooks()
+    {
+        using var f = new Fixture();
+        var sword = f.World.Inventory.CreateOn("nw_wswls001", f.A, 1, "BARTER_SWORD")!;
+        // B's backpack is full: each arrow has its own tag, so none merges into another stack.
+        for (int i = 0; i < 180; i++)
+        {
+            var arrow = new Item { BaseItem = 20, ResRef = "arrow" + i, Tag = "arrow" + i, StackSize = 1 };
+            f.World.Register(arrow);
+            Assert.NotNull(f.World.Inventory.MoveTo(arrow, f.B));
+        }
+        f.B.Facing = MathF.PI / 2;                                        // radians: north
+        f.Open();
+        f.Send(f.ClientA, "barter-offer", new { item = sword.Id });
+        f.Send(f.ClientA, "barter-lock", new { });
+        f.Send(f.ClientB, "barter-lock", new { });
+        f.Send(f.ClientA, "barter-accept", new { });
+        f.Send(f.ClientB, "barter-accept", new { });
+        Assert.Equal(f.B.Area, sword.Area);                               // it lies on the ground by B
+        Assert.Null(f.World.Inventory.Holder(sword));
+        Assert.True(Vector3.Distance(sword.Position, f.B.Position) < 1f);
+        Assert.Equal(90f, sword.FacingDegrees, 1);
+    }
+
+    [DataFact]
     public void DamageEndsABarterAtAnyDistance()
     {
         // Taking damage, a jump or starting a conversation ends it.

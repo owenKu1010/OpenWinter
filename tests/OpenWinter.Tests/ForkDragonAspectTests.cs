@@ -174,4 +174,20 @@ public class ForkDragonAspectTests
         ForkFeatGifts.Sync(w, pc);
         Assert.False(ints.ContainsKey("OW_FLY_HD") || ints.ContainsKey("OW_GLIDE") || ints.ContainsKey("OW_FLY_FREE_HD"));
     }
+
+    [DataFact]
+    public void ABreathWithoutATargetGoesTheWayTheCreatureFacesAtAnyHeading()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        Extra(s, "fork_breath", BreathRows);
+        s.Pc.Feats.Add(Heart);
+        Levels(s.Pc, 12);
+        s.Pc.Facing = MathF.PI / 2;                                              // radians: north
+        var north = s.Foe(0f, 10f);
+        var east = s.Foe(10f, 0f);
+        s.Combat.Dice = Dice(1, 1, 1, 1, 1, 1);
+        Assert.Equal(1, s.Combat.Breath(s.Pc, "Aspect"));
+        Assert.True(north.CurrentHitPoints < 500);
+        Assert.Equal(500, east.CurrentHitPoints);
+    }
 }

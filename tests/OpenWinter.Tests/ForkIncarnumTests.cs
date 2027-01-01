@@ -1430,4 +1430,33 @@ public class ForkIncarnumTests
         Assert.DoesNotContain(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Evil", StringComparison.Ordinal));
         Assert.Contains(inc.Effects, e => e.Tag.StartsWith(ForkReduction.CountsAsTag + "Lawful", StringComparison.Ordinal));
     }
+
+    [DataFact]
+    public void ASoulmeldsLineGoesTheWayTheMeldshaperFacesAtAnyHeading()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var source = new MemorySource("line act");
+        source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds\r\n"
+            + "0 TestLine Line TestGauntlets ALWAYS LINE 6 1 1 Fire **** 30 0 Free **** **** **** ****\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Creature At(float dx, float dy)
+        {
+            var c = w.Creatures.FromBlueprint("nw_goblina")!;
+            w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(dx, dy, 0), 0);
+            CreatureRules.EnsureInit(w, c);
+            c.MaxHitPoints = c.CurrentHitPoints = 200;
+            return c;
+        }
+        var north = At(0, 5);
+        var east = At(5, 0);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        w.System<OpenWinter.Game.Combat.CombatSystem>().Dice = new OpenWinter.Game.Combat.ScriptedDice(1, 1, 1, 1, 1, 1);
+        pc.Facing = MathF.PI / 2;                                                           // radians: north
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestLine", null));
+        Assert.True(north.CurrentHitPoints < 200);
+        Assert.Equal(200, east.CurrentHitPoints);
+    }
 }

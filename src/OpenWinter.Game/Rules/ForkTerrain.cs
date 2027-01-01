@@ -45,7 +45,7 @@ public static class ForkTerrain
     {
         if (c.Area is not { } area || !w.Pnp(PnpRule.Environment)) return 0;
         const float Run = 1.5f;
-        double a = c.Facing * Math.PI / 180;
+        double a = c.Facing;
         float x = c.Position.X + (float)Math.Cos(a) * Run, y = c.Position.Y + (float)Math.Sin(a) * Run;
         if (area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) is not { } here) return 0;
         if (area.Walkmesh.GroundHeight(x, y, here, 3f) is not { } ahead) return 0;

@@ -106,7 +106,7 @@ public sealed class ForkRemoteView : IWorldSystem
         End(body, "replaced");
 
         var sensor = MakeSensor(body);
-        _w.AddToArea(sensor, here, body.Position, body.FacingDegrees, exact: true, enterEvent: false);
+        _w.AddToArea(sensor, here, body.Position, body.Facing, exact: true, enterEvent: false);
         _bodies.AddOrUpdate(sensor, body);
         if (!_w.System<FamiliarPossession>().PossessCreature(session, sensor))
         {

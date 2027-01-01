@@ -104,7 +104,7 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
         lock (Providers) if (!Providers.ContainsKey(kind)) return false;
         if (c.Area == null || c.IsDead) return false;
         ForkConcentration.Begin(world, c, Tag, spell);
-        _watches[c.Id] = new Watch { Kind = kind, Spell = spell, Rounds = Math.Max(1, rounds), Range = rangeMetres, Cone = coneDegrees, Facing = c.Facing, ImportantOnly = importantOnly, Merge = merge, SkipHidden = skipHidden, Next = world.GameTime + Round };
+        _watches[c.Id] = new Watch { Kind = kind, Spell = spell, Rounds = Math.Max(1, rounds), Range = rangeMetres, Cone = coneDegrees, Facing = c.FacingDegrees, ImportantOnly = importantOnly, Merge = merge, SkipHidden = skipHidden, Next = world.GameTime + Round };
         return true;
     }
 
